@@ -97,7 +97,9 @@ public:
     static constexpr double kRetry = 0.25;           // and again this long after a search that found nothing
     static constexpr int kMaxSeeks = 4;
     static constexpr double kLeadSlack = 0.5;        // the lead may miss what the plan needs by this much
-    static constexpr double kMaxCopyErrorDb = -12;   // above this the two copies are not the same sound in step
+    // Above this the two copies are not the same sound in step. Two players half a frame apart measure -21.6 dB at
+    // worst (bright music, 20/11/2026); -12 let a copy at -14.6 on air (issue #10, 29/11/2026), 1.5 dB off or a frame out.
+    static constexpr double kMaxCopyErrorDb = -18;
     static constexpr double kTakeOverLead = 0.3;     // the copies of A cross this long before A must be the deck's
     static constexpr double kTakeOverSeconds = 0.1;
     static constexpr double kRecoverSeconds = 0.3;

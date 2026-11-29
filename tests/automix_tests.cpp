@@ -963,6 +963,32 @@ TEST_CASE(AutoMix_ACopyMeasuredJustBeforeTheMixIsHeard) {
     CHECK(!decks.NothingHeard());
 }
 
+// A copy in step and at Apple's level measures -21.6 dB at worst under the deck's band (half a frame apart, bright
+// music, 20/11/2026), and -38 to -120 dB on most mixes. One at -14.6 dB (issue #10, 29/11/2026) is not that copy:
+// it is up to 1.5 dB off, or a frame or more out of step, and nothing it plays has been proven Apple's.
+TEST_CASE(AutoMix_ACopyFurtherFromApplesThanTwoPlayersCanBeIsNeverHeard) {
+    FakeDecks decks;
+    decks.copyError = -14.6;
+    decks.foundAgainError = -14.6;  // searched again, the deck finds the same copy
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Failed);
+    CHECK(status.reason == "the second player drifted");
+    CHECK(decks.NothingHeard());
+}
+
+TEST_CASE(AutoMix_ACopyHalfAFrameOffOnBrightMusicIsHeard) {
+    FakeDecks decks;
+    decks.copyError = -21.6;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+    CHECK(!decks.NothingHeard());
+}
+
 TEST_CASE(AutoMix_ACopyFoundAgainButNotMeasuredYetIsNeverHeard) {
     FakeDecks decks;
     MixSession session(decks);
