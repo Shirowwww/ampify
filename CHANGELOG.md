@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.4 (2026-11-29)
+
+Double clicks on a song land on that song even right after the mouse wheel.
+
+### Other
+
+- Lists and pages: a press stops a list still gliding from the mouse wheel. Apple eases each turn of the wheel over a
+  few tenths of a second, and a double click begun meanwhile played nothing, or the song that slid under the pointer,
+  often the one above.
+
 ## 1.6.3 (2026-11-29)
 
 A plain or pure black background for the full-screen player, steadier emphasised words in the lyrics, and a safer
