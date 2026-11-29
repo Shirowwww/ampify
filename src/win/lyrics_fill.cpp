@@ -97,6 +97,10 @@ struct Row {
     comp::CompositionPropertySet edge{nullptr};
     std::vector<comp::AnimationController> controllers;  // the edge's (or both stops'), the lifts': one timeline
     std::vector<comp::Visual> lifted;
+    std::vector<uint32_t> letters;  // the fewest letters seen in each lifted word, and whether Apple emphasises it
+    std::vector<bool> emphasised;
+    float liftRest = 0;             // where the lifted words rest, and how far they rise
+    float liftHeight = 0;
     int64_t lineStartMs = 0;
     double durationMs = 1;
     int64_t syncedPositionMs = 0;  // the song's position the animation was last put at, and when
@@ -306,40 +310,81 @@ float RestOf(const FoundRow& found, std::span<const LyricWord> words, int64_t li
     return allUp ? lowest + kAppleLift : lowest;
 }
 
+// The letters a word's visual holds: none for a word drawn whole.
+uint32_t LettersOf(const comp::Visual& word) {
+    auto letters = word.try_as<comp::ContainerVisual>();
+    return letters ? letters.Children().Count() : 0;
+}
+
 // With the soft edge, Ampify lifts the row's words as the iPhone app does (LiftPath), on the row's timeline: a scalar
 // "Lift<i>" of the row's property set for each word. Apple keeps animating each word's Offset its own way (issue #5: up
 // kAppleLift in 400 ms to 3 s, started again at each step of its once-a-second clock); each word's TransformMatrix
 // takes that motion back out, read from the Offset the compositor draws, and puts Ampify's lift in its place.
+void StartLift(const Row& row, const comp::Visual& word, size_t index) {
+    const std::wstring name = kLift + std::to_wstring(index);
+    auto lift = word.Compositor().CreateExpressionAnimation(
+        L"Matrix4x4.CreateTranslation(Vector3(0, rest - this.Target.Offset.Y - height * fill." + name + L", 0))");
+    lift.SetReferenceParameter(L"fill", row.edge);
+    lift.SetScalarParameter(L"rest", row.liftRest);
+    lift.SetScalarParameter(L"height", row.liftHeight);
+    word.StartAnimation(L"TransformMatrix", lift);
+}
+
 void LiftWords(Row& row, const FoundRow& found, std::span<const LyricWord> words, int64_t lineStartMs, double atMs) {
     if (found.words.size() != words.size() || found.words.empty()) return;
     comp::Compositor compositor = found.sprite.Compositor();
-    const float rest = RestOf(found, words, lineStartMs, atMs);
-    const float height = kLiftRowHeights * found.sprite.Size().y;
+    row.liftRest = RestOf(found, words, lineStartMs, atMs);
+    row.liftHeight = kLiftRowHeights * found.sprite.Size().y;
     for (size_t i = 0; i < words.size(); i++) {
         const double start = static_cast<double>(words[i].startMs - lineStartMs);
         const double end = static_cast<double>(words[i].endMs - lineStartMs);
         const std::wstring name = kLift + std::to_wstring(i);
         StartPath(row, compositor, name.c_str(), LiftPath(start, end));
-        auto lift = compositor.CreateExpressionAnimation(
-            L"Matrix4x4.CreateTranslation(Vector3(0, rest - this.Target.Offset.Y - height * fill." + name + L", 0))");
-        lift.SetReferenceParameter(L"fill", row.edge);
-        lift.SetScalarParameter(L"rest", rest);
-        lift.SetScalarParameter(L"height", height);
-        found.words[i].StartAnimation(L"TransformMatrix", lift);
+        StartLift(row, found.words[i], i);
         row.lifted.push_back(found.words[i]);
+        row.letters.push_back(LettersOf(found.words[i]));
+        row.emphasised.push_back(false);
+    }
+}
+
+void StopLift(comp::Visual& word) {
+    word.StopAnimation(L"TransformMatrix");
+    word.TransformMatrix(winrt::Windows::Foundation::Numerics::float4x4::identity());
+}
+
+// Apple emphasises a long sung word (issue #5): it splits it into letters that grow, glow and rise its own way, then
+// draws it whole again. Lifted by Ampify meanwhile, the letters stood a few pixels above where the word lands, and it
+// dropped when Apple put it back together: the word is Apple's while its letters show, and lifted again after.
+void FollowEmphasis(Row& row) {
+    for (size_t i = 0; i < row.lifted.size(); i++) {
+        const uint32_t letters = LettersOf(row.lifted[i]);
+        row.letters[i] = std::min(row.letters[i], letters);  // bound during an emphasis: the whole word is its rest
+        const bool emphasised = letters > row.letters[i];
+        if (emphasised == row.emphasised[i]) continue;
+        row.emphasised[i] = emphasised;
+        try {
+            if (emphasised) {
+                StopLift(row.lifted[i]);
+            } else {
+                StartLift(row, row.lifted[i], i);
+            }
+        } catch (const winrt::hresult_error&) {
+            // Apple closed the word's visual: the row is given back at the next tick.
+        }
     }
 }
 
 void Unlift(Row& row) {
     for (comp::Visual& word : row.lifted) {
         try {
-            word.StopAnimation(L"TransformMatrix");
-            word.TransformMatrix(winrt::Windows::Foundation::Numerics::float4x4::identity());
+            StopLift(word);
         } catch (const winrt::hresult_error&) {
             // Apple closed the word's visual: nothing left to put back.
         }
     }
     row.lifted.clear();
+    row.letters.clear();
+    row.emphasised.clear();
 }
 
 // Puts the row's animations where the song is, paused while the song does not move. Only when it drifted or the song
@@ -550,6 +595,7 @@ void Follow(Host& host, const NowPlaying& now, int64_t tick, const Host* main, b
     }
     for (Row& row : host.rows) {
         if (row.mask.Source() != row.ours) row.mask.Source(row.ours);  // Apple put its own back
+        FollowEmphasis(row);
         CopyColours(row.apple, row.ours);
         Sync(row, now, tick, false);
     }
