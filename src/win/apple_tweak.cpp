@@ -8,6 +8,7 @@
 #include "mix_glow.hpp"
 #include "notifications.hpp"
 #include "player_controls.hpp"
+#include "scroll_stop.hpp"
 #include "sharp_artwork.hpp"
 #include "sidebar_hover.hpp"
 #include "text_marquee.hpp"
@@ -35,6 +36,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepBarArtworkJournal},
     {nullptr, KeepDisplayLinks},
     {nullptr, KeepMixGlow},
+    {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarOnHover(t.sidebarOnHover); }, KeepSidebarOnHover},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTopbarSearch(t.topbarSearch); }, KeepTopbarSearch},
