@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.6.3 (2026-11-29)
+
+A plain or pure black background for the full-screen player, steadier emphasised words in the lyrics, and a safer
+start to AutoMix's mixes.
+
+### Extensions
+
+- AutoMix: a mix only starts on a copy of the song that matches what Apple plays closely; a looser one is searched
+  again, then the mix is skipped and Apple plays on as usual, instead of risking a mix at the wrong level.
+
+### Themes
+
+- New: Full-screen background. Apple's full-screen player on pure black, which leaves the pixels of an OLED screen
+  off, on dark grey, on a dark colour of the song's artwork, or on a colour of your own, instead of its moving
+  artwork.
+
+### Other
+
+- Word-by-word lyrics, soft edge: a long word Apple emphasises (it grows and glows) settles back in its line without
+  dropping a few pixels once the emphasis ends.
+
 ## 1.6.2 (2026-11-26)
 
 Animated covers play in the play bar and the full-screen player, the spinning record turns in full screen too, and
