@@ -939,8 +939,20 @@ void StereoForNewQueue(void* player) {
     if (want) A().setStrategy(player, A().preferStereo);
 }
 
+// Whether a song after the one playing already has its tracks, in Dolby Atmos: Apple loads the next one a while
+// before its turn, and a change to stereo under it is the change under a song in Atmos.
+bool WaitsInAtmos(void* queue) {
+    Ref items(A().copyItems(queue));
+    const long long count = items ? A().arrayCount(items.get()) : 0;
+    for (long long i = 1; i < count; i++) {
+        if (InAtmos(const_cast<void*>(A().arrayAt(items.get(), i))).value_or(false)) return true;
+    }
+    return false;
+}
+
 // Sing's thread and AutoMix's script both ask: one at a time, so the last word is what both want now.
 std::mutex g_wishLock;
+constexpr auto kQueueLookEvery = std::chrono::seconds(1);  // WaitsInAtmos, while stereo waits for the queue
 
 void HoldStereo() {
     std::lock_guard wish(g_wishLock);
@@ -958,9 +970,19 @@ void HoldStereo() {
         ApplyStereo(false);
         return;
     }
-    // Asked for at once only while the song there is known to be in stereo, or there is none.
+    // Asked for at once only while the song there is known to be in stereo, or there is none, and no song waiting is
+    // already loaded in Dolby Atmos: the next one then played silent, its lyrics racing (29/11/2026).
     Ref item(A().copyCurrentItem(queue));
     if (item && InAtmosRemembered(item.item()) != std::optional<bool>(false)) return;
+    // Each queued song's formats go through CoreFoundation: the answer is kept a second, not worked out again at each
+    // of Sing's requests. Only the answer: AutoMix asks once, and must not be dropped for a look made just before.
+    static bool waitsInAtmos = false;
+    static std::chrono::steady_clock::time_point lookedAt{};
+    if (const auto now = std::chrono::steady_clock::now(); now - lookedAt >= kQueueLookEvery) {
+        waitsInAtmos = WaitsInAtmos(queue);
+        lookedAt = now;
+    }
+    if (waitsInAtmos) return;
     ApplyStereo(true);
 }
 
