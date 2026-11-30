@@ -503,6 +503,7 @@ std::optional<DeckStep> MixDeck::Align(double leadHint, double aTime, double vol
     m_loopHeld = false;
     m_state = Stretch::Off;
     m_residualDb = NAN;
+    m_unmeasured = "not measured yet since it was found";
     m_residualError = m_residualPower = 0;
     m_residualFrames = 0;
     return step;
@@ -668,6 +669,11 @@ double MixDeck::TailSeconds() const {
 double MixDeck::ResidualDb() const {
     std::lock_guard<std::mutex> guard(m_lock);
     return m_residualDb;
+}
+
+std::string MixDeck::Unmeasured() const {
+    std::lock_guard<std::mutex> guard(m_lock);
+    return m_unmeasured;
 }
 
 // False when the ring does not hold all of [from, from + frames): not received yet, or already written over.
@@ -847,6 +853,9 @@ void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frame
     if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), frames, m_check.data())) {
         // No copy to compare: the second player stopped giving sound (it moved to a stream of its own at another rate,
         // 20/11/2026). What was measured before says nothing of what the deck would play now.
+        m_unmeasured = from >= 0 && static_cast<std::uint64_t>(from) + frames > m_tailFrames
+                           ? "the second player's sound ran out"
+                           : "the second player ran too far ahead";
         m_residualDb = NAN;
         m_residualError = m_residualPower = 0;
         m_residualFrames = 0;
@@ -869,6 +878,9 @@ void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frame
     if (m_residualFrames < static_cast<size_t>(kMeasureSeconds * m_rate)) return;
     if (m_residualPower / static_cast<double>(m_residualFrames) > kQuiet) {
         m_residualDb = 10 * std::log10(std::max(m_residualError / m_residualPower, 1e-12));
+        m_unmeasured = "";
+    } else if (std::isnan(m_residualDb)) {
+        m_unmeasured = "Apple's sound too quiet to compare";
     }
     m_residualError = m_residualPower = 0;
     m_residualFrames = 0;
@@ -908,7 +920,11 @@ void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const De
     }
     const std::uint64_t first = m_mainFrames;
     m_mainFrames += frames;
-    if (!m_aligned) return;
+    if (!m_aligned) {
+        m_unmeasured = "its place in the second player's sound was lost";
+        return;
+    }
+    if (!m_exact) m_unmeasured = "Apple's player moved to another stream";
     const double scale = m_scale * (m_alignVolume > 0 ? m_volume / m_alignVolume : 1);
     for (size_t done = 0; done < frames;) {
         const std::int64_t at = static_cast<std::int64_t>(first + done) + m_apart;

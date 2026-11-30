@@ -82,6 +82,7 @@ struct Status {
     int seeks = 0;              // seeks of the second player for this plan
 };
 
+inline constexpr const char* kUncheckedCopy = "the second player's copy could not be checked";
 inline constexpr double kMixShownAhead = 6;  // seconds before Apple's switch the mix may show, at most
 
 // Whether Apple's progress line shows the mix (src/win/mix_glow.cpp). Apple's player goes to the next song as the mix
@@ -95,6 +96,7 @@ public:
     static constexpr double kPrepareLead = 8;
     static constexpr double kSettle = 0.4;           // the deck looks for Apple's sound this long after a seek
     static constexpr double kRetry = 0.25;           // and again this long after a search that found nothing
+    static constexpr double kRelook = 0.5;           // a copy found but unmeasured this long: its place was lost
     static constexpr int kMaxSeeks = 4;
     static constexpr double kLeadSlack = 0.5;        // the lead may miss what the plan needs by this much
     // Above this the two copies are not the same sound in step. Two players half a frame apart measure -21.6 dB at
@@ -163,6 +165,7 @@ private:
     std::vector<double> m_switchDelays;   // the last ones measured, oldest first
     double m_armedDelay = 0;  // the delay B was sought for in this plan
     double m_lastCheck = 0;
+    double m_lastAlign = 0;   // when the deck last looked for Apple's sound
     double m_lastA = NAN;
     double m_lastAMoved = -1;
     double m_lastAOnA = NAN;       // a cut's A time, last seen while Apple's player was still on A

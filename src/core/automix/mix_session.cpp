@@ -335,6 +335,7 @@ void MixSession::TickAligning(double now, double aTime) {
         return Fail("Apple's player refused the switch", now);
     }
     m_armed = true;
+    m_lastAlign = now;
     Enter(Phase::Ready, now);
 }
 
@@ -347,8 +348,12 @@ void MixSession::TickReady(double now, double aTime) {
     if (now - m_lastCheck >= kRetry) {
         m_lastCheck = now;
         m_status.copyErrorDb = m_decks.CopyErrorDb();
-        // A stream that dropped a block: the deck looks for Apple's sound again while nothing of it is heard.
-        if (m_status.copyErrorDb > kMaxCopyErrorDb) {
+        // A stream that dropped a block, or a new stream of the second player (a song that also has a Dolby Atmos
+        // version, issue #15), where the deck's place is lost and nothing is measured any more: the deck looks for
+        // Apple's sound again while nothing of it is heard.
+        const bool unmeasured = std::isnan(m_status.copyErrorDb) && now - m_lastAlign >= kRelook;
+        if (m_status.copyErrorDb > kMaxCopyErrorDb || unmeasured) {
+            m_lastAlign = now;
             const std::optional<DeckStep> step = m_decks.Align();
             if (step && !LeadFits(step->lead)) return Fail("the second player drifted", now);
             if (step) m_status.copyErrorDb = NAN;
@@ -360,7 +365,7 @@ void MixSession::TickReady(double now, double aTime) {
     // Only a copy measured to be Apple's own sound goes on air. A search can land on the wrong beat at another level
     // (0.29 s off and 1.5 dB under at a match of 0.81, 20/11/2026): until the measure that follows it, or when no
     // measure can be made, nothing proves the copy, and A's end at the wrong level is what the mix would start with.
-    if (std::isnan(m_status.copyErrorDb)) return Fail("the second player's copy could not be checked", now);
+    if (std::isnan(m_status.copyErrorDb)) return Fail(kUncheckedCopy, now);
     if (m_status.copyErrorDb > kMaxCopyErrorDb) return Fail("the second player drifted", now);
     Enter(Phase::TakingOver, now);
 }

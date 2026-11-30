@@ -741,7 +741,11 @@ private:
                         " s of its stream once paused";
             }
         }
-        if (!status.reason.empty()) line += " (" + status.reason + ")";
+        if (!status.reason.empty()) {
+            // Why the copy was not measured tells a lost place from a second player short of sound (issue #15).
+            const std::string why = status.reason == automix::kUncheckedCopy ? g_deck.Unmeasured() : std::string();
+            line += " (" + status.reason + (why.empty() ? "" : ": " + why) + ")";
+        }
         Note(line);
     }
 
