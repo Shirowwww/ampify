@@ -27,6 +27,7 @@
 #include "../core/amp_abi.hpp"
 #include "../core/lyrics_fill.hpp"
 #include "../core/now_playing.hpp"
+#include "presence_watch.hpp"
 #include "winrt_abi.hpp"
 #include "xaml_chrome.hpp"
 
@@ -616,7 +617,9 @@ struct View {
 // Interface thread of its windows only; never destroyed, like the other static services (xaml-lessons.md).
 struct Follower {
     dispatching::DispatcherQueue queue{nullptr};
-    dispatching::DispatcherQueueTimer timer{nullptr};
+    // Stops while no window of Apple Music is seen: it walked a window for the lyrics view every second, the song
+    // playing in the notification area. Seen again, it ticks at once and the rows catch up with the song.
+    SeenTimer timer;
     std::vector<View> views;
     std::chrono::steady_clock::time_point lastViewSearch{};
     bool softEdge = false;  // the edge the rows were bound with: a change binds them again
@@ -791,16 +794,8 @@ void EnsureFollower(const dispatching::DispatcherQueue& queue) {
         try {
             auto* follower = new Follower();
             follower->queue = queue;
-            follower->timer = queue.CreateTimer();
-            follower->timer.Interval(kTick);
-            OnUiTick(follower->timer, [follower](auto&&, auto&&) noexcept {
-                try {
-                    TickFollower(*follower);
-                } catch (...) {
-                    // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-                }
-            });
-            follower->timer.Start();
+            // SeenTimer drops what a tick throws: nothing escapes into Apple Music's XAML frame.
+            follower->timer.Run(kTick, [follower] { TickFollower(*follower); });
         } catch (...) {
         }
     });

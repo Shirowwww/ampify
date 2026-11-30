@@ -169,6 +169,7 @@ void SeenTimer::Run(winrt::Windows::Foundation::TimeSpan interval, std::function
     if (!m_timer) {
         auto queue = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
         if (!queue) return;
+        m_queue = queue;
         m_timer = queue.CreateTimer();
         m_timer.IsRepeating(true);
         // An exception out of a timer's handler is a failed HRESULT for the dispatcher, which ends the whole process.
@@ -199,7 +200,12 @@ void SeenTimer::Follow(bool seen) noexcept {
             m_timer.Stop();
             return;
         }
-        Tick();  // catches up with what changed while hidden, without waiting a whole interval
+        // Catches up with what changed while hidden, without waiting a whole interval. Posted, not run here: the change
+        // is heard inside a window event or the theme's tick, where the timer's work would nest in theirs.
+        std::weak_ptr<bool> alive = m_alive;
+        TryEnqueueUi(m_queue, [this, alive]() noexcept {
+            if (alive.lock() && m_wanted) Tick();
+        });
         if (m_wanted && !m_timer.IsRunning()) m_timer.Start();
     } catch (...) {
     }

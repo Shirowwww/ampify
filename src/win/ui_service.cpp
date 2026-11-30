@@ -10,6 +10,7 @@
 #include "apple_tweak.hpp"
 #include "lyrics_window.hpp"
 #include "mini_player_theme.hpp"
+#include "../core/presence.hpp"
 #include "../core/ui_watchdog.hpp"
 
 #include <winrt/Microsoft.UI.Windowing.h>
@@ -703,7 +704,8 @@ void UiService::Run() {
             }
             if (now >= nextTweaks) {
                 ReadAppleTweaks(*m_shared, tweaksStamp);
-                QueueAccentCheck(m_shared);
+                // Nobody sees the lit buttons: the interface thread is not woken for them, the next second seen redraws.
+                if (InterfacePresence().Seen()) QueueAccentCheck(m_shared);
                 nextTweaks = now + kTweaksPoll;
             }
             if (g_windowShown.exchange(false)) QueuePlayerCheck(m_shared);

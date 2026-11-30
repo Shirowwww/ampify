@@ -25,6 +25,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 // After the projection: windows.h, which they bring, renames IAutomationPeer::GetClassName.
+#include "presence_watch.hpp"
 #include "win_common.hpp"
 #include "xaml_backend_detail.hpp"
 #include "xaml_chrome.hpp"
@@ -103,7 +104,7 @@ struct State {
     controls::Control box{nullptr};    // Apple's TextBox, whose corners the backing follows
     std::optional<std::pair<bool, bool>> backed;  // the backing last set: a picture under the strip, the dark mode
     std::vector<DeviceRect> regions;  // the passthrough regions Ampify added last
-    dispatching::DispatcherQueueTimer timer{nullptr};
+    std::unique_ptr<SeenTimer> timer;  // made on the interface thread; stopped while no window of Apple's is seen
     std::string note;      // the last line written, so each change is logged once
     bool refused = false;  // the field was not found: looked for again at the theme's next tick
 };
@@ -712,7 +713,7 @@ void WatchClose(State& state, const xaml::Window& window) {
     window.Closed([](IInspectable const&, xaml::WindowEventArgs const&) noexcept {
         State& live = TheState();
         live.closed = true;
-        if (live.timer) live.timer.Stop();
+        if (live.timer) live.timer->Stop();
     });
 }
 
@@ -762,18 +763,10 @@ void Step(State& state, bool search) {
 }
 
 void StartTimer(State& state) {
-    if (!state.timer) {
-        state.timer = dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
-        state.timer.Interval(kLayoutEvery);
-        OnUiTick(state.timer, [](auto const&, auto const&) noexcept {
-            try {
-                Step(TheState(), false);
-            } catch (...) {
-                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-            }
-        });
-    }
-    if (!state.timer.IsRunning()) state.timer.Start();
+    if (!state.timer) state.timer = std::make_unique<SeenTimer>();
+    if (state.timer->Wanted()) return;
+    // SeenTimer drops what a tick throws: nothing escapes into Apple Music's XAML frame.
+    state.timer->Run(kLayoutEvery, [] { Step(TheState(), false); });
 }
 
 }  // namespace

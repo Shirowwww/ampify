@@ -9,6 +9,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "audio/audio_sharing.hpp"
+#include "presence_watch.hpp"
 #include "win_common.hpp"
 #include "xaml_chrome.hpp"
 
@@ -113,7 +114,7 @@ struct Spot {
 struct State {
     Journal* journal = nullptr;
     std::array<Spot, kRoles.size()> spots;
-    dispatching::DispatcherQueueTimer timer{nullptr};
+    std::unique_ptr<SeenTimer> timer;  // made on the interface thread; stopped while no window of Apple's is seen
     bool toldFound = false;
     bool toldShown = false;
 };
@@ -562,14 +563,12 @@ bool MixHeard() {
 
 void StartTimer(State& state) {
     if (state.timer) return;
-    state.timer = dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
-    state.timer.Interval(kFollowEvery);
-    OnUiTick(state.timer, [](auto const&, auto const&) noexcept {
+    state.timer = std::make_unique<SeenTimer>();
+    state.timer->Run(kFollowEvery, [] {
         State& held = Held();
         const bool heard = MixHeard();
         for (Spot& spot : held.spots) Follow(held, spot, heard && spot.label && LineSeen(spot));
     });
-    state.timer.Start();
 }
 
 // Whether Ampify's label and layer still sit beside Apple's line: Apple builds a new display, empties a grid, and a
