@@ -351,6 +351,21 @@ std::string ProblemContaining(const th::Theme& theme, std::string_view fragment)
 
 }  // namespace
 
+TEST_CASE(Color_ReadableOnLiftsAColourTooCloseToItsBackground) {
+    const th::Argb darkPlayer{0xFF, 0x1F, 0x1F, 0x1F};
+    const th::Argb ink{0xFF, 0x2F, 0x6B, 0x4F};  // Paper light's accent, on Apple's dark full-screen player
+    th::Argb lifted = th::ReadableOn(ink, darkPlayer, 3.0);
+    CHECK(th::ContrastRatio(lifted, darkPlayer) >= 3.0);
+    CHECK(lifted.g > lifted.r);  // still a green, lighter
+
+    // A colour that reads already stays, and on a light background a pale one goes darker.
+    const th::Argb blue{0xFF, 0x4F, 0xD1, 0xFF};
+    CHECK(th::ReadableOn(blue, darkPlayer, 3.0) == blue);
+    const th::Argb white{0xFF, 0xF5, 0xF5, 0xF5};
+    const th::Argb pale{0xFF, 0xE8, 0xE2, 0xD6};
+    CHECK(th::ContrastRatio(th::ReadableOn(pale, white, 3.0), white) >= 3.0);
+}
+
 TEST_CASE(Ini_ReadsSectionsKeysAndComments) {
     th::Ini ini;
     std::vector<std::string> problems =
@@ -1937,6 +1952,29 @@ TEST_CASE(Theme_ShuffleIconTakesTheAccentWhileOn) {
     own.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 4FD1FF\n";
     own.files["user.css"] = ".shuffle-button { checked-color: #FF112233; }\n";
     CHECK(Assigned(Load(own), ".shuffle-button", "CheckedForeground") == "#FF112233");
+}
+
+TEST_CASE(Theme_PlaybarTogglesReadOnALightAccent) {
+    // Lyrics and Up Next, while on, sit on the accent with Apple's white icon: on a light accent it vanished (Cinema).
+    MemoryFiles light;
+    light.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = E8E2D6\n";
+    CHECK(Assigned(Load(light), ".lyrics-button", "CheckedForeground") == "#FF000000");
+    CHECK(Assigned(Load(light), ".queue-button", "CheckedForeground") == "#FF000000");
+
+    // A theme naming its text on the accent gets it; a dark accent with none keeps Apple's white.
+    MemoryFiles named;
+    named.files["colors.ini"] =
+        "[Base]\nAccentFillColorDefaultBrush = CBA6F7\nTextOnAccentFillColorPrimaryBrush = 11111B\n";
+    CHECK(Assigned(Load(named), ".lyrics-button", "CheckedForeground") == "#FF11111B");
+    MemoryFiles dark;
+    dark.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 0F5C8A\n";
+    CHECK(Assigned(Load(dark), ".lyrics-button", "CheckedForeground") == "ABSENT");
+
+    // A theme's own rule wins.
+    MemoryFiles own;
+    own.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = E8E2D6\n";
+    own.files["user.css"] = ".lyrics-button { checked-color: #FF112233; }\n";
+    CHECK(Assigned(Load(own), ".lyrics-button", "CheckedForeground") == "#FF112233");
 }
 
 TEST_CASE(Theme_UpNextClearAndAutoplayTakeTheAccent) {

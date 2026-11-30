@@ -156,6 +156,26 @@ std::string ShuffleInAccent(const Theme& theme) {
     return std::string(".shuffle-button { checked-color: $") + kAccent + "; }\n";
 }
 
+// Lyrics and Up Next, while on, lay Apple's white icon on the accent: on a light accent (Cinema's silver) it vanished.
+// They take the theme's text on the accent when it names one or when the accent is light (DefineTextOnAccent makes it
+// black then); a dark accent with no such colour keeps Apple's white, which WinUI's dark default would turn black.
+std::string PlaybarTogglesOnAccent(const Theme& theme) {
+    constexpr const char* kOnAccent = "TextOnAccentFillColorPrimaryBrush";
+    constexpr double kMinimumWhiteContrast = 3.0;  // DefineTextOnAccent's
+    std::optional<Argb> accent = theme.palette.Find(kAccent);
+    if (!accent) return {};
+    const bool named = theme.palette.Find(kOnAccent).has_value();
+    const bool light = 1.05 / (RelativeLuminance(*accent) + 0.05) < kMinimumWhiteContrast;
+    if (!named && !light) return {};
+    std::string css;
+    for (const char* button : {".lyrics-button", ".queue-button"}) {
+        if (!Sets(theme, button, kCheckedForegroundProperty)) {
+            css += std::string(button) + " { checked-color: $" + kOnAccent + "; }\n";
+        }
+    }
+    return css;
+}
+
 // Apple Music's Up Next paints "Clear" in its own red and the autoplay toggle, while on, in its own blue, colours of
 // their templates that no theme key reaches: both take the accent, so the pane reads in the theme's colours.
 std::string UpNextInAccent(const Theme& theme) {
@@ -364,6 +384,7 @@ void AddDerivedRules(const ValueContext& context, Theme& theme, const ThemeParts
     }
     if (parts.colors) {
         css += ScrubberInAccent(theme) + NowPlayingBarsInAccent(theme) + ShuffleInAccent(theme) + UpNextInAccent(theme) +
+               PlaybarTogglesOnAccent(theme) +
                ArtistInLinkColour(theme) +
                CardLinksInSecondaryText(theme) + DisplayTextInThemeColours(theme) +
                SearchTilesInCardColour(theme) + SelectedRowsInThemeColour(theme);

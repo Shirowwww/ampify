@@ -37,6 +37,10 @@ double ContrastRatio(Argb a, Argb b);
 // `top` laid over `under` with `alpha` (0 to 1, the top colour's own alpha already counted in), as an opaque colour.
 Argb Blend(Argb under, Argb top, double alpha);
 
+// `color` as it is when it reads at least `minimum` (WCAG) on `background`, else mixed towards white on a dark
+// background or black on a light one, by the least that reaches it: its hue shows, faded.
+Argb ReadableOn(Argb color, Argb background, double minimum);
+
 // Named colours of a theme, written `$name` in its rules. Names are case-insensitive.
 class Palette {
 public:

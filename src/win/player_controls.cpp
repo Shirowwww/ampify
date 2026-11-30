@@ -11,12 +11,14 @@
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
 #endif
+#include "ui_renderer.hpp"
 #include "xaml_chrome.hpp"
 
 #include "../core/amp_abi.hpp"
 #include "../core/player_modes.hpp"
 #include "../core/player_queue.hpp"
 #include "../core/player_state.hpp"
+#include "../core/theme/color.hpp"
 
 #include <inspectable.h>
 #include <winrt/Windows.Foundation.h>
@@ -180,6 +182,35 @@ void ReportColour(const xaml::FrameworkElement& source, bool on, const media::Br
     g_journal->Write("Apple player: " + winrt::to_string(source.Name()) + " " + line);
 }
 
+constexpr theme::Argb kDarkPlayer{0xFF, 0x1F, 0x1F, 0x1F};   // Apple's full-screen player, dark
+constexpr theme::Argb kLightPlayer{0xFF, 0xF5, 0xF5, 0xF5};  // and light
+constexpr double kIconContrast = 3.0;                        // WCAG, for a graphic that tells a state
+
+theme::Argb PlayerBehind(const controls::Button& copy) {
+    return copy.ActualTheme() == xaml::ElementTheme::Light ? kLightPlayer : kDarkPlayer;
+}
+
+theme::Argb ArgbOf(const media::SolidColorBrush& brush) {
+    const winrt::Windows::UI::Color c = brush.Color();
+    return {c.A, c.R, c.G, c.B};
+}
+
+// A colour that tells "on" in the player: one that reads on it as it is, else lifted until it does. A light theme's
+// dark ink on Apple's dark full-screen player made repeat, on, look dimmer than shuffle, off (Paper light).
+media::Brush ReadableInPlayer(const controls::Button& copy, const media::Brush& colour) {
+    auto solid = colour.try_as<media::SolidColorBrush>();
+    if (!solid) return colour;
+    const theme::Argb was = ArgbOf(solid);
+    const theme::Argb readable = theme::ReadableOn(was, PlayerBehind(copy), kIconContrast);
+    if (readable == was) return colour;
+    return media::SolidColorBrush(winrt::Windows::UI::Color{was.a, readable.r, readable.g, readable.b});
+}
+
+bool ReadsInPlayer(const controls::Button& copy, const media::Brush& colour) {
+    auto solid = colour ? colour.try_as<media::SolidColorBrush>() : nullptr;
+    return solid && theme::ContrastRatio(ArgbOf(solid), PlayerBehind(copy)) >= kIconContrast;
+}
+
 // The copy takes the source's glyph (repeat one has its own), name and state, shown by Apple's dot under the icon.
 void Sync(const controls::Button& copy, const xaml::FrameworkElement& source) {
     auto glyph = FindFirst<controls::FontIcon>(source);
@@ -193,17 +224,22 @@ void Sync(const controls::Button& copy, const xaml::FrameworkElement& source) {
     bool on = IsOn(source);
     if (glyph && icon) {
         // On, the icon takes the colour Apple gives its own (the accent, in 1.1792), or its dot's when Apple leaves the
-        // icon in the button's colour and the copy has no dot; off, the player's style colours it as its neighbours.
-        // Taken from the dot first, the copies showed no accent when on.
+        // icon in the button's colour and the copy has no dot, or when Apple's colour does not read on the player
+        // (Paper light draws it black); off, the player's style colours it as its neighbours. Taken from the dot
+        // first, the copies showed no accent when on.
         media::Brush colour = glyph.Foreground();
         auto control = source.try_as<controls::Control>();
-        if (!FindFirst<xaml::Shapes::Ellipse>(copy) && control && SameBrushColour(colour, control.Foreground())) {
-            // Not a clear dot: while Apple switches the mode, it read #00FFFFFF and the icon vanished.
-            auto dot = FindNamed(source, std::wstring(source.Name()) + L"Dot").try_as<xaml::Shapes::Ellipse>();
-            auto fill = dot ? dot.Fill().try_as<media::SolidColorBrush>() : nullptr;
-            if (fill && fill.Color().A > 0) colour = fill;
+        // Not a clear dot: while Apple switches the mode, it read #00FFFFFF and the icon vanished.
+        auto dot = FindNamed(source, std::wstring(source.Name()) + L"Dot").try_as<xaml::Shapes::Ellipse>();
+        auto fill = dot ? dot.Fill().try_as<media::SolidColorBrush>() : nullptr;
+        if (!fill || fill.Color().A == 0) {
+            // Apple's dot gives no colour to take (1.1792): the theme's accent, as shuffle takes when on.
+            fill = ThemeResource(L"AccentFillColorDefaultBrush").try_as<media::SolidColorBrush>();
         }
-        if (on) icon.Foreground(colour);
+        const bool plain =
+            !FindFirst<xaml::Shapes::Ellipse>(copy) && control && SameBrushColour(colour, control.Foreground());
+        if (fill && (plain || !ReadsInPlayer(copy, colour))) colour = fill;
+        if (on) icon.Foreground(ReadableInPlayer(copy, colour));
         else icon.ClearValue(controls::IconElement::ForegroundProperty());
         ReportColour(source, on, glyph.Foreground(), colour);
     }
