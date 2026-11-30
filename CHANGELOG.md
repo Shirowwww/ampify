@@ -2,15 +2,41 @@
 
 ## 1.6.5 (2026-11-30)
 
-Ampify does less while nobody looks at Apple Music, and Sing no longer silences a Dolby Atmos song waiting in the queue.
+Ampify does less while nobody looks at Apple Music, every theme went through a round of small fixes, and two
+defaults change: word-by-word lyrics get the iPhone's soft edge, and a click on an album opens its track list in place.
 
 ### Extensions
 
 - Sing: turned on while the next song was already loaded in Dolby Atmos, it could leave that song silent after a skip,
   its lyrics running ahead. Sing now waits for that song before asking Apple for stereo.
+- AutoMix: in the full-screen player, the "Mixing" label stayed for a moment where the line was when a song with
+  lyrics followed one without, or the other way round. It now moves with the line, sits halfway between the line and
+  the buttons, and shows at once after a change of theme, where it could take up to a minute. On a light theme, the
+  light that crosses the word no longer washes it out.
+- Song panel: with the theme's background, the text and the cards follow the theme. Paper light showed white text on
+  its cream panel.
+- For developers: the `lyrics` component takes the theme's text colour when it is given none, as texts do, instead of
+  white.
+
+### Themes
+
+- Cinema: with the bar centred, its capsule no longer runs over the sidebar's icons in a narrower window, and the song
+  in it gets a little more room.
+- Centred bar, every theme: the artist's line runs to the end of the song's display. It stopped where the title does,
+  which cut names such as "Don Toliver — G" well short of the edge.
+- On a light accent (Cinema, Palettes), the Lyrics and Up Next buttons show a dark icon while on, instead of a white
+  one that vanished.
+- Album colours on a light theme: the play bar is light glass over the moving background, and the display's glow is a
+  light tint. Paper light's artist line nearly disappeared in the grey.
+- Full-screen player: repeat, while on, takes the theme's accent, made readable on the player. Under Paper light it
+  looked dimmer than shuffle switched off.
 
 ### Other
 
+- New defaults, for settings never changed: word-by-word lyrics light up with the soft edge of the iPhone app, and a
+  click on an album of the library opens its track list right in the grid. Settings already chosen stay as they are.
+- Ampify's buttons in the play bar come back out of "···" as soon as there is room again. After a narrow moment (a
+  theme loading, the window resized), they could stay folded at any width.
 - With the window minimized, hidden in the notification area or covered, the karaoke lyrics, the top bar's layout, the
   AutoMix label and the accent check stop, and catch up as soon as the window shows again. The lyrics used to search
   the window for their view every second while a song played in the background.
