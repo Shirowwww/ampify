@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.6 (2026-11-30)
+
+A steadier first word in word-by-word lyrics, and AutoMix keeps its mix when the second player loses its place.
+
+### Extensions
+
+- AutoMix: when the second player moved to a new stream while a mix waited, the deck stopped checking its copy of the
+  song and called the mix off, so Apple played on alone. It now finds its place again before the mix. When a copy
+  still cannot be checked, the log says why, so that a report shows the cause.
+
+### Other
+
+- Word-by-word lyrics: a line's first word sung long ("You, you, you", "With|out") no longer drops at the end of its
+  emphasis. Apple was already lifting it when Ampify took the line, and both lifts added up.
+
 ## 1.6.5 (2026-11-30)
 
 Ampify does less while nobody looks at Apple Music, every theme went through a round of small fixes, and two
