@@ -31,12 +31,14 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.Primitives.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
+#include <winrt/Microsoft.UI.Xaml.Shapes.h>
 
 #include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <vector>
 
 namespace ampify::win {
@@ -66,9 +68,12 @@ constexpr wchar_t kArtistTextName[] = L"ScrollingText";        // its text, in t
 constexpr wchar_t kBarName[] = L"TransportBar";  // Apple's play bar, whose edge a theme may draw (Fluent)
 constexpr int kSpanAll = 64;         // rows and columns the layer spans: all of the grid's
 constexpr float kLabelGap = 2;       // between the line and the label under it
+constexpr int kBelowLevels = 3;      // parents of the line's grid looked through for what lies under the line
+constexpr int kGlyphLimit = 300;     // elements walked in each of them: a row of buttons holds a few dozen
 constexpr auto kFollowEvery = std::chrono::milliseconds(200);
 constexpr auto kSearchEvery = std::chrono::seconds(3);
 constexpr auto kSearchEveryMax = std::chrono::seconds(60);  // the wait after misses doubles up to this
+constexpr auto kSearchInMix = std::chrono::seconds(1);      // and stays this short while a mix is heard
 constexpr int64_t kLongestMixMs = 60000;  // a mix heard longer is an audio process that stopped in the middle
 constexpr auto kFadeIn = std::chrono::milliseconds(250);
 constexpr auto kFadeOut = std::chrono::milliseconds(200);
@@ -78,6 +83,7 @@ constexpr float kGlowBlur = 10;           // the glow around the part played, in
 constexpr float kGlowOpacity = 0.8f;
 constexpr float kLightWidth = 36;         // the light's band, in pixels
 constexpr std::uint8_t kLightAlpha = 240;
+constexpr double kDarkTextLevel = 128;    // a label whose luminance (0-255) is below this takes a dark light
 constexpr auto kLightCycle = std::chrono::milliseconds(2200);  // one pass of the light and its rest
 constexpr float kLightPass = 0.55f;       // the share of the cycle the light takes to cross the word
 
@@ -103,12 +109,18 @@ struct Spot {
     comp::SpriteVisual sheen{nullptr};
     comp::CompositionLinearGradientBrush light{nullptr};
     float2 masked{0, 0};  // the label's size when its letters were taken for the light's mask
+    // While the label shows: Apple's layout passes, so the label moves in the same frame as the line (a song with
+    // lyrics after one without moves the full-screen player's column).
+    winrt::weak_ref<xaml::FrameworkElement> laidOut;
+    winrt::event_token layoutToken{};
+    winrt::Windows::Foundation::Rect followedAt{};  // the line where the last layout pass found it
     bool shown = false;
     bool lightOn = false;
     bool dressedForArtist = false;  // the label wears the artist line's look (DressForMix)
     Clock::time_point hideAt{};
     Clock::time_point nextSearch{};
     Clock::duration searchWait = kSearchEvery;
+    Clock::time_point lastSearch{};
 };
 
 struct State {
@@ -194,8 +206,20 @@ void Remove(const controls::Panel& panel, const xaml::UIElement& element) {
     if (panel && element && panel.Children().IndexOf(element, at)) panel.Children().RemoveAt(at);
 }
 
+void StopFollowingLayout(Spot& spot) noexcept {
+    try {
+        if (auto element = spot.laidOut.get(); element && spot.layoutToken) element.LayoutUpdated(spot.layoutToken);
+    } catch (...) {
+        // Apple's element is going away with its window: nothing is left to revoke.
+    }
+    spot.laidOut = {};
+    spot.layoutToken = {};
+    spot.followedAt = {};
+}
+
 void Detach(Spot& spot) noexcept {
     spot.artistHidden.PutBackAll();
+    StopFollowingLayout(spot);
     try {
         if (spot.popup) {
             spot.popup.IsOpen(false);
@@ -210,6 +234,7 @@ void Detach(Spot& spot) noexcept {
     Spot fresh;
     fresh.nextSearch = spot.nextSearch;
     fresh.searchWait = spot.searchWait;
+    fresh.lastSearch = spot.lastSearch;
     spot = std::move(fresh);
 }
 
@@ -344,6 +369,45 @@ winrt::Windows::Foundation::Rect InWindow(const xaml::FrameworkElement& element)
         {0, 0, static_cast<float>(element.ActualWidth()), static_cast<float>(element.ActualHeight())});
 }
 
+bool Drawn(const xaml::FrameworkElement& element) {
+    return element.ActualHeight() > 0 && element.Visibility() == xaml::Visibility::Visible && element.Opacity() > 0;
+}
+
+// What the eye sees of an element: its texts, icons, images and shapes, not the empty frames of its buttons.
+bool Glyph(const xaml::FrameworkElement& element) {
+    return element.try_as<controls::TextBlock>() || element.try_as<controls::IconElement>() ||
+           element.try_as<controls::Image>() || element.try_as<xaml::Shapes::Shape>();
+}
+
+// The top of what is drawn right under the line, in the window: the highest glyph below it that overlaps it across,
+// inside the siblings of the line's grid and of its parents (the full-screen player's row of buttons).
+std::optional<float> NextBelow(const Spot& spot, const winrt::Windows::Foundation::Rect& line, float from) {
+    std::optional<float> top;
+    xaml::DependencyObject at = spot.grid.get();
+    for (int level = 0; at && level < kBelowLevels && !top; level++) {
+        xaml::DependencyObject parent = media::VisualTreeHelper::GetParent(at);
+        if (!parent) break;
+        const int count = media::VisualTreeHelper::GetChildrenCount(parent);
+        for (int child = 0; child < count; child++) {
+            auto sibling = media::VisualTreeHelper::GetChild(parent, child).try_as<xaml::FrameworkElement>();
+            if (!sibling || sibling == at || sibling == spot.layer || !Drawn(sibling)) continue;
+            if (InWindow(sibling).Y + sibling.ActualHeight() < from) continue;  // above the line
+            Walk(sibling, kGlyphLimit, [&](const xaml::DependencyObject& node) {
+                auto element = node.try_as<xaml::FrameworkElement>();
+                if (!element) return true;
+                if (!Drawn(element)) return true;  // its children are not drawn either; walked past, cheaply
+                if (!Glyph(element)) return true;
+                const auto box = InWindow(element);
+                const bool across = box.X < line.X + line.Width && box.X + box.Width > line.X;
+                if (across && box.Y >= from && (!top || box.Y < *top)) top = box.Y;
+                return true;
+            });
+        }
+        at = parent;
+    }
+    return top;
+}
+
 struct LabelSpot {
     winrt::Windows::Foundation::Point at{};
     bool forArtist = false;  // in place of the display's artist line, which steps aside meanwhile
@@ -392,7 +456,16 @@ LabelSpot LabelAt(const Spot& spot, const xaml::FrameworkElement& scrubber, cons
             default: return {{place.X + (place.Width - size.x) / 2, y}, true};
         }
     }
-    const float under = line.Y + line.Height + kLabelGap;
+    // Centred between the line as drawn (its part played) and the glyphs Apple draws under it (the full-screen
+    // player's buttons): set just under the line's frame, the word nearly touched their icons.
+    float under = line.Y + line.Height + kLabelGap;
+    if (auto played = spot.played.get()) {
+        const auto drawn = InWindow(played);
+        const float from = drawn.Y + drawn.Height;
+        if (const std::optional<float> next = NextBelow(spot, line, from); next && *next - from > size.y) {
+            under = from + (*next - from - size.y) / 2;
+        }
+    }
     const auto root = spot.layer.XamlRoot();
     const bool fits = root && under + size.y <= static_cast<float>(root.Size().Height);
     return {fits ? winrt::Windows::Foundation::Point{x, under} : winrt::Windows::Foundation::Point{x, row}};
@@ -477,18 +550,29 @@ void FollowLight(Spot& spot) {
 }
 
 // Dressed as the artist line it stands in for, else as Apple's current time; the opacity it shows at.
+// The light passing over the word is white on light letters; on dark letters (a light theme, Paper) white washed
+// them out, so it is black there: the letters deepen as it passes.
+void ShadeLight(Spot& spot) {
+    auto brush = spot.label.Foreground().try_as<media::SolidColorBrush>();
+    if (!brush || !spot.light || spot.light.ColorStops().Size() != 3) return;
+    const winrt::Windows::UI::Color text = brush.Color();
+    const bool darkText = 0.2126 * text.R + 0.7152 * text.G + 0.0722 * text.B < kDarkTextLevel;
+    const std::uint8_t level = darkText ? 0 : 255;
+    for (std::uint32_t i = 0; i < 3; i++) {
+        spot.light.ColorStops().GetAt(i).Color({i == 1 ? kLightAlpha : std::uint8_t{0}, level, level, level});
+    }
+}
+
 double DressForMix(Spot& spot) {
     auto time = spot.time.get();
     auto scrubber = spot.scrubber.get();
     if (!time || !scrubber) return kLabelOpacity;
     spot.dressedForArtist = StoodIn(spot, scrubber, time) != nullptr;
     auto artistText = spot.artistText.get();
-    if (artistText && spot.dressedForArtist) {
-        Dress(spot.label, artistText);
-        return kArtistOpacity;
-    }
-    Dress(spot.label, time);
-    return kLabelOpacity;
+    const bool forArtist = artistText && spot.dressedForArtist;
+    Dress(spot.label, forArtist ? artistText : time);
+    ShadeLight(spot);
+    return forArtist ? kArtistOpacity : kLabelOpacity;
 }
 
 // The label takes the look of its new place when that changes while it shows (another bar layout).
@@ -499,6 +583,28 @@ void Redress(Spot& spot) {
     if ((StoodIn(spot, scrubber, time) != nullptr) != spot.dressedForArtist) {
         FadeLabel(spot.label, DressForMix(spot), kFadeIn);
     }
+}
+
+// Each layout pass of Apple's window places the label again while it shows: the timer alone left it a frame or more
+// where the line was. The spot lives as long as the process (Held), so its address stays valid.
+void FollowLayout(Spot& spot) {
+    auto scrubber = spot.scrubber.get();
+    if (!scrubber || spot.layoutToken) return;
+    Spot* held = &spot;
+    spot.layoutToken = scrubber.LayoutUpdated([held](auto&&, auto&&) noexcept {
+        try {
+            auto line = held->scrubber.get();
+            if (!held->shown || !held->label || !line) return;
+            // Most passes move nothing of the line (lyrics scrolling): placed again only when it moved.
+            const auto box = InWindow(line);
+            if (box == held->followedAt) return;
+            held->followedAt = box;
+            Place(*held);
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    spot.laidOut = winrt::make_weak(scrubber);
 }
 
 void Follow(State& state, Spot& spot, bool heard) noexcept {
@@ -513,6 +619,7 @@ void Follow(State& state, Spot& spot, bool heard) noexcept {
                 FadeLabel(spot.label, opacity, kFadeIn);
                 Fade(spot.visuals, 1, kFadeIn);
                 spot.hideAt = {};
+                FollowLayout(spot);
                 if (!state.toldShown && state.journal) {
                     state.journal->Write("Interface: AutoMix's mix shown on the progress line");
                 }
@@ -531,6 +638,7 @@ void Follow(State& state, Spot& spot, bool heard) noexcept {
             spot.label.Visibility(xaml::Visibility::Collapsed);  // out of the screen reader's way too
             spot.popup.IsOpen(false);
             StandIn(spot, false);
+            StopFollowingLayout(spot);
             spot.light.StopAnimation(L"Offset");
             spot.lightOn = false;
             spot.hideAt = {};
@@ -589,11 +697,19 @@ void KeepSpot(State& state, Spot& spot, WindowRole role) {
         return;
     }
     if (spot.label) Detach(spot);
-    const Clock::time_point now = Clock::now();
-    if (now < spot.nextSearch) return;
     xaml::Window window = AppWindowOf(role);
     auto content = window ? window.Content() : nullptr;
-    if (!content) return;  // the full-screen player is not open: looked for as soon as it is
+    if (!content) {  // the full-screen player is not open: looked for as soon as it opens again
+        spot.nextSearch = {};
+        spot.searchWait = kSearchEvery;
+        return;
+    }
+    // The wait after misses spares a window that has no line (it grows to a minute while a theme rebuilds the
+    // player); during a mix the line is looked for each second.
+    const Clock::time_point now = Clock::now();
+    const bool due = now >= spot.nextSearch || (now - spot.lastSearch >= kSearchInMix && MixHeard());
+    if (!due) return;
+    spot.lastSearch = now;
     spot.nextSearch = now + spot.searchWait;
     spot.searchWait = std::min<Clock::duration>(spot.searchWait * 2, kSearchEveryMax);
     const Line line = FindLine(content);
