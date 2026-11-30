@@ -91,6 +91,18 @@ Argb Blend(Argb under, Argb top, double alpha) {
     return {0xFF, mix(under.r, top.r), mix(under.g, top.g), mix(under.b, top.b)};
 }
 
+Argb ReadableOn(Argb color, Argb background, double minimum) {
+    constexpr int kSteps = 20;  // 5% of the way at a time
+    const Argb opaque{0xFF, color.r, color.g, color.b};
+    const Argb towards = RelativeLuminance(background) < kDarkBelowLuminance ? Argb{0xFF, 0xFF, 0xFF, 0xFF}
+                                                                                 : Argb{0xFF, 0, 0, 0};
+    for (int step = 0; step <= kSteps; step++) {
+        const Argb mixed = Blend(opaque, towards, static_cast<double>(step) / kSteps);
+        if (ContrastRatio(mixed, background) >= minimum) return step == 0 ? color : mixed;
+    }
+    return towards;
+}
+
 bool Palette::Define(std::string_view name, Argb color) {
     if (name.empty()) return false;
 
