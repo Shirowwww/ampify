@@ -32,8 +32,12 @@ bool KitWatch::Moved() {
     bool moved = std::exchange(m_first, false);
     for (Folder& folder : m_folders) {
         if (folder.handle == INVALID_HANDLE_VALUE) {
-            folder.handle = Open(folder);  // a folder made since (the first theme installed)
-            moved = true;
+            // A folder made since (the first theme installed) counts as a change, and so does one Windows refuses to
+            // watch. One still missing does not: the root's watch sees it appear, and a kit without snippets\ was
+            // reloaded four times a second.
+            folder.handle = Open(folder);
+            std::error_code ec;
+            if (folder.handle != INVALID_HANDLE_VALUE || std::filesystem::exists(folder.path, ec)) moved = true;
             continue;
         }
         if (WaitForSingleObject(folder.handle, 0) != WAIT_OBJECT_0) continue;
