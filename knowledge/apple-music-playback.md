@@ -181,8 +181,10 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
   set just before or just after a skip, and without any of Ampify's audio hooks: it is Apple Music's. Pause and play
   do not cure it; the next song does, once the change is older than the song. Apple's own Dolby Atmos setting
   (Settings > Playback) leaves the song playing and the one already queued in Atmos. Sing therefore asks for stereo
-  only on a new queue, or while the song there is known to be in stereo (`WantStereo`, `src/win/audio/automix.cpp`),
-  and AutoMix's second player gets the same strategy when it is made.
+  only on a new queue, or while the song there is known to be in stereo and no song waiting in the queue is already
+  loaded in Atmos (`WantStereo`, `src/win/audio/automix.cpp`), and AutoMix's second player gets the same strategy
+  when it is made. The next song counts too (29/11/2026): Sing turned on while it was loaded in Atmos, and after a
+  skip it played silent, the lyrics racing, without colouring the words.
 - Back to Apple's strategy under a stereo version of an Atmos song, without a seek: the song goes on in Atmos within
   0.3 s, position as usual.
 - A song sometimes starts in stereo with Apple's own strategy.
