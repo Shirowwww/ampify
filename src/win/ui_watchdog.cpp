@@ -28,7 +28,7 @@ void Watch(Journal& journal) {
 
     auto monitor = std::make_shared<UiStallMonitor>(NowMs());
     auto gate = std::make_shared<BeatGate>();
-    journal.Write("UI watchdog on: a freeze of 300 ms or more is logged with what Ampify was doing, a summary each minute");
+    journal.Write("UI watchdog on: a freeze of 300 ms or more is logged with what Ampify was doing, a summary each minute that was slow");
     for (int step = 0;; ++step) {
         // A beat is queued only when the last one ran: a frozen interface thread must not pile up closures.
         if (step % kBeatEveryMonitorSteps == 0 && gate->TryTake()) {

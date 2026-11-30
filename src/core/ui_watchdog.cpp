@@ -60,9 +60,13 @@ std::vector<std::string> UiStallMonitor::Check(int64_t nowMs, const char* activi
         m_stallActivity = now;
     }
     if (nowMs - m_windowStart >= kSummaryMs) {
-        lines.push_back("UI watchdog, last minute: " + std::to_string(m_beats.exchange(0)) + " beats, worst delay " +
-                        std::to_string(m_worstDelay.exchange(0)) + " ms, " + std::to_string(m_stallsInWindow) +
-                        " stall(s)");
+        const int64_t beats = m_beats.exchange(0);
+        const int64_t worst = m_worstDelay.exchange(0);
+        // A minute the interface answered at once says nothing: a line each minute filled the log for hours.
+        if (m_stallsInWindow > 0 || worst >= kSlowBeatMs) {
+            lines.push_back("UI watchdog, last minute: " + std::to_string(beats) + " beats, worst delay " +
+                            std::to_string(worst) + " ms, " + std::to_string(m_stallsInWindow) + " stall(s)");
+        }
         m_stallsInWindow = 0;
         m_windowStart = nowMs;
     }

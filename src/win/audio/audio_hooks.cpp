@@ -798,7 +798,8 @@ int InstallAudioHooks() {
 }
 
 std::mutex g_startLock;  // Start runs its body once at a time; the hooks go in once
-bool g_hooksPlaced = false;
+// Read without the lock: Placed() waited on it while PlaceHooks waited up to a minute for Apple's modules.
+std::atomic<bool> g_hooksPlaced{false};
 
 // Under g_startLock, when the hooks are not in place yet. `why`, when given, is logged first.
 StartResult PlaceHooks(const char* why) {
@@ -892,10 +893,7 @@ bool StartSoundHooks(Journal& journal) {
            StartResult::Failed;
 }
 
-bool Placed() {
-    std::lock_guard<std::mutex> start(g_startLock);
-    return g_hooksPlaced;
-}
+bool Placed() { return g_hooksPlaced.load(); }
 
 bool SoundIsPlaying() {
     long long last = g_lastSoundTicks.load(std::memory_order_relaxed);

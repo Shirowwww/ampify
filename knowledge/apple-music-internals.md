@@ -209,6 +209,8 @@ The Atmos measurements in [atmos-loudness.md](atmos-loudness.md) were taken on `
   keeps the kernel loaded and blocks a rebuild. Stop it with `Stop-Process -Force` before linking.
 - Changing an extension setting with `ampify config` does not restart the extension: `ampify extension disable <id>`
   then `enable <id>` does.
+- Minimizing the window closes the lyrics pane: restored, the window shows its page without it (1.1792.39942, seen on
+  2026-11-30 with Ampify off as well as on). Not Ampify's.
 
 ## Top bar: search and back in the title strip (`apple.topbar`, 2026-11-06)
 
@@ -286,8 +288,9 @@ the pages. Not verified on a real Apple Music. Ranked by how often users report 
 - The kernel queues a heartbeat to the interface thread about every 200 ms (`PostToUiThread`, one at a time) and a
   monitor thread looks every 100 ms. Each beat is stamped when queued: the wait until it runs is the block, without
   the beat period. A wait of 300 ms or more is a stall. It is logged when the beat runs, as
-  `UI thread stalled N ms, while: <what Ampify was doing>`, and a line each minute gives the beats, the worst delay and
-  the number of stalls.
+  `UI thread stalled N ms, while: <what Ampify was doing>`, and a line for each minute in which a beat waited 100 ms
+  or more gives the beats, the worst delay and the number of stalls (every minute until 2026-11-30: 60 lines an hour
+  that said nothing).
 - What Ampify was doing comes from `ActivityScope` markers (`src/core/ui_watchdog.hpp`): "theme tick" (the posted
   tick), "theme pass after a change" (`Reapply` on each XAML change), "inspector tree", "element picker", "player
   buttons read", "player buttons press", "player volume" and "player command" (every `PlayerBridge` call run on the
@@ -307,9 +310,33 @@ the pages. Not verified on a real Apple Music. Ranked by how often users report 
   interface thread" when the window waited) and follows each process's private memory (`Memory: <process> uses N MB`,
   then `grew to` at each new step of 512 MB). See "Where Apple Music waits" below.
 - A beat is queued only when the previous one ran (`BeatGate`), so a frozen interface thread queues one closure, not many.
-- Cost: about 5 queued calls a second and one thread waking every 100 ms. Not measured here: the coordinator must
-  measure CPU with the setting on and off.
+- Cost: about 5 queued calls a second and one thread waking every 100 ms (500 ms while no window is seen).
 - Logic and tests: `src/core/ui_watchdog.*`, `tests/ui_watchdog_tests.cpp`. Thread: `src/win/ui_watchdog.*`.
+
+### What Apple Music and Ampify cost (measured 2026-11-30)
+
+Apple Music 1.1792.39942 on the album page of Daft Punk's Discovery, 1511x962 window, a 96 kHz stereo song, CPU in
+percent of one core over 25 to 60 s (`Process.TotalProcessorTime`), per thread with the perf scripts of the notes.
+
+| Case | AppleMusic.exe | AMPLibraryAgent.exe |
+|---|---|---|
+| Without Ampify, paused | ~1 % | ~1.6 % |
+| With Ampify (Fluent and five snippets), paused | ~1 % (Ampify's threads 0.3 %) | ~1.5 % |
+| Without Ampify, playing, window seen | ~35 % | ~2.5 % |
+| With Ampify, no theme, playing | ~34 % | ~3 % |
+| With Ampify, Album colors' moving background, playing | ~38 to 44 % | ~3 % |
+| With Ampify, playing, window minimized | ~5 % | ~3 % |
+
+- Playing with the window seen, nearly all of it is the `DWM Compositor Thread` of the process: Apple's own animations
+  (the progress line, the play bar). Apple's home page alone holds ~20 % paused (its moving artwork).
+- Album colors' moving background (Apple's `ImmersionLockup` behind the window, under the pages' acrylic) adds 4 to 9
+  points. A plain translucent tint in place of the acrylic was not measurably cheaper (runs vary by ±3 points), so the
+  look stays. Paused, it costs nothing.
+- Memory varies by 100 MB and more from one start of Apple Music to the next, with or without Ampify (AppleMusic.exe
+  290 to 470 MB private): no cost of Ampify's stands out of that. The agent grows by ~70 MB once an AutoMix mix made
+  the second player, which it keeps.
+- Work that only draws stops while no window is seen (`SeenTimer`, `src/win/presence_watch.hpp`): the lyrics follower,
+  the top bar's layout, the mix label of the progress line, the accent check, the animations of the themes.
 
 ### UI-thread audit (static, not measured)
 

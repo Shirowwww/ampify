@@ -234,8 +234,11 @@ void PlayerBridge::PublishFeed(const PlayerSnapshot& snapshot) {
         m_feedLyrics.reset();
     }
     // A new text replaces the parsed copy: the word-timed lyrics may come after those timed by line.
-    if (std::optional<RawLyrics> raw = snapshot.lyricsAvailable ? Lyrics() : std::nullopt) {
-        if (std::shared_ptr<const ampify::Lyrics> parsed = SharedLyrics(*raw)) m_feedLyrics = std::move(parsed);
+    // Read in place: a copy of the whole text was made four times a second.
+    if (snapshot.lyricsAvailable && m_apple->Active()) {
+        if (const std::optional<RawLyrics>& raw = m_apple->Lyrics()) {
+            if (std::shared_ptr<const ampify::Lyrics> parsed = SharedLyrics(*raw)) m_feedLyrics = std::move(parsed);
+        }
     }
     now.lyrics = m_feedLyrics;
     PublishNowPlaying(std::move(now));
