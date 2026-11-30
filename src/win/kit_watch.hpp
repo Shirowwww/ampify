@@ -21,9 +21,9 @@ public:
     KitWatch(const KitWatch&) = delete;
     KitWatch& operator=(const KitWatch&) = delete;
 
-    // True when something changed since the last call, at the first call, and while a folder cannot be watched (it
-    // does not exist yet, or Windows refused): then every look counts as a change, as when the files were read each
-    // time. One thread at a time.
+    // True when something changed since the last call, at the first call, when a watched folder appears, and while
+    // Windows refuses to watch one that exists: then every look counts as a change, as when the files were read each
+    // time. A folder that does not exist is no change. One thread at a time.
     bool Moved();
 
 private:
