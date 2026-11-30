@@ -55,6 +55,17 @@
     opacity: 0;
 }
 
+/* The artist's row has nothing at its end here: the times are on the line, the badge and the star on the title's
+   row. It runs to the display's end instead of stopping where the title does (bottom-bar's 64 and 32), which cut
+   "Don Toliver — G" a hundred pixels short of the display's edge. */
+.track-line:nth-child(2) {
+    margin: 0 12 0 0;
+}
+
+.track-line:nth-child(2) .track-artist {
+    margin: 0;
+}
+
 /* The song stops short of the line: with the line under the buttons, a song as wide as bottom-bar's left the line
    a third of the bar. --song-width-centred sets that width on a wide window; narrower ones keep bottom-bar's steps. */
 .now-playing {
