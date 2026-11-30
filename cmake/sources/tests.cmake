@@ -56,4 +56,4 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/off_notice_tests.cpp)
 
 list(APPEND AMPIFY_TESTS_WIN_SOURCES tests/win_host_tests.cpp tests/win_common_tests.cpp tests/win/kernel_claim_tests.cpp
-    tests/win/ui_thread_tests.cpp tests/win/hook_lock_tests.cpp)
+    tests/win/ui_thread_tests.cpp tests/win/hook_lock_tests.cpp tests/win/kit_watch_tests.cpp)
