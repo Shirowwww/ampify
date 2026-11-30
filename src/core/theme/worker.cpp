@@ -153,7 +153,11 @@ SessionRequest ThemeWorker::Tick(const Settings& settings, int minute) {
     ThemeSettings wanted = ReadThemeSettings(settings);
     LoadInputs inputs = ReadInputs(settings, wanted, minute);
     if (!m_loaded || inputs != *m_loaded) {
+        LoadInputs withoutArtwork = inputs;
+        withoutArtwork.artwork = m_loaded ? m_loaded->artwork : withoutArtwork.artwork;
+        const bool artworkOnly = m_loaded && withoutArtwork == *m_loaded;
         m_request = Load(inputs);
+        m_request.artworkOnly = artworkOnly;
         m_loaded = std::move(inputs);
     }
     m_request.inspect = wanted.inspect;

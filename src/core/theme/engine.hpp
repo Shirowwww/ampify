@@ -57,7 +57,11 @@ public:
         m_passes = 0;
         m_reported.clear();
         m_refusals.clear();
+        m_refusedResources.clear();
     }
+
+    // The resources the app refused are written again at the next pass, without reporting them again.
+    void RetryRefusedResources() { m_refusedResources.clear(); }
 
     // What the engine refused since the theme went on (or since Rearm), by the key the log names it once under: its
     // message and, once RecordRefusedElements is on, every element it was refused on (none for a resource or the
@@ -139,6 +143,7 @@ private:
     std::map<std::pair<NodeId, std::string>, Value> m_baseSizes;  // the same, for a relative font size: the size seen
                                                                    // before the theme, which the next passes no longer read
     std::map<std::string, Value> m_resourceOriginals;             // resource key, first value seen
+    std::map<std::string, Value> m_refusedResources;  // resource key, the value the app refused: not tried each pass
     std::vector<Move> m_moves;  // every change of position, in the order made
     std::vector<Reparent> m_reparents;  // every element moved into another container, in the order moved
     std::map<NodeId, std::vector<HoverValue>> m_hovers;  // the state values the backend holds for each element
