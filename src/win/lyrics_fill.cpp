@@ -98,8 +98,7 @@ struct Row {
     comp::CompositionPropertySet edge{nullptr};
     std::vector<comp::AnimationController> controllers;  // the edge's (or both stops'), the lifts': one timeline
     std::vector<comp::Visual> lifted;
-    std::vector<uint32_t> letters;  // the fewest letters seen in each lifted word, and whether Apple emphasises it
-    std::vector<bool> emphasised;
+    std::vector<bool> emphasised;   // whether Apple emphasises each lifted word, which Ampify then leaves alone
     float liftRest = 0;             // where the lifted words rest, and how far they rise
     float liftHeight = 0;
     int64_t lineStartMs = 0;
@@ -311,10 +310,13 @@ float RestOf(const FoundRow& found, std::span<const LyricWord> words, int64_t li
     return allUp ? lowest + kAppleLift : lowest;
 }
 
-// The letters a word's visual holds: none for a word drawn whole.
-uint32_t LettersOf(const comp::Visual& word) {
+// Apple emphasises a long sung word (issue #5): it splits it into letters that grow, glow and rise its own way, then
+// draws it whole again. A word drawn whole is a sprite with no children (AMP.UI.Views 1.1792); an emphasised one holds
+// a visual per letter, from the moment Apple starts the emphasis, which may be before Ampify binds the line: a line's
+// first word sung long ("You, you, you", "With|out") is already split then.
+bool Emphasised(const comp::Visual& word) {
     auto letters = word.try_as<comp::ContainerVisual>();
-    return letters ? letters.Children().Count() : 0;
+    return letters && letters.Children().Count() > 0;
 }
 
 // With the soft edge, Ampify lifts the row's words as the iPhone app does (LiftPath), on the row's timeline: a scalar
@@ -341,10 +343,10 @@ void LiftWords(Row& row, const FoundRow& found, std::span<const LyricWord> words
         const double end = static_cast<double>(words[i].endMs - lineStartMs);
         const std::wstring name = kLift + std::to_wstring(i);
         StartPath(row, compositor, name.c_str(), LiftPath(start, end));
-        StartLift(row, found.words[i], i);
+        const bool emphasised = Emphasised(found.words[i]);
+        if (!emphasised) StartLift(row, found.words[i], i);
         row.lifted.push_back(found.words[i]);
-        row.letters.push_back(LettersOf(found.words[i]));
-        row.emphasised.push_back(false);
+        row.emphasised.push_back(emphasised);
     }
 }
 
@@ -353,14 +355,11 @@ void StopLift(comp::Visual& word) {
     word.TransformMatrix(winrt::Windows::Foundation::Numerics::float4x4::identity());
 }
 
-// Apple emphasises a long sung word (issue #5): it splits it into letters that grow, glow and rise its own way, then
-// draws it whole again. Lifted by Ampify meanwhile, the letters stood a few pixels above where the word lands, and it
-// dropped when Apple put it back together: the word is Apple's while its letters show, and lifted again after.
+// Lifted by Ampify during Apple's emphasis, the letters stood a few pixels above where the word lands, and it dropped
+// when Apple put it back together: the word is Apple's while its letters show, and lifted again after.
 void FollowEmphasis(Row& row) {
     for (size_t i = 0; i < row.lifted.size(); i++) {
-        const uint32_t letters = LettersOf(row.lifted[i]);
-        row.letters[i] = std::min(row.letters[i], letters);  // bound during an emphasis: the whole word is its rest
-        const bool emphasised = letters > row.letters[i];
+        const bool emphasised = Emphasised(row.lifted[i]);
         if (emphasised == row.emphasised[i]) continue;
         row.emphasised[i] = emphasised;
         try {
@@ -384,7 +383,6 @@ void Unlift(Row& row) {
         }
     }
     row.lifted.clear();
-    row.letters.clear();
     row.emphasised.clear();
 }
 
