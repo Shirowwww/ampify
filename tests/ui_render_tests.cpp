@@ -912,8 +912,9 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK(!none.sidebarOnHover);                // the sidebar as Apple Music shows it
     CHECK(!none.topbarSearch);                  // the search field stays in the sidebar unless asked
     CHECK(none.lyricsFill);                     // word-by-word lyrics lit smoothly (issue #5)
-    CHECK(!none.lyricsSoftEdge);                // with Apple's crisp edge
-    CHECK(!none.albumExpand);                   // a click on an album opens its page, as in Apple Music (issue #7)
+    CHECK(none.lyricsSoftEdge);                 // with the iPhone app's soft edge
+    CHECK(none.albumExpand);                    // a click on an album opens its track list in the grid (issue #7)
+    CHECK(!none.albumColors);
 
     settings.Set("apple.notifications", "Background");
     settings.Set("apple.fullscreen", "replace");
@@ -1137,8 +1138,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     // Every lyrics line by default, as Apple shows them, or 0 to 5 of them on each side of the sung one.
     CHECK(card("apple.lyricsBefore").value == "all" && card("apple.lyricsBefore").options.size() == 7);
     CHECK(card("apple.lyricsAfter").value == "all" && card("apple.lyricsAfter").options.size() == 7);
-    CHECK(card("apple.lyricsFill").value == "smooth" && card("apple.lyricsFill").options.size() == 3);
-    CHECK(card("apple.albumClick").value == "page" && card("apple.albumClick").options.size() == 3);
+    CHECK(card("apple.lyricsFill").value == "soft" && card("apple.lyricsFill").options.size() == 3);
+    CHECK(card("apple.albumClick").value == "expand" && card("apple.albumClick").options.size() == 3);
     CHECK(card("apple.artwork").value == "sharp");
     CHECK(card("apple.marquee").value == "hover");
     CHECK(SidebarChoice(kit).value == "open");  // on the Look tab, beside the playback bar

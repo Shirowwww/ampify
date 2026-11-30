@@ -60,9 +60,11 @@ struct AppleTweaks {
     // Word-by-word lyrics lit at the screen's pace rather than in Apple's steps (win/lyrics_fill.cpp). On by default.
     bool lyricsFill = true;
     // That fill with a soft edge, as the iPhone app draws it, rather than Apple's crisp one (apple.lyricsFill = soft).
-    bool lyricsSoftEdge = false;
-    // A click on an album of the library opens its track list in the grid (win/album_expand.cpp). Off by default.
-    bool albumExpand = false;
+    // On by default since 1.6.5.
+    bool lyricsSoftEdge = true;
+    // A click on an album of the library opens its track list in the grid (win/album_expand.cpp). On by default since
+    // 1.6.5.
+    bool albumExpand = true;
     // That track list in the album's own colours, as iTunes 11 showed it (apple.albumClick = colors).
     bool albumColors = false;
     // The buttons at the right of the playback bar, in the order chosen on the settings page (win/user_order.cpp).
