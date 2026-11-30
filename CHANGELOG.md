@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.5 (2026-11-30)
+
+Ampify does less while nobody looks at Apple Music, and Sing no longer silences a Dolby Atmos song waiting in the queue.
+
+### Extensions
+
+- Sing: turned on while the next song was already loaded in Dolby Atmos, it could leave that song silent after a skip,
+  its lyrics running ahead. Sing now waits for that song before asking Apple for stereo.
+
+### Other
+
+- With the window minimized, hidden in the notification area or covered, the karaoke lyrics, the top bar's layout, the
+  AutoMix label and the accent check stop, and catch up as soon as the window shows again. The lyrics used to search
+  the window for their view every second while a song played in the background.
+- A kit without a `snippets` folder reloaded its theme four times a second. Fixed.
+- A new song's artwork colours apply without writing the whole theme to the log again, and a colour Apple refuses is
+  no longer tried on every pass.
+- The freeze log (`apple.watchdog`) writes a minute's summary only when the window waited 0.1 s or more.
+
 ## 1.6.4 (2026-11-29)
 
 Double clicks on a song land on that song even right after the mouse wheel.
