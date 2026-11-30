@@ -121,6 +121,31 @@ TEST_CASE(UiWatchdog_EachMinuteSummarisesBeatsWorstDelayAndStalls) {
     }
 }
 
+TEST_CASE(UiWatchdog_AQuietMinuteWritesNoSummary) {
+    UiStallMonitor monitor(0);
+    std::vector<std::string> lines;
+
+    // Every beat runs within 50 ms for a minute and a half: nothing worth a line.
+    for (int64_t posted = 0; posted <= ampify::kSummaryMs * 3 / 2; posted += 200) {
+        for (const std::string& line : BeatWithChecks(monitor, posted, posted + 50)) lines.push_back(line);
+    }
+
+    CHECK(lines.empty());
+}
+
+TEST_CASE(UiWatchdog_ASlowBeatStillWritesTheMinutesSummary) {
+    UiStallMonitor monitor(0);
+    std::vector<std::string> summaries;
+
+    for (int64_t posted = 0; posted <= ampify::kSummaryMs; posted += 200) {
+        int64_t ran = posted == 1000 ? 1000 + ampify::kSlowBeatMs : posted + 5;
+        for (const std::string& line : BeatWithChecks(monitor, posted, ran)) summaries.push_back(line);
+    }
+
+    CHECK(summaries.size() == 1);
+    if (summaries.size() == 1) CHECK(summaries[0].find("worst delay 100 ms, 0 stall(s)") != std::string::npos);
+}
+
 TEST_CASE(UiWatchdog_ARunWithoutAQueuedBeatIsIgnored) {
     UiStallMonitor monitor(0);
 

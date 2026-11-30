@@ -14,6 +14,7 @@ namespace ampify {
 
 inline constexpr int64_t kStallMs = 300;
 inline constexpr int64_t kSummaryMs = 60000;
+inline constexpr int64_t kSlowBeatMs = 100;  // a minute whose worst wait stays below this writes no summary
 
 // What the interface thread is doing now, or nullptr. Read from the monitor thread; only the interface thread sets it.
 const char* CurrentActivity();
