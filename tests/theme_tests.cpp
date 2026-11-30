@@ -233,7 +233,11 @@ public:
         return keys;
     }
 
+    std::set<std::string> refusedResources;  // read, but their writes fail (a gradient Ampify cannot recolour)
+    std::map<std::string, int> resourceReads;  // by key
+
     std::optional<th::Value> ReadResource(std::string_view key) override {
+        resourceReads[std::string(key)]++;
         auto it = resources.find(std::string(key));
         if (it == resources.end()) return std::nullopt;
         return it->second;
@@ -241,7 +245,7 @@ public:
 
     bool WriteResource(std::string_view key, const th::Value& value) override {
         auto it = resources.find(std::string(key));
-        if (it == resources.end()) return false;
+        if (it == resources.end() || refusedResources.count(std::string(key))) return false;
         it->second = value;
         writes++;
         return true;
@@ -2532,6 +2536,28 @@ TEST_CASE(Engine_AppliesColoursResourcesAndDictionaries) {
     CHECK(tree.dictionary.empty());
 }
 
+TEST_CASE(Engine_ARefusedResourceIsNotTriedAgainUntilItsValueChanges) {
+    MemoryFiles files;
+    files.files["colors.ini"] = "[Base]\nToggleButtonBorderBrushChecked = 0A84FF\n";
+    th::Theme theme = Load(files);
+    FakeTree tree;
+    tree.resources["ToggleButtonBorderBrushChecked"] = Brush("#FF000000");
+    tree.refusedResources.insert("ToggleButtonBorderBrushChecked");
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+
+    CHECK(engine.Apply(theme, tree).refused == 1);
+    const int readsAfterFirst = tree.resourceReads["ToggleButtonBorderBrushChecked"];
+    th::ThemeEngine::Report again = engine.Apply(theme, tree);
+
+    CHECK(again.refused == 1);
+    CHECK(tree.resourceReads["ToggleButtonBorderBrushChecked"] == readsAfterFirst);  // not read again
+    files.files["colors.ini"] = "[Base]\nToggleButtonBorderBrushChecked = 30D158\n";
+    engine.Apply(Load(files), tree);
+    CHECK(tree.resourceReads["ToggleButtonBorderBrushChecked"] > readsAfterFirst);  // a new value is tried
+}
+
 TEST_CASE(Engine_DoesNotRefuseAValueForAnElementGoneSinceTheSnapshot) {
     // The hidden chevron of an AppBarButton is listed, then cannot be reached: nothing to write, and no fault of the
     // theme either.
@@ -3470,6 +3496,41 @@ TEST_CASE(Session_AThemeEditedLiveGoesOverItself) {
     session.Tick(tree, request);
     CHECK(log.str().find("Theme removed") != std::string::npos);
     CHECK(tree.elements[0].properties["Background"].text == "#FF101010");
+}
+
+TEST_CASE(Session_ANewSongsColoursApplyWithoutWritingTheSourcesAgain) {
+    MemoryFiles files;
+    files.files["user.css"] = "Page { background: #FF101010; }\n";
+    auto first = std::make_shared<const th::Theme>(Load(files));
+    files.files["user.css"] = "Page { background: #FF303030; }\n";  // as var(--art-1) gives it for the next song
+    auto second = std::make_shared<const th::Theme>(Load(files));
+
+    FakeTree tree = MakePage();
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "art";
+    request.theme = first;
+    request.generation = 1;
+    session.Tick(tree, request);
+    const std::string before = log.str();
+
+    request.theme = second;
+    request.generation = 2;
+    request.artworkOnly = true;
+    session.Tick(tree, request);
+
+    CHECK(tree.elements[0].properties["Background"].text == "#FF303030");
+    CHECK(log.str().substr(before.size()).find(" loaded") == std::string::npos);
+    CHECK(log.str().find("Theme removed") == std::string::npos);
+
+    // A generation missed in between (the window hidden) may hold a real change: that one is written as usual.
+    const std::string afterQuiet = log.str();
+    request.theme = first;
+    request.generation = 4;
+    session.Tick(tree, request);
+    CHECK(log.str().substr(afterQuiet.size()).find(" loaded") != std::string::npos);
 }
 
 TEST_CASE(Session_ReturnsAnInspectorDumpOnlyWhenAsked) {
@@ -6362,11 +6423,14 @@ TEST_CASE(Worker_ReloadsForANewArtworkOnlyWhenTheThemeUsesIt) {
     worker.SetArtwork({{"art-1", "#112233"}});
     th::SessionRequest second = worker.Tick(settings, 600);
     CHECK(second.generation > first.generation);
+    CHECK(!first.artworkOnly);
+    CHECK(second.artworkOnly);  // the session keeps its log and refusals for a new song's colours
     CHECK(second.theme && Assigned(*second.theme, ".sidebar", "Background") == "#FF112233");
     CHECK(worker.Tick(settings, 600).generation == second.generation);
 
     settings.Set("theme.active", "plain");
     th::SessionRequest plain = worker.Tick(settings, 600);
+    CHECK(!plain.artworkOnly);
     worker.SetArtwork({{"art-1", "#445566"}});
     CHECK(worker.Tick(settings, 600).generation == plain.generation);
     std::filesystem::remove_all(kit);

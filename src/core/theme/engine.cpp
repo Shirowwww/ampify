@@ -645,6 +645,12 @@ void ThemeEngine::ApplyResources(const Theme& theme, TreeBackend& tree, Report& 
         it = m_resourceOriginals.erase(it);
     }
     for (const ResourceOverride& resource : theme.resources) {
+        // A gradient Ampify cannot recolour (ToggleButtonBorderBrushChecked) was read and refused on every pass.
+        if (auto refused = m_refusedResources.find(resource.key);
+            refused != m_refusedResources.end() && refused->second == resource.value) {
+            report.refused++;
+            continue;
+        }
         std::optional<Value> current = tree.ReadResource(resource.key);
         if (!current) {
             Refuse("resource " + resource.key, "resource missing from the app: " + resource.key, report);
@@ -658,6 +664,7 @@ void ThemeEngine::ApplyResources(const Theme& theme, TreeBackend& tree, Report& 
         if (!m_resourceOriginals.count(resource.key)) m_resourceOriginals.emplace(resource.key, *current);
         if (!tree.WriteResource(resource.key, resource.value)) {
             Refuse("resource " + resource.key, "resource refused: " + resource.key, report);
+            m_refusedResources.insert_or_assign(resource.key, resource.value);
             continue;
         }
         report.applied++;
@@ -757,6 +764,7 @@ void ThemeEngine::Restore(TreeBackend& tree) {
     m_originals.clear();
     m_baseSizes.clear();
     m_resourceOriginals.clear();
+    m_refusedResources.clear();
     m_moves.clear();
     m_reparents.clear();
     m_reported.clear();

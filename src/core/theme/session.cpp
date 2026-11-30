@@ -59,13 +59,17 @@ void ThemeSession::Reapply(TreeBackend& tree) {
 std::optional<Inspection> ThemeSession::Tick(TreeBackend& tree, const SessionRequest& request) {
     if (!m_hasGeneration || request.generation != m_generation || request.themeId != m_themeId) {
         bool sameTheme = m_hasGeneration && request.themeId == m_themeId;
+        // A new song's colours load the set again: the log and the refusals stay as they were, or every song wrote
+        // the sources, the refusals and the values again. Only the very next generation: one missed while the window
+        // was hidden may hold a real change.
+        const bool quiet = sameTheme && request.artworkOnly && request.generation == m_generation + 1;
         std::shared_ptr<const Theme> previous = m_composed;
         m_generation = request.generation;
         m_hasGeneration = true;
         m_themeId = request.themeId;
 
         bool themeWanted = !request.themeId.empty() && request.theme && request.theme->usable;
-        JournalSources(request, themeWanted);
+        if (!quiet) JournalSources(request, themeWanted);
 
         bool anything = themeWanted || (request.layout && !request.layout->assignments.empty());
         for (const std::shared_ptr<const Theme>& snippet : request.snippets) {
@@ -83,7 +87,11 @@ std::optional<Inspection> ThemeSession::Tick(TreeBackend& tree, const SessionReq
         // value. Another theme, or a change of order (only a restore undoes a move), starts from Apple Music's values.
         bool over = sameTheme && previous && m_composed && OrderRules(*previous) == OrderRules(*m_composed);
         if (over) {
-            m_engine.Rearm();
+            if (quiet) {
+                m_engine.RetryRefusedResources();  // once a song, should a refusal have been passing
+            } else {
+                m_engine.Rearm();
+            }
         } else if (m_engine.Active()) {
             m_engine.Restore(tree);
         }

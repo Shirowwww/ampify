@@ -24,6 +24,7 @@ struct SessionRequest {
     GlassLevel glass = GlassLevel::Full;  // the level every source was loaded with, for what Ampify draws itself
     std::uint64_t generation = 0;        // changes each time the worker loads again (settings, files, snippets, time)
     bool inspect = false;                // ask for an inspector dump on this tick
+    bool artworkOnly = false;            // this generation differs from the last by the artwork's colours alone
 };
 
 // Keeps the tree in line with the request. Runs on the interface thread, once per tick.
