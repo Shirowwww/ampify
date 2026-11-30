@@ -24,6 +24,7 @@
 #include <memory>
 #include <mutex>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "mix_plan.hpp"
@@ -115,6 +116,8 @@ public:
     // The deck's copy against Apple's under a few kilohertz while both play A: -60 is the same sound, a wrong place or
     // a lost block over 0, a level 3 dB off -11.
     double ResidualDb() const;
+    // Why the last look at Apple's sound gave no measure, for the journal; empty once one was made.
+    std::string Unmeasured() const;
     // Seconds between the last frame of Apple's stream for A and the first of its stream for B, as heard.
     std::optional<double> SwitchGap() const;
     // Seconds by which Apple's stream is, from its latest blocks, further on than where the deck placed it once its
@@ -270,6 +273,7 @@ private:
     double m_residualPower = 0;
     size_t m_residualFrames = 0;
     double m_residualDb = NAN;
+    const char* m_unmeasured = "";
 
     std::unique_ptr<TempoStretch> m_stretch;
     Stretch m_state = Stretch::Off;

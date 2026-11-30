@@ -951,6 +951,22 @@ TEST_CASE(AutoMix_ACopyNeverMeasuredIsNeverHeard) {
     CHECK(decks.NothingHeard());
 }
 
+// The second player can move to a new stream while the mix waits (a song that also has a Dolby Atmos version, issue
+// #15): what the deck had found no longer holds and nothing is measured any more. It looks for Apple's sound again.
+TEST_CASE(AutoMix_ACopyLostBeforeTheMixIsFoundAgain) {
+    FakeDecks decks;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 17);
+    REQUIRE(session.GetStatus().phase == Phase::Ready);
+    const int aligns = decks.aligns;
+    decks.aligned = false;  // a new stream of the second player: the deck's place in it is gone
+    Run(session, decks, 60);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Done);
+    CHECK(decks.aligns > aligns);
+}
+
 // The session reads the deck's measure four times a second: one that came in since its last look is read again when
 // the mix is due, rather than calling off a copy the deck has just checked.
 TEST_CASE(AutoMix_ACopyMeasuredJustBeforeTheMixIsHeard) {

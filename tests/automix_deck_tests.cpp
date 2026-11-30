@@ -278,9 +278,11 @@ TEST_CASE(AutoMixDeck_ACopyNoLongerReadIsNoLongerKnownToBeApples) {
     REQUIRE(rig.Align().has_value());
     rig.Run(0.5);
     REQUIRE(rig.deck.ResidualDb() < -80);
+    CHECK(rig.deck.Unmeasured().empty());
     rig.tailFlows = false;
     rig.Run(2.5);
     CHECK(std::isnan(rig.deck.ResidualDb()));
+    CHECK(rig.deck.Unmeasured() == "the second player's sound ran out");  // the journal tells why (issue #15)
 }
 
 TEST_CASE(AutoMixDeck_ASilentSongGivesNothingToFind) {
