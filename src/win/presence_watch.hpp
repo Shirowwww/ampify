@@ -62,10 +62,12 @@ private:
     void Follow(bool seen) noexcept;
     void Tick() noexcept;
 
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue m_queue{nullptr};
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_timer{nullptr};
     std::function<void()> m_tick;
     winrt::Windows::Foundation::TimeSpan m_interval{0};
     bool m_wanted = false;
+    std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);  // a catch-up tick posted after the timer is gone
     SeenListener m_presence;
 };
 
