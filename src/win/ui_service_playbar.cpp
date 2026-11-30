@@ -304,24 +304,36 @@ bool FitSongRoom(WindowContext& context) {
 constexpr double kPlaybarClearance = 16;       // Ampify's buttons stay that far from what stands left of them
 constexpr double kDisplayRoom = 340;           // a display narrower cuts a title short (Apple keeps ~390 when narrow)
 constexpr double kUnfoldMargin = 8;            // room past that before a folded button comes back: no back and forth
+constexpr int kSlotLevels = 3;                  // parents read for the room a parent sized to the toggles hides
 constexpr char kMoreGlyph[] = "\xEE\x9C\x92";  // U+E712, "More" in Segoe Fluent Icons
 
 double LeftOf(const xaml::FrameworkElement& element) {
     return element.TransformToVisual(nullptr).TransformPoint({0, 0}).X;
 }
 
-// The toggles' spare room, negative when they lack some: their slot in the bar less their width (a bar too narrow cuts
-// them at its edge), their distance less kPlaybarClearance to what stands left of them (the transport, and Apple's
-// display unless Ampify fits the song itself: FitSongRoom keeps that one clear), and, while the display takes what
-// the toggles leave it (no width from the theme), its width less kDisplayRoom.
+// The spare width of the slot the bar gives the toggles, negative when a bar too narrow cuts them at its edge; none
+// when they stretch over it. A parent sized to them (Apple's grid aligned right) gives a slot just their width, which
+// tells nothing: its own slot is read then, else folded buttons never came back however wide the window grew.
+double SlotRoom(const xaml::FrameworkElement& toggles) {
+    double room = std::numeric_limits<double>::infinity();
+    xaml::FrameworkElement at = toggles;
+    for (int level = 0; at && level < kSlotLevels; level++) {
+        if (at.HorizontalAlignment() == xaml::HorizontalAlignment::Stretch) break;  // it fills its slot
+        const xaml::Thickness margin = at.Margin();
+        room = primitives::LayoutInformation::GetLayoutSlot(at).Width - (at.ActualWidth() + margin.Left + margin.Right);
+        if (std::abs(room) > 0.5) break;
+        at = media::VisualTreeHelper::GetParent(at).try_as<xaml::FrameworkElement>();
+    }
+    return room;
+}
+
+// The toggles' spare room, negative when they lack some: their slot's (SlotRoom), their distance less
+// kPlaybarClearance to what stands left of them (the transport, and Apple's display unless Ampify fits the song
+// itself: FitSongRoom keeps that one clear), and, while the display takes what the toggles leave it (no width from the
+// theme), its width less kDisplayRoom.
 std::optional<double> PlaybarRoom(const WindowContext& context, const xaml::FrameworkElement& toggles) {
     if (toggles.ActualWidth() <= 0) return std::nullopt;
-    xaml::Thickness margin = toggles.Margin();
-    double room = std::numeric_limits<double>::infinity();
-    if (toggles.HorizontalAlignment() != xaml::HorizontalAlignment::Stretch) {  // stretched, they fill their slot
-        room = primitives::LayoutInformation::GetLayoutSlot(toggles).Width -
-               (toggles.ActualWidth() + margin.Left + margin.Right);
-    }
+    double room = SlotRoom(toggles);
     double togglesLeft = LeftOf(toggles);
     auto measure = [&](const xaml::FrameworkElement& element) {
         if (!element || element.ActualWidth() <= 0 || element.Visibility() != xaml::Visibility::Visible) return;
