@@ -50,6 +50,9 @@ public:
     // Undoes ArmSwitch: A gets its own end back. With rewindNext, B goes back to its start, even if it already plays
     // (the user skipped to it before the switch).
     virtual void Disarm(bool rewindNext) = 0;
+    // Leaves the armed switch to Apple's player, without the mix: A ends at the plan's point and B starts at its own.
+    // Taking A's end back while it plays empties Apple's sound for a tenth of a second (issue #15), a cut does not.
+    virtual void KeepSwitch() = 0;
     // Seconds the sound is held back after the deck (Sing's studio mode): the second player plays on that long after
     // the mix, so that the end of A's fade it carried is heard.
     virtual double SoundHeldBack() { return 0; }
@@ -80,6 +83,7 @@ struct Status {
     double switchIn = NAN;      // while Apple's player is on A: seconds until it goes to the next song
     double heardFor = NAN;      // seconds the mix is heard after that switch: to the last key, then the echo's repeats
     int seeks = 0;              // seeks of the second player for this plan
+    bool cutOnPlan = false;     // failed before anything of it was heard: Apple's player cuts to B on the plan's point
 };
 
 inline constexpr const char* kUncheckedCopy = "the second player's copy could not be checked";
@@ -131,6 +135,7 @@ private:
     void Gain(const DeckGains& gains);
     void GainAhead(double heard);  // the plan's gains from A's time `heard` on, for the next moments
     void Fail(const std::string& reason, double now, bool quick = false);
+    void CutOnPlan(const std::string& reason, double now);  // a failure of the copy, the switch left armed
     void SeekNow(double aTime, double now);
     void TickLocked(double now);
     double TakeAt() const;

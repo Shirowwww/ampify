@@ -601,6 +601,33 @@ public:
         if (rewindNext && m_target) SeekItemExactly(m_target, 0);
         A().release(m_armedItem);
         m_armedItem = nullptr;
+        m_kept = false;
+        Hold(m_keptNext, nullptr);
+    }
+
+    void KeepSwitch() override {
+        if (!m_armedItem) return;
+        Hold(m_keptNext, m_target);  // a later plan may change m_target before the switch is taken back
+        m_kept = true;
+    }
+
+    // Under the decks' lock: the user sought, skipped or changed the queue while a switch kept by a failed mix waits.
+    // Sought within A, A gets its own end back and B its start; skipped to B before the switch, B goes back to its
+    // start; past the switch, B plays on where the plan put it.
+    void UndoKeptSwitch(bool skipped) {
+        if (!m_kept.load() || !m_armedItem) return;
+        void* queue = g_queue.load();
+        Ref current(queue ? A().copyCurrentItem(queue) : nullptr);
+        const bool onA = current.item() == m_armedItem;
+        const bool rewind = onA || (skipped && m_keptNext && current.item() == m_keptNext);
+        m_kept = false;
+        m_switchItem = nullptr;
+        if (onA) A().endTime(m_armedItem, CMTime{0, 0, 0, 0});
+        if (rewind && m_keptNext) SeekItemExactly(m_keptNext, 0);
+        A().release(m_armedItem);
+        m_armedItem = nullptr;
+        Hold(m_keptNext, nullptr);
+        if (rewind) Note("AutoMix: the switch left by the failed mix taken back");
     }
 
 private:
@@ -614,6 +641,8 @@ private:
     void* m_ghost = nullptr;
     void* m_ghostItem = nullptr;
     void* m_armedItem = nullptr;
+    void* m_keptNext = nullptr;      // B of a switch kept by a failed mix (KeepSwitch)
+    std::atomic<bool> m_kept{false};
     std::atomic<const void*> m_plannedSource{nullptr};  // m_source and m_target as Apple's threads see them,
     std::atomic<const void*> m_plannedTarget{nullptr};  // only to compare
     std::atomic<void*> m_switchItem{nullptr};  // m_armedItem as Apple's threads see it, only to compare
@@ -703,6 +732,14 @@ public:
 
     bool AtSwitch() const { return m_decks.AtArmedEnd(); }  // from Apple's threads too
 
+    // From Apple's threads, after the user sought, skipped or changed the queue: a switch kept by a failed mix is taken
+    // back. Like Interrupt, it never waits for the mix thread: with the decks busy (a new plan), that plan's own
+    // switch replaces the kept one anyway.
+    void UserMoved(bool skipped) {
+        std::unique_lock<std::mutex> guard(m_deckLock, std::try_to_lock);
+        if (guard.owns_lock()) m_decks.UndoKeptSwitch(skipped);
+    }
+
     // Apple's queue let go of `item` (`current`: the item it played just before). Only the mix's own songs end it: a
     // later one, or the old song once the next one plays, takes nothing from it.
     void Removed(const void* item, const void* current) {
@@ -746,6 +783,7 @@ private:
             const std::string why = status.reason == automix::kUncheckedCopy ? g_deck.Unmeasured() : std::string();
             line += " (" + status.reason + (why.empty() ? "" : ": " + why) + ")";
         }
+        if (status.cutOnPlan) line += ", Apple's player cuts to the next song on the plan's point";
         Note(line);
     }
 
@@ -1002,6 +1040,7 @@ void __cdecl SeekPlayer_Hook(void* player, CMTime time) {
     g_seekPlayer(player, time);
     if (player == g_queue.load()) {
         Instance().Interrupt("moved in the song");
+        Instance().UserMoved(false);
         detail::SingSeeked();
     }
 }
@@ -1019,7 +1058,10 @@ void __cdecl SeekItem_Hook(void* item, CMTime time) {
     AppleSeeks();
     g_seekItem(item, time);
     Instance().Interrupt("moved in the song");
-    if (PlaysNow(item)) detail::SingSeeked();
+    if (PlaysNow(item)) {
+        detail::SingSeeked();
+        Instance().UserMoved(false);
+    }
 }
 
 // The other ways Apple's agent imports to seek an item (16/11/2026): its scrubber uses ...WithTolerance.
@@ -1031,7 +1073,10 @@ void* AppleSeekedWith(Generic_t original, void* a, void* b, void* c, void* d, vo
     AppleSeeks();
     void* result = original(a, b, c, d, e, f, g, h);
     Instance().Interrupt("moved in the song");
-    if (PlaysNow(a)) detail::SingSeeked();  // `a` is the item
+    if (PlaysNow(a)) {  // `a` is the item
+        detail::SingSeeked();
+        Instance().UserMoved(false);
+    }
     return result;
 }
 
@@ -1072,6 +1117,7 @@ void* __cdecl Advance_Hook(void* a, void* b, void* c, void* d, void* e, void* f,
     AppleSeeks();
     void* result = g_advance(a, b, c, d, e, f, g, h);
     Instance().Interrupt("skipped");
+    Instance().UserMoved(true);
     detail::SingSeeked();
     return result;
 }
@@ -1084,6 +1130,7 @@ void* __cdecl Remove_Hook(void* a, void* b, void* c, void* d, void* e, void* f, 
     const bool playing = b && current == b;  // `b` is the item
     void* result = g_remove(a, b, c, d, e, f, g, h);
     Instance().Removed(b, current);
+    if (playing) Instance().UserMoved(true);
     if (playing) detail::SingSeeked();
     return result;
 }
@@ -1093,6 +1140,7 @@ void* __cdecl RemoveAll_Hook(void* a, void* b, void* c, void* d, void* e, void* 
     Adopt(a);  // `a` is the queue player
     void* result = g_removeAll(a, b, c, d, e, f, g, h);
     Instance().Interrupt("the queue changed");
+    Instance().UserMoved(true);
     detail::SingSeeked();
     return result;
 }

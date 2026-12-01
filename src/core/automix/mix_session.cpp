@@ -273,6 +273,22 @@ void MixSession::Fail(const std::string& reason, double now, bool quick) {
     Enter(Phase::Failed, now);
 }
 
+// The deck's copy failed while Apple's player still plays A alone, its switch armed. Disarming it now would take A's
+// end back, which Apple's player answers with a tenth of a second of silence (issue #15, measured 01/12/2026, even
+// 8 s before the switch): the switch stays, and Apple's player cuts to B on the plan's point, with nothing mixed.
+void MixSession::CutOnPlan(const std::string& reason, double now) {
+    m_status.reason = reason;
+    if (m_ghostOn) m_decks.StopGhost();
+    m_ghostOn = false;
+    if (m_armed) {
+        m_decks.KeepSwitch();
+        m_status.cutOnPlan = true;
+    }
+    m_armed = false;
+    Gain(kApplesAlone);
+    Enter(Phase::Failed, now);
+}
+
 // The second player is sent ahead of Apple's by what the plan needs; it lands m_latency behind its target.
 void MixSession::SeekNow(double aTime, double now) {
     m_wantedLead = LeadFor(m_plan) + kLeadSlack;
@@ -355,7 +371,7 @@ void MixSession::TickReady(double now, double aTime) {
         if (m_status.copyErrorDb > kMaxCopyErrorDb || unmeasured) {
             m_lastAlign = now;
             const std::optional<DeckStep> step = m_decks.Align();
-            if (step && !LeadFits(step->lead)) return Fail("the second player drifted", now);
+            if (step && !LeadFits(step->lead)) return CutOnPlan("the second player drifted", now);
             if (step) m_status.copyErrorDb = NAN;
         }
     }
@@ -365,8 +381,8 @@ void MixSession::TickReady(double now, double aTime) {
     // Only a copy measured to be Apple's own sound goes on air. A search can land on the wrong beat at another level
     // (0.29 s off and 1.5 dB under at a match of 0.81, 20/11/2026): until the measure that follows it, or when no
     // measure can be made, nothing proves the copy, and A's end at the wrong level is what the mix would start with.
-    if (std::isnan(m_status.copyErrorDb)) return Fail(kUncheckedCopy, now);
-    if (m_status.copyErrorDb > kMaxCopyErrorDb) return Fail("the second player drifted", now);
+    if (std::isnan(m_status.copyErrorDb)) return CutOnPlan(kUncheckedCopy, now);
+    if (m_status.copyErrorDb > kMaxCopyErrorDb) return CutOnPlan("the second player drifted", now);
     Enter(Phase::TakingOver, now);
 }
 
@@ -392,6 +408,7 @@ void MixSession::TickLocked(double now) {
     // The second player can move to a stream the deck cannot take (another rate, 20/11/2026): what it plays is no
     // longer the deck's to give, and what the deck holds runs out.
     if (m_ghostOn && phase >= Phase::Aligning && phase <= Phase::Mixing && !m_decks.GhostCaptured()) {
+        if (phase == Phase::Ready && !Cuts(m_plan)) return CutOnPlan("the second player's sound left the deck", now);
         return Fail("the second player's sound left the deck", now);
     }
     // While it is heard, the deck carries A: starved of the second player's sound, A falls silent and its time
