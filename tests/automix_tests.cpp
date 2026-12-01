@@ -23,6 +23,7 @@ public:
     double armEnd = 0, armAt = 0;
     int disarms = 0;
     int rewinds = 0;        // disarms that sent B back to its start
+    int kept = 0;           // switches left to Apple's player by a failed mix
     double freezeAt = -1;   // the deck starves at this test time
     bool switched = false;
     double switchClock = 0;
@@ -161,6 +162,7 @@ public:
             switchClock = t;
         }
     }
+    void KeepSwitch() override { kept++; }  // still armed: Apple's player switches on its own
     // The queue moved on: a new A at 80 s, nothing armed, no second player.
     void Reset() {
         aOrigin = 80 - t;
@@ -931,7 +933,9 @@ TEST_CASE(AutoMix_ACopyThatDriftedBeforeTheMixIsNeverHeard) {
     Status status = session.GetStatus();
     CHECK(status.phase == Phase::Failed);
     CHECK(status.reason == "the second player drifted");
-    CHECK(decks.rewinds == 1);
+    CHECK(status.cutOnPlan);
+    CHECK(decks.kept == 1);
+    CHECK(decks.rewinds == 0);
     CHECK(decks.NothingHeard());
 }
 
@@ -947,8 +951,45 @@ TEST_CASE(AutoMix_ACopyNeverMeasuredIsNeverHeard) {
     Status status = session.GetStatus();
     CHECK(status.phase == Phase::Failed);
     CHECK(status.reason == "the second player's copy could not be checked");
-    CHECK(decks.rewinds == 1);
     CHECK(decks.NothingHeard());
+}
+
+// Taking A's end back while A plays empties Apple's sound for a tenth of a second (issue #15, recorded 01/12/2026, 8 s
+// before the switch as well as 0.3 s): a mix called off before anything of it is heard leaves the switch armed, and
+// Apple's player cuts to B on the plan's point, B where the plan puts it.
+TEST_CASE(AutoMix_AMixCalledOffBeforeItIsHeardLeavesApplesPlayerToCutOnThePlan) {
+    FakeDecks decks;
+    decks.copyError = NAN;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Failed);
+    CHECK(status.cutOnPlan);
+    CHECK(decks.kept == 1);
+    CHECK(decks.disarms == 0);  // A's end is never taken back
+    CHECK(decks.armed);
+    CHECK(decks.stops == 1);    // the second player stops
+    decks.t += 5;
+    CHECK(decks.MainOnNext());  // and Apple's player goes to B on its own, at the plan's point
+    CHECK(decks.armAt >= Plan().bStart);  // B where the plan put it, not from its start
+    CHECK(decks.NothingHeard());
+}
+
+// The user moving on is no failure of the copy: the switch is taken back as before.
+TEST_CASE(AutoMix_AMixCalledOffByTheUserBeforeItIsHeardTakesTheSwitchBack) {
+    FakeDecks decks;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 17);
+    REQUIRE(session.GetStatus().phase == Phase::Ready);
+    session.Cancel("the queue changed", true);
+    Run(session, decks, decks.t + 1);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Failed);
+    CHECK(!status.cutOnPlan);
+    CHECK(decks.kept == 0);
+    CHECK(decks.rewinds == 1);
 }
 
 // The second player can move to a new stream while the mix waits (a song that also has a Dolby Atmos version, issue
