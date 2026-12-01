@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.6.7 (2026-12-01)
+
+AutoMix no longer stops the music for a moment when it calls a mix off.
+
+### Extensions
+
+- AutoMix: when the copy of the song it mixes from could not be checked right before a mix, AutoMix called the mix
+  off and gave Apple's player back the end of the song. Apple's player answers that with a tenth of a second of
+  silence, heard as the music stopping in the middle of the song. Apple's player now simply goes to the next song at
+  the planned point, without the mix. Seeking, skipping or changing the queue still takes that switch back.
+- AutoMix: Apple sometimes takes the old song out of the queue a second after the switch, instead of moving on by
+  itself. AutoMix took that for a change of the queue and cut the mix short. It now knows it is the switch.
+
 ## 1.6.6 (2026-11-30)
 
 A steadier first word in word-by-word lyrics, and AutoMix keeps its mix when the second player loses its place.
