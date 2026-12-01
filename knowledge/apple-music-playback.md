@@ -61,7 +61,12 @@ turn comes Apple changes the queue and plays it with the player above (20/11/202
   time goes). AutoMix seeks the next song that much further, counts the delay in samples at each mix and makes up for
   the lower median of the last eight: the next song then lands within 5 ms of its point (13 ms seen once), and the
   journal's figure is the recording's (-4.98 ms said, -5.0 ms recorded). An invalid time (flags 0) as the end time
-  removes it.
+  removes it, but **taking an end back while the song plays costs 60 to 130 ms of digital silence** (recorded
+  01/12/2026, 14 times out of 14, 0.3 s and 8 s before the end alike; the song's own duration as the end does the
+  same). Setting an end, or seeking the next item, costs nothing. A mix called off before it is heard therefore leaves
+  the end armed and lets Apple's player cut on it (issue #15).
+- At its armed end, Apple's agent sometimes removes the old item from the queue (`AVCFQueuePlayerRemoveItem`) a second
+  after the switch rather than advancing: taken as the switch, like its advance there (01/12/2026).
 - At that end time the queue moves on by itself, and Apple's agent now and then calls
   `AVCFQueuePlayerAdvanceToNextItem` as well, right then (once in a dozen mixes, 20/11/2026). Taken for the user's
   skip, it ended the mix and sent the next song back to its start; the kernel takes an advance within 0.5 s of the end
