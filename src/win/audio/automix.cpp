@@ -1128,9 +1128,16 @@ void* __cdecl Remove_Hook(void* a, void* b, void* c, void* d, void* e, void* f, 
     Adopt(a);  // `a` is the queue player
     const void* current = detail::CurrentSong();
     const bool playing = b && current == b;  // `b` is the item
+    // Apple's agent can also take the old song out of the queue right at the end a mix gave it (seen 01/12/2026, a
+    // second after the switch, which ended that mix): the queue moved on by itself, as with its advance above.
+    const bool atSwitch = playing && Instance().AtSwitch();
     void* result = g_remove(a, b, c, d, e, f, g, h);
-    Instance().Removed(b, current);
-    if (playing) Instance().UserMoved(true);
+    if (atSwitch) {
+        Note("AutoMix: Apple's queue let go of the old song at the switch");
+    } else {
+        Instance().Removed(b, current);
+        if (playing) Instance().UserMoved(true);
+    }
     if (playing) detail::SingSeeked();
     return result;
 }
