@@ -50,9 +50,10 @@ public:
     // Undoes ArmSwitch: A gets its own end back. With rewindNext, B goes back to its start, even if it already plays
     // (the user skipped to it before the switch).
     virtual void Disarm(bool rewindNext) = 0;
-    // Leaves the armed switch to Apple's player, without the mix: A ends at the plan's point and B starts at its own.
-    // Taking A's end back while it plays empties Apple's sound for a tenth of a second (issue #15), a cut does not.
-    virtual void KeepSwitch() = 0;
+    // Leaves the armed switch to Apple's player, without the mix: A fades out from `fadeFrom` to `fadeTo` (A's times)
+    // and ends at the plan's point, and B starts from its own start. Taking A's end back while it plays empties
+    // Apple's sound for a tenth of a second (issue #15), a cut does not; B from the plan's point sounded like a skip.
+    virtual void KeepSwitch(double fadeFrom, double fadeTo) = 0;
     // Seconds the sound is held back after the deck (Sing's studio mode): the second player plays on that long after
     // the mix, so that the end of A's fade it carried is heard.
     virtual double SoundHeldBack() { return 0; }
@@ -89,6 +90,18 @@ struct Status {
 inline constexpr const char* kUncheckedCopy = "the second player's copy could not be checked";
 inline constexpr double kMixShownAhead = 6;  // seconds before Apple's switch the mix may show, at most
 
+// A mix called off before it is heard fades A out over its last seconds before Apple's cut (MixDecks::KeepSwitch).
+inline constexpr double kCallOffFade = 1.5;
+inline constexpr double kCallOffFadeEnd = 0.1;  // ends this long before the cut: Windows' gain ramp lags about that
+inline constexpr double kCallOffHold = 1.0;     // silent this long past its end at most, should Apple's player not cut
+
+// The gain of Apple's stream `written` seconds into it, for a fade from `from` to `to` (seconds of the same count).
+inline double CallOffGain(double written, double from, double to) {
+    if (written <= from || written >= to + kCallOffHold) return 1;
+    if (written >= to) return 0;
+    return 1 - (written - from) / (to - from);
+}
+
 // Whether Apple's progress line shows the mix (src/win/mix_glow.cpp). Apple's player goes to the next song as the mix
 // begins: from as long before the switch as the mix is heard after it (kMixShownAhead at most), the old song's line
 // shows it as the new one's does, as on the iPhone; through a recovery once `mixed`, to the end.
@@ -107,6 +120,9 @@ public:
     // worst (bright music, 20/11/2026); -12 let a copy at -14.6 on air (issue #10, 29/11/2026), 1.5 dB off or a frame out.
     static constexpr double kMaxCopyErrorDb = -18;
     static constexpr double kTakeOverLead = 0.3;     // the copies of A cross this long before A must be the deck's
+    // The copy must be proven this long before the switch at the latest, so that a mix called off has room for A's
+    // fade: kCallOffFade and kCallOffFadeEnd, and the 0.15 s Apple's player writes ahead of its time.
+    static constexpr double kCallOffLead = 2.0;
     static constexpr double kTakeOverSeconds = 0.1;
     static constexpr double kRecoverSeconds = 0.3;
     static constexpr double kQuickRecoverSeconds = 0.05;  // the user paused or skipped: no tail

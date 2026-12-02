@@ -5,6 +5,7 @@
 
 #include "../src/core/automix/mix_deck.hpp"
 #include "../src/core/automix/mix_plan.hpp"
+#include "../src/core/automix/mix_session.hpp"
 #include "../src/core/automix/tempo_stretch.hpp"
 #include "test.hpp"
 
@@ -334,6 +335,25 @@ TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
     REQUIRE(rig.Align().has_value());
     rig.Run(1.0);
     CHECK(rig.deck.ResidualDb() < -15);
+}
+
+// A copy measured too far off is looked for again at each of the session's looks, four times a second (issue #15):
+// found at the same place, what was measured of it stands, rather than starting over and never coming in.
+TEST_CASE(AutoMixDeck_TheSamePlaceFoundAgainKeepsItsMeasure) {
+    Rig rig(Song(12, 1));
+    // Another decoder's copy, off by more than two players can be: a smear of the song 13 ms later on top.
+    constexpr size_t kSmear = 312 * 2;
+    rig.ghost = rig.a;
+    for (size_t i = kSmear; i < rig.ghost.size(); i++) rig.ghost[i] += 0.3f * rig.a[i - kSmear];
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    for (int look = 0; look < 8; look++) {
+        rig.Run(MixSession::kRetry);
+        REQUIRE(rig.Align().has_value());
+    }
+    CHECK(!std::isnan(rig.deck.ResidualDb()));
+    CHECK(rig.deck.ResidualDb() > MixSession::kMaxCopyErrorDb);  // told as off, not as never measured
+    CHECK(rig.deck.Unmeasured().empty());
 }
 
 TEST_CASE(AutoMixDeck_TakingOverLeavesTheSoundUnchanged) {
