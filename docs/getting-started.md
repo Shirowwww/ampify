@@ -174,3 +174,11 @@ them).
 
 The logs are in `%USERPROFILE%\Ampify\logs\`. If an antivirus blocks a file, note the threat name and allow nothing
 until you know what it is.
+
+### Smart App Control
+
+"An Application Control policy has blocked this file" means Windows Smart App Control (or a policy set by your work or
+school) refuses programs that are not code-signed, and Ampify is not code-signed yet. Look in Windows Security > App &
+browser control > Smart App control settings: while it is **On**, Windows will not let Ampify install or load. Turning
+it off is your choice: on some Windows versions it cannot be turned back on without resetting Windows, so read
+Microsoft's note on that page first. A PC managed by a work or school can't be changed this way.

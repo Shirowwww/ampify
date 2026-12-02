@@ -101,7 +101,15 @@ function Save-Download([string]$Url, [string]$Path, [string]$Label) {
 # the installer starts, and the background launcher it starts runs until sign-out.
 function Invoke-Installer([string]$Setup, [string]$Folder) {
     if (-not $script:Styled) { Write-Host '  Installing...' }
-    $process = Start-Process -FilePath $Setup -ArgumentList '/silent' -WorkingDirectory $Folder -PassThru
+    try {
+        $process = Start-Process -FilePath $Setup -ArgumentList '/silent' -WorkingDirectory $Folder -PassThru -ErrorAction Stop
+    } catch {
+        # Smart App Control (or a work/school policy) refuses programs that are not code-signed, which Ampify is not yet.
+        if ($_.Exception.Message -match 'Application Control') {
+            throw 'Windows Smart App Control (or a policy set by your work or school) blocked the installer, because Ampify is not code-signed. See "Smart App Control" in https://github.com/Shirowwww/ampify/blob/main/docs/getting-started.md'
+        }
+        throw
+    }
     while (-not $process.WaitForExit(80)) { Write-Working 'Installing' }
     $process.WaitForExit()
     switch ($process.ExitCode) {
