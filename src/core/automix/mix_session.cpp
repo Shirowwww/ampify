@@ -275,13 +275,15 @@ void MixSession::Fail(const std::string& reason, double now, bool quick) {
 
 // The deck's copy failed while Apple's player still plays A alone, its switch armed. Disarming it now would take A's
 // end back, which Apple's player answers with a tenth of a second of silence (issue #15, measured 01/12/2026, even
-// 8 s before the switch): the switch stays, and Apple's player cuts to B on the plan's point, with nothing mixed.
+// 8 s before the switch): the switch stays, A fades out before Apple's player cuts on the plan's point, and B starts
+// from its start, with nothing mixed.
 void MixSession::CutOnPlan(const std::string& reason, double now) {
     m_status.reason = reason;
     if (m_ghostOn) m_decks.StopGhost();
     m_ghostOn = false;
     if (m_armed) {
-        m_decks.KeepSwitch();
+        const double fadeTo = SwitchTime(m_plan) - kCallOffFadeEnd;
+        m_decks.KeepSwitch(fadeTo - kCallOffFade, fadeTo);
         m_status.cutOnPlan = true;
     }
     m_armed = false;
@@ -375,7 +377,8 @@ void MixSession::TickReady(double now, double aTime) {
             if (step) m_status.copyErrorDb = NAN;
         }
     }
-    if (aTime < takeAt) return;
+    // Decided early enough for A to fade out should the mix be called off, and again when the deck takes A.
+    if (aTime < std::min(takeAt, SwitchTime(m_plan) - kCallOffLead)) return;
     // The last look can be a quarter of a second old: a measure that came in since is read before deciding.
     if (std::isnan(m_status.copyErrorDb)) m_status.copyErrorDb = m_decks.CopyErrorDb();
     // Only a copy measured to be Apple's own sound goes on air. A search can land on the wrong beat at another level
@@ -383,6 +386,7 @@ void MixSession::TickReady(double now, double aTime) {
     // measure can be made, nothing proves the copy, and A's end at the wrong level is what the mix would start with.
     if (std::isnan(m_status.copyErrorDb)) return CutOnPlan(kUncheckedCopy, now);
     if (m_status.copyErrorDb > kMaxCopyErrorDb) return CutOnPlan("the second player drifted", now);
+    if (aTime < takeAt) return;
     Enter(Phase::TakingOver, now);
 }
 

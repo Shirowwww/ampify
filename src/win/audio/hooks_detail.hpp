@@ -63,6 +63,9 @@ void ExpectTailStreams(bool expected);  // false: the ones seen are kept, a new 
 // second player's, as before.
 void ExpectAppleStreamIn(double seconds);
 void ForgetTailStreams();               // the mix is over
+// A mix called off: Apple's stream fades out from `from` to `to` seconds of the song from now (automix::CallOffGain),
+// until Apple's player makes its next stream (the next song, or a seek). `to` <= 0: no fade, the one under way ends.
+void FadeAppleOut(double from, double to);
 bool TailStreamsClaimed();              // one or more seen, and none that could not be taken
 int MainStreamRate();                   // the rate of Apple's stereo stream, 0 when there is none to mix into
 

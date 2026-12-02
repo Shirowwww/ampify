@@ -30,6 +30,7 @@
 #include "../../core/audio/gain_ramp.hpp"
 #include "../../core/audio/object_pass.hpp"
 #include "../../core/audio/sample_path.hpp"
+#include "../../core/automix/mix_session.hpp"
 #include "../../core/gain_board.hpp"
 #include "../hook.hpp"
 #include "../win_common.hpp"
@@ -126,6 +127,27 @@ std::atomic<bool> g_tailExpected{false};
 std::atomic<bool> g_tailMissed{false};  // a stream came that could not be taken: the second player must stay silent
 std::atomic<bool> g_appleNext{false};   // a switch is armed: one new stream is Apple's...
 std::atomic<double> g_appleFrom{0};     // ...from this time of the steady clock on
+
+// A called-off mix's fade of Apple's stream (FadeAppleOut), counted in what is written to that stream: it waits
+// through a pause, and a new stream (the next song, a seek) ends it. Written by the mix's thread, stream last.
+std::atomic<std::uint64_t> g_fadeStream{0};  // 0: none
+std::atomic<std::uint64_t> g_fadeWritten{0};
+std::atomic<double> g_fadeFrom{0};
+std::atomic<double> g_fadeTo{0};
+// Apple's player writes its samples about this far ahead of the time it tells (apple-music-playback.md).
+constexpr double kAppleWritesAhead = 0.15;
+
+// The fade's gain for the block of `count` frames being written to Apple's stream.
+double AppleFade(UINT32 count, int rate) {
+    const std::uint64_t stream = g_fadeStream.load();
+    if (stream == 0 || rate <= 0) return 1;
+    if (stream != g_meteredNumber.load(std::memory_order_relaxed)) {
+        g_fadeStream = 0;
+        return 1;
+    }
+    const double written = static_cast<double>(g_fadeWritten.fetch_add(count) + count) / rate;
+    return automix::CallOffGain(written, g_fadeFrom.load(), g_fadeTo.load());
+}
 
 double SteadyNow() { return std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count(); }
 
@@ -446,7 +468,7 @@ void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count) {
     // ApplyCurve, inactive while flat); the analysis on what leaves for Windows.
     const int rate = g_meteredRate.load();
     g_samplePath.BeforeStream(samples, count, 2, rate, volume);
-    bool unity = g_streamRamp.Curve(count, AppliedGain(), g_streamCurve);
+    bool unity = g_streamRamp.Curve(count, AppliedGain() * AppleFade(count, rate), g_streamCurve);
     audio::ApplyCurve(samples, count, 2, g_streamCurve, unity, g_samplePath.StreamStage(rate), self);
     g_samplePath.AfterStream(samples, count, 2, rate, volume);
     detail::RecordOutput(samples, count, rate);
@@ -877,6 +899,17 @@ void ForgetTailStreams() {
 }
 
 bool TailStreamsClaimed() { return g_tailCount.load() > 0 && !g_tailMissed.load(); }
+
+void FadeAppleOut(double from, double to) {
+    g_fadeStream = 0;
+    const double end = to - kAppleWritesAhead;
+    if (end <= 0) return;
+    // What is written now is heard about kAppleWritesAhead later in the song: the fade is counted from there.
+    g_fadeWritten = 0;
+    g_fadeFrom = std::clamp(from - kAppleWritesAhead, 0.0, end);
+    g_fadeTo = end;
+    g_fadeStream = g_meteredNumber.load();
+}
 
 int MainStreamRate() {
     return g_meteredRender.load() != nullptr && g_meteredChannels.load() == 2 ? g_meteredRate.load() : 0;

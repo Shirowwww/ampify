@@ -605,10 +605,16 @@ public:
         Hold(m_keptNext, nullptr);
     }
 
-    void KeepSwitch() override {
+    void KeepSwitch(double fadeFrom, double fadeTo) override {
         if (!m_armedItem) return;
         Hold(m_keptNext, m_target);  // a later plan may change m_target before the switch is taken back
         m_kept = true;
+        // The plan's point of B was for the mix: without it, B mid-song sounds like a skip (issue #15). A seek of the
+        // next item costs nothing heard.
+        if (m_target) SeekItemExactly(m_target, 0);
+        if (const std::optional<double> now = ToSeconds(A().itemTime(m_armedItem))) {
+            detail::FadeAppleOut(fadeFrom - *now, fadeTo - *now);
+        }
     }
 
     // Under the decks' lock: the user sought, skipped or changed the queue while a switch kept by a failed mix waits.
@@ -622,6 +628,7 @@ public:
         const bool rewind = onA || (skipped && m_keptNext && current.item() == m_keptNext);
         m_kept = false;
         m_switchItem = nullptr;
+        detail::FadeAppleOut(0, 0);  // none: A plays on as it is
         if (onA) A().endTime(m_armedItem, CMTime{0, 0, 0, 0});
         if (rewind && m_keptNext) SeekItemExactly(m_keptNext, 0);
         A().release(m_armedItem);
@@ -759,7 +766,8 @@ private:
             line += ", second player " + detail::Fixed(status.leadSeconds, 2) + " s ahead after " +
                     std::to_string(status.seeks) + " seek(s)";
         }
-        if (status.phase == automix::Phase::TakingOver && !std::isnan(status.copyErrorDb)) {
+        const bool calledOff = status.phase == automix::Phase::Failed && status.cutOnPlan;
+        if ((status.phase == automix::Phase::TakingOver || calledOff) && !std::isnan(status.copyErrorDb)) {
             line += ", its copy within " + detail::Fixed(status.copyErrorDb, 1) + " dB of Apple's";
         }
         if (status.phase == automix::Phase::Done || status.phase == automix::Phase::Failed) {
@@ -783,7 +791,7 @@ private:
             const std::string why = status.reason == automix::kUncheckedCopy ? g_deck.Unmeasured() : std::string();
             line += " (" + status.reason + (why.empty() ? "" : ": " + why) + ")";
         }
-        if (status.cutOnPlan) line += ", Apple's player cuts to the next song on the plan's point";
+        if (status.cutOnPlan) line += ", the song fades out to Apple's cut, the next one from its start";
         Note(line);
     }
 

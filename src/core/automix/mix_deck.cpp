@@ -489,6 +489,9 @@ std::optional<DeckStep> MixDeck::Align(double leadHint, double aTime, double vol
     const std::int64_t lead = static_cast<std::int64_t>(m_tailFrames) - (heard + delay);
     const DeckStep step{static_cast<double>(lead) / rate, found->match, found->scale};
     if (lead <= 0 || static_cast<size_t>(lead) >= m_hold) return step;
+    // The very place the deck already plays: what it measured of it stands. Reset at each look, a copy measured too far
+    // off was looked for again four times a second and never measured when the mix was due (issue #15).
+    if (m_aligned && m_exact && delay == m_delay && apart == m_apart) return step;
     m_delay = delay;
     m_apart = apart;
     m_exact = m_apartKnown = true;

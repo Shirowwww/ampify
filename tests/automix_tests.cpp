@@ -24,6 +24,8 @@ public:
     int disarms = 0;
     int rewinds = 0;        // disarms that sent B back to its start
     int kept = 0;           // switches left to Apple's player by a failed mix
+    double fadeFrom = NAN, fadeTo = NAN;  // A's fade out before that switch
+    double keptAt = NAN;                  // A's time when it was left
     double freezeAt = -1;   // the deck starves at this test time
     bool switched = false;
     double switchClock = 0;
@@ -162,7 +164,14 @@ public:
             switchClock = t;
         }
     }
-    void KeepSwitch() override { kept++; }  // still armed: Apple's player switches on its own
+    // Still armed: Apple's player switches on its own, A faded out before, B from its start.
+    void KeepSwitch(double from, double to) override {
+        kept++;
+        fadeFrom = from;
+        fadeTo = to;
+        keptAt = ATime();
+        armAt = 0;
+    }
     // The queue moved on: a new A at 80 s, nothing armed, no second player.
     void Reset() {
         aOrigin = 80 - t;
@@ -956,7 +965,8 @@ TEST_CASE(AutoMix_ACopyNeverMeasuredIsNeverHeard) {
 
 // Taking A's end back while A plays empties Apple's sound for a tenth of a second (issue #15, recorded 01/12/2026, 8 s
 // before the switch as well as 0.3 s): a mix called off before anything of it is heard leaves the switch armed, and
-// Apple's player cuts to B on the plan's point, B where the plan puts it.
+// Apple's player cuts to B on the plan's point. B from that point sounded like a skip into the song (issue #15,
+// 02/12/2026): A fades out before the cut instead, decided early enough for the whole fade, and B starts from its start.
 TEST_CASE(AutoMix_AMixCalledOffBeforeItIsHeardLeavesApplesPlayerToCutOnThePlan) {
     FakeDecks decks;
     decks.copyError = NAN;
@@ -972,8 +982,21 @@ TEST_CASE(AutoMix_AMixCalledOffBeforeItIsHeardLeavesApplesPlayerToCutOnThePlan) 
     CHECK(decks.stops == 1);    // the second player stops
     decks.t += 5;
     CHECK(decks.MainOnNext());  // and Apple's player goes to B on its own, at the plan's point
-    CHECK(decks.armAt >= Plan().bStart);  // B where the plan put it, not from its start
+    CHECK(decks.armAt == 0);    // B from its start, not from the plan's point
     CHECK(decks.NothingHeard());
+    const double cut = SwitchTime(Plan());
+    CHECK_NEAR(decks.fadeTo, cut - kCallOffFadeEnd, 1e-9);
+    CHECK_NEAR(decks.fadeTo - decks.fadeFrom, kCallOffFade, 1e-9);
+    CHECK(decks.keptAt <= cut - MixSession::kCallOffLead + 0.02);  // in time for all of it
+}
+
+// The fade Apple's stream gets: whole until its start, gone at its end, back only if Apple's player never cut.
+TEST_CASE(AutoMix_AMixCalledOffFadesTheSongOutBeforeTheCut) {
+    CHECK(CallOffGain(0.5, 1, 2.5) == 1);
+    CHECK_NEAR(CallOffGain(1.75, 1, 2.5), 0.5, 1e-9);
+    CHECK(CallOffGain(2.5, 1, 2.5) == 0);
+    CHECK(CallOffGain(2.5 + kCallOffHold - 0.01, 1, 2.5) == 0);
+    CHECK(CallOffGain(2.5 + kCallOffHold, 1, 2.5) == 1);
 }
 
 // The user moving on is no failure of the copy: the switch is taken back as before.
@@ -1009,10 +1032,11 @@ TEST_CASE(AutoMix_ACopyLostBeforeTheMixIsFoundAgain) {
 }
 
 // The session reads the deck's measure four times a second: one that came in since its last look is read again when
-// the mix is due, rather than calling off a copy the deck has just checked.
+// the mix is decided, rather than calling off a copy the deck has just checked.
 TEST_CASE(AutoMix_ACopyMeasuredJustBeforeTheMixIsHeard) {
     FakeDecks decks;
-    decks.measuredFrom = 19.695;  // A at 99.695: the deck's first measure comes a few ms before the mix is due
+    // A at 97.995: the deck's first measure comes a few ms before the mix is decided, kCallOffLead before the switch
+    decks.measuredFrom = 17.995;
     MixSession session(decks);
     REQUIRE(session.Start(Plan(), 200, 200).empty());
     Run(session, decks, 30);
