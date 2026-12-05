@@ -198,6 +198,24 @@ TEST_CASE(ApiExtras_TheTitleIsReadAndGoesBackToTheName) {
     CHECK(f.Logged("[title] reset Demo"));
 }
 
+// The quota counts the element's whole object as written to disk, to the byte; a refused value changes nothing.
+TEST_CASE(ApiExtras_StorageQuotaCountsTheWholeObjectToTheByte) {
+    Fixture f;
+    auto element = f.Make("quota", R"("storage")", R"(
+        Ampify.storage.set("a", 1);
+        const fits = )" + std::to_string(ampify::kStorageQuotaBytes - 14) + R"(;  // {"a":1,"k":"x…x"}
+        Ampify.storage.set("k", "x".repeat(fits));
+        Ampify.log("fits");
+        try { Ampify.storage.set("k", "x".repeat(fits + 1)); } catch (e) { Ampify.log("over " + e.name); }
+        Ampify.log("kept " + Ampify.storage.get("k", "").length);
+        Ampify.storage.set("k", "short");)");
+    CHECK(element->Start());
+    CHECK(f.Logged("[quota] fits"));
+    CHECK(f.Logged("[quota] over QuotaExceeded"));
+    CHECK(f.Logged("[quota] kept " + std::to_string(ampify::kStorageQuotaBytes - 14)));
+    CHECK(f.host.storage["quota"] == R"({"a":1,"k":"short"})");
+}
+
 TEST_CASE(ApiExtras_StorageClearEmptiesTheElementsValues) {
     Fixture f;
     auto element = f.Make("store", R"("storage")", R"(

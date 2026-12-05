@@ -13,9 +13,11 @@ namespace {
 
 constexpr int kMaxDepth = 64;
 
+// With `build` false it only checks the text: the same grammar, without the values, their strings or their allocations.
 class Parser {
 public:
-    Parser(std::string_view text, Json::DuplicateKeys duplicates) : m_text(text), m_duplicates(duplicates) {}
+    Parser(std::string_view text, Json::DuplicateKeys duplicates, bool build = true)
+        : m_text(text), m_duplicates(duplicates), m_build(build) {}
 
     std::optional<Json> ParseDocument(std::string* error) {
         std::optional<Json> value = ParseValue(0);
@@ -33,6 +35,7 @@ public:
 private:
     std::string_view m_text;
     Json::DuplicateKeys m_duplicates;
+    bool m_build;
     size_t m_pos = 0;
     std::string m_error;
 
@@ -70,7 +73,7 @@ private:
         if (c == '{') return ParseObject(depth);
         if (c == '[') return ParseArray(depth);
         if (c == '"') {
-            std::optional<std::string> s = ParseString();
+            std::optional<std::string> s = ParseString(m_build);
             if (!s) return std::nullopt;
             return Json(std::move(*s));
         }
@@ -92,7 +95,7 @@ private:
         while (true) {
             SkipSpace();
             if (m_pos >= m_text.size() || m_text[m_pos] != '"') return Fail("key expected");
-            std::optional<std::string> key = ParseString();
+            std::optional<std::string> key = ParseString(m_build || m_duplicates == Json::DuplicateKeys::Refuse);
             if (!key) return std::nullopt;
             if (m_duplicates == Json::DuplicateKeys::Refuse && HasMember(members, *key)) {
                 return Fail("duplicate member: " + *key);
@@ -102,7 +105,9 @@ private:
             m_pos++;
             std::optional<Json> value = ParseValue(depth + 1);
             if (!value) return std::nullopt;
-            members.emplace_back(std::move(*key), std::move(*value));
+            if (m_build || m_duplicates == Json::DuplicateKeys::Refuse) {
+                members.emplace_back(std::move(*key), std::move(*value));
+            }
 
             SkipSpace();
             if (m_pos < m_text.size() && m_text[m_pos] == ',') {
@@ -128,7 +133,7 @@ private:
         while (true) {
             std::optional<Json> value = ParseValue(depth + 1);
             if (!value) return std::nullopt;
-            items.push_back(std::move(*value));
+            if (m_build) items.push_back(std::move(*value));
 
             SkipSpace();
             if (m_pos < m_text.size() && m_text[m_pos] == ',') {
@@ -194,7 +199,8 @@ private:
         return value;
     }
 
-    std::optional<std::string> ParseString() {
+    // `keep` false checks the string without copying it.
+    std::optional<std::string> ParseString(bool keep) {
         m_pos++;
         std::string out;
         while (m_pos < m_text.size()) {
@@ -205,7 +211,14 @@ private:
                 return std::nullopt;
             }
             if (c != '\\') {
-                out += static_cast<char>(c);
+                // The plain characters up to the next quote, escape or control character, in one piece.
+                const size_t start = m_pos - 1;
+                while (m_pos < m_text.size()) {
+                    const unsigned char next = static_cast<unsigned char>(m_text[m_pos]);
+                    if (next == '"' || next == '\\' || next < 0x20) break;
+                    m_pos++;
+                }
+                if (keep) out.append(m_text.substr(start, m_pos - start));
                 continue;
             }
             if (m_pos >= m_text.size()) break;
@@ -282,6 +295,10 @@ void DumpString(std::string_view s, std::string& out) {
 
 std::optional<Json> Json::Parse(std::string_view text, std::string* error, DuplicateKeys duplicates) {
     return Parser(WithoutBom(text), duplicates).ParseDocument(error);
+}
+
+bool Json::Valid(std::string_view text) {
+    return Parser(WithoutBom(text), DuplicateKeys::Allow, false).ParseDocument(nullptr).has_value();
 }
 
 std::string Json::Quote(std::string_view text) {
