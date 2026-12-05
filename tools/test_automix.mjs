@@ -542,7 +542,7 @@ test("a mix that would start before the song can prepare it is not planned", () 
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
-function follower({ state, schedule, http, clock, stored = {}, config = {}, preferStereo, logs = [] }) {
+function follower({ state, schedule, http, clock, stored = {}, cached, config = {}, preferStereo, logs = [] }) {
   const kept = { token: { value: "token", at: clock?.() ?? Date.now() }, ...stored };
   const settings = { style: "Auto", longest: 20, albums: true, stereo: false, ...config };
   const context = {
@@ -556,6 +556,12 @@ function follower({ state, schedule, http, clock, stored = {}, config = {}, pref
       },
       http: { get: http ?? (async () => ({ status: 404, text: "" })) },
       automix: { state, schedule, cancel() {}, ...(preferStereo ? { preferStereo } : {}) },
+      ...(cached ? {
+        cache: {
+          get: (key, fallback) => (cached.has(key) ? structuredClone(cached.get(key)) : fallback),
+          set: (key, value) => (cached.set(key, structuredClone(value)), true),
+        },
+      } : {}),
     },
     setInterval() {}, clearInterval() {},
   };
@@ -639,6 +645,42 @@ test("a catalog that fails is asked again later, then the songs mix without its 
     await looks(context, 2);
   }
   assert.equal(sent.length, 1, "planned without the analysis after the last try");
+});
+
+test("a song's analysis read once is kept on disk and used without the network", async () => {
+  const cached = new Map();
+  const bars = Array.from({ length: 100 }, (_, i) => i * 2000);
+  const entry = (id) => JSON.stringify({ data: [{
+    attributes: { name: `Song ${id}`, genreNames: ["Pop"], audioTraits: ["lossless"], artwork: { url: "big" } },
+    relationships: { "audio-analysis": { data: [{ attributes: { beats: { barsInMilliseconds: bars } } }] } },
+  }] });
+  let asked = 0;
+  const online = follower({ state: () => queue(160), schedule: () => ({ ok: true }), cached,
+                            http: async (url) => (asked++, { status: 200, text: entry(/songs\/(\d+)/.exec(url)[1]) }) });
+  await looks(online, 3);
+  assert.ok(asked >= 2);
+  const kept = cached.get("song:2");
+  assert.equal(kept.format, 1);
+  assert.deepEqual(kept.song.attributes, { name: "Song 2", genreNames: ["Pop"], audioTraits: ["lossless"] },
+                   "only what the plan reads");
+  assert.deepEqual(kept.song.analysis.beats.barsInMilliseconds, bars);
+
+  const sent = [];
+  const logs = [];
+  const offline = follower({ state: () => queue(160), schedule: (plan) => (sent.push(plan), { ok: true }), cached, logs,
+                             http: async () => { throw new Error("no network"); } });
+  await looks(offline, 4);
+  assert.equal(sent.length, 1, "mixed from what was kept");
+  assert.ok(logs.some((text) => text.startsWith('Mix into "Song 2"')), logs.join("\n"));
+});
+
+test("a song read before Apple has its analysis is not kept, so it is asked again", async () => {
+  const cached = new Map();
+  const entry = JSON.stringify({ data: [{ attributes: { name: "New release" } }] });
+  const context = follower({ state: () => queue(160), schedule: () => ({ ok: true }), cached,
+                             http: async () => ({ status: 200, text: entry }) });
+  await looks(context, 3);
+  assert.equal(cached.size, 0);
 });
 
 // ---- Dolby Atmos: it goes out as spatial objects, which no mix can take

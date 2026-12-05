@@ -139,7 +139,14 @@ Ampify.storage.get(key, default)    // a JSON value in storage\<id>.json (1 MB),
 Ampify.storage.set(key, value)
 Ampify.storage.remove(key)
 Ampify.storage.clear()              // every value of the element
+Ampify.cache.get(key, default)      // a JSON value in its own file under cache\<id>\, permission storage
+Ampify.cache.set(key, value)        // true once kept; false on a host without a cache or when the file failed
+Ampify.cache.remove(key)
 ```
+
+`Ampify.cache` is for what can be fetched again, such as a song's analysis kept so that it is there without a
+network. An element keeps up to 32 MB there, 1 MB per value; past that, the values least read or written go first.
+`Ampify.storage` is read in full when the element starts: keep settings and small state there, not a library's worth.
 
 For a setting declared in the manifest, `config.get(key)` without a default gives the manifest's default, typed (a
 boolean for a toggle, a number for a number). A change in Ampify's settings page restarts the extension.

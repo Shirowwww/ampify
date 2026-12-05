@@ -277,6 +277,11 @@ declare const Ampify: {
     remove(key: string): void;
     clear(): void;
   };
+  cache: {
+    get<T = unknown>(key: string, fallback?: T): T;
+    set(key: string, value: unknown): boolean;  // false when it could not be kept
+    remove(key: string): void;
+  };
 
   // 5.3 Player [preview]
   player: {

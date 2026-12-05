@@ -5,6 +5,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
+#include "../file_cache.hpp"
 #include "../json.hpp"
 
 namespace ampify::natives {
@@ -81,6 +82,47 @@ struct StorageNatives : ScriptBridge {
         }
         return JS_UNDEFINED;
     }
+
+    // Ampify.cache: the host's files, nothing held in the extension. A host without them keeps nothing.
+    static CacheHost* Cache(JSContext* ctx, ScriptExtension*& ext, JSValue* failure) {
+        ext = Owner(ctx);
+        if (!Require(ctx, ext, "storage", failure)) return nullptr;
+        return HostOf(ext).Capability<CacheHost>();
+    }
+
+    AMPIFY_NATIVE(CacheGet) {
+        ScriptExtension* ext = nullptr;
+        JSValue failure = JS_UNDEFINED;
+        CacheHost* cache = Cache(ctx, ext, &failure);
+        if (!cache) return failure;
+        std::optional<std::string> raw = cache->ReadCache(ext->id(), String(ctx, argc, argv, 0).value_or(""));
+        if (!raw || !Json::Parse(*raw)) return JS_UNDEFINED;  // a file cut short reads as missing
+        return JS_NewStringLen(ctx, raw->data(), raw->size());
+    }
+
+    AMPIFY_NATIVE(CacheSet) {
+        ScriptExtension* ext = nullptr;
+        JSValue failure = JS_FALSE;
+        CacheHost* cache = Cache(ctx, ext, &failure);
+        if (!cache) return failure;
+        std::string key = String(ctx, argc, argv, 0).value_or("");
+        std::string raw = String(ctx, argc, argv, 1).value_or("");
+        if (key.empty() || key.size() > 256) return Throw(ctx, "TypeError", "invalid cache key");
+        if (raw.size() > kCacheValueMaxBytes) {
+            return Throw(ctx, "QuotaExceeded", "cache value too large: " + std::to_string(kCacheValueMaxBytes) +
+                                                   " bytes at most");
+        }
+        return cache->WriteCache(ext->id(), key, raw) ? JS_TRUE : JS_FALSE;
+    }
+
+    AMPIFY_NATIVE(CacheRemove) {
+        ScriptExtension* ext = nullptr;
+        JSValue failure = JS_UNDEFINED;
+        CacheHost* cache = Cache(ctx, ext, &failure);
+        if (!cache) return failure;
+        cache->RemoveCache(ext->id(), String(ctx, argc, argv, 0).value_or(""));
+        return JS_UNDEFINED;
+    }
 };
 
 }  // namespace
@@ -90,6 +132,9 @@ void DefineStorage(api::NativeScope& scope) {
     scope.Function("storageSet", StorageNatives::StorageSet, 2);
     scope.Function("storageRemove", StorageNatives::StorageRemove, 1);
     scope.Function("storageClear", StorageNatives::StorageClear, 0);
+    scope.Function("cacheGet", StorageNatives::CacheGet, 1);
+    scope.Function("cacheSet", StorageNatives::CacheSet, 2);
+    scope.Function("cacheRemove", StorageNatives::CacheRemove, 1);
 }
 
 // Loads the element's values before main.js runs.

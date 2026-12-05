@@ -240,6 +240,7 @@ void* WinHost::QueryCapability(std::string_view name) {
     if (void* found = Offer<KeyUnbindHost>(name, this)) return found;
     if (void* found = Offer<ClipboardHost>(name, this)) return found;
     if (void* found = Offer<AppInfoHost>(name, this)) return found;
+    if (void* found = Offer<CacheHost>(name, this)) return found;
     // Ampify.player.queue, in both processes: what each one knows of the queue (src/win/player_bridge.*).
     if (name == QueueHost::kCapabilityName) return static_cast<QueueHost*>(m_player.get());
     // Ampify.player.lyrics: Apple's lyrics, read in the process that has Apple's player.
@@ -296,6 +297,18 @@ bool WinHost::WriteStorage(const std::string& elementId, const std::string& json
     std::filesystem::create_directories(m_kit / "storage", error);
     std::filesystem::path target = m_kit / "storage" / (elementId + ".json");
     return WriteFileAtomically(target, json) == WriteResult::Written;
+}
+
+std::optional<std::string> WinHost::ReadCache(const std::string& elementId, const std::string& key) {
+    return FileCache(m_kit / "cache" / elementId, kCacheQuotaBytes).Read(key);
+}
+
+bool WinHost::WriteCache(const std::string& elementId, const std::string& key, const std::string& json) {
+    return FileCache(m_kit / "cache" / elementId, kCacheQuotaBytes).Write(key, json);
+}
+
+void WinHost::RemoveCache(const std::string& elementId, const std::string& key) {
+    FileCache(m_kit / "cache" / elementId, kCacheQuotaBytes).Remove(key);
 }
 
 // Ampify.player: Apple's player in AppleMusic.exe, the Windows media controls (SMTC), then the media keys. See
