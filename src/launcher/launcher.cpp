@@ -77,13 +77,9 @@ constexpr DWORD kHeldLoadTimeoutMs = 1000;
 // The library agent opens Apple Music's library as it starts; the kernel waits that long before it loads there.
 const DWORD kAgentSettleMs = static_cast<DWORD>(ampify::WatchConfig{}.agentSettleAfter * 1000);
 
-std::wstring ToWide(std::string_view text) {
-    return std::wstring(text.begin(), text.end());
-}
+std::wstring ToWide(std::string_view text) { return ampify::win::FromUtf8(text); }
 
-std::string ToNarrow(const std::wstring& text) {
-    return std::string(text.begin(), text.end());
-}
+std::string ToNarrow(const std::wstring& text) { return ampify::win::ToUtf8(text); }
 
 std::string HResultText(HRESULT hr) {
     char buffer[16];

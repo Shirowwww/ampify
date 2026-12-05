@@ -183,9 +183,9 @@ TEST_CASE(KitCommands_OnlyKnownCommandsPass) {
 }
 
 TEST_CASE(KitCommands_KitFolderOptionsStayOutOfAPage) {
-    CHECK(!ampify::IsKitCommandAllowed({"list", "--kit-dir", "C:\Other"}));
+    CHECK(!ampify::IsKitCommandAllowed({"list", "--kit-dir", "C:\\Other"}));
     CHECK(!ampify::IsKitCommandAllowed({"install", "glass", "--catalog", "https://example.com/c.json"}));
-    CHECK(!ampify::IsKitCommandAllowed({"list", "--install-dir=C:\Other"}));
+    CHECK(!ampify::IsKitCommandAllowed({"list", "--install-dir=C:\\Other"}));
 }
 
 TEST_CASE(KitCommands_SizeLimitsAreEnforced) {
