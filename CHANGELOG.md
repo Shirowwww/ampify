@@ -1,5 +1,34 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- AirPlay remote (new, preview): a remote for a HomePod or an Apple TV on the local network, from a button of the
+  playback bar. It shows what the device plays and sends play, pause, previous, next and volume. An Apple TV pairs
+  once with the PIN it shows; a HomePod needs no pairing. Built from pyatv's description of the protocol and not yet
+  tried on a device. Extensions get it as `Ampify.airplay` (permission `airplay.control`) (#6).
+- AutoMix: a song's analysis is now kept on disk once Apple's catalog has sent it, so the songs heard before mix
+  without a network, or when the catalog is slow to answer (#15).
+- AutoMix: when a mix is called off, the song fades out over its last second and a half and the next one starts from
+  its beginning, instead of jumping into the middle of the next song at the point the mix had planned (#15).
+
+### Lyrics
+
+- Word-by-word lyrics: Apple Music makes a word sung long grow and glow, letter by letter. In Chinese and Japanese,
+  where each character is a word, every character got it. A new setting, "Glow on long words" (Settings > Ampify > Player,
+  `apple.lyricsEmphasis`), keeps the glow except on Chinese and Japanese lines by default, or keeps it everywhere, or
+  turns it off (#16).
+
+### For developers
+
+- `Ampify.cache`: JSON values kept across runs in their own files, 32 MB per element, the least used dropped first,
+  with the `storage` permission.
+
+### Other
+
+- The install script explains what to do when Smart App Control blocks Ampify.
+
 ## 1.6.7 (2026-12-01)
 
 AutoMix no longer stops the music for a moment when it calls a mix off.
