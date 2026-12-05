@@ -17,6 +17,7 @@ struct PermissionInfo {
 
 // In the order of their names.
 inline constexpr PermissionInfo kPermissions[] = {
+    {"airplay.control", "", false, false},
     {"audio.analyze", "", false, false},  {"audio.eq", "", false, false},
     {"audio.gain", "", false, false},     {"audio.mix", "", false, false},
     {"audio.sing", "", false, false},

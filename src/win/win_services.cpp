@@ -13,6 +13,7 @@
 #include "../core/ui_model.hpp"
 #include "../core/natives/service_flags.hpp"
 #include "../core/output_files.hpp"
+#include "airplay_service.hpp"
 #include "discord_ipc.hpp"
 #include "midi.hpp"
 #include "remote_server.hpp"
@@ -41,10 +42,12 @@ std::optional<PlayerCommand> CommandOf(remote::Action action) {
 }  // namespace
 
 Services::Services(Host& host, std::string process, std::filesystem::path kit, Journal& journal)
-    : m_host(host), m_process(std::move(process)), m_kit(std::move(kit)), m_journal(journal) {}
+    : m_host(host), m_process(std::move(process)), m_kit(std::move(kit)), m_journal(journal),
+      m_airplay(std::make_unique<AirPlayService>(m_kit / "airplay-pairings.json")) {}
 
 Services::~Services() {
     // The threads go first: none of them may call back into a half-destroyed object.
+    m_airplay.reset();
     if (m_remote) m_remote->Stop();
     {
         std::lock_guard<std::mutex> guard(m_queueMutex);
@@ -65,6 +68,7 @@ void* Services::Query(std::string_view name) {
     if (name == RemoteHost::kCapabilityName) return static_cast<RemoteHost*>(this);
     if (name == OutputFilesHost::kCapabilityName) return static_cast<OutputFilesHost*>(this);
     if (name == LibraryHost::kCapabilityName) return static_cast<LibraryHost*>(this);
+    if (name == AirPlayHost::kCapabilityName) return static_cast<AirPlayHost*>(m_airplay.get());
     return nullptr;
 }
 
@@ -316,6 +320,7 @@ std::filesystem::path Services::LibraryFile() { return AppleLibraryFile(); }
 void Services::Service() {
     EnsureStarted();
     if (m_process == "engine") FollowNotificationRule();
+    m_airplay->Pump([this](const std::string& payload) { Emit(dispatch::kAirPlay, payload); });
 
     std::vector<uint32_t> midiMessages;
     std::vector<unsigned> trayCommands;

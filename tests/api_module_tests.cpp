@@ -111,6 +111,10 @@ const Expected kMembers[] = {
            "setLabel:f2=setLabel,setActive:f2=setActive,setDisabled:f2=setDisabled,navigate:f1=navigate}"},
     // added in kitApi 1.x, preferStereo after Ampify 1.5.1
     {"automix", "object!{state:f0=state,schedule:f1=schedule,cancel:f1=cancel,preferStereo:f1=preferStereo}"},
+    // added in kitApi 1.x
+    {"airplay", "object!{scan:f0=scan,pair:f2=pair,connect:f1=connect,disconnect:f0=disconnect,nowPlaying:f0=nowPlaying,"
+                "play:f0=play,pause:f0=pause,playPause:f0=playPause,next:f0=next,previous:f0=previous,"
+                "setVolume:f1=setVolume,on:f2=on}"},
 };
 
 const Expected kGlobals[] = {

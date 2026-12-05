@@ -434,6 +434,23 @@ declare const Ampify: {
     devices(): string[];
   };
   remote: { setState(state: Record<string, unknown>): boolean };
+  // A HomePod or Apple TV of the local network (permission airplay.control)
+  airplay: {
+    scan(): Array<{ id: string; name: string; kind: "homepod" | "appletv" | "other"; model: string; canControl: boolean;
+                    needsPin: boolean; paired: boolean }>;
+    pair(deviceId: string, pin?: string): boolean;
+    connect(deviceId: string): boolean;
+    disconnect(): void;
+    nowPlaying(): { title: string; artist: string; album: string; state: string; positionMs: number; durationMs: number;
+                    volume: number | null } | null;
+    play(): boolean;
+    pause(): boolean;
+    playPause(): boolean;
+    next(): boolean;
+    previous(): boolean;
+    setVolume(percent: number): boolean;
+    on(type: "devices" | "pairing" | "connection" | "nowPlaying", fn: (event: Record<string, unknown>) => void): () => void;
+  };
   fs: { writeText(name: string, text: string): boolean };
   uri: {
     parse(text: string): unknown;

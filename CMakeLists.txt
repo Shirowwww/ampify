@@ -103,10 +103,20 @@ else()
     target_compile_options(ampify_quickjs PRIVATE -w -funsigned-char)
 endif()
 
+# Monocypher 4.0.2, vendored unchanged (see vendor/monocypher/UPSTREAM.txt): the AirPlay pairing's crypto.
+add_library(ampify_monocypher STATIC vendor/monocypher/monocypher.c vendor/monocypher/optional/monocypher-ed25519.c)
+set_target_properties(ampify_monocypher PROPERTIES C_STANDARD 99 C_STANDARD_REQUIRED ON)
+target_include_directories(ampify_monocypher SYSTEM PUBLIC vendor/monocypher)
+if(MSVC)
+    target_compile_options(ampify_monocypher PRIVATE /W0)
+else()
+    target_compile_options(ampify_monocypher PRIVATE -w)
+endif()
+
 add_library(ampify_core STATIC ${AMPIFY_CORE_SOURCES})
 target_include_directories(ampify_core PUBLIC "${AMPIFY_FACTS_INCLUDE}")
 target_compile_options(ampify_core PRIVATE ${AMPIFY_WARNINGS})
-target_link_libraries(ampify_core PUBLIC ampify_quickjs)
+target_link_libraries(ampify_core PUBLIC ampify_quickjs ampify_monocypher)
 # BCrypt decrypts Apple Music's library file (src/core/library/musicdb.cpp).
 if(WIN32)
     target_link_libraries(ampify_core PUBLIC bcrypt)
@@ -135,7 +145,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_options(ampify_win PRIVATE ${AMPIFY_WARNINGS})
     target_compile_definitions(ampify_win PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
     # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a GIF is made (src/win/video_gif.cpp).
-    target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 winmm windowscodecs
+    target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 dnsapi winmm windowscodecs
                           mfuuid ampify_core)
 
     add_library(atmos_leveler_win STATIC ${AMPIFY_ATMOS_WIN_SOURCES})

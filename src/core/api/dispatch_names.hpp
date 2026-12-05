@@ -24,10 +24,11 @@ inline constexpr char kTray[] = "tray";                // the notification-area 
 inline constexpr char kMidi[] = "midi";                // a MIDI message an element subscribed to
 inline constexpr char kPageShow[] = "pageShow";        // the kernel opened one of the element's pages, by its path
 inline constexpr char kPlaybarHover[] = "playbarHover";  // the pointer moved over the progress line, or left it
+inline constexpr char kAirPlay[] = "airplay";          // a device found, a pairing step, a connection, now playing
 
 inline constexpr const char* kKernelEntries[] = {
     kReady, kStop, kPlayer, kKey, kClick, kTimer, kHttp, kAudioFrame, kKitDone, kLink,
-    kChange, kMenuClick, kPopupClose, kPanelClose, kFullscreenClose, kTray, kMidi, kPageShow, kPlaybarHover,
+    kChange, kMenuClick, kPopupClose, kPanelClose, kFullscreenClose, kTray, kMidi, kPageShow, kPlaybarHover, kAirPlay,
 };
 
 }  // namespace ampify::dispatch

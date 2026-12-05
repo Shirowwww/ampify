@@ -3401,6 +3401,109 @@ test("hover-time takes the readout away while no song is loaded, and waits for a
   assert.deepEqual(fake.world.readouts, [0, 200_000, 0], "the queue ended: no song, no readout");
 });
 
+// AirPlay remote, in extensions/: a panel over Ampify.airplay, whose kernel side has its own C++ tests.
+function fakeAirPlayRemote(devices) {
+  const dir = join(examples, "..", "extensions", "airplay-remote");
+  const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
+  const granted = new Set(manifest.permissions ?? []);
+  const used = new Set();
+  const need = (permission) => {
+    if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
+    used.add(permission);
+  };
+  const react = fakeReact();
+  const world = { devices, calls: [], handlers: {}, buttons: [], active: [], closers: [], rendered: false };
+  const call = (name, ...args) => (need("airplay.control"), world.calls.push([name, ...args]), true);
+  const airplay = {
+    scan: () => (need("airplay.control"), structuredClone(world.devices)),
+    pair: (id, pin) => call("pair", id, ...(pin === undefined ? [] : [pin])),
+    connect: (id) => call("connect", id),
+    disconnect: () => (call("disconnect"), undefined),
+    nowPlaying: () => (need("airplay.control"), null),
+    play: () => call("play"),
+    pause: () => call("pause"),
+    playPause: () => call("playPause"),
+    next: () => call("next"),
+    previous: () => call("previous"),
+    setVolume: (percent) => call("setVolume", percent),
+    on: (type, fn) => {
+      need("airplay.control");
+      (world.handlers[type] ??= []).push(fn);
+      return () => world.handlers[type].splice(world.handlers[type].indexOf(fn), 1);
+    },
+  };
+  const ui = {
+    title: { set: () => {} },
+    playbar: { addButton: (button) => (need("ui.playbar"), world.buttons.push(button), world.buttons.length) },
+    setActive: (id, on) => world.active.push([id, on]),
+    panel: { onClose: (name, fn) => (need("ui.panel"), world.closers.push([name, fn])) },
+  };
+  const ReactDOM = {
+    createRoot: (target) => {
+      assert.equal(target, "panel:airplay");
+      return {
+        render: (tree) => (need("ui.panel"), world.rendered = true, react.mount(() => tree)),
+        unmount: () => { world.rendered = false; react.mount(() => null); },
+      };
+    },
+  };
+  runIn(readFileSync(join(dir, "main.js"), "utf-8"), { Ampify: { React: react.React, ReactDOM, ui, airplay, i18n: fakeI18n("en") } });
+  const emit = (type, event) => (world.handlers[type] ?? []).slice().forEach((fn) => fn({ type, ...event }));
+  return { world, page: react.page, emit, used, manifest };
+}
+
+const airplayDevice = (id, name, kind, needsPin, extra = {}) =>
+  ({ id, name, kind, model: kind === "homepod" ? "AudioAccessory6,1" : "AppleTV14,1", canControl: true, needsPin,
+     paired: false, ...extra });
+
+test("airplay-remote pairs an Apple TV with the PIN it shows, then lists it as one to control", () => {
+  const fake = fakeAirPlayRemote([airplayDevice("tv", "Living room", "appletv", true)]);
+  fake.world.buttons[0].onClick();
+  assert.equal(fake.world.rendered, true);
+  buttonIn(fake.page.tree, "Pair").onClick();
+  assert.deepEqual(fake.world.calls.at(-1), ["pair", "tv"]);
+  const pin = allNodes(fake.page.tree).find((node) => node.type === "textfield");
+  assert.equal(buttonIn(fake.page.tree, "Send").disabled, true, "no PIN typed yet");
+  pin.onChange({ value: "4821" });
+  buttonIn(fake.page.tree, "Send").onClick();
+  assert.deepEqual(fake.world.calls.at(-1), ["pair", "tv", "4821"]);
+  fake.world.devices = [airplayDevice("tv", "Living room", "appletv", true, { paired: true })];
+  fake.emit("pairing", { device: "tv", step: "done", error: "" });
+  buttonIn(fake.page.tree, "Control");
+  assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
+});
+
+test("airplay-remote controls a HomePod once connected and lets it go when the panel closes", () => {
+  const fake = fakeAirPlayRemote([airplayDevice("hp", "Kitchen", "homepod", false)]);
+  fake.world.buttons[0].onClick();
+  buttonIn(fake.page.tree, "Control").onClick();
+  assert.deepEqual(fake.world.calls.at(-1), ["connect", "hp"]);
+  assert.ok(textsOf(fake.page.tree).includes("Connecting…"));
+  assert.equal(buttonIn(fake.page.tree, "Play or pause").disabled, true, "nothing to send before the link is up");
+  fake.emit("connection", { device: "hp", state: "connected", error: "" });
+  fake.emit("nowPlaying", { device: "hp", nowPlaying: { title: "Song", artist: "Artist", album: "Album", state: "playing",
+                                                         positionMs: 1000, durationMs: 200_000, volume: 35 } });
+  assert.ok(textsOf(fake.page.tree).includes("Song"));
+  assert.ok(textsOf(fake.page.tree).includes("Artist · Album"));
+  buttonIn(fake.page.tree, "Play or pause").onClick();
+  buttonIn(fake.page.tree, "Next").onClick();
+  const slider = allNodes(fake.page.tree).find((node) => node.type === "slider");
+  assert.equal(slider.value, 35);
+  slider.onChange({ value: "60" });
+  assert.deepEqual(fake.world.calls.slice(-3), [["playPause"], ["next"], ["setVolume", 60]]);
+  fake.world.closers[0][1]();
+  assert.deepEqual(fake.world.calls.at(-1), ["disconnect"]);
+});
+
+test("airplay-remote says why a connection failed and goes back to the devices", () => {
+  const fake = fakeAirPlayRemote([airplayDevice("hp", "Kitchen", "homepod", false)]);
+  fake.world.buttons[0].onClick();
+  buttonIn(fake.page.tree, "Control").onClick();
+  fake.emit("connection", { device: "hp", state: "failed", error: "the device did not accept the connection" });
+  assert.ok(textsOf(fake.page.tree).includes("It did not work: the device did not accept the connection"));
+  buttonIn(fake.page.tree, "Control");
+});
+
 // Hi-Res Lossless badge ships with Ampify, in extensions/: it names Apple's badge from the rate of the stream playing.
 function fakeHiResBadge(state, language = "en") {
   const dir = join(examples, "..", "extensions", "hi-res-badge");
