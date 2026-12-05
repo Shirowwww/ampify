@@ -10,6 +10,7 @@
 #include <array>
 #include <chrono>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <mutex>
@@ -68,7 +69,9 @@ public:
 
 private:
     struct PackSeen {
-        std::chrono::steady_clock::time_point at;
+        std::chrono::steady_clock::time_point lookedAt;   // its files read
+        std::chrono::steady_clock::time_point stampedAt;  // the folder's write time read
+        std::filesystem::file_time_type stamp;
         Pack pack;
     };
     std::mutex m_packLock;
