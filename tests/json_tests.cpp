@@ -26,6 +26,7 @@ TEST_CASE(Json_RejectsMalformedInput) {
     CHECK(!ampify::Json::Parse("[1 2]"));
     CHECK(!ampify::Json::Parse("01"));                 // leading zero
     CHECK(!ampify::Json::Parse("\"\x01\""));            // raw control character
+    CHECK(!ampify::Json::Parse("\"ab\x01\""));          // and after other characters
     CHECK(!ampify::Json::Parse("\"\\ud800\""));         // lone surrogate
     CHECK(!ampify::Json::Parse("{} {}"));               // trailing text
 }
@@ -36,6 +37,21 @@ TEST_CASE(Json_LimitsNestingDepth) {
     std::string error;
     CHECK(!ampify::Json::Parse(deep, &error));
     CHECK(!error.empty());
+}
+
+// Valid checks a text without building it: it must accept exactly what Parse accepts.
+TEST_CASE(Json_ValidAcceptsExactlyWhatParseAccepts) {
+    const std::string nested64 = std::string(64, '[') + std::string(64, ']');
+    const std::string nested66 = std::string(66, '[') + std::string(66, ']');
+    const std::string cases[] = {
+        R"({"b":[1,2.5,true,null],"a":{"s":"x"}})", R"("\u00e9\n\ud83c\udfb5")", R"({"a":1,"a":2})", "\xEF\xBB\xBF[1]",
+        " -0.5e+3 ", "[]", "{}", "\"\"", "1e400", "{\"a\":1,}", "\"unterminated", "[1 2]", "01", "\"\x01\"",
+        "\"\\ud800\"", "\"\\udc00\"", "\"\\ud800\\u0041\"", "\"\\x\"", "{} {}", "", "tru", "-", "1.", "1e", "\"ab\x01\"",
+        nested64, nested66,
+    };
+    for (const std::string& text : cases) CHECK(ampify::Json::Valid(text) == ampify::Json::Parse(text).has_value());
+    CHECK(ampify::Json::Valid(R"({"days":{"2026-12-05":{"songs":{"1":{"plays":2}}}}})"));
+    CHECK(!ampify::Json::Valid(nested66));
 }
 
 TEST_CASE(Json_DumpEscapesStringsAndWritesIntegersWithoutDecimals) {

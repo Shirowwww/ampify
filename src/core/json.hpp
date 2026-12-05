@@ -31,6 +31,8 @@ public:
 
     static std::optional<Json> Parse(std::string_view text, std::string* error = nullptr,
                                      DuplicateKeys duplicates = DuplicateKeys::Allow);
+    // Whether Parse would accept `text`, without building the value.
+    static bool Valid(std::string_view text);
 
     // Compact output, with escapes for control characters and quotes.
     std::string Dump() const;

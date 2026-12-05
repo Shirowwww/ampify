@@ -21,6 +21,16 @@ std::map<std::string, std::string> ParseStorage(const std::optional<std::string>
     return values;
 }
 
+// The size DumpStorage would give once `key` holds `raw`, counted without writing it out.
+size_t StorageSizeWith(const std::map<std::string, std::string>& values, const std::string& key,
+                       const std::string& raw) {
+    size_t size = 2 + Json(key).Dump().size() + 1 + raw.size();  // the braces and the new member
+    for (const auto& [name, value] : values) {
+        if (name != key) size += 1 + Json(name).Dump().size() + 1 + value.size();  // a comma before each other one
+    }
+    return size;
+}
+
 std::string DumpStorage(const std::map<std::string, std::string>& values) {
     std::string out = "{";
     bool first = true;
@@ -52,14 +62,13 @@ struct StorageNatives : ScriptBridge {
         std::string key = String(ctx, argc, argv, 0).value_or("");
         std::string raw = String(ctx, argc, argv, 1).value_or("");
         if (key.empty() || key.size() > 128) return Throw(ctx, "TypeError", "invalid storage key");
-        if (!Json::Parse(raw)) return Throw(ctx, "TypeError", "storage value is not JSON");
-
-        std::map<std::string, std::string> next = StorageOf(ext);
-        next[key] = raw;
-        if (DumpStorage(next).size() > kStorageQuotaBytes) {
+        // Checked, not built: the file must read back at the next start. A large value written every few seconds (the
+        // listening statistics) was parsed in full each time (profile of 05/12/2026).
+        if (!Json::Valid(raw)) return Throw(ctx, "TypeError", "storage value is not JSON");
+        if (StorageSizeWith(StorageOf(ext), key, raw) > kStorageQuotaBytes) {
             return Throw(ctx, "QuotaExceeded", "storage full: " + std::to_string(kStorageQuotaBytes) + " bytes at most");
         }
-        StorageOf(ext) = std::move(next);
+        StorageOf(ext)[key] = std::move(raw);
         Persist(ext);
         return JS_UNDEFINED;
     }
