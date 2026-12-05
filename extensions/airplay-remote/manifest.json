@@ -10,5 +10,6 @@
   "kitApi": "1.0",
   "minAmpify": "1.6.8",
   "main": "main.js",
+  "preview": "preview.jpg",
   "permissions": ["airplay.control", "ui.panel", "ui.playbar"]
 }

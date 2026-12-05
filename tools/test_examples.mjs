@@ -3433,7 +3433,7 @@ function fakeAirPlayRemote(devices) {
     },
   };
   const ui = {
-    title: { set: () => {} },
+    title: { set: () => need("ui.window") },  // as the kernel: the title is the window's (src/core/natives/ui.cpp)
     playbar: { addButton: (button) => (need("ui.playbar"), world.buttons.push(button), world.buttons.length) },
     setActive: (id, on) => world.active.push([id, on]),
     panel: { onClose: (name, fn) => (need("ui.panel"), world.closers.push([name, fn])) },
