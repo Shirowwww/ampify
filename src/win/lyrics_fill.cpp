@@ -27,6 +27,7 @@
 #include "../core/amp_abi.hpp"
 #include "../core/lyrics_fill.hpp"
 #include "../core/now_playing.hpp"
+#include "lyrics_emphasis.hpp"
 #include "presence_watch.hpp"
 #include "winrt_abi.hpp"
 #include "xaml_chrome.hpp"
@@ -610,6 +611,7 @@ struct View {
     std::string trackKey;
     bool shown = false;
     int lastBound = -1;  // the index of the main host bound last, -1 before any
+    EmphasisMemo emphasis;
 };
 
 // Interface thread of its windows only; never destroyed, like the other static services (xaml-lessons.md).
@@ -719,6 +721,7 @@ void FindViews(Follower& follower) {
     std::erase_if(follower.views, [](View& view) {
         if (view.element.get()) return false;
         for (Host& host : view.hosts) Release(host);
+        ForgetEmphasis(view.emphasis);
         return true;
     });
 }
@@ -735,9 +738,28 @@ void ReleaseAll(Follower& follower) {
     }
 }
 
+// The words left without Apple's glow, once per song and setting: a report then shows it (issue #16).
+void NoteEmphasis(const std::optional<EmphasisLook>& look, const EmphasisMemo& memo) {
+    if (!look) return;
+    if (!look->hook.empty()) Note(look->hook);
+    if (!look->fresh || look->silenced == 0) return;
+    Note(std::to_string(look->silenced) + " word(s) of " + std::to_string(memo.count) +
+         " line(s) without Apple's glow on long words (apple.lyricsEmphasis)");
+}
+
+// Whether the views' words need listing: the setting leaves some without the effect, or some are still listed.
+bool EmphasisToFollow(const Follower& follower) {
+    return CurrentLyricsEmphasis() != LyricsEmphasis::Always ||
+           std::any_of(follower.views.begin(), follower.views.end(),
+                       [](const View& view) { return !view.emphasis.silenced.empty(); });
+}
+
 void TickFollower(Follower& follower) {
     NowPlaying now = CurrentNowPlaying();
-    if (!g_smooth.load() || !WordTimed(now)) return ReleaseAll(follower);
+    const bool fill = g_smooth.load() && WordTimed(now);
+    const bool emphasis = EmphasisToFollow(follower);
+    if (!fill) ReleaseAll(follower);
+    if (!fill && !emphasis) return;
     if (const bool soft = g_softEdge.load(); soft != follower.softEdge) {
         ReleaseAll(follower);
         follower.softEdge = soft;
@@ -768,6 +790,8 @@ void TickFollower(Follower& follower) {
             view.builtAt = clock;
             view.nextSearch = clock;
         }
+        if (emphasis) NoteEmphasis(FollowEmphasis(element, now.trackKey, GetTickCount64(), view.emphasis), view.emphasis);
+        if (!fill) continue;
         if (clock >= view.nextSearch) {
             const bool settling = view.hosts.empty() || clock - view.builtAt < kLinesSettle;
             view.nextSearch = clock + (settling ? kHostSearchEvery : kHostCheckEvery);

@@ -149,6 +149,15 @@ The Atmos measurements in [atmos-loudness.md](atmos-loudness.md) were taken on `
   word left half lit until the next one starts, which then lights the rest at once. A smoother fill would set
   `Position` of the active word from a steady clock at each frame and keep Apple's own writes from fighting it: first
   confirm on screen that `Position` is what the view draws, and how often Apple writes it.
+- **Which words Apple grows and lights up (1.1792.39942, issue #16, disassembled 2026-12-05).** The word model in
+  `AMP.Services.dll` decides as the word starts, in the routine that moves the lines' `Position` along the song: a
+  word is `IsEmphasisEligible` when it lasts 1000 ms or more and its text has 7 UTF-16 units or fewer. It then raises
+  the change, and the line view (`AMP.UI.Views.dll`) reads `get_IsEmphasisEligible` (slot 10) right away, in the
+  same call, to start the animations of its letters (`letterVisual.Scale`, `letterVisual.Offset`, a glow). A word that
+  follows one without a leading space is grown with it, as one. Clearing the mark from outside, even every second,
+  comes too late; `apple.lyricsEmphasis` hooks that getter's vtable entry instead and answers false for the words of
+  the lines it leaves without the effect (`src/win/lyrics_emphasis.cpp`). Every character of a Chinese or Japanese
+  line is a word, so any held for a second got the effect.
 - **The full-screen lyrics scroll before the line lights (1.1792, traced 2026-11-12).** At each new line Apple calls
   `ChangeView` without animation (`ViewChanging`, then `ViewChanged` not intermediate within 16 ms; the glide seen
   is Apple's own animation), then puts the line in its `Current` state 0 to 31 ms later. Code that follows both

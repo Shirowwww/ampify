@@ -18,7 +18,7 @@ namespace {
 constexpr const char* kWindowKeys[] = {kTopbarKey,  kEntryKey,         kMarqueeKey,
                                        kCloseKey,   kNotificationsKey, kAlbumClickKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
-                                       kLyricsFillKey, kArtworkKey};
+                                       kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
 
 std::span<const char* const> KeysOf(TweakGroup group) {
@@ -70,6 +70,7 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
     const std::string lyricsFill = ChoiceOf(settings, kLyricsFillKey);
     tweaks.lyricsFill = lyricsFill != "apple";
     tweaks.lyricsSoftEdge = lyricsFill == "soft";
+    tweaks.lyricsEmphasis = ParseLyricsEmphasis(ChoiceOf(settings, kLyricsEmphasisKey)).value_or(LyricsEmphasis::Auto);
     const std::string albumClick = ChoiceOf(settings, kAlbumClickKey);
     tweaks.albumExpand = albumClick == "expand" || albumClick == "colors";
     tweaks.albumColors = albumClick == "colors";

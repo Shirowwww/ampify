@@ -1114,7 +1114,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
                                                                   "apple.notifications", "apple.albumClick"}));
     CHECK((keysOf(TweakGroup::Player) ==
            std::vector<std::string>{"apple.fullscreen", "apple.playerControls", "apple.lyricsBefore",
-                                    "apple.lyricsAfter", "apple.lyricsFill", "apple.artwork"}));
+                                    "apple.lyricsAfter", "apple.lyricsFill", "apple.lyricsEmphasis",
+                                    "apple.artwork"}));
     CHECK((keysOf(TweakGroup::Reliability) ==
            std::vector<std::string>{"apple.network", "apple.proxy", "apple.orphanAgent", "apple.watchdog"}));
     auto allChoices = [&kit] {
@@ -1139,6 +1140,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK(card("apple.lyricsBefore").value == "all" && card("apple.lyricsBefore").options.size() == 7);
     CHECK(card("apple.lyricsAfter").value == "all" && card("apple.lyricsAfter").options.size() == 7);
     CHECK(card("apple.lyricsFill").value == "soft" && card("apple.lyricsFill").options.size() == 3);
+    // Apple's glow on long words, kept except on Chinese and Japanese lines (issue #16).
+    CHECK(card("apple.lyricsEmphasis").value == "auto" && card("apple.lyricsEmphasis").options.size() == 3);
     CHECK(card("apple.albumClick").value == "expand" && card("apple.albumClick").options.size() == 3);
     CHECK(card("apple.artwork").value == "sharp");
     CHECK(card("apple.marquee").value == "hover");
@@ -1162,6 +1165,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK(!SetAppleTweak(kit, "apple.lyricsAfter", "6", error));
     CHECK(SetAppleTweak(kit, "apple.lyricsFill", "apple", error));
     CHECK(!SetAppleTweak(kit, "apple.lyricsFill", "fast", error));
+    CHECK(SetAppleTweak(kit, "apple.lyricsEmphasis", "never", error));
+    CHECK(!SetAppleTweak(kit, "apple.lyricsEmphasis", "off", error));
     CHECK(SetAppleTweak(kit, "apple.albumClick", "expand", error));
     CHECK(!SetAppleTweak(kit, "apple.albumClick", "open", error));
     choices = allChoices();

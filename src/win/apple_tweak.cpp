@@ -14,6 +14,7 @@
 #include "text_marquee.hpp"
 #include "topbar_search.hpp"
 #include "user_order.hpp"
+#include "lyrics_emphasis.hpp"
 #include "lyrics_fill.hpp"
 #include "album_expand.hpp"
 #include "../core/journal.hpp"
@@ -45,6 +46,7 @@ constexpr AppleTweak kTweaks[] = {
     {[](const uirender::AppleTweaks& t, Journal&) { SetSharpArtwork(t.sharpArtwork); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsWindow(t.lyricsBefore, t.lyricsAfter); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsFill(t.lyricsFill, t.lyricsSoftEdge); }, KeepLyricsFill},
+    {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsEmphasis(t.lyricsEmphasis); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetAlbumExpand(t.albumExpand, t.albumColors); }, KeepAlbumExpand},
     {[](const uirender::AppleTweaks& t, Journal&) { SetPlaybarOrder(t.playbarOrder); },
      [](Journal&) noexcept { KeepPlaybarOrder(); }},

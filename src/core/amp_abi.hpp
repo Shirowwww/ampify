@@ -59,6 +59,20 @@ inline constexpr char kIidKaraokeLyricsViewModel[] = "A454EA99-2DC3-540F-883A-05
 inline constexpr int kKaraokeLyricsViewModelCurrentLine = 6;
 inline constexpr char kIidKaraokeLyricsLine[] = "AD6B009B-E221-5827-8A3B-85DC8B27DD87";
 inline constexpr int kKaraokeLyricsLineStartTime = 17;
+// The song's lines and their words, for apple.lyricsEmphasis (issue #16). Lines, Words and BackgroundWords are
+// IObservableVector<T>, whose own slots are its events: they are read through IVector<T>, whose identifier is the UUID
+// version 5 of "pinterface({913337e9-11a1-4345-a3a2-4e7f956e222d};rc(AMP.Services.CommonModels.KaraokeLyricsWord;
+// {291c0608-078a-5ca2-bf99-7ba6eb1548eb}))" (see the collections below), and the same with KaraokeLyricsLine.
+inline constexpr int kKaraokeLyricsViewModelLines = 12;
+inline constexpr int kKaraokeLyricsLineWords = 19;
+inline constexpr int kKaraokeLyricsLineText = 20;
+inline constexpr int kKaraokeLyricsLineBackgroundWords = 42;
+inline constexpr int kKaraokeLyricsLinePronunciationWords = 43;
+inline constexpr int kKaraokeLyricsLinePronunciationBackgroundWords = 44;
+// IKaraokeLyricsWord (291C0608-078A-5CA2-BF99-7BA6EB1548EB): Apple's view reads this as a word starts.
+inline constexpr int kKaraokeLyricsWordGetEmphasisEligible = 10;
+inline constexpr char kIidVectorOfKaraokeLyricsLine[] = "BF013A89-E4A0-54F7-A7BE-00FA56565B9B";
+inline constexpr char kIidVectorOfKaraokeLyricsWord[] = "428207DD-26A4-5F5D-8399-FB06A57F38C5";
 // The view of one line (AMP.UI.Views.KaraokeLyricsLine, a control) gives the start Apple bound it to, a TimeSpan:
 // what tells apart a line sung twice in a row (apple.lyricsFill). AMP.UI.Views.winmd 1.1792.
 inline constexpr char kIidKaraokeLyricsLineView[] = "BB160C7B-E826-523B-A5F9-1A44A4C0861B";
@@ -402,6 +416,14 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Views.IKaraokeLyricsView", "get_ViewModel", kKaraokeLyricsViewViewModel},
     {"AMP.Services.CommonModels.IKaraokeLyricsViewModel", "get_CurrentLine", kKaraokeLyricsViewModelCurrentLine},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_StartTime", kKaraokeLyricsLineStartTime},
+    {"AMP.Services.CommonModels.IKaraokeLyricsViewModel", "get_Lines", kKaraokeLyricsViewModelLines},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_Words", kKaraokeLyricsLineWords},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_Text", kKaraokeLyricsLineText},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_BackgroundWords", kKaraokeLyricsLineBackgroundWords},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_PronunciationWords", kKaraokeLyricsLinePronunciationWords},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_PronunciationBackgroundWords",
+     kKaraokeLyricsLinePronunciationBackgroundWords},
+    {"AMP.Services.CommonModels.IKaraokeLyricsWord", "get_IsEmphasisEligible", kKaraokeLyricsWordGetEmphasisEligible},
     {"AMP.UI.Views.IKaraokeLyricsLine", "get_Start", kKaraokeLyricsLineViewStart},
     {"AMP.UI.Controls.IScrubberControlStatics", "get_ThumbVisibilityProperty", slot::kScrubberThumbVisibilityProperty},
     {"AMP.UI.Controls.IScrubberControlStatics", "get_TrackHeightProperty", slot::kScrubberTrackHeightProperty},

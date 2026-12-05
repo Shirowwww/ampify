@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "../lyrics_emphasis.hpp"
 #include "../settings.hpp"
 #include "../settings_catalog.hpp"
 
@@ -62,6 +63,8 @@ struct AppleTweaks {
     // That fill with a soft edge, as the iPhone app draws it, rather than Apple's crisp one (apple.lyricsFill = soft).
     // On by default since 1.6.5.
     bool lyricsSoftEdge = true;
+    // Apple's effect on words sung long, except on Chinese and Japanese lines by default (win/lyrics_emphasis.cpp).
+    LyricsEmphasis lyricsEmphasis = LyricsEmphasis::Auto;
     // A click on an album of the library opens its track list in the grid (win/album_expand.cpp). On by default since
     // 1.6.5.
     bool albumExpand = true;
