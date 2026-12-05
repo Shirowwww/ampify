@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- AutoMix 1.4.1: a song imported from your own files has no entry in Apple's catalog, and Ampify cannot mix into it.
+  AutoMix no longer asks the catalog about such songs nor plans a mix into one, and says so once in its log.
+
+### Other
+
+- Less work while music plays: Sing's state, read four times a second by the interface, no longer opens its files every
+  two seconds, and `Ampify.storage` checks a value without building it.
+
 ## 1.6.8 (2026-12-05)
 
 AutoMix keeps what it learns about a song, Chinese and Japanese lyrics lose the glow on every character, and a first
