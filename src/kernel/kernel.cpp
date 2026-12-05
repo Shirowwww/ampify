@@ -2,6 +2,7 @@
 // DllMain only starts a thread. The work happens on that thread, outside the loader lock.
 
 #include <windows.h>
+#undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
 
 #include <chrono>
 #include <filesystem>

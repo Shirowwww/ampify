@@ -79,8 +79,7 @@ std::string PackageFullName() {
     if (GetCurrentPackageFullName(&length, name.data()) != ERROR_SUCCESS) return {};
     name.resize(length - 1);
 
-    // Package full names are ASCII, so a plain narrowing copy is exact.
-    return std::string(name.begin(), name.end());
+    return ToUtf8(name);
 }
 
 bool WindowsResponsive(DWORD processId) {

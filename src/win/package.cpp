@@ -8,6 +8,7 @@
 
 #include "../core/apple_music.hpp"
 #include "../core/text_util.hpp"
+#include "win_common.hpp"
 
 namespace ampify::launcher {
 
@@ -32,7 +33,7 @@ std::optional<InstalledPackage> FindInstalledPackage(const wchar_t* familyName) 
     std::string newestVersion;
     for (UINT32 i = 0; i < count; ++i) {
         std::wstring candidate = names[i];
-        std::string version = ampify::AppleMusicVersion(std::string(candidate.begin(), candidate.end()));
+        std::string version = ampify::AppleMusicVersion(ampify::win::ToUtf8(candidate));
         if (fullName.empty() || ampify::CompareDottedVersions(version, newestVersion) > 0) {
             fullName = candidate;
             newestVersion = version;
