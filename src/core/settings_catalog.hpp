@@ -80,6 +80,9 @@ inline constexpr char kLyricsAfterKey[] = "apple.lyricsAfter";
 // Word-by-word lyrics lit smoothly with Apple's crisp edge (smooth), smoothly with a soft edge (soft) or in Apple's own
 // steps (apple) (win/lyrics_fill.cpp, issue #5).
 inline constexpr char kLyricsFillKey[] = "apple.lyricsFill";
+// Apple's growing, glowing words sung long: kept except on Chinese and Japanese lines (auto), kept (always) or never
+// shown (never) (core/lyrics_emphasis.hpp, win/lyrics_emphasis.cpp, issue #16).
+inline constexpr char kLyricsEmphasisKey[] = "apple.lyricsEmphasis";
 // A click on an album of the library opens its page (page) or its track list in the grid, as iTunes did (expand)
 // (win/album_expand.cpp, issue #7).
 inline constexpr char kAlbumClickKey[] = "apple.albumClick";
