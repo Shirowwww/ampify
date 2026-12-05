@@ -13,7 +13,7 @@
 | Discord, Last.fm | Extensions in the Marketplace | Community extensions | Built in |
 | Full-screen lyrics | Apple's full-screen player, karaoke lyrics | Lyrics Plus | Built in |
 | Audio tools | Apple Music's own equalizer stays; Ampify adds a 10-band equalizer API for extensions (no screen of its own; it reaches Dolby Atmos, which Apple's skips), an Atmos leveler, a loudness meter | None | Equalizer, audio effects |
-| Cast and AirPlay | No | Spotify Connect | Yes |
+| Cast and AirPlay | No casting; a preview remote for a HomePod or Apple TV (what it plays, play, pause, next, volume), not yet tried on a device | Spotify Connect | Yes |
 | Remote | Local HTTP remote with a token (this PC only), MIDI keys and knobs | No | Mobile remote app |
 
 Cider suits people on several systems who want casting. Ampify keeps Apple's lossless and Atmos playback and goes

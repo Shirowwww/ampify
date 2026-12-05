@@ -87,6 +87,8 @@ namespace prelude { extern const char kAutoMix[]; }
 namespace natives { void DefineAutoMix(api::NativeScope& scope); void StopAutoMix(ScriptExtension& extension); }
 namespace prelude { extern const char kClipboard[]; }
 namespace natives { void DefineClipboard(api::NativeScope& scope); }
+namespace prelude { extern const char kAirPlay[]; }
+namespace natives { void DefineAirPlay(api::NativeScope& scope); void StopAirPlay(ScriptExtension& extension); }
 
 namespace api {
 
@@ -126,6 +128,7 @@ const ApiModule kModules[] = {
     {"clipboard", prelude::kClipboard, natives::DefineClipboard, nullptr, nullptr},
     {"kit", prelude::kKit, natives::DefineKit, nullptr, natives::StopKit},
     {"automix", prelude::kAutoMix, natives::DefineAutoMix, nullptr, natives::StopAutoMix},
+    {"airplay", prelude::kAirPlay, natives::DefineAirPlay, nullptr, natives::StopAirPlay},
 };
 
 }  // namespace

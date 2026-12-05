@@ -88,6 +88,7 @@ A function whose permission is not declared throws `PermissionDenied` and does n
 | `clipboard.write`, `clipboard.read` | `Ampify.clipboard.copy` and `paste`: text put on, and read from, the Windows clipboard | [preview] |
 | `ipc.discord` | Discord presence (also needs the setting `discord.enabled`) | [preview] |
 | `midi.input` | A MIDI controller (also needs `midi.enabled`) | [preview] |
+| `airplay.control` | `Ampify.airplay`: finds HomePods and Apple TVs on the local network and remote-controls one | [preview] |
 | `ui.tray` | Entries in the Ampify notification-area icon (also needs `tray.enabled`) | [preview] |
 | `fs.output` | A text file in `output\<id>\` of the Ampify folder, and nowhere else | [preview] |
 | `network:<host>` | `Ampify.http` to that host only, over https | [stable] |
@@ -701,6 +702,36 @@ curl -H "X-Ampify-Token: <token>" http://127.0.0.1:8974/status
 
 MIDI: `midi.device` picks the device, and `midi.map` links keys to commands without any element
 (`note:60=next;note:62=previous;cc:20=play;cc:7=gain`).
+
+#### AirPlay remote [preview]
+
+A remote for a HomePod or an Apple TV on the local network: what it plays, play and pause, previous and next, and its
+own volume. It does not send Apple Music's queue or sound to the device. Built from the protocol as
+[pyatv](https://pyatv.dev/documentation/protocols/) implements it (AirPlay 2 with MRP inside); it has not been tried
+on a device yet. Example: `extensions/airplay-remote/`.
+
+```js
+// permission airplay.control, no setting
+Ampify.airplay.scan() -> [{ id, name, kind, model, canControl, needsPin, paired }]   // starts looking; kind: "homepod",
+                                                    //   "appletv" or "other"
+Ampify.airplay.pair(id)                             // Apple TV: shows a PIN on the TV -> true when started
+Ampify.airplay.pair(id, "1234")                     // finishes with that PIN; the TV is remembered
+Ampify.airplay.connect(id) -> boolean               // a HomePod at once; an Apple TV once paired
+Ampify.airplay.disconnect()
+Ampify.airplay.nowPlaying() -> { title, artist, album, state, positionMs, durationMs, volume } | null
+Ampify.airplay.play() / pause() / playPause() / next() / previous() -> boolean   // false until connected
+Ampify.airplay.setVolume(percent) -> boolean        // the device's volume, 0 to 100
+Ampify.airplay.on("devices" | "pairing" | "connection" | "nowPlaying", fn) -> function that removes fn
+```
+
+- Events: `devices` gives `{ devices }` whenever one is found; `pairing` gives `{ device, step }` with `step`
+  `"pin"` (the TV shows it), `"done"` or `"failed"` (and `error`); `connection` gives `{ device, state }`,
+  `"connected"` or `"failed"` (and `error`); `nowPlaying` gives `{ device, nowPlaying }`.
+- `state` is `"playing"`, `"paused"`, `"stopped"`, `"loading"`, `"seeking"` or `"idle"`; `volume` is `null` until
+  the device says it.
+- A HomePod pairs on each connection with Apple's fixed PIN, as iOS does, and keeps nothing. An Apple TV (tvOS 13 or
+  later) pairs once; its keys are kept in `airplay-pairings.json` of the Ampify folder, in pyatv's format.
+- Discovery uses Windows' own DNS-SD (Windows 10 1903 or later). One connection per element.
 
 ### 5.8 App and extension link [preview]
 

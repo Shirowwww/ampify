@@ -42,6 +42,7 @@ class DiscordIpc;
 class TrayIcon;
 class RemoteServer;
 class MidiInput;
+class AirPlayService;
 
 class Services final : public DiscordHost,
                        public TrayHost,
@@ -140,6 +141,8 @@ private:
     int m_ticks = 0;
     std::chrono::steady_clock::time_point m_nextNotificationRule{};
     std::optional<std::filesystem::file_time_type> m_settingsStamp;
+
+    std::unique_ptr<AirPlayService> m_airplay;  // Ampify.airplay, in both processes, idle until an element calls it
 
     std::unique_ptr<MidiInput> m_midi;
     midi::Map m_midiMap;
