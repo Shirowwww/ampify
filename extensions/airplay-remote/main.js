@@ -55,7 +55,9 @@ const ICON_NEXT = "";
 
 function DeviceRow({ device, pairing, onPick, onPair, onPin }) {
   const [pin, setPin] = useState("");
-  if (!device.canControl) return h("card", { title: device.name, subtitle: t("unsupported") });
+  if (!device.canControl) {
+    return h("card", { title: device.name, subtitle: [device.model, t("unsupported")].filter(Boolean).join(" · ") });
+  }
   const needsPairing = device.needsPin && !device.paired;
   if (needsPairing && pairing === device.id) {
     return h("card", { title: device.name, subtitle: device.model },
@@ -126,7 +128,7 @@ function AirPlayPanel() {
   if (picked) return h(Remote, { device: picked, onBack: back });
   return h("stack", { gap: 8, padding: 16 },
     error ? h("text", { text: t("failed", { error }), variant: "caption", wrap: true }) : null,
-    devices.length === 0 ? h("row", { gap: 8 }, h("spinner", { size: 16 }), h("text", { text: t("searching") })) : null,
+    devices.length === 0 ? h("row", { gap: 8 }, h("spinner", { size: 16 }), h("text", { text: t("searching"), wrap: true, grow: true })) : null,
     devices.length === 0 ? h("text", { text: t("none"), variant: "caption" }) : null,
     ...devices.map((device) => h(DeviceRow, {
       key: device.id, device, pairing, onPick: pick, onPair: pair, onPin: sendPin,
@@ -134,8 +136,7 @@ function AirPlayPanel() {
 }
 
 let open = false;
-const root = Ampify.ReactDOM.createRoot("panel:" + PANEL);
-Ampify.ui.title.set(t("label"));
+const root = Ampify.ReactDOM.createRoot("panel:" + PANEL);  // its title: the manifest's name, translated
 const button = Ampify.ui.playbar.addButton({ label: t("label"), icon: ICON_REMOTE, onClick: () => setOpen(!open) });
 
 function setOpen(on) {
