@@ -647,6 +647,29 @@ test("a catalog that fails is asked again later, then the songs mix without its 
   assert.equal(sent.length, 1, "planned without the analysis after the last try");
 });
 
+test("a next song from the user's own files is neither looked up nor sent, and said once", async () => {
+  const asked = [];
+  const sent = [];
+  const logs = [];
+  const local = () => ({ ...queue(160), next: { name: "B", id: "0", storefront: "143442", time: 0, duration: 210 } });
+  const context = follower({ state: local, schedule: (plan) => (sent.push(plan), { ok: true }), logs,
+                             http: async (url) => (asked.push(url), { status: 404, text: "" }) });
+  await looks(context, 6);
+  assert.equal(sent.length, 0, "the kernel would refuse it");
+  assert.ok(!asked.some((url) => /songs\/0\b/.test(url)), "no catalog request for song 0");
+  assert.deepEqual(logs.filter((line) => line.includes("catalog")), ["No mix into the next song: it is not from Apple Music's catalog"]);
+});
+
+test("a song from the user's own files playing now is not looked up in the catalog", async () => {
+  const asked = [];
+  const local = () => ({ ...queue(160), current: { name: "A", id: "0", storefront: "143442", time: 160, duration: 200 } });
+  const context = follower({ state: local, schedule: () => ({ ok: true }),
+                             http: async (url) => (asked.push(url), { status: 404, text: "" }) });
+  await looks(context, 3);
+  assert.ok(asked.length >= 1, "the next song is still looked up");
+  assert.ok(!asked.some((url) => /songs\/0\b/.test(url)), "no catalog request for song 0");
+});
+
 test("a song's analysis read once is kept on disk and used without the network", async () => {
   const cached = new Map();
   const bars = Array.from({ length: 100 }, (_, i) => i * 2000);
