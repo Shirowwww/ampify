@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.6.8 (2026-12-05)
+
+AutoMix keeps what it learns about a song, Chinese and Japanese lyrics lose the glow on every character, and a first
+remote for HomePods and Apple TVs arrives.
 
 ### Extensions
 
