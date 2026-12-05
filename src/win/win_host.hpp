@@ -9,6 +9,7 @@
 #include <string>
 
 #include "../core/app_info.hpp"
+#include "../core/file_cache.hpp"
 #include "../core/host.hpp"
 #include "../core/image_host.hpp"
 #include "../core/journal.hpp"
@@ -34,7 +35,7 @@ class KitCommandRunner;
 
 class WinHost : public Host, public HttpPostHost, public BrowserHost, public ImageHost, public ArtworkHost,
                 public GifHost, public PlayerModesHost, public PlayerVolumeHost, public PlayerRateHost, public KeyUnbindHost,
-                public ClipboardHost, public AppInfoHost {
+                public ClipboardHost, public AppInfoHost, public CacheHost {
 public:
     using KeyCallback = std::function<void(const std::string& elementId, const std::string& combo)>;
     using EventSink = std::function<void(const std::string& entry, const std::string& payload)>;
@@ -60,6 +61,11 @@ public:
 
     std::optional<std::string> ReadStorage(const std::string& elementId) override;
     bool WriteStorage(const std::string& elementId, const std::string& json) override;
+
+    // Ampify.cache: cache\<id>\, one file per key.
+    std::optional<std::string> ReadCache(const std::string& elementId, const std::string& key) override;
+    bool WriteCache(const std::string& elementId, const std::string& key, const std::string& json) override;
+    void RemoveCache(const std::string& elementId, const std::string& key) override;
 
     PlayerSnapshot Player() override;
     bool Control(PlayerCommand command, int64_t seekMs) override;
