@@ -91,14 +91,23 @@ inline bool ModelReady(const std::filesystem::path& folder, const Model& model) 
            std::filesystem::is_regular_file(folder / std::string(model.file), ec);
 }
 
-// Whether `folder` holds all `model` needs: the runtime and its file.
-inline bool Ready(const std::filesystem::path& folder, const Model& model) {
-    return RuntimeReady(folder) && ModelReady(folder, model);
+// Whether `folder` holds all `model` needs (the runtime and its file), and what using it still downloads, in bytes:
+// one look at the folder for both.
+struct Look {
+    bool ready = false;
+    std::uint64_t downloadSize = 0;
+};
+
+inline Look LookAt(const std::filesystem::path& folder, const Model& model) {
+    const bool runtime = RuntimeReady(folder);
+    const bool file = ModelReady(folder, model);
+    return {runtime && file, (runtime ? 0 : kRuntime.size) + (file ? 0 : model.download.size)};
 }
 
-// What using `model` downloads, in bytes: its file, and the runtime when the folder has none.
+inline bool Ready(const std::filesystem::path& folder, const Model& model) { return LookAt(folder, model).ready; }
+
 inline std::uint64_t DownloadSize(const std::filesystem::path& folder, const Model& model) {
-    return (RuntimeReady(folder) ? 0 : kRuntime.size) + (ModelReady(folder, model) ? 0 : model.download.size);
+    return LookAt(folder, model).downloadSize;
 }
 
 }  // namespace ampify::sing_pack

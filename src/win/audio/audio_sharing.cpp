@@ -190,19 +190,28 @@ std::optional<audio::SingStatus> SharedSingHost::Status() {
     return status;
 }
 
-// Looked at again every two seconds at most: the interface reads the state four times a second.
+// The interface reads the state four times a second, and opening the pack's files every two seconds was half of what
+// the extensions cost during playback (profile of 05/12/2026). The folder's write time, read every two seconds at most,
+// changes when a download adds, replaces or removes a file; its files are looked at again then, or once a minute.
 std::optional<SingHost::Pack> SharedSingHost::PackFor(audio::SingModel model) {
-    constexpr auto kLookAgain = std::chrono::seconds(2);
+    constexpr auto kStampAgain = std::chrono::seconds(2);
+    constexpr auto kLookAgain = std::chrono::minutes(1);
     const sing_pack::Model& files = model == audio::SingModel::Precise ? sing_pack::kPrecise : sing_pack::kStandard;
     const size_t index = model == audio::SingModel::Precise ? 1 : 0;
     std::lock_guard lock(m_packLock);
     const auto now = std::chrono::steady_clock::now();
     PackSeen& seen = m_packs[index];
-    if (seen.at == std::chrono::steady_clock::time_point{} || now - seen.at >= kLookAgain) {
-        const std::filesystem::path folder = KitDirectory() / L"sing";
-        seen.pack = {sing_pack::Ready(folder, files), sing_pack::DownloadSize(folder, files)};
-        seen.at = now;
-    }
+    const bool never = seen.lookedAt == std::chrono::steady_clock::time_point{};
+    if (!never && now - seen.stampedAt < kStampAgain) return seen.pack;
+    const std::filesystem::path folder = KitDirectory() / L"sing";
+    std::error_code error;
+    const std::filesystem::file_time_type stamp = std::filesystem::last_write_time(folder, error);
+    seen.stampedAt = now;
+    if (!never && stamp == seen.stamp && now - seen.lookedAt < kLookAgain) return seen.pack;
+    const sing_pack::Look look = sing_pack::LookAt(folder, files);
+    seen.pack = {look.ready, look.downloadSize};
+    seen.stamp = stamp;
+    seen.lookedAt = now;
     return seen.pack;
 }
 

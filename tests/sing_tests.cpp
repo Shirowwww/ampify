@@ -903,6 +903,23 @@ TEST_CASE(Sing_PackDownloadsOnlyWhatAModelStillLacks) {
     CHECK(pack::FindModel("loud") == nullptr);
 }
 
+TEST_CASE(Sing_PackLookAnswersReadyAndDownloadSizeTogether) {
+    ampify::test::ScratchDir empty("sing-pack"), standard("sing-pack"), noMarker("sing-pack");
+    FillPack(standard.path());
+    FillPack(noMarker.path());
+    std::filesystem::remove(noMarker.path() / std::string(pack::kStandard.marker));
+
+    for (const auto* folder : {&empty, &standard, &noMarker}) {
+        for (const pack::Model* model : pack::kModels) {
+            const pack::Look look = pack::LookAt(folder->path(), *model);
+            CHECK(look.ready == pack::Ready(folder->path(), *model));
+            CHECK(look.downloadSize == pack::DownloadSize(folder->path(), *model));
+        }
+    }
+    CHECK(pack::LookAt(standard.path(), pack::kStandard).ready);
+    CHECK(pack::LookAt(noMarker.path(), pack::kStandard).downloadSize == pack::kStandard.download.size);
+}
+
 TEST_CASE(Sing_StudioStreamHoldsTheDelayAndLessWhileItFillsAgain) {
     constexpr int kRate = 44100;
     HalfModel model;
