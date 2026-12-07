@@ -922,6 +922,17 @@ test("scrobbler sends again after Ampify refused a request", async () => {
   assert.deepEqual(fake.storage.get("pending"), []);
 });
 
+test("scrobbler does not queue a play Last.fm would refuse for good", async () => {
+  const { manifest, source } = load("scrobbler");
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" } });
+  fake.world.postStatus = 400;
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Untagged", ""), 600_000));
+  fake.tick(240_000);
+  await settle();
+  assert.equal(fake.storage.get("pending"), undefined);
+});
+
 const lastfm = (value) => ({ status: 200, text: JSON.stringify(value) });
 
 test("scrobbler connects a Last.fm account from the page it opens", async () => {

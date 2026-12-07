@@ -8,6 +8,8 @@
   AutoMix no longer asks the catalog about such songs nor plans a mix into one, and says so once in its log.
 - Playback guard 1.0.3: when Apple Music's window stops answering, the song's position stops too. The guard took that
   for a stuck song and sent previous and next to a frozen window; it now waits until the window answers again.
+- Last.fm scrobbler 1.0.2: a play with no artist or title (a file with no tags) is no longer kept, where Last.fm
+  refused it every five minutes and held back every later play.
 - `Ampify.player.state()` gains `interfaceStalledMs`: how long Apple Music's window has not answered, 0 when it does.
 
 ### Other
