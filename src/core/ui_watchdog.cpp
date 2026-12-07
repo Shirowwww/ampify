@@ -43,6 +43,11 @@ void UiStallMonitor::Ran(int64_t nowMs) {
     m_lastDelay.store(delay, std::memory_order_release);
 }
 
+int64_t UiStallMonitor::WaitingMs(int64_t nowMs) const {
+    int64_t posted = m_postedAt.load(std::memory_order_acquire);
+    return posted == kNone || nowMs < posted ? 0 : nowMs - posted;
+}
+
 std::vector<std::string> UiStallMonitor::Check(int64_t nowMs, const char* activity) {
     std::vector<std::string> lines;
     const std::string now = activity ? activity : "";
@@ -54,8 +59,7 @@ std::vector<std::string> UiStallMonitor::Check(int64_t nowMs, const char* activi
         }
         m_inStall = false;
     }
-    int64_t posted = m_postedAt.load(std::memory_order_acquire);
-    if (!m_inStall && posted != kNone && nowMs - posted >= kStallMs) {
+    if (!m_inStall && WaitingMs(nowMs) >= kStallMs) {
         m_inStall = true;
         m_stallActivity = now;
     }

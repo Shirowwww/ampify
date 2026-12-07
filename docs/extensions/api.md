@@ -159,7 +159,9 @@ Ampify.player.state()
 // -> { playing, positionMs, durationMs,
 //      track: { id, title, artist, album, variantId, atmos, lossless, sampleRate, bitDepth, catalogId, contentRating,
 //               queueItemId, artwork, artworkColor } | null,
-//      source: "apple" | "smtc" | "" }
+//      source: "apple" | "smtc" | "",
+//      interfaceStalledMs }   // how long Apple Music's window has not answered; 0 when it answers, in the engine,
+//                             // or with apple.watchdog off. The position stands still meanwhile.
 Ampify.player.on("trackchange" | "statechange" | "lyricschange" | "progress", fn)   // "songchange", "onplaypause" and "onprogress" are Spicetify's names (onplaypause also fires on a position jump)
 Ampify.player.off(event, fn)   // removes a listener added with on
 Ampify.player.lyrics()      // -> null | { source: "apple", synced, language,

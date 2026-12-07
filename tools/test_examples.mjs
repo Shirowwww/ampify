@@ -2526,6 +2526,40 @@ test("playback-guard still guards where Sing cannot be followed", () => {
   assert.match(world.logs.join("\n"), /Sing not followed/);
 });
 
+test("playback-guard sends nothing while Apple Music's interface does not answer, then guards again", () => {
+  const { world, run } = fakeGuard();
+  world.state = { ...rollout(5_000), interfaceStalledMs: 4_000 };  // the window froze: the position stands still
+  run(30, { frozen: true });
+  assert.deepEqual(world.commands, [], "commands sent to a frozen interface pile up or land on the wrong song");
+  assert.equal(world.logs.filter((line) => /interface does not answer/.test(line)).length, 1, "said once per freeze");
+
+  world.state = { ...world.state, interfaceStalledMs: 0 };  // it answers again, the song still stuck
+  run(5, { frozen: true });
+  assert.deepEqual(world.commands, ["previous"]);
+});
+
+test("playback-guard says each freeze, even one that ends while no song is loaded", () => {
+  const { world, run } = fakeGuard();
+  world.state = { ...rollout(5_000), interfaceStalledMs: 4_000 };
+  run(2, { frozen: true });
+  world.state = { playing: false, positionMs: 0, durationMs: 0, track: null, interfaceStalledMs: 0 };
+  run(2);
+  world.state = { ...rollout(5_000), interfaceStalledMs: 4_000 };
+  run(2, { frozen: true });
+  assert.equal(world.logs.filter((line) => /interface does not answer/.test(line)).length, 2);
+});
+
+test("playback-guard holds a repair while the interface does not answer", () => {
+  const { world, run } = fakeGuard();
+  world.state = rollout(14_000);
+  run(4, { frozen: true });
+  assert.deepEqual(world.commands, ["previous"]);
+
+  world.state = { ...world.state, interfaceStalledMs: 2_000 };
+  run(30, { frozen: true });
+  assert.deepEqual(world.commands, ["previous"], "no reload nor give-up meanwhile");
+});
+
 test("playback-guard leaves a paused song, a loading song and a song it already repaired twice", () => {
   const { world, run } = fakeGuard();
   world.state = { ...rollout(30_000), playing: false };

@@ -55,6 +55,9 @@ public:
     // Interface thread: the queued beat runs at `nowMs`.
     void Ran(int64_t nowMs);
 
+    // Any thread: how long the queued beat has waited at `nowMs`, 0 when none waits.
+    int64_t WaitingMs(int64_t nowMs) const;
+
     // Called by the monitor thread every 100 ms or so. Returns the lines to log now.
     std::vector<std::string> Check(int64_t nowMs, const char* activity);
 

@@ -79,6 +79,7 @@ type PlayerState = {
     artworkColor: string;  // dominant colour of the cover, "#RRGGBB", "" when unknown
   } | null;
   source: "apple" | "smtc" | "";  // "": unknown state (no source answered)
+  interfaceStalledMs: number;  // how long Apple Music's window has not answered, 0 when it answers (position stands still)
 };
 type PlayerEvent = "trackchange" | "statechange" | "lyricschange" | "progress" | "songchange" | "onplaypause" | "onprogress";
 type LyricWord = { start: number; end: number; text: string };

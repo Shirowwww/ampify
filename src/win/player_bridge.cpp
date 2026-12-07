@@ -13,6 +13,7 @@
 #include "player_buttons.hpp"
 #include "smtc_session.hpp"
 #include "ui_thread.hpp"
+#include "ui_watchdog.hpp"
 #include "winrt_abi.hpp"
 
 namespace ampify::win {
@@ -161,6 +162,7 @@ PlayerSnapshot PlayerBridge::Snapshot() {
                         (snapshot.source.empty() ? std::string("no source") : snapshot.source));
         m_lastSource = snapshot.source;
     }
+    snapshot.interfaceStalledMs = InterfaceStalledMs();
     m_last = snapshot;
     return snapshot;
 }

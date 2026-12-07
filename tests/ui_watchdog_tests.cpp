@@ -146,6 +146,17 @@ TEST_CASE(UiWatchdog_ASlowBeatStillWritesTheMinutesSummary) {
     if (summaries.size() == 1) CHECK(summaries[0].find("worst delay 100 ms, 0 stall(s)") != std::string::npos);
 }
 
+TEST_CASE(UiWatchdog_AWaitingBeatTellsHowLongTheInterfaceHasNotAnswered) {
+    UiStallMonitor monitor(0);
+    CHECK(monitor.WaitingMs(500) == 0);  // nothing queued yet
+
+    monitor.Posted(1000);
+    CHECK(monitor.WaitingMs(3500) == 2500);
+
+    monitor.Ran(3600);
+    CHECK(monitor.WaitingMs(3700) == 0);
+}
+
 TEST_CASE(UiWatchdog_ARunWithoutAQueuedBeatIsIgnored) {
     UiStallMonitor monitor(0);
 

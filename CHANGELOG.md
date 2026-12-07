@@ -6,6 +6,9 @@
 
 - AutoMix 1.4.1: a song imported from your own files has no entry in Apple's catalog, and Ampify cannot mix into it.
   AutoMix no longer asks the catalog about such songs nor plans a mix into one, and says so once in its log.
+- Playback guard 1.0.3: when Apple Music's window stops answering, the song's position stops too. The guard took that
+  for a stuck song and sent previous and next to a frozen window; it now waits until the window answers again.
+- `Ampify.player.state()` gains `interfaceStalledMs`: how long Apple Music's window has not answered, 0 when it does.
 
 ### Other
 

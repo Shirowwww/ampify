@@ -278,6 +278,15 @@ TEST_CASE(PlayerModel_TheCatalogIdAndTheExplicitMarkReachTheTrack) {
     CHECK(json.find("\"catalogId\":\"1111354162\",\"contentRating\":\"explicit\"") != std::string::npos);
 }
 
+TEST_CASE(PlayerModel_TheStateTellsHowLongTheInterfaceHasNotAnswered) {
+    ampify::PlayerSnapshot s = ampify::SnapshotFromAmp(Reading(), ampify::AmpTimeUnit::Ticks100ns);
+    CHECK(ampify::PlayerJson(s).Dump().find("\"interfaceStalledMs\":0") != std::string::npos);
+
+    s.interfaceStalledMs = 4200;
+
+    CHECK(ampify::PlayerJson(s).Dump().find("\"interfaceStalledMs\":4200") != std::string::npos);
+}
+
 TEST_CASE(PlayerModel_PausedOrPlaceholderAppleReadings) {
     ampify::AmpReading reading = Reading();
     reading.paused = true;  // Apple can say playing and paused while it buffers: paused wins

@@ -51,6 +51,9 @@ struct PlayerSnapshot {
     // "lyricschange" event (src/core/player_watch.*), and Ampify.player.lyrics() gives the lyrics themselves.
     bool lyricsAvailable = false;
     double rate = 1;  // Apple's player speed (Ampify.player.setRate): the position moves on at it
+    // How long Apple Music's interface thread has not answered (the freeze watch, apple.watchdog); 0 when it answers,
+    // outside its process, or with the watch off. The position stands still meanwhile.
+    int64_t interfaceStalledMs = 0;
 };
 
 enum class PlayerCommand { Play, Pause, Next, Previous, Seek };

@@ -36,6 +36,7 @@ Json PlayerJson(const PlayerSnapshot& snapshot) {
         members.emplace_back("track", Json(std::move(track)));
     }
     members.emplace_back("source", Json(snapshot.source));
+    members.emplace_back("interfaceStalledMs", Json(static_cast<double>(snapshot.interfaceStalledMs)));
     return Json(std::move(members));
 }
 

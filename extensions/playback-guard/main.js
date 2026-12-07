@@ -14,6 +14,9 @@ const GIVE_UP_AFTER_MS = 20000;    // a reload that never plays again ends the r
 // Sing switches a Dolby Atmos song to its stereo version and holds the sound back: Apple's position then stands still
 // for 3 to 4 s (measured on 16/11/2026) with nothing stuck.
 const SING_SETTLES_MS = 10000;
+// Apple Music's window that does not answer stops the position too (a driver hang froze it for good on 07/12/2026):
+// nothing is sent then, the commands would pile up and land later on another song. 0 or absent before Ampify 1.6.9.
+const INTERFACE_STALLED_MS = 1000;
 
 let watched = "";    // the song being watched
 let lastMs = -1;
@@ -21,6 +24,7 @@ let stillMs = 0;
 const repairs = new Map();
 let repair = null;   // { song, title, frozenMs, sinceMs, reloading, backTries, lastBackMs }
 let singQuietMs = 0; // left of the time given to a change of Sing
+let interfaceStalled = false;
 
 // Without Sing (an Ampify that lacks it, or its permission refused) the guard watches as before.
 let singSeen = "";
@@ -79,9 +83,25 @@ function followRepair(state, song) {
   }
 }
 
+// True while the interface does not answer: the watch and any repair wait, said once per freeze.
+function waitForInterface(state) {
+  const stalled = (state.interfaceStalledMs ?? 0) >= INTERFACE_STALLED_MS;
+  if (stalled && !interfaceStalled) {
+    Ampify.log("Apple Music's interface does not answer: nothing is sent until it does");
+  }
+  interfaceStalled = stalled;
+  return stalled;
+}
+
 function check() {
   const state = Ampify.player.state();
+  const stalled = waitForInterface(state);  // before the song: a freeze that ends without one is still followed
   if (!state.track) return;
+  if (stalled) {
+    stillMs = 0;
+    lastMs = -1;
+    return;
+  }
   const song = songOf(state);
   if (song !== watched) {
     watched = song;

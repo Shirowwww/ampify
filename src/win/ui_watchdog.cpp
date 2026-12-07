@@ -2,6 +2,7 @@
 
 #include <chrono>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
 
@@ -19,6 +20,15 @@ constexpr auto kMonitorStep = std::chrono::milliseconds(100);
 constexpr auto kUnseenMonitorStep = std::chrono::milliseconds(500);
 constexpr int kBeatEveryMonitorSteps = 2;  // 200 ms
 
+// The running watch, for InterfaceStalledMs; null before it starts and once it stopped.
+std::mutex g_watchLock;
+std::shared_ptr<UiStallMonitor> g_watch;
+
+void Publish(std::shared_ptr<UiStallMonitor> monitor) {
+    std::lock_guard<std::mutex> guard(g_watchLock);
+    g_watch = std::move(monitor);
+}
+
 int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
@@ -28,6 +38,7 @@ void Watch(Journal& journal) {
 
     auto monitor = std::make_shared<UiStallMonitor>(NowMs());
     auto gate = std::make_shared<BeatGate>();
+    Publish(monitor);
     journal.Write("UI watchdog on: a freeze of 300 ms or more is logged with what Ampify was doing, a summary each minute that was slow");
     for (int step = 0;; ++step) {
         // A beat is queued only when the last one ran: a frozen interface thread must not pile up closures.
@@ -40,6 +51,7 @@ void Watch(Journal& journal) {
             });
             if (!queued) {
                 gate->Release();
+                Publish(nullptr);
                 journal.Write("UI watchdog off: the interface thread no longer takes work");
                 return;
             }
@@ -50,6 +62,15 @@ void Watch(Journal& journal) {
 }
 
 }  // namespace
+
+int64_t InterfaceStalledMs() {
+    std::shared_ptr<UiStallMonitor> monitor;
+    {
+        std::lock_guard<std::mutex> guard(g_watchLock);
+        monitor = g_watch;
+    }
+    return monitor ? monitor->WaitingMs(NowMs()) : 0;
+}
 
 void StartUiWatchdog(Journal& journal) {
     // Detached on purpose: the watch ends with the process, like the kernel's other threads.
