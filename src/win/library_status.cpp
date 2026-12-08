@@ -150,12 +150,8 @@ void Scan(State& state) {
 void Start(State& state, const xaml::Window& window) {
     state.timer = window.DispatcherQueue().CreateTimer();
     state.timer.Interval(kScanEvery);
-    state.timer.Tick([](auto&&, auto&&) noexcept {
-        try {
-            if (g_wanted.load()) Scan(TheState());
-        } catch (...) {
-            // A timer runs inside Apple Music's XAML frame: nothing may escape it.
-        }
+    OnUiTick(state.timer, [](auto&&, auto&&) {
+        if (g_wanted.load()) Scan(TheState());
     });
     state.timer.Start();
 }
