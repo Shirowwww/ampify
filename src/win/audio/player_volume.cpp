@@ -129,6 +129,19 @@ bool HookPlayerVolume() {
 
 float LastPlayerVolume() { return g_playerVolumeSeen.load() ? g_playerVolume.load() : g_storedVolume.load(); }
 
+// Apple's player made, and given its volume, before the hooks: found another way (automix.cpp, Adopt), it is followed
+// until Apple sets a volume on one. From Apple's threads, inside its calls: nothing here calls AVFoundationCF.
+void FollowPlayerIfNone(void* player) {
+    if (!player || !g_retain) return;
+    {
+        std::lock_guard<std::mutex> guard(g_playerLock);
+        if (g_player) return;
+        g_retain(player);
+        g_player = player;
+    }
+    Note("following Apple's player, found after its volume was set");
+}
+
 void PublishStoredVolume() {
     static bool resolved = ResolveStoredVolume();
     static bool noted = false;

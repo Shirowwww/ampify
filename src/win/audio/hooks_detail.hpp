@@ -38,6 +38,7 @@ bool HookPlayerVolume();     // AVCFPlayerSetVolume in every module that imports
 float SpeedFor(float rate);  // what AVCFPlayerSetRate's hook passes on for Apple's rate: the speed for a 1
 float LastPlayerVolume();    // what Apple Music set on its player last; until then, the slider's stored value
 void PublishStoredVolume();  // the slider's value from Apple's preferences, until the player has one. Poll thread
+void FollowPlayerIfNone(void* player);  // Apple's player found after it was made, followed while no other is
 
 // AutoMix (automix.cpp): Apple's queue player followed, and what ends a mix (pause, seek, skip) watched.
 void StartAutoMixWatch();

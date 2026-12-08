@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -182,12 +183,57 @@ std::atomic<void*> g_queue{nullptr};
 std::atomic<void*> g_options{nullptr};
 std::atomic<void*> g_notify{nullptr};
 
+// The notification queue for the second player: Apple's, or, for its player found after it was made (Adopt), one of
+// Ampify's own, made once with Apple's libdispatch and kept for the life of the process, as Apple keeps its own.
+void* NotifyQueue() {
+    if (void* apples = g_notify.load()) return apples;
+    static std::atomic<void*> own{nullptr};  // made by the mix thread only; kept once made
+    if (void* made = own.load()) return made;
+    using Create_t = void*(__cdecl*)(const char*, void*);
+    HMODULE dispatch = GetModuleHandleW(L"libdispatch.dll");
+    auto create = dispatch ? FromAddress<Create_t>(reinterpret_cast<void*>(
+                                 GetProcAddress(dispatch, "dispatch_queue_create")))
+                           : nullptr;
+    own = create ? create("ampify.automix", nullptr) : nullptr;  // a serial queue
+    return own.load();
+}
+
+// The options for the second player: Apple's, or for its player found after it was made, the same made anew. Apple's
+// read on 08/12/2026: these three keys, each true. Made once and kept, as Apple's are; null if one is missing.
+void* OptionsLikeApples() {
+    if (void* apples = g_options.load()) return apples;
+    static void* const own = []() -> void* {
+        HMODULE av = GetModuleHandleW(L"AVFoundationCF.dll");
+        HMODULE cf = GetModuleHandleW(L"CoreFoundation.dll");
+        if (!av || !cf) return nullptr;
+        auto get = [](HMODULE module, const char* name) { return reinterpret_cast<void*>(GetProcAddress(module, name)); };
+        auto variable = [&](HMODULE module, const char* name) -> const void* {  // an exported CoreFoundation object
+            auto* value = static_cast<const void* const*>(get(module, name));
+            return value ? *value : nullptr;
+        };
+        using Create_t = void*(__cdecl*)(const void*, const void**, const void**, long long, const void*, const void*);
+        auto create = FromAddress<Create_t>(get(cf, "CFDictionaryCreate"));
+        const void* keyCallbacks = get(cf, "kCFTypeDictionaryKeyCallBacks");  // structures: passed by address
+        const void* valueCallbacks = get(cf, "kCFTypeDictionaryValueCallBacks");
+        const void* yes = variable(cf, "kCFBooleanTrue");
+        const void* keys[] = {variable(av, "AVCFPlayerAppliesMediaSelectionCriteriaAutomaticallyKey"),
+                              variable(av, "AVCFPlayerOptionKey_SupportsAdvanceTimeForOverlappedPlayback"),
+                              variable(av, "AVCFPlayerAllowWindowsMediaFoundationPlayerUsageKey")};
+        const void* values[] = {yes, yes, yes};
+        if (!create || !keyCallbacks || !valueCallbacks || !yes) return nullptr;
+        if (std::any_of(std::begin(keys), std::end(keys), [](const void* key) { return !key; })) return nullptr;
+        return create(nullptr, keys, values, std::size(keys), keyCallbacks, valueCallbacks);
+    }();
+    return own;
+}
+
 // The wish for the songs' stereo versions, Sing's (WantStereo) or AutoMix's (PreferStereo), and whether Apple's queue
 // player was asked for them through its multichannel strategy, changed under g_strategyLock.
 std::atomic<bool> g_singWantsStereo{false};
 std::atomic<bool> g_mixWantsStereo{false};
 std::atomic<bool> g_stereoWanted{false};  // either
 void HoldStereo();
+bool StrategyUsable();
 std::mutex g_strategyLock;
 const void* g_appleStrategy = nullptr;  // retained; what the player had before stereo was held, or Apple's since
 bool g_stereoHeld = false;
@@ -470,14 +516,14 @@ public:
         const int rate = detail::MainStreamRate();
         void* asset = m_source ? A().itemAsset(m_source) : nullptr;
         const std::wstring endpoint = DefaultEndpoint();
-        // Apple's player found by its controls (Adopt) brings no options nor notification queue to make one like it.
-        if (!asset || rate == 0 || endpoint.empty() || !g_notify.load()) return false;
-        m_ghostItem = A().createItem(nullptr, asset, g_notify.load());
+        void* notify = NotifyQueue();
+        if (!asset || rate == 0 || endpoint.empty() || !notify) return false;
+        m_ghostItem = A().createItem(nullptr, asset, notify);
         if (!m_ghostItem) return false;
         // The version of the song Apple's player plays, lossless when it does: left to itself the item plays the
         // stream's first, lossy one (seen: Apple's on its lossless variant, this one on the first compressed).
         if (A().variantPrefs && A().setVariantPrefs) A().setVariantPrefs(m_ghostItem, A().variantPrefs(m_source));
-        m_ghost = A().createPlayer(nullptr, m_ghostItem, g_options.load(), g_notify.load());
+        m_ghost = A().createPlayer(nullptr, m_ghostItem, OptionsLikeApples(), notify);
         if (!m_ghost) {
             A().release(m_ghostItem);
             m_ghostItem = nullptr;
@@ -663,6 +709,8 @@ public:
         state.mix = m_session.GetStatus();
         void* queue = g_queue.load();
         if (!A().ready || !queue) return state;
+        // Stereo asked for before Apple's player was known (Adopt) goes to it once that is safe (HoldStereo).
+        if (g_stereoWanted.load() && StrategyUsable() && !StereoHeld()) HoldStereo();
         state.available = true;
         state.playing = A().rate(queue) != 0.0f;
         Ref items(A().copyItems(queue));
@@ -888,19 +936,24 @@ void* __cdecl CreateQueue_Hook(void* a, void* b, void* options, void* notify, vo
 }
 
 // Apple restores its last session when the agent starts, sometimes before the kernel is in: its queue player is then
-// made unseen, and found by the first control Apple sends it. Without the options it was made with, it serves
-// everything but AutoMix's second player.
-void Adopt(void* player) {
-    if (!player || player == g_queue.load() || !A().typeOf || !A().queueType) return;
+// made unseen. It is found by the first of Apple's calls on it (`by`): its reads (`onlyFirst`: while none is known), or
+// its controls, which take the place of the one known. Songs left to play on send no control (issue #17).
+void Adopt(void* player, const char* by, bool onlyFirst = false) {
+    void* known = g_queue.load();
+    if (!player || player == known || (onlyFirst && known) || !A().typeOf || !A().queueType) return;
     if (A().typeOf(player) != A().queueType()) return;
     A().retain(player);  // kept like one seen made, for the life of the process
-    g_queue = player;
-    Note("AutoMix: Apple's queue player found by its controls (made before the hooks)");
+    if (!g_queue.compare_exchange_strong(known, player)) {
+        A().release(player);  // another of Apple's threads found it first
+        return;
+    }
+    detail::FollowPlayerIfNone(player);  // the leveler, which follows the player Apple sets a volume on
+    Note(std::string("AutoMix: Apple's queue player found by ") + by + " (made before the hooks)");
 }
 
 SetRate_t g_setRate = nullptr;
 void __cdecl SetRate_Hook(void* player, float rate) {
-    Adopt(player);
+    Adopt(player, "AVCFPlayerSetRate");
     const bool apples = player == g_queue.load();
     if (apples && rate != 0.0f) detail::SingPlays();
     g_setRate(player, detail::SpeedFor(rate));  // the speed asked for (player_rate.cpp), which this hook also serves
@@ -1044,7 +1097,7 @@ void AppleSeeks() {
 }
 
 void __cdecl SeekPlayer_Hook(void* player, CMTime time) {
-    Adopt(player);
+    Adopt(player, "AVCFPlayerSeekToTime");
     if (player == g_queue.load()) AppleSeeks();
     g_seekPlayer(player, time);
     if (player == g_queue.load()) {
@@ -1116,9 +1169,55 @@ CMTime __cdecl ItemTime_Hook(void* item) {
     return time;
 }
 
+// What Apple's agent reads of its player and queue as songs play and load: the player made before the hooks is found
+// by them. Only found: these are passed on untouched.
+using CopyCurrentItem_t = void*(__cdecl*)(void*);
+CopyCurrentItem_t g_copyCurrentItem = nullptr;
+void* __cdecl CopyCurrentItem_Hook(void* player) {
+    Adopt(player, "AVCFPlayerCopyCurrentItem", true);
+    return g_copyCurrentItem(player);
+}
+
+using GetRate_t = float(__cdecl*)(void*);
+GetRate_t g_getRate = nullptr;
+float __cdecl GetRate_Hook(void* player) {
+    Adopt(player, "AVCFPlayerGetRate", true);
+    return g_getRate(player);
+}
+
+GetRate_t g_getVolume = nullptr;  // the same shape: a float of the player
+float __cdecl GetVolume_Hook(void* player) {
+    Adopt(player, "AVCFPlayerGetVolume", true);
+    return g_getVolume(player);
+}
+
+Generic_t g_getStatus = nullptr;
+void* __cdecl GetStatus_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
+    Adopt(a, "AVCFPlayerGetStatus", true);
+    return g_getStatus(a, b, c, d, e, f, g, h);
+}
+
+Generic_t g_isMuted = nullptr;
+void* __cdecl IsMuted_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
+    Adopt(a, "AVCFPlayerIsMuted", true);
+    return g_isMuted(a, b, c, d, e, f, g, h);
+}
+
+Generic_t g_canInsert = nullptr;
+void* __cdecl CanInsert_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
+    Adopt(a, "AVCFQueuePlayerCanInsertItem", true);  // `a` is the queue player
+    return g_canInsert(a, b, c, d, e, f, g, h);
+}
+
+Generic_t g_insert = nullptr;
+void* __cdecl Insert_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
+    Adopt(a, "AVCFQueuePlayerInsertItem", true);  // `a` is the queue player
+    return g_insert(a, b, c, d, e, f, g, h);
+}
+
 Generic_t g_advance = nullptr;
 void* __cdecl Advance_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
-    Adopt(a);  // `a` is the queue player
+    Adopt(a, "AVCFQueuePlayerAdvanceToNextItem");  // `a` is the queue player
     if (Instance().AtSwitch()) {
         Note("AutoMix: Apple's queue moved on by itself at the switch");
         return g_advance(a, b, c, d, e, f, g, h);
@@ -1134,7 +1233,7 @@ void* __cdecl Advance_Hook(void* a, void* b, void* c, void* d, void* e, void* f,
 // Removing the song that plays moves the queue to another one, as a skip does: what Sing holds is of the old song.
 Generic_t g_remove = nullptr;
 void* __cdecl Remove_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
-    Adopt(a);  // `a` is the queue player
+    Adopt(a, "AVCFQueuePlayerRemoveItem");  // `a` is the queue player
     const void* current = detail::CurrentSong();
     const bool playing = b && current == b;  // `b` is the item
     // Apple's agent can also take the old song out of the queue right at the end a mix gave it (seen 01/12/2026, a
@@ -1153,7 +1252,7 @@ void* __cdecl Remove_Hook(void* a, void* b, void* c, void* d, void* e, void* f, 
 
 Generic_t g_removeAll = nullptr;
 void* __cdecl RemoveAll_Hook(void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
-    Adopt(a);  // `a` is the queue player
+    Adopt(a, "AVCFQueuePlayerRemoveAllItems");  // `a` is the queue player
     void* result = g_removeAll(a, b, c, d, e, f, g, h);
     Instance().Interrupt("the queue changed");
     Instance().UserMoved(true);
@@ -1194,8 +1293,15 @@ void StartAutoMixWatch() {
                      Hook("AVCFQueuePlayerAdvanceToNextItem", &Advance_Hook, g_advance) +
                      Hook("AVCFQueuePlayerRemoveItem", &Remove_Hook, g_remove) +
                      Hook("AVCFQueuePlayerRemoveAllItems", &RemoveAll_Hook, g_removeAll);
+    size_t reads = Hook("AVCFPlayerCopyCurrentItem", &CopyCurrentItem_Hook, g_copyCurrentItem) +
+                   Hook("AVCFPlayerGetRate", &GetRate_Hook, g_getRate) +
+                   Hook("AVCFPlayerGetVolume", &GetVolume_Hook, g_getVolume) +
+                   Hook("AVCFPlayerGetStatus", &GetStatus_Hook, g_getStatus) +
+                   Hook("AVCFPlayerIsMuted", &IsMuted_Hook, g_isMuted) +
+                   Hook("AVCFQueuePlayerCanInsertItem", &CanInsert_Hook, g_canInsert) +
+                   Hook("AVCFQueuePlayerInsertItem", &Insert_Hook, g_insert);
     Note("AutoMix: queue player followed (" + std::to_string(queue) + " import), " + std::to_string(watched) +
-         " import(s) of Apple's controls watched");
+         " import(s) of Apple's controls watched, " + std::to_string(reads) + " of its reads");
 }
 
 bool AutoMixOpen() { return g_deckOpen.load(std::memory_order_relaxed); }
