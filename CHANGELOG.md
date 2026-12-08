@@ -4,6 +4,20 @@
 
 ### Extensions
 
+- AutoMix: when Apple Music had already created its player before Ampify loaded (a session restored at start, or
+  playback started within the first seconds), AutoMix only found it after a pause or a skip, and songs left to play
+  on were never mixed, with nothing in the log. Ampify now also finds that player at the next song change and mixes
+  from there on; the volume leveler follows it too
+  (#17).
+- AutoMix: on a sound output at 48 or 44.1 kHz, the check that the second player plays exactly Apple's sound came out
+  6 dB worse than at 96 kHz, and good mixes of bright, loud songs were called off as "drifted". The check now weighs
+  the same at every rate (#15).
+- AutoMix: a mix whose copy of the song is not confirmed is now called off before Apple's player is told to switch,
+  so the song plays to its own end instead of being faded out early (#15).
+- AutoMix 1.4.2: on slow songs, a mix could start 25 to 40 s before the end and skip a last chorus, because the
+  planner counted back in bars (eight bars are half a minute at 60 bpm). It now also counts in seconds. A mix decided
+  before Apple's player had loaded the next song, and that guessed it would play in Dolby Atmos, is decided again once
+  the song is loaded.
 - AutoMix 1.4.1: a song imported from your own files has no entry in Apple's catalog, and Ampify cannot mix into it.
   AutoMix no longer asks the catalog about such songs nor plans a mix into one, and says so once in its log.
 - Playback guard 1.0.3: when Apple Music's window stops answering, the song's position stops too. The guard took that
