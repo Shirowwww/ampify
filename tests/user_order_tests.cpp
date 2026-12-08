@@ -1,4 +1,7 @@
+#include "../src/core/sidebar_width.hpp"
 #include "../src/core/user_order.hpp"
+
+#include <limits>
 #include "test.hpp"
 
 using ampify::JoinOrder;
@@ -35,4 +38,22 @@ TEST_CASE(UserOrder_AnEntryThatWentIsSkipped) {
 
 TEST_CASE(UserOrder_TwoEntriesWithTheSameKeyKeepTheirOrder) {
     CHECK((UserOrder({"A", "B", "A"}, {"B", "A"}) == Order{1, 0, 2}));
+}
+
+// apple.sidebarWidth (core/sidebar_width.hpp): the width a drag of the sidebar's edge gives, and the one a stored
+// value asks for.
+TEST_CASE(SidebarWidth_ADragMovesTheEdgeWithinTheBounds) {
+    CHECK(ampify::DraggedSidebarWidth(290, -60) == 230);
+    CHECK(ampify::DraggedSidebarWidth(290, 40.6) == 331);
+    CHECK(ampify::DraggedSidebarWidth(290, -500) == ampify::kSidebarWidthMin);
+    CHECK(ampify::DraggedSidebarWidth(290, 900) == ampify::kSidebarWidthMax);
+    CHECK(ampify::DraggedSidebarWidth(290, std::numeric_limits<double>::quiet_NaN()) == 290);
+}
+
+TEST_CASE(SidebarWidth_AStoredValueAsksForApplesWidthOrOneWithinTheBounds) {
+    CHECK(ampify::SidebarWidthOf(0) == ampify::kSidebarWidthApple);
+    CHECK(ampify::SidebarWidthOf(-5) == ampify::kSidebarWidthApple);
+    CHECK(ampify::SidebarWidthOf(20) == ampify::kSidebarWidthMin);
+    CHECK(ampify::SidebarWidthOf(250) == 250);
+    CHECK(ampify::SidebarWidthOf(5000) == ampify::kSidebarWidthMax);
 }

@@ -239,6 +239,10 @@ Finding the window and the UI thread is in [how-it-works.md](how-it-works.md#the
 - First start: an MPEG LA licence (Agree, Decline, Save As) shows before the main window, then after sign-in a "Welcome
   to Apple Music" screen (Start Listening). No XAML window exists while they are open. The bench closes them through UI
   Automation.
+- Apple's sidebar groups are bound to its view model: setting a group's `MenuItemsSource` to a list of Ampify's cuts
+  that binding. Taken at start, while Apple's list was still empty, the Playlists group then stayed empty for good,
+  even after the list was given back. The playlist order (`src/win/playlist_order.cpp`) sorts Apple's own list in
+  place instead, once it held still for a pass, and looks the group up again when Apple builds the sidebar anew.
 - The song a click on the display's title opens (`GoToNowPlayingItemAction`) is the song where it plays from: a
   playlist, not the album, when the song plays from a playlist. The album comes from the catalog's lookup of the
   song (`src/win/lcd_links.cpp`).

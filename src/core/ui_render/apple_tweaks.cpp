@@ -4,6 +4,7 @@
 #include <span>
 
 #include "../lyrics_window.hpp"
+#include "../sidebar_width.hpp"
 #include "../user_order.hpp"
 
 namespace ampify::uirender {
@@ -16,7 +17,7 @@ namespace {
 // The playback bar's place and the sidebar's opening sit on the Look tab instead, under the theme they change
 // (PlaybarChoice, SongRoomChoice, SidebarChoice).
 constexpr const char* kWindowKeys[] = {kTopbarKey,  kEntryKey,         kMarqueeKey,
-                                       kCloseKey,   kNotificationsKey, kAlbumClickKey};
+                                       kCloseKey,   kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
@@ -63,6 +64,7 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
     tweaks.sharpArtwork = ChoiceOf(settings, kArtworkKey) == "sharp";
     tweaks.textMarquee = ChoiceOf(settings, kMarqueeKey) == "hover";
     tweaks.sidebarOnHover = ChoiceOf(settings, kSidebarKey) == "hover";
+    tweaks.sidebarWidth = SidebarWidthOf(IntegerOf(kSidebarWidthKey, settings.Get(kSidebarWidthKey)));
     tweaks.freezeLog = ChoiceOf(settings, kFreezeLogKey) == "on";
     tweaks.topbarSearch = ChoiceOf(settings, kTopbarKey) == "search";
     tweaks.lyricsBefore = LyricLinesOf(ChoiceOf(settings, kLyricsBeforeKey));
@@ -74,8 +76,10 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
     const std::string albumClick = ChoiceOf(settings, kAlbumClickKey);
     tweaks.albumExpand = albumClick == "expand" || albumClick == "colors";
     tweaks.albumColors = albumClick == "colors";
+    tweaks.libraryStatusShown = ChoiceOf(settings, kLibraryStatusKey) == "always";
     tweaks.playbarOrder = ParseOrder(settings.Get(kPlaybarOrderKey).value_or(""));
     tweaks.sidebarEntriesOrder = ParseOrder(settings.Get(kSidebarEntriesOrderKey).value_or(""));
+    tweaks.playlistOrder = ParseOrder(settings.Get(kPlaylistOrderKey).value_or(""));
     return tweaks;
 }
 

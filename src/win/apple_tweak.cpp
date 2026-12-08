@@ -6,17 +6,20 @@
 #include "lcd_links.hpp"
 #include "lyrics_window.hpp"
 #include "mix_glow.hpp"
+#include "playlist_order.hpp"
 #include "notifications.hpp"
 #include "player_controls.hpp"
 #include "scroll_stop.hpp"
 #include "sharp_artwork.hpp"
 #include "sidebar_hover.hpp"
+#include "sidebar_width.hpp"
 #include "text_marquee.hpp"
 #include "topbar_search.hpp"
 #include "user_order.hpp"
 #include "lyrics_emphasis.hpp"
 #include "lyrics_fill.hpp"
 #include "album_expand.hpp"
+#include "library_status.hpp"
 #include "../core/journal.hpp"
 
 namespace ampify::win {
@@ -40,6 +43,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarOnHover(t.sidebarOnHover); }, KeepSidebarOnHover},
+    {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarWidth(t.sidebarWidth); }, KeepSidebarWidth},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTopbarSearch(t.topbarSearch); }, KeepTopbarSearch},
     {[](const uirender::AppleTweaks& t, Journal& journal) { SetNotificationRule(t.notifications, journal); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetPlayerControlsShown(t.playerControls); }, nullptr},
@@ -48,10 +52,13 @@ constexpr AppleTweak kTweaks[] = {
     {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsFill(t.lyricsFill, t.lyricsSoftEdge); }, KeepLyricsFill},
     {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsEmphasis(t.lyricsEmphasis); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetAlbumExpand(t.albumExpand, t.albumColors); }, KeepAlbumExpand},
+    {[](const uirender::AppleTweaks& t, Journal&) { SetLibraryStatusShown(t.libraryStatusShown); }, KeepLibraryStatus},
     {[](const uirender::AppleTweaks& t, Journal&) { SetPlaybarOrder(t.playbarOrder); },
      [](Journal&) noexcept { KeepPlaybarOrder(); }},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarAddedOrder(t.sidebarEntriesOrder); },
      [](Journal&) noexcept { KeepSidebarAddedOrder(); }},
+    {[](const uirender::AppleTweaks& t, Journal&) { SetPlaylistOrder(t.playlistOrder); },
+     [](Journal&) noexcept { KeepPlaylistOrder(); }},
 };
 
 }  // namespace

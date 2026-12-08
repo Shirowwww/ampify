@@ -34,6 +34,12 @@
 
 ### Other
 
+- The library sidebar can be made wider or narrower: drag its right edge (180 to 480 pixels); a double click gives
+  Apple's width back. Kept in `apple.sidebarWidth`.
+- The playlists under Playlists in the sidebar can be put in an order of your own, on the Order page of Ampify's
+  settings (`apple.order.playlists`); Apple Music only lists them by name.
+- `apple.libraryStatus = always` shows on every song row whether it is in your library (a mark) or not (+), where
+  Apple shows it only under the pointer: on an artist's page, the songs you already have stand out.
 - The album part of the play bar's display now opens the album's page, also for a song played from a playlist, where
   it showed the song in the playlist.
 - Less work while music plays: Sing's state, read four times a second by the interface, no longer opens its files every

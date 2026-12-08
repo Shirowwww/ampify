@@ -193,12 +193,23 @@ inline constexpr char kIidItemStatusProvider[] = "5E8D6C28-32B3-525B-8C3D-D4C4BC
 inline constexpr char kClassActionHelper[] = "AMP.Services.CommonModels.ActionHelper";
 inline constexpr char kIidActionHelperStatics[] = "69765FDD-B278-535B-81F6-DF696B0BF3D3";
 
+// The add / download / downloaded button of a song's row (AMP.UI.Views.winmd and AMP.UI.Controls.winmd 1.1792, read
+// with System.Reflection.Metadata). The row's HoverGrid sets IsHovering on it under the pointer, and only then does
+// it show its marks; apple.libraryStatus = always keeps it set (win/library_status.cpp).
+inline constexpr char kClassLibraryItemStatusButton[] = "AMP.UI.Views.LibraryItemStatusButton";
+inline constexpr char kIidLibraryItemStatusButtonStatics[] = "C32482F3-ED1F-5DD2-9FF5-A1326735859F";
+inline constexpr char kIidHoverGridAware[] = "5CE093A1-9FC3-5AF6-BDD1-46C6364C09A9";
+
 namespace slot {
 // AMP.Services.CommonModels.IItemStatusProvider and IActionHelperStatics.
 inline constexpr int kStatusIsFavorited = 22;
 inline constexpr int kStatusCanFavorite = 24;
 // get_IsNowPlayingItem: the row of a list that stands for the song playing (Ampify.ui.goTo("song")).
 inline constexpr int kStatusIsNowPlayingItem = 15;
+// AMP.UI.Controls.IHoverGridAware and AMP.UI.Views.ILibraryItemStatusButtonStatics.
+inline constexpr int kHoverGridAwareGetIsHovering = 6;
+inline constexpr int kHoverGridAwarePutIsHovering = 7;
+inline constexpr int kLibraryStatusButtonIsHoveringProperty = 6;
 inline constexpr int kActionHelperCreateFavorite = 16;
 // AMP.UI.Views.IFullScreenPlayerStatics and IFullScreenPlayer. Show takes no argument.
 inline constexpr int kFullScreenPlayerStaticsInstance = 6;
@@ -402,6 +413,10 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.Services.CommonModels.IItemStatusProvider", "get_IsFavorited", slot::kStatusIsFavorited},
     {"AMP.Services.CommonModels.IItemStatusProvider", "get_CanFavorite", slot::kStatusCanFavorite},
     {"AMP.Services.CommonModels.IItemStatusProvider", "get_IsNowPlayingItem", slot::kStatusIsNowPlayingItem},
+    {"AMP.UI.Controls.IHoverGridAware", "get_IsHovering", slot::kHoverGridAwareGetIsHovering},
+    {"AMP.UI.Controls.IHoverGridAware", "put_IsHovering", slot::kHoverGridAwarePutIsHovering},
+    {"AMP.UI.Views.ILibraryItemStatusButtonStatics", "get_IsHoveringProperty",
+     slot::kLibraryStatusButtonIsHoveringProperty},
     {"AMP.Services.CommonModels.IActionHelperStatics", "CreateFavoriteOrSuggestLessAction", slot::kActionHelperCreateFavorite},
     {"AMP.UI.Views.IMiniPlayerStatics", "Instance", slot::kMiniPlayerStaticsInstance},
     {"AMP.UI.Views.IMiniPlayer", "get_ViewModel", slot::kMiniPlayerViewModel},

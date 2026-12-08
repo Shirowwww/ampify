@@ -51,6 +51,8 @@ struct AppleTweaks {
     bool textMarquee = true;
     // The sidebar folded to its icons, opening over the pages under the pointer (win/sidebar_hover.cpp).
     bool sidebarOnHover = false;
+    // The open sidebar's width, 0 for Apple's (win/sidebar_width.cpp).
+    int sidebarWidth = 0;
     // Freezes of Apple Music's window written to its log, with what Ampify was doing (win/ui_watchdog.cpp). On by default.
     bool freezeLog = true;
     // Apple's search field and a back arrow in the strip at the top of the window (win/topbar_search.cpp). Off by default.
@@ -70,8 +72,12 @@ struct AppleTweaks {
     bool albumExpand = true;
     // That track list in the album's own colours, as iTunes 11 showed it (apple.albumClick = colors).
     bool albumColors = false;
+    // Every row shows whether its song is in the library, as Apple does under the pointer (win/library_status.cpp).
+    bool libraryStatusShown = false;
     // The buttons at the right of the playback bar, in the order chosen on the settings page (win/user_order.cpp).
     std::vector<std::string> playbarOrder;
+    // The playlists of the sidebar, by name (apple.order.playlists); empty: Apple's order (win/playlist_order.cpp).
+    std::vector<std::string> playlistOrder;
     // The entries Ampify adds under the sidebar's own, in the order chosen there too.
     std::vector<std::string> sidebarEntriesOrder;
 };

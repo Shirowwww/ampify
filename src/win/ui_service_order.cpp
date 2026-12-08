@@ -21,6 +21,7 @@
 #include "../core/text_util.hpp"
 #include "../core/ui_render/mods.hpp"
 #include "../core/user_order.hpp"
+#include "playlist_order.hpp"
 #include "user_order.hpp"
 
 namespace ampify::win::ui_service_detail {
@@ -51,6 +52,8 @@ constexpr OrderKind kSidebar{SidebarEntries, AppleSidebarOrder, nullptr, "AMPIFY
 constexpr OrderKind kSidebarAdded{SidebarAddedEntries, FirstSidebarAddedOrder, kSidebarEntriesOrderKey,
                                   "AMPIFY_OrderSidebarAdded", "order.sidebarAdded", "order.sidebarAddedHelp",
                                   "settings.reset", "entries added to the sidebar", false};
+constexpr OrderKind kPlaylists{PlaylistEntries, ApplePlaylistOrder, kPlaylistOrderKey, "AMPIFY_OrderPlaylists",
+                               "order.playlists", "order.playlistsHelp", "order.reset", "playlists", false};
 constexpr OrderKind kPlaybar{PlaybarEntries, ApplePlaybarOrder, kPlaybarOrderKey, "AMPIFY_OrderPlaybar",
                              "order.playbar", "order.playbarHelp", "order.reset", "playback bar's buttons", true};
 
@@ -258,6 +261,7 @@ void AddOrderRow(UiService::Shared& shared, SettingsNav& nav, const controls::St
 void AddOrderRows(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows) {
     AddOrderRow(shared, nav, rows, kSidebar, 0);
     AddOrderRow(shared, nav, rows, kSidebarAdded, 2);  // one entry has nothing to trade places with
+    AddOrderRow(shared, nav, rows, kPlaylists, 2);
     AddOrderRow(shared, nav, rows, kPlaybar, 0);
 }
 

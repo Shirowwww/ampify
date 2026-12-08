@@ -915,6 +915,14 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK(none.lyricsSoftEdge);                 // with the iPhone app's soft edge
     CHECK(none.albumExpand);                    // a click on an album opens its track list in the grid (issue #7)
     CHECK(!none.albumColors);
+    CHECK(!none.libraryStatusShown);  // under the pointer, as Apple shows it
+    settings.Set("apple.libraryStatus", "Always");
+    CHECK(ReadAppleTweaks(settings).libraryStatusShown);
+    settings.Set("apple.libraryStatus", "hover");
+    CHECK(none.playlistOrder.empty());  // Apple's order, by name
+    settings.Set("apple.order.playlists", "Road trip|Chill||Gym");
+    CHECK((ReadAppleTweaks(settings).playlistOrder == std::vector<std::string>{"Road trip", "Chill", "Gym"}));
+    settings.Set("apple.order.playlists", "");
 
     settings.Set("apple.notifications", "Background");
     settings.Set("apple.fullscreen", "replace");
@@ -957,6 +965,12 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     AppleTweaks soft = ReadAppleTweaks(settings);
     CHECK(soft.lyricsFill);
     CHECK(soft.lyricsSoftEdge);
+
+    CHECK(none.sidebarWidth == 0);  // Apple's own width
+    settings.Set("apple.sidebarWidth", "240");
+    CHECK(ReadAppleTweaks(settings).sidebarWidth == 240);
+    settings.Set("apple.sidebarWidth", "wide");
+    CHECK(ReadAppleTweaks(settings).sidebarWidth == 0);
 }
 
 TEST_CASE(UiRender_KitUpdateInstallsOnItsOwnUnlessToldOtherwise) {
@@ -1111,7 +1125,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK((keysOf(TweakGroup::Window) == std::vector<std::string>{"apple.topbar",
                                                                   "ampify.entry",
                                                                   "apple.marquee", "apple.close",
-                                                                  "apple.notifications", "apple.albumClick"}));
+                                                                  "apple.notifications", "apple.albumClick", "apple.libraryStatus"}));
     CHECK((keysOf(TweakGroup::Player) ==
            std::vector<std::string>{"apple.fullscreen", "apple.playerControls", "apple.lyricsBefore",
                                     "apple.lyricsAfter", "apple.lyricsFill", "apple.lyricsEmphasis",

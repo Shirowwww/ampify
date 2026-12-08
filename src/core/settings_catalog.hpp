@@ -64,6 +64,9 @@ inline constexpr char kProxyKey[] = "apple.proxy";
 inline constexpr char kArtworkKey[] = "apple.artwork";
 inline constexpr char kMarqueeKey[] = "apple.marquee";
 inline constexpr char kSidebarKey[] = "apple.sidebar";
+// The open sidebar's width, as dragged at its right edge; empty or 0 for Apple's (core/sidebar_width.hpp,
+// win/sidebar_width.cpp).
+inline constexpr char kSidebarWidthKey[] = "apple.sidebarWidth";
 inline constexpr char kFreezeLogKey[] = "apple.watchdog";
 inline constexpr char kOrphanAgentKey[] = "apple.orphanAgent";
 inline constexpr char kTopbarKey[] = "apple.topbar";
@@ -74,6 +77,8 @@ inline constexpr char kSongRoomKey[] = "apple.songRoom";
 // (core/user_order.hpp, win/user_order.cpp); empty for Apple's.
 inline constexpr char kPlaybarOrderKey[] = "apple.order.playbar";
 inline constexpr char kSidebarEntriesOrderKey[] = "apple.order.sidebarEntries";
+// The playlists under Playlists in the sidebar, by name (win/playlist_order.cpp).
+inline constexpr char kPlaylistOrderKey[] = "apple.order.playlists";
 // The full-screen player's lyrics lines kept above and below the sung one: "all", or 0 to 5 (win/lyrics_window.cpp).
 inline constexpr char kLyricsBeforeKey[] = "apple.lyricsBefore";
 inline constexpr char kLyricsAfterKey[] = "apple.lyricsAfter";
@@ -86,6 +91,9 @@ inline constexpr char kLyricsEmphasisKey[] = "apple.lyricsEmphasis";
 // A click on an album of the library opens its page (page) or its track list in the grid, as iTunes did (expand)
 // (win/album_expand.cpp, issue #7).
 inline constexpr char kAlbumClickKey[] = "apple.albumClick";
+// The add, download and downloaded marks of a song's row: under the pointer, as Apple shows them (hover), or on every
+// row, to see at a glance which songs of an artist or a list are in the library (always) (win/library_status.cpp).
+inline constexpr char kLibraryStatusKey[] = "apple.libraryStatus";
 inline constexpr char kKitUpdateKey[] = "kit_update";
 inline constexpr char kEntryKey[] = "ampify.entry";
 inline constexpr char kGlassChoiceKey[] = "theme.glass";

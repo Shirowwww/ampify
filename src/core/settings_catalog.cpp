@@ -5,6 +5,7 @@
 
 #include "release_facts.hpp"
 #include "remote_http.hpp"
+#include "sidebar_width.hpp"
 #include "text_util.hpp"
 
 namespace ampify {
@@ -64,6 +65,8 @@ const std::vector<KitSetting>& Fixed() {
         Text("midi.map", "no key linked"),
         Text(kPlaybarOrderKey, "Apple's order"),
         Text(kSidebarEntriesOrderKey, "the order the entries were added in"),
+        Text(kPlaylistOrderKey, "Apple's order (by name)"),
+        {.key = kSidebarWidthKey, .kind = K::Integer, .fallback = "0", .low = 0, .high = kSidebarWidthMax},
         Toggle(kPlayerAppleKey, "1"),
         Toggle(kPlayerAppleCommandsKey, "0"),
         {.key = kGainCeilingSetting, .kind = K::Number, .fallback = "6", .low = 0, .high = 12},
@@ -117,6 +120,8 @@ const std::vector<KitSetting>& Fixed() {
                     {{"expand", "tweaks.albumClick.expand"},
                      {"page", "tweaks.albumClick.page"},
                      {"colors", "tweaks.albumClick.colors"}}),
+        Choice(kLibraryStatusKey, "tweaks.libraryStatus", "tweaks.libraryStatusHelp",
+                    {{"hover", "tweaks.libraryStatus.hover"}, {"always", "tweaks.libraryStatus.always"}}),
         Choice(kEntryKey, "entry.title", "entry.help", {{"sidebar", "entry.sidebar"}, {"header", "entry.header"}}),
         Text("language", "the Windows language"),
     };
