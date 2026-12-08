@@ -743,6 +743,24 @@ test("what a song with a Dolby Atmos version plays in is remembered for the next
   assert.equal(sent.length, 2, "known from the start the next time");
 });
 
+test("a next song with a Dolby Atmos version is decided again once Apple's player has loaded it", async () => {
+  const sent = [];
+  let atmos;  // Apple's player has not loaded the next song yet
+  // Only the next song has a Dolby Atmos version, and nothing was learnt here yet.
+  const traits = (url) => (url.includes("/songs/2?") ? ["atmos"] : []);
+  const catalog = async (url) => ({ status: 200, text: JSON.stringify({ data: [{ attributes: { audioTraits: traits(url) } }] }) });
+  const state = () => ({ ...queue(160), next: { ...queue(160).next, atmos } });
+  const context = follower({ state, schedule: (plan) => (sent.push(plan), { ok: true }), http: catalog });
+  await looks(context, 3);
+  assert.equal(sent.length, 0, "it may well play in Dolby Atmos");
+  atmos = false;  // loaded, in stereo: Dolby Atmos does not play here
+  await looks(context, 3);
+  assert.equal(sent.length, 1, "mixed into after all");
+  atmos = undefined;  // reloaded a moment later: what was known still holds
+  await looks(context, 3);
+  assert.equal(sent.length, 1, "not decided again");
+});
+
 test("songs with a Dolby Atmos version are asked for in stereo only with the setting and AutoMix on", async () => {
   const asked = [];
   const logs = [];
@@ -1248,6 +1266,19 @@ test("a sung or fading last bar rolls the latest bar up to eight earlier that en
   // A verse's last lines cut off, 14 and 26 s before the end, were heard as too early (24/11).
   assert.notEqual(planMix(song({ vocals: [[184, 200]], phraseEvery: 4 }), other, { ...STYLED, prefer: "roll" }).kind,
     "roll", "nor over a singer's last lines");
+});
+
+// Bars counted in seconds too (08/12): at 60 bpm eight bars are 32 s, and rolls that far back skipped a last chorus in
+// full, its singing a small share of all they skipped (142 pairs of 8 500 on the bench).
+test("a slow song neither rolls nor ends its mix on a phrase further back than a few seconds", () => {
+  const other = song({ bpm: 96, attributes: { albumName: "Other" } });
+  // Its last line sung over the last two bars: 28 s back, the singing is under a quarter of what a roll skips.
+  assert.notEqual(planMix(song({ bpm: 60, vocals: [[190, 200]] }), other, { ...STYLED, prefer: "roll" }).kind, "roll");
+  // A phrase that ends three bars before the last one is 12 s back at 60 bpm: the mix stays on the last bar.
+  const phrased = planMix(song({ bpm: 60, phraseEvery: 4, phraseFrom: 2 }), other, { ...STYLED, prefer: "roll" });
+  assert.equal(phrased.kind, "roll");
+  const drop = phrased.plan.keys.at(-1)[0] + SWAP_AHEAD_S;
+  assert.ok(Math.abs(drop - 196) < 1e-6, `rolled into the next song at ${drop} s, not on the last bar (196 s)`);
 });
 
 // Heard on 24/11, the same songs both ways: rolled 7 s before the song's own fade it was better than the crossfade;
