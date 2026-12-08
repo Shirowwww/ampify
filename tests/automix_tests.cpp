@@ -963,15 +963,72 @@ TEST_CASE(AutoMix_ACopyNeverMeasuredIsNeverHeard) {
     CHECK(decks.NothingHeard());
 }
 
-// Taking A's end back while A plays empties Apple's sound for a tenth of a second (issue #15, recorded 01/12/2026, 8 s
-// before the switch as well as 0.3 s): a mix called off before anything of it is heard leaves the switch armed, and
-// Apple's player cuts to B on the plan's point. B from that point sounded like a skip into the song (issue #15,
-// 02/12/2026): A fades out before the cut instead, decided early enough for the whole fade, and B starts from its start.
-TEST_CASE(AutoMix_AMixCalledOffBeforeItIsHeardLeavesApplesPlayerToCutOnThePlan) {
+// Apple's player is armed for the switch only once the deck has measured its copy to be Apple's own sound. A copy never
+// proven calls the mix off with nothing armed: A plays to its own end and B from its start, as without AutoMix. Cutting
+// on the plan's point instead could stop A in the middle of a chorus (issue #15, 07/12/2026).
+TEST_CASE(AutoMix_ACopyNeverProvenLeavesApplesPlayerAsItPlays) {
     FakeDecks decks;
     decks.copyError = NAN;
     MixSession session(decks);
     REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Failed);
+    CHECK(status.reason == "the second player's copy could not be checked");
+    CHECK(!status.cutOnPlan);
+    CHECK(!decks.armed);
+    CHECK(decks.kept == 0);
+    CHECK(decks.disarms == 0);  // nothing to take back
+    CHECK(decks.stops == 1);
+    CHECK(decks.NothingHeard());
+}
+
+// A copy measured off before anything is armed (issue #15, 06/12/2026: -17.2 and -14.4 dB) is looked for again, then
+// called off with Apple's player left as it plays.
+TEST_CASE(AutoMix_ACopyMeasuredOffBeforeTheSwitchIsArmedLeavesApplesPlayerAsItPlays) {
+    FakeDecks decks;
+    decks.copyError = -14.4;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Failed);
+    CHECK(status.reason == "the second player drifted");
+    CHECK_NEAR(status.copyErrorDb, -14.4, 1e-9);
+    CHECK(!status.cutOnPlan);
+    CHECK(!decks.armed);
+    CHECK(decks.kept == 0);
+    CHECK(decks.aligns > 1);  // it looked again while there was time
+    CHECK(decks.NothingHeard());
+}
+
+TEST_CASE(AutoMix_TheSwitchIsArmedOnlyOnceTheCopyIsMeasured) {
+    FakeDecks decks;
+    decks.measuredFrom = 16;  // the deck is in step well before, and has its first measure only then
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 15.9);
+    CHECK(session.GetStatus().phase == Phase::Aligning);
+    CHECK(!decks.armed);
+    Run(session, decks, 16.5);
+    CHECK(session.GetStatus().phase == Phase::Ready);
+    CHECK(decks.armed);
+    CHECK_NEAR(session.GetStatus().copyErrorDb, -60, 1e-9);
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+}
+
+// Taking A's end back while A plays empties Apple's sound for a tenth of a second (issue #15, recorded 01/12/2026, 8 s
+// before the switch as well as 0.3 s): a copy lost once the switch is armed leaves the switch armed, and Apple's player
+// cuts to B on the plan's point. B from that point sounded like a skip into the song (issue #15, 02/12/2026): A fades
+// out before the cut instead, decided early enough for the whole fade, and B starts from its start.
+TEST_CASE(AutoMix_AMixCalledOffBeforeItIsHeardLeavesApplesPlayerToCutOnThePlan) {
+    FakeDecks decks;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 17);
+    REQUIRE(session.GetStatus().phase == Phase::Ready);
+    decks.copyError = NAN;  // proven when armed, then never measured again
     Run(session, decks, 60);
     Status status = session.GetStatus();
     CHECK(status.phase == Phase::Failed);

@@ -766,8 +766,9 @@ private:
             line += ", second player " + detail::Fixed(status.leadSeconds, 2) + " s ahead after " +
                     std::to_string(status.seeks) + " seek(s)";
         }
-        const bool calledOff = status.phase == automix::Phase::Failed && status.cutOnPlan;
-        if ((status.phase == automix::Phase::TakingOver || calledOff) && !std::isnan(status.copyErrorDb)) {
+        const bool measured = status.phase == automix::Phase::Ready || status.phase == automix::Phase::TakingOver ||
+                              status.phase == automix::Phase::Failed;
+        if (measured && !std::isnan(status.copyErrorDb)) {
             line += ", its copy within " + detail::Fixed(status.copyErrorDb, 1) + " dB of Apple's";
         }
         if (status.phase == automix::Phase::Done || status.phase == automix::Phase::Failed) {

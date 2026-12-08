@@ -144,6 +144,10 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
   in any band (six real songs resampled in a script, 20/11/2026). The deck therefore compares its copy under 2.5 kHz,
   and looks for Apple's sound between the second player's samples too (eighths of a sample, a windowed sinc): found
   that way, real copies match at 0.999 to 1.000 and their level is exact, where a match of 0.958 had set it 1.3 % low.
+- Those figures are for a 96 kHz stream. Half a sample is twice as long at 48 kHz, and under the same 2.5 kHz it
+  measures 6 dB worse: -15 dB on white noise, -14.4 and -17.2 dB on loud dance music in a report (issue #15), where
+  the session's -18 dB limit called good mixes off. The band is now set as a share of the stream's rate (2.5 kHz at
+  96 kHz, 1.25 kHz at 48 kHz), so that the same fraction of a sample measures the same at every rate (08/12/2026).
 - What this allows, measured on the recorded output: the second player's copy of the current song replaces Apple's
   to the sample (100 ms crossfade between the two streams, residual -15 to -27 dB from the two decoders); a song
   stretched by +6 % plays 1.060 times faster at the same pitch (+0 cent, -0.1 dB, no more clicks than the plain song)

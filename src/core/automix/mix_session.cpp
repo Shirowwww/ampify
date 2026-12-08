@@ -73,7 +73,7 @@ std::string MixSession::Start(const MixPlan& plan, double aDuration, double bDur
     // A plan whose mix has not begun is replaced: nothing of its second player is heard.
     if (m_ghostOn) m_decks.StopGhost();
     if (m_armed) m_decks.Disarm(true);
-    m_ghostOn = m_armed = m_lagMeasured = m_heldDropped = m_ghostQuiet = false;
+    m_ghostOn = m_armed = m_found = m_lagMeasured = m_heldDropped = m_ghostQuiet = false;
     m_aDuration = aDuration;
     m_plan = plan;
     m_status = Status{};
@@ -330,6 +330,7 @@ bool MixSession::LeadFits(double lead) const {
 }
 
 void MixSession::TickAligning(double now, double aTime) {
+    if (m_found) return TickProving(now, aTime);
     const double takeAt = TakeAt();
     if (now - m_lastSeek < kSettle || now - m_lastCheck < kRetry) return;
     m_lastCheck = now;
@@ -348,13 +349,31 @@ void MixSession::TickAligning(double now, double aTime) {
         }
         return SeekNow(aTime, now);
     }
-    m_armedDelay = m_switchDelay;
-    if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay)) {
-        return Fail("Apple's player refused the switch", now);
-    }
-    m_armed = true;
+    m_found = true;
     m_lastAlign = now;
-    Enter(Phase::Ready, now);
+    m_status.copyErrorDb = NAN;
+}
+
+// In step: Apple's player is armed only once the deck has measured its copy to be Apple's own sound. Taking the switch
+// back later costs a tenth of a second of silence, and keeping it cuts A on the plan's point, which can fall in the
+// middle of a chorus (issue #15): a copy not proven by then calls the mix off with nothing armed, A to its own end.
+void MixSession::TickProving(double now, double aTime) {
+    const double copy = m_decks.CopyErrorDb();
+    if (!std::isnan(copy)) m_status.copyErrorDb = copy;
+    if (copy <= kMaxCopyErrorDb) {
+        m_armedDelay = m_switchDelay;
+        if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay)) {
+            return Fail("Apple's player refused the switch", now);
+        }
+        m_found = false;
+        m_armed = true;
+        m_lastCheck = now;
+        return Enter(Phase::Ready, now);
+    }
+    const bool off = copy > kMaxCopyErrorDb;
+    if (aTime > TakeAt() - kAlignSafety) return Fail(off ? kDriftedCopy : kUncheckedCopy, now);
+    // Measured off, or nothing measured for a while (a block dropped, a new stream): the deck looks again.
+    if (off || now - m_lastAlign >= kRelook) m_found = false;
 }
 
 void MixSession::TickReady(double now, double aTime) {
@@ -373,7 +392,7 @@ void MixSession::TickReady(double now, double aTime) {
         if (m_status.copyErrorDb > kMaxCopyErrorDb || unmeasured) {
             m_lastAlign = now;
             const std::optional<DeckStep> step = m_decks.Align();
-            if (step && !LeadFits(step->lead)) return CutOnPlan("the second player drifted", now);
+            if (step && !LeadFits(step->lead)) return CutOnPlan(kDriftedCopy, now);
             if (step) m_status.copyErrorDb = NAN;
         }
     }
@@ -385,7 +404,7 @@ void MixSession::TickReady(double now, double aTime) {
     // (0.29 s off and 1.5 dB under at a match of 0.81, 20/11/2026): until the measure that follows it, or when no
     // measure can be made, nothing proves the copy, and A's end at the wrong level is what the mix would start with.
     if (std::isnan(m_status.copyErrorDb)) return CutOnPlan(kUncheckedCopy, now);
-    if (m_status.copyErrorDb > kMaxCopyErrorDb) return CutOnPlan("the second player drifted", now);
+    if (m_status.copyErrorDb > kMaxCopyErrorDb) return CutOnPlan(kDriftedCopy, now);
     if (aTime < takeAt) return;
     Enter(Phase::TakingOver, now);
 }

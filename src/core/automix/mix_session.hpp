@@ -88,6 +88,7 @@ struct Status {
 };
 
 inline constexpr const char* kUncheckedCopy = "the second player's copy could not be checked";
+inline constexpr const char* kDriftedCopy = "the second player drifted";
 inline constexpr double kMixShownAhead = 6;  // seconds before Apple's switch the mix may show, at most
 
 // A mix called off before it is heard fades A out over its last seconds before Apple's cut (MixDecks::KeepSwitch).
@@ -117,7 +118,8 @@ public:
     static constexpr int kMaxSeeks = 4;
     static constexpr double kLeadSlack = 0.5;        // the lead may miss what the plan needs by this much
     // Above this the two copies are not the same sound in step. Two players half a frame apart measure -21.6 dB at
-    // worst (bright music, 20/11/2026); -12 let a copy at -14.6 on air (issue #10, 29/11/2026), 1.5 dB off or a frame out.
+    // worst (bright music, 20/11/2026), at any rate since the deck's band follows it (issue #15); -12 let a copy at
+    // -14.6 on air (issue #10, 29/11/2026), 1.5 dB off or a frame out.
     static constexpr double kMaxCopyErrorDb = -18;
     static constexpr double kTakeOverLead = 0.3;     // the copies of A cross this long before A must be the deck's
     // The copy must be proven this long before the switch at the latest, so that a mix called off has room for A's
@@ -157,6 +159,7 @@ private:
     double TakeAt() const;
     bool LeadFits(double lead) const;
     void TickAligning(double now, double aTime);
+    void TickProving(double now, double aTime);
     void TickReady(double now, double aTime);
     void TickCutWaiting(double now, double aTime);
     void TickCutReady(double now, double aTime);
@@ -177,6 +180,7 @@ private:
     bool m_cancelQuick = false;
     bool m_ghostOn = false;
     bool m_armed = false;
+    bool m_found = false;  // in step while aligning: the deck's copy is waited for before Apple's player is armed
     bool m_lagMeasured = false;
     double m_phaseSince = -1;
     double m_lastSeek = 0;

@@ -83,6 +83,31 @@ std::vector<float> Partials(double seconds, unsigned seed, double delay = 0) {
     return song;
 }
 
+// Music as bright as can be, as loud mastered dance music nearly is (issue #15): partials spread evenly over the band
+// up to near its top, all as loud. Read `delay` frames later, the same music exactly, as Partials.
+std::vector<float> Bright(double seconds, unsigned seed, double delay = 0) {
+    constexpr int kCount = 256;
+    unsigned state = seed;
+    auto next = [&state] {
+        state = state * 1664525u + 1013904223u;
+        return (state >> 8) / 16777216.0;
+    };
+    std::vector<std::pair<double, double>> partials(kCount);  // hertz and phase
+    for (auto& [hz, phase] : partials) {
+        hz = 50 + next() * 0.45 * kRate;
+        phase = 2 * kPi * next();
+    }
+    const size_t frames = static_cast<size_t>(seconds * kRate);
+    std::vector<float> song(frames * 2);
+    for (size_t i = 0; i < frames; i++) {
+        const double t = (static_cast<double>(i) - delay) / kRate;
+        double value = 0;
+        for (const auto& [hz, phase] : partials) value += std::sin(2 * kPi * hz * t + phase);
+        song[i * 2] = song[i * 2 + 1] = static_cast<float>(value * 0.03);
+    }
+    return song;
+}
+
 std::vector<float> Tone(double seconds, double hz, double level) {
     const size_t frames = static_cast<size_t>(seconds * kRate);
     std::vector<float> tone(frames * 2);
@@ -328,13 +353,17 @@ TEST_CASE(AutoMixDeck_FindsApplesSoundHalfAFrameOffAtItsLevel) {
 
 TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
     // Half a frame apart, two copies of bright music differ by 8 dB over the whole band, by far less under a few
-    // kilohertz; a lost block or a wrong place differs by more than 0 dB in any band.
-    Rig rig(Partials(8, 3));
-    rig.ghost = Partials(8, 3, 0.5);
-    rig.Run(3.0);
-    REQUIRE(rig.Align().has_value());
-    rig.Run(1.0);
-    CHECK(rig.deck.ResidualDb() < -15);
+    // kilohertz; a lost block or a wrong place differs by more than 0 dB in any band. Half a frame is twice as far at
+    // 48 kHz as at 96: measured under the same kilohertz, such a copy came out at -14 to -17 dB and its mix was called
+    // off (issue #15). At this rig's 24 kHz too, it is Apple's sound for the session.
+    for (const auto& [apple, ghost] : {std::pair{Partials(8, 3), Partials(8, 3, 0.5)}, std::pair{Bright(8, 3), Bright(8, 3, 0.5)}}) {
+        Rig rig(apple);
+        rig.ghost = ghost;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.Run(1.0);
+        CHECK(rig.deck.ResidualDb() < MixSession::kMaxCopyErrorDb);
+    }
 }
 
 // A copy measured too far off is looked for again at each of the session's looks, four times a second (issue #15):

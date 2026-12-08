@@ -21,7 +21,11 @@ constexpr int kCoarseRate = 12000;       // the search runs on mono at about thi
 constexpr double kMinMatch = 0.95;
 constexpr int kBetweenTaps = 16;         // frames on each side of a point read between two frames
 constexpr int kBetweenSteps = 8;         // points looked at from one frame to the next
-constexpr double kMeasureHz = 2500;      // the copy is compared with Apple's sound under this
+// The copy is compared with Apple's sound under 2.5 kHz in a 96 kHz stream, and as far under the top of any other: the
+// fraction of a frame between two players weighs the same at every rate (at 48 kHz under 2.5 kHz, half a frame
+// measured -15 dB on bright music where 96 kHz gave -21, and good mixes were called off, issue #15).
+constexpr double kMeasureHz = 2500;
+constexpr double kMeasureRate = 96000;
 constexpr double kQuiet = 1e-8;          // mean square under which there is nothing to recognise
 constexpr size_t kChunk = 256;           // frames mixed at once: curves and speed move in steps this long
 constexpr double kWarmSeconds = 0.5;     // the stretch runs this long at normal speed before it is heard
@@ -849,7 +853,8 @@ bool MixDeck::NextTail(size_t frames) {
 
 // While Apple's player still plays A alone: how far the deck's copy is from it, for the journal and the session.
 // Under a few kilohertz only: the two players resample the song from places a fraction of a frame apart, and higher
-// up half a frame is far (bright music, 20/11/2026: -8 dB over the whole band, -22 dB under kMeasureHz), while a lost
+// up half a frame is far (bright music at 96 kHz, 20/11/2026: -8 dB over the whole band, -22 dB under kMeasureHz; the
+// band follows the stream's rate, kMeasureRate), while a lost
 // block or a wrong place is over 0 dB in any band and a wrong level the same in all.
 void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frames, double scale) {
     const std::int64_t from = static_cast<std::int64_t>(mainFrame) + m_delay;
@@ -865,7 +870,7 @@ void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frame
         return;
     }
     // Two one-pole low-passes, from rest at each chunk: Apple's sound and the difference go through the same ones.
-    const double coef = 1 - std::exp(-2 * std::numbers::pi * kMeasureHz / m_rate);
+    const double coef = 1 - std::exp(-2 * std::numbers::pi * kMeasureHz / kMeasureRate);
     double main1 = 0, main2 = 0, error1 = 0, error2 = 0;
     for (size_t i = 0; i < frames; i++) {
         const double main = (stereo[i * 2] + stereo[i * 2 + 1]) * 0.5;
