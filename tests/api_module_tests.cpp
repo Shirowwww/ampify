@@ -108,7 +108,7 @@ const Expected kMembers[] = {
            "miniPlayer:object!{open:f0=open,close:f0=close,toggle:f0=toggle,set:f1=set},animatedCover:object!{set:f1=set},"
            "panel:object!{register:f2=register,remove:f1=remove,onClose:f2=onClose},"
            "page:object!{register:f2=register},title:object!{set:f1=set,get:f0=get,reset:f0=reset},"
-           "setLabel:f2=setLabel,setActive:f2=setActive,setDisabled:f2=setDisabled,navigate:f1=navigate}"},
+           "setLabel:f2=setLabel,setActive:f2=setActive,setDisabled:f2=setDisabled,navigate:f1=navigate,goTo:f1=goTo}"},
     // added in kitApi 1.x, preferStereo after Ampify 1.5.1
     {"automix", "object!{state:f0=state,schedule:f1=schedule,cancel:f1=cancel,preferStereo:f1=preferStereo}"},
     // added in kitApi 1.x

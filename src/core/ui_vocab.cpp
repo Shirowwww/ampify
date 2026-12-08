@@ -11,7 +11,7 @@ namespace {
 constexpr Primitive kPrimitives[] = {
     {.name = "stack", .children = true, .style = StyleKind::Box, .gap = 8},
     {.name = "row", .children = true, .style = StyleKind::Box, .gap = 12},
-    {.name = "text", .style = StyleKind::Text, .textAlign = true, .textAttribute = "text"},
+    {.name = "text", .click = true, .style = StyleKind::Text, .textAlign = true, .textAttribute = "text"},
     {.name = "button", .click = true, .textAttribute = "label"},
     {.name = "toggle", .change = true, .textAttribute = "label"},
     {.name = "slider", .change = true},

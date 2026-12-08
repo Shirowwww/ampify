@@ -9,6 +9,7 @@
 
 namespace ampify {
 class Journal;
+enum class GoToTarget;  // core/ui_model.hpp
 }
 
 namespace ampify::win {
@@ -16,6 +17,10 @@ namespace ampify::win {
 // Puts the click handlers on the display of the main window, or checks they are still there. Interface thread only.
 // Cheap once they are in place: the display is looked for again only when Apple Music built a new one.
 void KeepDisplayLinks(Journal& journal) noexcept;
+
+// Ampify.ui.goTo: does what a click on the display does, for the song playing: its album's page (Album) or its
+// artist's page (Artist); Song scrolls the list on screen to its row (list_reveal.hpp). Interface thread only.
+void GoToPlaying(GoToTarget target, Journal& journal) noexcept;
 
 }  // namespace ampify::win
 

@@ -399,7 +399,7 @@ void XamlRenderer::SetAttributes(Mounted& mounted, const RenderNode& node, const
     bool inert = SetInert(mounted.outer, control, node);
 
     const std::string& type = node.type;
-    if (type == "card" || type == "image" || type == "icon") {
+    if (type == "card" || type == "image" || type == "icon" || type == "text") {
         bool clickable = mounted.callbacks->onClick > 0 && !disabled && !inert;
         if (control.IsTabStop() != clickable) control.IsTabStop(clickable);
     }

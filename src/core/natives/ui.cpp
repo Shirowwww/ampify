@@ -246,6 +246,21 @@ struct UiNatives : ScriptBridge {
         return JS_UNDEFINED;
     }
 
+    // native.uiGoTo(target): "album", "artist" or "song" of the song playing, in Apple Music's main window.
+    AMPIFY_NATIVE(UiGoTo) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        std::string target = String(ctx, argc, argv, 0).value_or("");
+        std::optional<GoToTarget> asked = target == "album"    ? std::optional(GoToTarget::Album)
+                                          : target == "artist" ? std::optional(GoToTarget::Artist)
+                                          : target == "song"   ? std::optional(GoToTarget::Song)
+                                                               : std::nullopt;
+        if (!asked) return Throw(ctx, "RangeError", "goTo expects \"album\", \"artist\" or \"song\"");
+        HostOf(ext).Ui().RequestGoTo(*asked);
+        return JS_TRUE;
+    }
+
     // native.uiMiniPlayerSet(opacity, favorite, motion): what the element asks of the mini player's window; `motion`
     // is the address of an animated cover, "" for none, refused when it is not one of Apple's (IsMotionArtworkAddress).
     AMPIFY_NATIVE(UiMiniPlayerSet) {
@@ -370,6 +385,7 @@ void DefineUi(api::NativeScope& scope) {
     scope.Function("uiApplePlayer", UiNatives::UiApplePlayer, 0);
     scope.Function("uiMiniPlayer", UiNatives::UiMiniPlayer, 1);
     scope.Function("uiMiniPlayerSet", UiNatives::UiMiniPlayerSet, 3);
+    scope.Function("uiGoTo", UiNatives::UiGoTo, 1);
     scope.Function("uiAnimatedCover", UiNatives::UiAnimatedCover, 4);
     scope.Function("uiPage", UiNatives::UiPage, 2);
     scope.Function("uiNavigate", UiNatives::UiNavigate, 1);

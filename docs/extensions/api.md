@@ -445,7 +445,7 @@ written by hand as in a React one.
 | `item` | `label`, `disabled`, `onClick`; only in `menu`; no icon in this version |
 | `layer` | `children`, stacked on top of each other |
 | `card` | `title`, `subtitle`, `onClick`, `children` |
-| `text` | `text`, `variant` (`title`, `subtitle`, `body`, `caption`) and the text style below |
+| `text` | `text`, `variant` (`title`, `subtitle`, `body`, `caption`), `onClick` (a link, underlined under the pointer and while focused) and the text style below |
 | `button` | `label`, `icon` (SVG), `disabled`, `variant` (`primary`, `secondary`, `tertiary`), `onClick` |
 | `toggle` | `label`, `checked`, `disabled`, `onChange` |
 | `checkbox` | `label`, `checked`, `disabled`, `onChange` (`true` or `false`): Apple's check box |
@@ -460,8 +460,9 @@ written by hand as in a React one.
 | `lyrics` | `size`, `color` (the theme's text colour when left out), `placeholder`, `onChange`: the lyrics of the song playing, lit as Apple's own view does (the whole line, or word by word when Apple times the words), the current line larger and kept in view; `placeholder` shows while the song has none; a click on a line gives its start in ms to `onChange`; the wheel scrolls the lines once the pointer has rested on them for a second, and scrolls the page or panel around them before that |
 | any | `tooltip`, `tooltipPlacement` (`top`, `bottom`, `left`, `right`), `tooltipDelay` (0 to 10000 ms) |
 
-A `card`, `image` or `icon` with an `onClick` works from the keyboard as well: Tab stops on it, Enter or Space clicks
-it, and a card lights up while it has the focus as it does under the pointer.
+A `card`, `image`, `icon` or `text` with an `onClick` works from the keyboard as well: Tab stops on it, Enter or Space
+clicks it, and a card lights up while it has the focus as it does under the pointer. A `text` without `onClick` lets
+the click reach the card around it.
 
 A `tab` is a button that never takes a value: its `onClick` runs, and the app moves `selected` to the new tab when it
 draws again (`Ampify.components.Tabs` does this with `value` and `onChange`). A `menu` takes no `onClick` of its own;
@@ -516,7 +517,16 @@ Ampify.ui.playbar.onHover(fn)          // fn(part): where the pointer is on the 
 Ampify.ui.playbar.audioBadge({ label, icon })  // what Apple's Lossless badge says; null gives Apple's back (1.5.9)
 Ampify.ui.page.register(path, view)    // for an app
 Ampify.ui.navigate(path)
+Ampify.ui.goTo("album" | "artist" | "song")  // permission player.read: Apple Music's page of the song playing
 ```
+
+- `goTo` does for the song playing what a click on the play bar's display does: `"album"` opens its album's page
+  (Apple's catalog lookup of the song; a song outside the catalog, a file of one's own, falls back on Apple's "go to
+  the song playing", which shows the song where it plays from), `"artist"` the artist's page
+  (found in Apple's catalog by name, the first artist of a shared credit), and `"song"` scrolls the list on screen, a playlist or an
+  album, to the song's row and selects it without playing it. It answers `true` once asked; the log says when it
+  could not (nothing playing, the song not in the list on screen). Interface process only. Ampify before 1.6.9 has no
+  `goTo`: check that it is a function. The Song panel's title and artist use it.
 
 - Apple Music has no separate top bar, so `topbar` buttons go next to the lyrics and queue buttons, like `playbar`.
 - `menu.addItem("app", ...)` adds to the main menu (the "..." next to "Apple Music"); `onClick` gets `{}`.

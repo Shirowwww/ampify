@@ -365,6 +365,8 @@ const char kUi[] = R"AMPIFYJS(
       native.uiNavigate(text(path));
       if (dispatch.pageShow) dispatch.pageShow(text(path));  // module react
     },
+    // Apple Music's album or artist page of the song playing, or its row in the list on screen ("song").
+    goTo: (target) => native.uiGoTo(text(target)),
   });
 
   dispatch.click = (id) => {

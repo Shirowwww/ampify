@@ -197,6 +197,8 @@ namespace slot {
 // AMP.Services.CommonModels.IItemStatusProvider and IActionHelperStatics.
 inline constexpr int kStatusIsFavorited = 22;
 inline constexpr int kStatusCanFavorite = 24;
+// get_IsNowPlayingItem: the row of a list that stands for the song playing (Ampify.ui.goTo("song")).
+inline constexpr int kStatusIsNowPlayingItem = 15;
 inline constexpr int kActionHelperCreateFavorite = 16;
 // AMP.UI.Views.IFullScreenPlayerStatics and IFullScreenPlayer. Show takes no argument.
 inline constexpr int kFullScreenPlayerStaticsInstance = 6;
@@ -399,6 +401,7 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Views.IFullScreenPlayer", "Show", slot::kFullScreenPlayerShow},
     {"AMP.Services.CommonModels.IItemStatusProvider", "get_IsFavorited", slot::kStatusIsFavorited},
     {"AMP.Services.CommonModels.IItemStatusProvider", "get_CanFavorite", slot::kStatusCanFavorite},
+    {"AMP.Services.CommonModels.IItemStatusProvider", "get_IsNowPlayingItem", slot::kStatusIsNowPlayingItem},
     {"AMP.Services.CommonModels.IActionHelperStatics", "CreateFavoriteOrSuggestLessAction", slot::kActionHelperCreateFavorite},
     {"AMP.UI.Views.IMiniPlayerStatics", "Instance", slot::kMiniPlayerStaticsInstance},
     {"AMP.UI.Views.IMiniPlayer", "get_ViewModel", slot::kMiniPlayerViewModel},

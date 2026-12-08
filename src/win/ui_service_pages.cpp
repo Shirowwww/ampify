@@ -6,6 +6,7 @@
 #include "ui_service_detail.hpp"
 
 #include "dialog_fonts.hpp"
+#include "lcd_links.hpp"
 #include "../core/topbar.hpp"
 
 namespace ampify::win::ui_service_detail {
@@ -706,6 +707,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     std::vector<Surface> surfaces;
     std::optional<std::pair<std::string, std::string>> route;
     bool applePlayer = false;
+    std::optional<GoToTarget> goTo;
     bool playerCheck = false;
     uirender::PlayerMode playerMode;
     bool main = context->role == WindowRole::Main;
@@ -715,6 +717,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
         surfaces = shared.surfaces;
         route = std::exchange(shared.pendingRoute, std::nullopt);
         applePlayer = main && std::exchange(shared.applePlayerPending, false);
+        if (main) goTo = std::exchange(shared.goToPending, std::nullopt);
         playerCheck = main && std::exchange(shared.playerCheckPending, false);
         playerMode = shared.playerMode;
         closeToTray = shared.closeToTray;
@@ -722,6 +725,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     if (main) FollowCloseRule(context->window.get(), closeToTray, shared.journal);
     if (applePlayer) OpenApplePlayer(context->window.get(), shared.journal, playerMode);
     else if (playerCheck) FollowApplePlayer(context->window.get(), shared.journal, playerMode);
+    if (goTo) GoToPlaying(*goTo, shared.journal);
     if (route) {
         context->backPending = false;  // a navigation came after the click: it wins
         RememberRoute(*context, *route);

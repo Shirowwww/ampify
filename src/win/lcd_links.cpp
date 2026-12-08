@@ -15,6 +15,11 @@
 #include "../core/ui_watchdog.hpp"
 #include "../core/journal.hpp"
 #include "../core/now_playing.hpp"
+#include "../core/ui_model.hpp"
+#include "list_reveal.hpp"
+#include "player_controls.hpp"
+#include "xaml_ending.hpp"
+#include "../core/player_model.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -22,6 +27,7 @@
 
 #include <windows.h>
 
+#include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -101,8 +107,9 @@ controls::TextBlock TextOf(const xaml::FrameworkElement& ticker) {
     return text ? text.try_as<controls::TextBlock>() : nullptr;
 }
 
-// Apple's "go to" command of the display's view model: the album of the song playing, at that song.
-bool GoToAlbum(const xaml::FrameworkElement& display) {
+// Apple's "go to the song playing" command of the display's view model: the song in what it plays from, an album or
+// a playlist.
+bool GoToPlayingItem(const xaml::FrameworkElement& display) {
     Links& state = State();
     rt::Ref unknown(winrt::detach_abi(display.as<winrt::Windows::Foundation::IUnknown>()));
     rt::Ref control, modelObject, model, actionObject;
@@ -181,6 +188,48 @@ winrt::fire_and_forget OpenArtist(std::wstring name) {
     }
 }
 
+// Apple's command, from any thread: it runs on the interface thread (TryEnqueueUi catches what it throws).
+void GoToPlayingItemLater(const winrt::Microsoft::UI::Dispatching::DispatcherQueue& dispatcher) {
+    if (!dispatcher) return;
+    TryEnqueueUi(dispatcher, []() {
+        if (auto display = State().display.get()) GoToPlayingItem(display);
+    });
+}
+
+// The album page of the song playing, from the catalog's lookup of the song by its catalog id (a search by name finds
+// the wrong album too often). A song outside the catalog, a file of one's own, falls back on Apple's command, which
+// shows the song where it plays from. Interface thread. Everything stays inside the try: an exception that leaves a
+// fire_and_forget coroutine ends Apple Music.
+winrt::fire_and_forget OpenAlbum() {
+    Journal* journal = State().journal;
+    winrt::Microsoft::UI::Dispatching::DispatcherQueue dispatcher{nullptr};
+    bool opened = false;
+    try {
+        dispatcher = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
+        std::string address = CatalogLookupAddress(PlayingCatalogId(), winrt::to_string(CatalogStorefront()));
+        if (!address.empty()) {
+            winrt::Windows::Web::Http::HttpClient client;
+            winrt::hstring reply =
+                co_await client.GetStringAsync(winrt::Windows::Foundation::Uri(winrt::to_hstring(address)));
+            auto results = winrt::Windows::Data::Json::JsonObject::Parse(reply).GetNamedArray(L"results", nullptr);
+            std::string link =
+                results && results.Size() > 0
+                    ? MusicLink(std::wstring(results.GetObjectAt(0).GetNamedString(L"collectionViewUrl", L"")))
+                    : std::string();
+            opened = !link.empty() && OpenInAppleMusic(link);
+            if (journal) {
+                journal->Write(opened ? "Display links: album page opened" : "Display links: album not found in the catalog");
+            }
+        }
+    } catch (...) {
+        if (journal) journal->Write("Display links: the catalog lookup failed");
+    }
+    try {
+        if (!opened) GoToPlayingItemLater(dispatcher);
+    } catch (...) {
+    }
+}
+
 // Where the artist ends on the line "Artist — Album", in the text's own coordinates.
 double ArtistEnd(const controls::TextBlock& text, std::size_t separator, std::size_t length) {
     try {
@@ -194,7 +243,16 @@ double ArtistEnd(const controls::TextBlock& text, std::size_t separator, std::si
 }
 
 void OnTitle() {
-    if (auto display = State().display.get()) GoToAlbum(display);
+    if (auto display = State().display.get()) GoToPlayingItem(display);
+}
+
+// The artist part of the display's line "Artist — Album", empty when the display has none.
+std::wstring ArtistOnDisplay() {
+    controls::TextBlock text = TextOf(State().artist.get());
+    if (!text) return {};
+    std::wstring line(text.Text());
+    std::size_t separator = line.find(kArtistAlbumSeparator);
+    return separator == std::wstring::npos ? line : line.substr(0, separator);
 }
 
 void OnArtistLine(const xaml::Input::TappedRoutedEventArgs& args) {
@@ -207,11 +265,10 @@ void OnArtistLine(const xaml::Input::TappedRoutedEventArgs& args) {
     bool onArtist = separator == std::wstring::npos ||
                     args.GetPosition(text).X < ArtistEnd(text, separator, line.size());
     if (!onArtist) {
-        GoToAlbum(display);
+        OpenAlbum();
         return;
     }
-    std::wstring artist = separator == std::wstring::npos ? line : line.substr(0, separator);
-    if (!artist.empty()) OpenArtist(std::move(artist));
+    if (std::wstring artist = ArtistOnDisplay(); !artist.empty()) OpenArtist(std::move(artist));
 }
 
 // The ticker underlines its text under the pointer, the sign that it is a link.
@@ -289,6 +346,28 @@ void KeepDisplayLinks(Journal& journal) noexcept {
         state.told = true;
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
+void GoToPlaying(GoToTarget target, Journal& journal) noexcept {
+    try {
+        if (target == GoToTarget::Song) {
+            RevealPlayingRow(journal);
+            return;
+        }
+        // The display is found by KeepDisplayLinks once Apple shows a song: nothing playing, nothing to go to.
+        auto display = State().display.get();
+        if (!display) {
+            journal.Write("Go to: no song on the display yet");
+            return;
+        }
+        if (target == GoToTarget::Album) {
+            OpenAlbum();
+        } else if (std::wstring artist = ArtistOnDisplay(); !artist.empty()) {
+            OpenArtist(std::move(artist));
+        }
+    } catch (...) {
+        // Runs inside Apple Music's XAML frame: nothing may escape it.
     }
 }
 

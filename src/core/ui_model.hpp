@@ -103,6 +103,10 @@ bool IsMotionArtworkAddress(std::string_view address);
 // What an element asks Apple's mini player to do (Ampify.ui.miniPlayer.open, close, toggle).
 enum class MiniPlayerAction { Open, Close, Toggle };
 
+// Where an element asks Apple Music to go for the song playing (Ampify.ui.goTo): its album's page, its artist's page,
+// or its row in the list on screen (a playlist, an album), scrolled into view.
+enum class GoToTarget { Album, Artist, Song };
+
 struct UiSlot {
     std::string elementId;
     std::string id;  // panel or page path; for a popup, its name (SetPopup) or empty (OpenPopup)
@@ -205,6 +209,10 @@ public:
     void RequestMiniPlayer(MiniPlayerAction action);
     std::pair<std::uint64_t, MiniPlayerAction> MiniPlayerRequest() const;
 
+    // Ampify.ui.goTo: one more request each time, and the last target asked.
+    void RequestGoTo(GoToTarget target);
+    std::pair<std::uint64_t, GoToTarget> GoToRequest() const;
+
     // What the element asks of the mini player's window (Ampify.ui.miniPlayer.set): the opacity is brought within
     // [kMiniOpacityMin, 1] (NaN gives 1), and an animated cover that IsMotionArtworkAddress refuses is dropped. Asking
     // nothing (opacity 1, no star, no animated cover) takes the element's request away. The last element to ask is
@@ -272,6 +280,8 @@ private:
     std::uint64_t m_audioBadgeSerial = 0;
     std::uint64_t m_miniRequests = 0;
     MiniPlayerAction m_miniAction = MiniPlayerAction::Toggle;
+    std::uint64_t m_goToRequests = 0;
+    GoToTarget m_goToTarget = GoToTarget::Album;
     std::vector<UiMiniPlayer> m_miniPlayers;  // one per element, the last asked at the end
     std::uint64_t m_miniPlayerSerial = 0;
     std::vector<UiAnimatedCover> m_animatedCovers;  // one per element, the last asked at the end

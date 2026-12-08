@@ -478,6 +478,32 @@ TEST_CASE(Interface_TheMiniPlayerOpensClosesAndTogglesWithTheFullscreenPermissio
     CHECK(f.host.ui.MiniPlayerRequest().second == ampify::MiniPlayerAction::Close);
 }
 
+TEST_CASE(Interface_GoToAsksForTheAlbumArtistOrRowOfTheSongPlayingWithThePlayerReadPermission) {
+    Fixture f;
+    auto denied = f.Make("goto-no", "extension", "", R"(Ampify.ui.goTo("album");)");
+    CHECK(!denied->Start());
+    CHECK(f.host.ui.GoToRequest().first == 0);
+
+    auto album = f.Make("goto-album", "extension", R"("player.read")",
+                        R"(if (Ampify.ui.goTo("album") !== true) throw new Error("not asked");)");
+    CHECK(album->Start());
+    CHECK(f.host.ui.GoToRequest().first == 1);
+    CHECK(f.host.ui.GoToRequest().second == ampify::GoToTarget::Album);
+
+    auto both = f.Make("goto-both", "extension", R"("player.read")",
+                       R"(Ampify.ui.goTo("artist"); Ampify.ui.goTo("song");)");
+    CHECK(both->Start());
+    CHECK(f.host.ui.GoToRequest().first == 3);
+    CHECK(f.host.ui.GoToRequest().second == ampify::GoToTarget::Song);
+
+    auto wrong = f.Make("goto-wrong", "extension", R"("player.read")", R"(
+        let refused = false;
+        try { Ampify.ui.goTo("playlist"); } catch (e) { refused = e.name === "RangeError"; }
+        if (!refused) throw new Error("an unknown target went through");)");
+    CHECK(wrong->Start());
+    CHECK(f.host.ui.GoToRequest().first == 3);
+}
+
 namespace {
 const std::string kMotion = "https://mvod.itunes.apple.com/itunes-assets/HLSMusic122/v4/be/42/f8/P517392561_sdr_360x360_-.mp4";
 }

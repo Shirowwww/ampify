@@ -396,6 +396,12 @@ declare const Ampify: {
     setDisabled(id: number, disabled: boolean): boolean;
     page: { register(path: string, view: UiNode): void };
     navigate(path: string): void;
+    /**
+     * Permission player.read, interface process: Apple Music goes to the album page or the artist page of the song
+     * playing, or scrolls the list on screen (a playlist, an album) to its row. Throws a RangeError for another
+     * target; true once asked (the audio process has no window: nothing happens there).
+     */
+    goTo(target: "album" | "artist" | "song"): boolean;
   };
 
   // 5.6 Services [provisional]

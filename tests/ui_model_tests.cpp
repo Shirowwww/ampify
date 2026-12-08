@@ -232,12 +232,20 @@ TEST_CASE(UiTree_AcceptsCardsDropdownsAndCallbackIds) {
     CHECK(error.empty());
 }
 
+TEST_CASE(UiTree_AcceptsATextThatAnswersAClick) {
+    std::string error;
+    CHECK(ampify::ValidateTree(Parse(R"({"type":"text","text":"Daft Punk","onClick":7,"tooltip":"Open"})"), &error));
+    CHECK(error.empty());
+    CHECK(!ampify::ValidateTree(Parse(R"({"type":"text","text":"a","onChange":1})"), &error));
+    CHECK(error.find("onChange") != std::string::npos);
+}
+
 TEST_CASE(UiTree_RefusesMisplacedOptionsAndCallbacks) {
     std::string error;
     CHECK(!ampify::ValidateTree(Parse(R"({"type":"option","value":"a"})"), &error));
     CHECK(error.find("option") != std::string::npos);
     CHECK(!ampify::ValidateTree(Parse(R"({"type":"dropdown","children":[{"type":"text","text":"a"}]})"), &error));
-    CHECK(!ampify::ValidateTree(Parse(R"({"type":"text","text":"a","onClick":1})"), &error));
+    CHECK(!ampify::ValidateTree(Parse(R"({"type":"divider","onClick":1})"), &error));
     CHECK(error.find("onClick") != std::string::npos);
     CHECK(!ampify::ValidateTree(Parse(R"({"type":"button","onClick":1.5})"), &error));
     CHECK(!ampify::ValidateTree(Parse(R"({"type":"button","onClick":"1"})"), &error));

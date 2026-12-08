@@ -130,6 +130,9 @@ SurfaceChanges SurfaceTracker::Poll(const UiModel& model) {
     auto [miniRequests, miniAction] = model.MiniPlayerRequest();
     if (miniRequests != m_miniRequests) changes.miniPlayerAction = miniAction;
     m_miniRequests = miniRequests;
+    auto [goToRequests, goToTarget] = model.GoToRequest();
+    if (goToRequests != m_goToRequests) changes.goTo = goToTarget;
+    m_goToRequests = goToRequests;
     UiMiniPlayer mini = model.MiniPlayer();
     if (mini.serial != m_miniPlayerSerial) changes.miniPlayer = mini;
     m_miniPlayerSerial = mini.serial;

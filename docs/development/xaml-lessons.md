@@ -239,6 +239,9 @@ Finding the window and the UI thread is in [how-it-works.md](how-it-works.md#the
 - First start: an MPEG LA licence (Agree, Decline, Save As) shows before the main window, then after sign-in a "Welcome
   to Apple Music" screen (Start Listening). No XAML window exists while they are open. The bench closes them through UI
   Automation.
+- The song a click on the display's title opens (`GoToNowPlayingItemAction`) is the song where it plays from: a
+  playlist, not the album, when the song plays from a playlist. The album comes from the catalog's lookup of the
+  song (`src/win/lcd_links.cpp`).
 
 See also [knowledge/apple-music-xaml-tree.md](../../knowledge/apple-music-xaml-tree.md) and
 [knowledge/amexclusive-notes.md](../../knowledge/amexclusive-notes.md).

@@ -588,6 +588,17 @@ std::pair<std::uint64_t, MiniPlayerAction> UiModel::MiniPlayerRequest() const {
     return {m_miniRequests, m_miniAction};
 }
 
+void UiModel::RequestGoTo(GoToTarget target) {
+    Edit edit(*this);
+    m_goToRequests++;
+    m_goToTarget = target;
+}
+
+std::pair<std::uint64_t, GoToTarget> UiModel::GoToRequest() const {
+    std::lock_guard<std::mutex> guard(m_mutex);
+    return {m_goToRequests, m_goToTarget};
+}
+
 bool IsMotionArtworkAddress(std::string_view address) {
     constexpr std::string_view kHost = "https://mvod.itunes.apple.com/";
     constexpr std::size_t kMaxLength = 1024;

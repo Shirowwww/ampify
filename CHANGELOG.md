@@ -25,9 +25,17 @@
 - Last.fm scrobbler 1.0.2: a play with no artist or title (a file with no tags) is no longer kept, where Last.fm
   refused it every five minutes and held back every later play.
 - `Ampify.player.state()` gains `interfaceStalledMs`: how long Apple Music's window has not answered, 0 when it does.
+- Song panel 1.5.0: the song's title opens its album, the artist's name (at the top and on the artist's card) opens
+  the artist's page, and "Show in the list" scrolls the playlist or album on screen to the song.
+- Discord presence 1.1.0: a button of your own, with the label and the link you choose, next to or in place of the
+  Apple Music and song.link buttons.
+- `Ampify.ui.goTo("album" | "artist" | "song")` opens the album or the artist of the song playing, or scrolls the list
+  on screen to its row. A `text` element takes an `onClick` and becomes a link.
 
 ### Other
 
+- The album part of the play bar's display now opens the album's page, also for a song played from a playlist, where
+  it showed the song in the playlist.
 - Less work while music plays: Sing's state, read four times a second by the interface, no longer opens its files every
   two seconds, and `Ampify.storage` checks a value without building it.
 

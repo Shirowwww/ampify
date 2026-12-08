@@ -186,10 +186,32 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Card(Mounted& mounted, const Re
     return {card, card};
 }
 
+// A text with an onClick is a link: underlined under the pointer and while it has the keyboard's focus, as the
+// display's title and artist are (lcd_links.cpp), clicked by a tap, Enter or Space.
 XamlRenderer::Makers::Made XamlRenderer::Makers::Text(Mounted& mounted, const RenderNode& node, const StyleProbe& probe,
-                                                       const Callback&) {
+                                                       const Callback& callbacks) {
     controls::TextBlock block = MakeText(L"", node.Text("variant", "body"), node.Text("variant") == "caption", &probe);
     mounted.baseOpacity = block.Opacity();
+    block.Tapped([callbacks](IInspectable const&, xaml::Input::TappedRoutedEventArgs const& args) noexcept {
+        if (callbacks->onClick <= 0) return;  // a plain text lets the tap reach its card
+        args.Handled(true);
+        callbacks->Fire(true, {});
+    });
+    ClickOnKeys(callbacks, block);
+    auto underline = [callbacks, weak = winrt::make_weak(block)](bool on) noexcept {
+        try {
+            auto text = weak.get();
+            if (!text) return;
+            using winrt::Windows::UI::Text::TextDecorations;
+            text.TextDecorations(on && callbacks->onClick > 0 ? TextDecorations::Underline : TextDecorations::None);
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    };
+    block.PointerEntered([underline](IInspectable const&, xaml::Input::PointerRoutedEventArgs const&) { underline(true); });
+    block.PointerExited([underline](IInspectable const&, xaml::Input::PointerRoutedEventArgs const&) { underline(false); });
+    block.GotFocus([underline](IInspectable const&, xaml::RoutedEventArgs const&) { underline(true); });
+    block.LostFocus([underline](IInspectable const&, xaml::RoutedEventArgs const&) { underline(false); });
     return {block, block};
 }
 
