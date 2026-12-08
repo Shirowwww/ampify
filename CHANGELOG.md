@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.6.9 (2026-12-08)
+
+AutoMix now mixes when Apple Music started playing before Ampify loaded and on 48 kHz outputs, the Song panel opens
+the album and the artist, and the sidebar can be made wider and its playlists put in your own order.
 
 ### Extensions
 
