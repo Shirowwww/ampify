@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Themes
+
+- Fluent 2.1.0: a new "Rail and pages" setting. Cards keeps the sidebar and the pages on their own layer, as before;
+  Window material lays them straight on the window's Mica (or Mica Alt, or Acrylic), one surface from edge to edge.
+  The play bar and the lyrics panel keep their frosted card (#18).
+
 ## 1.6.9 (2026-12-08)
 
 AutoMix now mixes when Apple Music started playing before Ampify loaded and on 48 kHz outputs, the Song panel opens
