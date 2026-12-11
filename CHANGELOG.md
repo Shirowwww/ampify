@@ -1,12 +1,27 @@
 # Changelog
 
-## Unreleased
+## 1.6.10 (2026-12-11)
+
+AutoMix stops calling mixes off on PCs where its second player slowly drifts from Apple's, the playing song can be
+dragged onto a playlist, and Fluent can lay its pages on the window's Mica.
+
+### Extensions
+
+- AutoMix: on some PCs (a laptop on its own sound chip), the second player's copy of the song slowly slid away from
+  Apple's sound, by a frame every few seconds. Nothing of it can be heard, but the check took it for a copy gone
+  wrong and called most mixes off as "drifted". AutoMix now follows the slide while the copy is not heard, and the
+  log says by how many frames (#15).
 
 ### Themes
 
 - Fluent 2.1.0: a new "Rail and pages" setting. Cards keeps the sidebar and the pages on their own layer, as before;
   Window material lays them straight on the window's Mica (or Mica Alt, or Acrylic), one surface from edge to edge.
   The play bar and the lyrics panel keep their frosted card (#18).
+
+### Other
+
+- Drag the playing song from the player's cover or title onto a playlist in the sidebar to add it there, as you would
+  a row of a list.
 
 ## 1.6.9 (2026-12-08)
 
