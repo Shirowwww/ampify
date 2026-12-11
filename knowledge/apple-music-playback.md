@@ -148,6 +148,20 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
   measures 6 dB worse: -15 dB on white noise, -14.4 and -17.2 dB on loud dance music in a report (issue #15), where
   the session's -18 dB limit called good mixes off. The band is now set as a share of the stream's rate (2.5 kHz at
   96 kHz, 1.25 kHz at 48 kHz), so that the same fraction of a sample measures the same at every rate (08/12/2026).
+- The copy can also slide away from Apple's sound while both play. In a report from a laptop on its own sound chip
+  (issue #15, 11/12/2026), every mix that failed showed it: the copy measured -24 dB when found, -15 dB seven seconds
+  later, the error growing in step with the time since it was found (2.86 times larger after 2.84 times as long), so
+  about a frame every two or three seconds at 48 kHz. One of the two players follows another clock than the other:
+  the second player is sent to the default output by its identifier, Apple's is not. Never seen on a USB headset whose
+  clock follows the PC's. The deck now measures its copy a frame either side too, and moves a frame when one side is
+  clearly nearer and the other far off (a slide makes the error grow with the square of the distance; another
+  decoder's copy or a wrong place is as far either side). It does so only while its copy is not heard, and the
+  journal says how many frames it followed.
+- Not the cause, measured on 11/12/2026 at 48 kHz: the version each player decodes. The second player always ended on
+  Apple's own (lossless, variant index 3), `AVCFPlayerItemSetVariantIndex` set to 1 or 2 before it played changed
+  nothing, and a second player held to AAC (preferences 0) against Apple's lossless still measured -29 to -43 dB, and
+  every mix went through. AVFoundationCF has no setter for a peak bit rate, nor any access to a player's clock (only
+  `AVCFPlayerCopyAudioDeviceUID` and `AVCFPlayerSetAudioDeviceUID`).
 - What this allows, measured on the recorded output: the second player's copy of the current song replaces Apple's
   to the sample (100 ms crossfade between the two streams, residual -15 to -27 dB from the two decoders); a song
   stretched by +6 % plays 1.060 times faster at the same pitch (+0 cent, -0.1 dB, no more clicks than the plain song)

@@ -91,6 +91,7 @@ struct Api {
     // Optional: without them the second player plays the stream's first version, not Apple's player's.
     unsigned long long(__cdecl* variantPrefs)(void*) = nullptr;
     void(__cdecl* setVariantPrefs)(void*, unsigned long long) = nullptr;
+    const void*(__cdecl* copyVariant)(void*) = nullptr;  // optional: which version each player decodes, for the journal
     // Optional: Sing asks for stereo with them on a Dolby Atmos song.
     void(__cdecl* setStrategy)(void*, const void*) = nullptr;
     const void*(__cdecl* copyStrategy)(void*) = nullptr;
@@ -141,6 +142,7 @@ const Api& A() {
         a.copyDescription = FromAddress<decltype(a.copyDescription)>(get(cf, "CFCopyDescription"));
         a.variantPrefs = FromAddress<decltype(a.variantPrefs)>(get(av, "AVCFPlayerItemGetVariantPreferences"));
         a.setVariantPrefs = FromAddress<decltype(a.setVariantPrefs)>(get(av, "AVCFPlayerItemSetVariantPreferences"));
+        a.copyVariant = FromAddress<decltype(a.copyVariant)>(get(av, "AVCFPlayerItemCopyCurrentStableVariantID"));
         a.setStrategy = FromAddress<decltype(a.setStrategy)>(get(av, "AVCFPlayerSetMultichannelAudioStrategy"));
         a.copyStrategy = FromAddress<decltype(a.copyStrategy)>(get(av, "AVCFPlayerCopyMultichannelAudioStrategy"));
         auto constant = [&](const char* name) {
@@ -335,31 +337,66 @@ SongIdentity IdentityOf(void* item) {
     return identity;
 }
 
-// Whether the item's sound is Dolby Atmos, once its tracks are loaded (the next song's are not): Apple's player then
-// renders spatial objects and no stereo stream. The format descriptions of its tracks tell
-// (atmos-leveler/format_detection.hpp).
-std::optional<bool> InAtmos(void* item) {
+// The text CoreFoundation gives for an object, empty when there is none. CFStringGetCString gives nothing when the
+// text does not fit: a Dolby Atmos format runs past 1024 bytes (found on 16/11/2026, the song then counted as
+// neither), so the room is large. Asked several times a second while Sing is on: made once per thread.
+std::string DescriptionOf(const void* object) {
+    thread_local std::vector<char> buffer(64 * 1024);
+    Ref text(object ? A().copyDescription(object) : nullptr);
+    const auto room = static_cast<long long>(buffer.size());
+    if (!text || !A().cstring(text.get(), buffer.data(), room, kUtf8)) return {};
+    return buffer.data();
+}
+
+// The format descriptions of an item's tracks, or nothing before its tracks are loaded.
+std::optional<std::vector<std::string>> TrackDescriptions(void* item) {
     Ref tracks(A().copyTracks(item));
     if (!tracks) return std::nullopt;
     std::vector<std::string> descriptions;
-    // CFStringGetCString gives nothing when the text does not fit: a Dolby Atmos format runs past 1024 bytes
-    // (found on 16/11/2026, the song then counted as neither), so the room is large. Asked several times a second
-    // while Sing is on: made once per thread.
-    thread_local std::vector<char> buffer(64 * 1024);
     for (long long i = 0; i < A().arrayCount(tracks.get()); i++) {
         Ref asset(A().copyTrackAsset(A().arrayAt(tracks.get(), i)));
         if (!asset) continue;
         Ref formats(A().copyFormats(asset.get()));
         if (!formats) continue;
         for (long long j = 0; j < A().arrayCount(formats.get()); j++) {
-            Ref text(A().copyDescription(A().arrayAt(formats.get(), j)));
-            const auto room = static_cast<long long>(buffer.size());
-            if (text && A().cstring(text.get(), buffer.data(), room, kUtf8)) descriptions.emplace_back(buffer.data());
+            std::string text = DescriptionOf(A().arrayAt(formats.get(), j));
+            if (!text.empty()) descriptions.push_back(std::move(text));
         }
     }
-    const atmos::TrackKind kind = atmos::ClassifyDescriptions(descriptions);
+    return descriptions;
+}
+
+// Whether the item's sound is Dolby Atmos, once its tracks are loaded (the next song's are not): Apple's player then
+// renders spatial objects and no stereo stream. The format descriptions of its tracks tell
+// (atmos-leveler/format_detection.hpp).
+std::optional<bool> InAtmos(void* item) {
+    const std::optional<std::vector<std::string>> descriptions = TrackDescriptions(item);
+    if (!descriptions) return std::nullopt;
+    const atmos::TrackKind kind = atmos::ClassifyDescriptions(*descriptions);
     if (kind == atmos::TrackKind::Unknown) return std::nullopt;
     return kind == atmos::TrackKind::Atmos;
+}
+
+// The version of the song an item plays (AVCFPlayerItemCopyCurrentStableVariantID), empty when unknown.
+std::string VersionOf(void* item) {
+    if (!A().copyVariant || !item) return {};
+    Ref variant(A().copyVariant(item));
+    return variant ? atmos::VariantIdFromDescription(DescriptionOf(variant.get())) : std::string();
+}
+
+// The codec of an item's sound, from its tracks' descriptions ("mediaSubType:'qlac'"), for the journal.
+std::string CodecOf(void* item) {
+    constexpr std::string_view kMarker = "mediaSubType:'";
+    for (const std::string& text : TrackDescriptions(item).value_or(std::vector<std::string>{})) {
+        if (text.find("mediaType:'soun'") == std::string::npos) continue;
+        const size_t at = text.find(kMarker);
+        if (at == std::string::npos || at + kMarker.size() + 4 > text.size()) continue;
+        const std::string code = text.substr(at + kMarker.size(), 4);
+        if (code == "qlac" || code == "alac") return "lossless";
+        if (code == "qaac" || code == "aac ") return "AAC";
+        return code;
+    }
+    return "codec unknown";
 }
 
 // The answer for the song playing, kept a second: Sing asks ten times a second, and each answer copies every format
@@ -536,6 +573,7 @@ public:
         // Made fresh, it takes the stereo versions Sing asked Apple's player for, so that its sound is a stereo stream.
         if (StereoHeld() && A().setStrategy && A().preferStereo) A().setStrategy(m_ghost, A().preferStereo);
         A().setVolume(m_ghost, 0.0f);
+        m_versions.clear();
         g_deck.Open(rate, automix::HoldFor(plan));
         if (automix::Stretches(plan)) g_deck.SetStretch(automix::CarryFrom(plan), plan.keys.front().at, plan.rate);
         if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level);
@@ -598,8 +636,13 @@ public:
         std::optional<double> ghost = GhostTime();
         std::optional<double> main = MainTime();
         if (!ghost || !main) return std::nullopt;
+        m_versions = Versions(m_source, m_ghostItem);
         return g_deck.Align(*ghost - *main, *main, detail::LastPlayerVolume());
     }
+
+    // Which versions of the song the two players decoded at the last search, for the journal: the copy is Apple's
+    // own sound only when both decode the same one (issue #15). Under the decks' lock.
+    const std::string& LastVersions() const { return m_versions; }
 
     std::optional<double> HeardTime() override { return g_deck.Time(); }
     std::optional<double> ApartDrift() override { return g_deck.ApartDrift(); }
@@ -688,6 +731,17 @@ private:
         if (slot) A().release(slot);
         slot = item ? const_cast<void*>(A().retain(item)) : nullptr;
     }
+
+    static std::string Versions(void* apples, void* ghosts) {
+        const std::string apple = VersionOf(apples);
+        const std::string ghost = VersionOf(ghosts);
+        if (apple.empty() || ghost.empty()) return {};
+        if (apple == ghost) return "both players on the same version of the song (" + CodecOf(apples) + ")";
+        return "the second player on another version of the song (" + CodecOf(ghosts) + ", Apple's " +
+               CodecOf(apples) + ")";
+    }
+
+    std::string m_versions;
 
     void* m_source = nullptr;
     void* m_target = nullptr;
@@ -808,7 +862,7 @@ public:
     }
 
 private:
-    static void Report(const automix::Status& status) {
+    static void Report(const automix::Status& status, const std::string& versions) {
         std::string line = "AutoMix: " + std::string(automix::PhaseName(status.phase));
         if (status.phase == automix::Phase::Ready && !std::isnan(status.leadSeconds)) {
             line += ", second player " + detail::Fixed(status.leadSeconds, 2) + " s ahead after " +
@@ -834,6 +888,12 @@ private:
                 line += ", " + detail::Fixed(static_cast<double>(g_feed.quietFrames.load()) / g_feed.rate.load(), 2) +
                         " s of its stream once paused";
             }
+        }
+        const bool settled = status.phase == automix::Phase::Ready || status.phase == automix::Phase::Failed;
+        if (settled && !versions.empty()) line += ", " + versions;
+        // A second player whose copy slides away from Apple's sound follows a clock of its own (issue #15).
+        if (const std::int64_t followed = g_deck.FramesFollowed(); settled && followed != 0) {
+            line += ", its copy slid " + std::to_string(followed) + " frame(s) since it was found, and the deck followed";
         }
         if (!status.reason.empty()) {
             // Why the copy was not measured tells a lost place from a second player short of sound (issue #15).
@@ -866,14 +926,16 @@ private:
             while (true) {
                 if (const char* reason = m_interrupt.exchange(nullptr)) m_session.Cancel(reason, true);
                 if (PlaybackRate() != 1.0) m_session.Cancel("Apple's player changed its speed", true);
+                std::string versions;
                 {
                     std::lock_guard<std::mutex> guard(m_deckLock);
                     m_session.Tick(SteadySeconds());
+                    if (m_session.GetStatus().phase != last) versions = m_decks.LastVersions();
                 }
                 automix::Status status = m_session.GetStatus();
                 if (status.phase != last) {
                     last = status.phase;
-                    Report(status);
+                    Report(status, versions);
                 }
                 mixed = mixed || status.phase == automix::Phase::Mixing;
                 ShareHeard(automix::MixShown(status, mixed));

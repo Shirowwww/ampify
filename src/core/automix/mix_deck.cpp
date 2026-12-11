@@ -51,6 +51,11 @@ constexpr double kSilent = 1e-6;         // a sample under this is silence
 constexpr double kDust = 1e-15;          // the echo's state under this is zeroed: it fades forever, never to denormals
 constexpr double kLoopSeamSeconds = 0.02;
 constexpr double kMeasureSeconds = 0.25;
+// The copy a frame away must come this much nearer Apple's sound (half a decibel) for the deck to move there: half a
+// frame off, both are as near and the deck stays. The copy a frame the other way must then be this much further (3 dB):
+// a slide makes the error grow with the square of the distance, so it is far more.
+constexpr double kSlideMargin = 0.9;
+constexpr double kSlideFar = 2;
 constexpr double kMaxSpeed = 1.2;
 constexpr double kMaxPadSeconds = 0.2;   // of empty frames at the start of a stream: more is the song's own silence
 constexpr double kGainSeconds = 0.02;   // new gains are reached this far ahead of what both streams have written
@@ -291,7 +296,7 @@ void MixDeck::Open(int sampleRate, double holdSeconds) {
     std::vector<float> tail(hold * 2);
     std::vector<float> history(static_cast<size_t>(kHistorySeconds * sampleRate));
     std::vector<float> dry(kChunk * 2), wet(kChunk * 2), in(static_cast<size_t>(kChunk * kMaxSpeed + 2) * 2);
-    std::vector<float> check(kChunk * 2);
+    std::vector<float> check((kChunk + 2) * 2);  // a frame more on each side (Measure)
     std::vector<Point> curve;
     curve.reserve(kCurvePoints * 2);
     curve.push_back({0, DeckGains{}});
@@ -335,8 +340,8 @@ void MixDeck::Open(int sampleRate, double holdSeconds) {
         for (Sweep& stage : m_mainThin) stage.Clear();
         for (Sweep& stage : m_tailMuffle) stage.Clear();
         m_residualDb = NAN;
-        m_residualError = m_residualPower = 0;
-        m_residualFrames = 0;
+        m_followed = 0;
+        RestartMeasure();
         old = std::move(m_stretch);
         m_state = Stretch::Off;
         m_rateTo = 1;
@@ -511,8 +516,8 @@ std::optional<DeckStep> MixDeck::Align(double leadHint, double aTime, double vol
     m_state = Stretch::Off;
     m_residualDb = NAN;
     m_unmeasured = "not measured yet since it was found";
-    m_residualError = m_residualPower = 0;
-    m_residualFrames = 0;
+    m_followed = 0;
+    RestartMeasure();
     return step;
 }
 
@@ -683,6 +688,17 @@ std::string MixDeck::Unmeasured() const {
     return m_unmeasured;
 }
 
+std::int64_t MixDeck::FramesFollowed() const {
+    std::lock_guard<std::mutex> guard(m_lock);
+    return m_followed;
+}
+
+void MixDeck::RestartMeasure() {
+    m_residualErrors.fill(0);
+    m_residualPower = 0;
+    m_residualFrames = 0;
+}
+
 // False when the ring does not hold all of [from, from + frames): not received yet, or already written over.
 bool MixDeck::ReadTail(std::uint64_t from, size_t frames, float* out) const {
     if (from + frames > m_tailFrames || from + m_hold < m_tailFrames) return false;
@@ -851,47 +867,67 @@ bool MixDeck::NextTail(size_t frames) {
     return true;
 }
 
+// One player can follow a clock of its own: on a laptop's sound chip the copy slid from Apple's sound by a frame every
+// few seconds, and a copy measured -24 dB when found was -15 dB seven seconds later (issue #15). Tens of microseconds
+// are never heard, and the deck is not while it measures: when the copy a frame one way is clearly nearer Apple's sound
+// and the copy a frame the other way far off, the deck moves there. A copy off in another way (another decoder's, a
+// wrong place) is about as far a frame either side: the deck stays. -1, 0 or 1: the frames it moved.
+int MixDeck::Follow() {
+    const std::array<double, 3>& error = m_residualErrors;
+    int step = 0;
+    if (error[0] < error[1] * kSlideMargin && error[2] > error[1] * kSlideFar) step = -1;
+    if (error[2] < error[1] * kSlideMargin && error[0] > error[1] * kSlideFar) step = 1;
+    m_delay += step;
+    m_cursor += step;
+    m_followed += step;
+    return step;
+}
+
 // While Apple's player still plays A alone: how far the deck's copy is from it, for the journal and the session.
 // Under a few kilohertz only: the two players resample the song from places a fraction of a frame apart, and higher
 // up half a frame is far (bright music at 96 kHz, 20/11/2026: -8 dB over the whole band, -22 dB under kMeasureHz; the
 // band follows the stream's rate, kMeasureRate), while a lost
 // block or a wrong place is over 0 dB in any band and a wrong level the same in all.
 void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frames, double scale) {
-    const std::int64_t from = static_cast<std::int64_t>(mainFrame) + m_delay;
-    if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), frames, m_check.data())) {
+    // The copy a frame earlier and a frame later as well (Follow).
+    const std::int64_t from = static_cast<std::int64_t>(mainFrame) + m_delay - 1;
+    if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), frames + 2, m_check.data())) {
         // No copy to compare: the second player stopped giving sound (it moved to a stream of its own at another rate,
         // 20/11/2026). What was measured before says nothing of what the deck would play now.
-        m_unmeasured = from >= 0 && static_cast<std::uint64_t>(from) + frames > m_tailFrames
+        m_unmeasured = from >= 0 && static_cast<std::uint64_t>(from) + frames + 2 > m_tailFrames
                            ? "the second player's sound ran out"
                            : "the second player ran too far ahead";
         m_residualDb = NAN;
-        m_residualError = m_residualPower = 0;
-        m_residualFrames = 0;
+        RestartMeasure();
         return;
     }
     // Two one-pole low-passes, from rest at each chunk: Apple's sound and the difference go through the same ones.
     const double coef = 1 - std::exp(-2 * std::numbers::pi * kMeasureHz / kMeasureRate);
-    double main1 = 0, main2 = 0, error1 = 0, error2 = 0;
+    double main1 = 0, main2 = 0;
+    std::array<double, 3> error1{}, error2{};
     for (size_t i = 0; i < frames; i++) {
         const double main = (stereo[i * 2] + stereo[i * 2 + 1]) * 0.5;
-        const double tail = (m_check[i * 2] + m_check[i * 2 + 1]) * 0.5 * scale;
         main1 += coef * (main - main1);
         main2 += coef * (main1 - main2);
-        error1 += coef * (main - tail - error1);
-        error2 += coef * (error1 - error2);
-        m_residualError += error2 * error2;
         m_residualPower += main2 * main2;
+        for (size_t lag = 0; lag < error1.size(); lag++) {
+            const float* copy = m_check.data() + (i + lag) * 2;
+            const double tail = (copy[0] + copy[1]) * 0.5 * scale;
+            error1[lag] += coef * (main - tail - error1[lag]);
+            error2[lag] += coef * (error1[lag] - error2[lag]);
+            m_residualErrors[lag] += error2[lag] * error2[lag];
+        }
     }
     m_residualFrames += frames;
     if (m_residualFrames < static_cast<size_t>(kMeasureSeconds * m_rate)) return;
     if (m_residualPower / static_cast<double>(m_residualFrames) > kQuiet) {
-        m_residualDb = 10 * std::log10(std::max(m_residualError / m_residualPower, 1e-12));
+        const int step = Follow();
+        m_residualDb = 10 * std::log10(std::max(m_residualErrors[1 + step] / m_residualPower, 1e-12));
         m_unmeasured = "";
     } else if (std::isnan(m_residualDb)) {
         m_unmeasured = "Apple's sound too quiet to compare";
     }
-    m_residualError = m_residualPower = 0;
-    m_residualFrames = 0;
+    RestartMeasure();
 }
 
 void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const DeckBlock& block) {

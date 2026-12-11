@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <numbers>
 #include <vector>
 
@@ -57,8 +58,9 @@ std::vector<float> LoopedSong(double seconds, double bar, unsigned seed) {
 
 // Bright music: partials up to three quarters of the band, as loud high as low, each swelling at its own pace. Read
 // `delay` frames later, it is the same music exactly, as a second decoder that resamples it from another place gives
-// it: half a frame off, the two differ by 8 dB over the whole band.
-std::vector<float> Partials(double seconds, unsigned seed, double delay = 0) {
+// it: half a frame off, the two differ by 8 dB over the whole band. With a `drift`, frame n holds the music of frame
+// n * (1 + drift): a decoder that follows a clock of its own slides away a little more at each frame.
+std::vector<float> Partials(double seconds, unsigned seed, double delay = 0, double drift = 0) {
     constexpr int kCount = 32;
     struct Partial {
         double hz, phase, swellHz, swellPhase;
@@ -73,7 +75,7 @@ std::vector<float> Partials(double seconds, unsigned seed, double delay = 0) {
     const size_t frames = static_cast<size_t>(seconds * kRate);
     std::vector<float> song(frames * 2);
     for (size_t i = 0; i < frames; i++) {
-        const double t = (static_cast<double>(i) - delay) / kRate;
+        const double t = (static_cast<double>(i) * (1 + drift) - delay) / kRate;
         double value = 0;
         for (const Partial& p : partials) {
             value += (0.6 + 0.4 * std::sin(2 * kPi * p.swellHz * t + p.swellPhase)) * std::sin(2 * kPi * p.hz * t + p.phase);
@@ -84,8 +86,8 @@ std::vector<float> Partials(double seconds, unsigned seed, double delay = 0) {
 }
 
 // Music as bright as can be, as loud mastered dance music nearly is (issue #15): partials spread evenly over the band
-// up to near its top, all as loud. Read `delay` frames later, the same music exactly, as Partials.
-std::vector<float> Bright(double seconds, unsigned seed, double delay = 0) {
+// up to near its top, all as loud. Read `delay` frames later, or sliding by `drift`, the same music exactly, as Partials.
+std::vector<float> Bright(double seconds, unsigned seed, double delay = 0, double drift = 0) {
     constexpr int kCount = 256;
     unsigned state = seed;
     auto next = [&state] {
@@ -100,7 +102,7 @@ std::vector<float> Bright(double seconds, unsigned seed, double delay = 0) {
     const size_t frames = static_cast<size_t>(seconds * kRate);
     std::vector<float> song(frames * 2);
     for (size_t i = 0; i < frames; i++) {
-        const double t = (static_cast<double>(i) - delay) / kRate;
+        const double t = (static_cast<double>(i) * (1 + drift) - delay) / kRate;
         double value = 0;
         for (const auto& [hz, phase] : partials) value += std::sin(2 * kPi * hz * t + phase);
         song[i * 2] = song[i * 2 + 1] = static_cast<float>(value * 0.03);
@@ -363,6 +365,29 @@ TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
         REQUIRE(rig.Align().has_value());
         rig.Run(1.0);
         CHECK(rig.deck.ResidualDb() < MixSession::kMaxCopyErrorDb);
+    }
+}
+
+TEST_CASE(AutoMixDeck_ACopyThatSlidesAwayStaysMeasuredAsApplesSound) {
+    // On a laptop's own sound chip the second player's copy slid away from Apple's sound by a frame every few seconds
+    // (issue #15, 11/12/2026: the copy measured -24 dB when found, -15 dB seven seconds later, and the mix was called
+    // off). Tens of microseconds are not heard: the deck follows the slide frame by frame while nothing of it is.
+    // Here a frame every two seconds, either way, on bright music.
+    constexpr double kDrift = 1.0 / (2 * kRate);
+    for (const auto& [apple, ghost] :
+         {std::pair{Bright(12, 3), Bright(12, 3, 0, kDrift)}, std::pair{Partials(12, 3), Partials(12, 3, 0, -kDrift)}}) {
+        Rig rig(apple);
+        rig.ghost = ghost;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        double worst = -200;
+        for (int look = 0; look < 28; look++) {  // seven seconds, three frames and a half away by their end
+            rig.Run(MixSession::kRetry);
+            if (!std::isnan(rig.deck.ResidualDb())) worst = std::max(worst, rig.deck.ResidualDb());
+        }
+        CHECK(worst < MixSession::kMaxCopyErrorDb);
+        CHECK(rig.deck.Unmeasured().empty());
+        CHECK(std::llabs(rig.deck.FramesFollowed()) >= 3);  // gone after it, not found again
     }
 }
 

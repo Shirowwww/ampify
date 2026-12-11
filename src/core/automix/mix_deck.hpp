@@ -118,6 +118,9 @@ public:
     double ResidualDb() const;
     // Why the last look at Apple's sound gave no measure, for the journal; empty once one was made.
     std::string Unmeasured() const;
+    // Frames by which the copy slid away from Apple's sound since it was found, and the deck went after it: one of the
+    // players follows a clock of its own (issue #15). Negative when it slid back.
+    std::int64_t FramesFollowed() const;
     // Seconds between the last frame of Apple's stream for A and the first of its stream for B, as heard.
     std::optional<double> SwitchGap() const;
     // Seconds by which Apple's stream is, from its latest blocks, further on than where the deck placed it once its
@@ -206,6 +209,8 @@ private:
     double TakeNudge(size_t frames);
     bool NextTail(size_t frames);
     void Measure(const float* stereo, std::uint64_t mainFrame, size_t frames, double scale);
+    void RestartMeasure();
+    int Follow();
 
     mutable std::mutex m_lock;
     int m_rate = 0;
@@ -269,7 +274,9 @@ private:
     double m_heardTime = 0;
     double m_heardStep = 0;
 
-    double m_residualError = 0;
+    // Apple's sound against the deck's copy one frame earlier, in step and one frame later (Measure).
+    std::array<double, 3> m_residualErrors{};
+    std::int64_t m_followed = 0;  // frames the copy slid since it was found, which the deck followed
     double m_residualPower = 0;
     size_t m_residualFrames = 0;
     double m_residualDb = NAN;
