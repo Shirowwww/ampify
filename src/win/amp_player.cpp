@@ -580,6 +580,17 @@ rt::Ref DescriptorFromJson(const std::string& json, std::string& failure) {
     return typed;
 }
 
+std::string DescriptorsJson(const rt::Ref& descriptor, std::string& failure) {
+    rt::Ref statics = DescriptorStatics(failure);
+    if (!statics || !descriptor) return {};
+    rt::Ref items = rt::MakeVector(CollectionIids(amp::kIidsContentDescriptorCollections), std::vector<rt::Ref>{descriptor});
+    HSTRING text = nullptr;
+    HRESULT hr = rt::CallSlot(statics, slot::kDescriptorsSerialize, items.Get(), &text);
+    std::string json = SUCCEEDED(hr) ? rt::TakeString(text) : std::string();
+    if (json.empty()) failure = "Apple wrote no JSON for the content descriptor (code " + HresultText(hr) + ")";
+    return json;
+}
+
 namespace {
 
 rt::Ref LibraryPlayback(int action, const rt::Ref& container, const rt::Ref& start, bool shuffle, std::string& failure) {

@@ -28,6 +28,7 @@
 #include <windows.h>
 
 #include <winrt/Microsoft.UI.Dispatching.h>
+#include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Data.Json.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -58,6 +59,9 @@ constexpr wchar_t kDisplayName[] = L"LCD";
 constexpr wchar_t kTitleName[] = L"TrackTitleTickerTape";
 constexpr wchar_t kArtistName[] = L"ArtistTitleTickerTape";
 constexpr wchar_t kTextName[] = L"ScrollingText";
+// The cover and what Apple lays over it under the pointer (Grid#ArtworkHoverContent): a press lands on that layer.
+constexpr wchar_t kArtworkName[] = L"ThumbnailHoverGrid";
+constexpr wchar_t kSongsFormat[] = L"ContentDescriptorList";  // what Apple's lists put on a dragged or copied song
 constexpr std::wstring_view kArtistAlbumSeparator = L" — ";  // Apple's "Artist — Album"
 constexpr auto kSearchEvery = std::chrono::seconds(5);
 constexpr auto kSearchEveryMax = std::chrono::seconds(60);  // the wait after misses doubles up to this
@@ -69,10 +73,16 @@ struct Links {
     winrt::weak_ref<xaml::FrameworkElement> display;  // Apple's own objects: a weak reference resolves
     winrt::weak_ref<xaml::FrameworkElement> title;
     winrt::weak_ref<xaml::FrameworkElement> artist;
+    winrt::weak_ref<xaml::FrameworkElement> artwork;
     std::chrono::steady_clock::time_point nextSearch{};
     std::chrono::steady_clock::duration searchWait = kSearchEvery;
+    std::chrono::steady_clock::time_point nextArtworkLook{};
+    std::chrono::steady_clock::duration artworkWait = kSearchEvery;
     std::string trackKey;  // the song of the last search: a new one starts the searches again
     bool told = false;          // the log said once that the links are in place
+    bool toldDrag = false;      // the log said once that the cover and the title can be dragged
+    bool dragged = false;       // the log said once that the playing song left the display in a drag
+    bool dragRefused = false;   // the log said once that a drag carried no song, and why
     bool modelMissing = false;    // the log said once that Apple's view model was not found
     bool actionRefused = false;   // the log said once that Apple's "go to" action did not run
 };
@@ -308,6 +318,48 @@ void Link(const xaml::FrameworkElement& ticker, bool title) {
     });
 }
 
+// The song playing leaves the display the way a song leaves Apple's own lists: dropped on a playlist of the sidebar,
+// Apple adds it there itself, as it does for a row of a list.
+void MakeDraggable(const xaml::UIElement& element) {
+    using winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation;
+    element.CanDrag(true);
+    element.DragStarting([](xaml::UIElement const&, xaml::DragStartingEventArgs const& args) noexcept {
+        try {
+            std::string failure;
+            std::string songs = PlayingSongDescriptors(failure);
+            Links& state = State();
+            if (songs.empty()) {
+                std::string line = "Display links: a drag carried no song (" + failure + ")";
+                NoteOnce(state.dragRefused, state.journal, line.c_str());
+                args.Cancel(true);
+                return;
+            }
+            args.Data().SetData(kSongsFormat, winrt::box_value(winrt::to_hstring(songs)));
+            args.Data().RequestedOperation(DataPackageOperation::Copy);
+            args.AllowedOperations(DataPackageOperation::Copy);
+            NoteOnce(state.dragged, state.journal, "Display links: the playing song left the display in a drag");
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+}
+
+// The cover is looked for in the display alone, less and less often while the display shows none (a layout or an
+// Apple Music without it), so a missing cover never sends the walk of the whole window around again.
+void FindArtwork(const xaml::FrameworkElement& display, Links& state, Journal& journal) {
+    auto now = std::chrono::steady_clock::now();
+    if (now < state.nextArtworkLook) return;
+    state.nextArtworkLook = now + state.artworkWait;
+    state.artworkWait = std::min<std::chrono::steady_clock::duration>(state.artworkWait * 2, kSearchEveryMax);
+    xaml::FrameworkElement artwork = FindNamed(display, kArtworkName);
+    if (!artwork || artwork == state.artwork.get()) return;  // the same cover keeps its handler
+    MakeDraggable(artwork);
+    state.artwork = winrt::make_weak(artwork);
+    state.artworkWait = kSearchEvery;
+    if (!state.toldDrag) journal.Write("Display links: the cover and the title drag the song to a playlist");
+    state.toldDrag = true;
+}
+
 }  // namespace
 
 
@@ -317,6 +369,7 @@ void KeepDisplayLinks(Journal& journal) noexcept {
         state.journal = &journal;
         if (auto display = state.display.get(); display && display.IsLoaded() && state.title.get() && state.artist.get()) {
             state.searchWait = kSearchEvery;
+            if (!state.artwork.get()) FindArtwork(display, state, journal);
             return;
         }
         auto now = std::chrono::steady_clock::now();
@@ -336,12 +389,18 @@ void KeepDisplayLinks(Journal& journal) noexcept {
         xaml::FrameworkElement title = display ? FindNamed(display, kTitleName) : nullptr;
         xaml::FrameworkElement artist = display ? FindNamed(display, kArtistName) : nullptr;
         if (!title || !artist) return;  // nothing loaded yet: Apple builds the tickers with the first song
-        if (title != state.title.get()) Link(title, true);  // a display loaded again keeps its tickers and handlers
+        if (title != state.title.get()) {  // a display loaded again keeps its tickers and handlers
+            Link(title, true);
+            MakeDraggable(title);
+        }
         if (artist != state.artist.get()) Link(artist, false);
         state.display = winrt::make_weak(display);
         state.title = winrt::make_weak(title);
         state.artist = winrt::make_weak(artist);
         state.searchWait = kSearchEvery;
+        state.nextArtworkLook = {};  // a display found again: its cover is looked for at once
+        state.artworkWait = kSearchEvery;
+        FindArtwork(display, state, journal);
         if (!state.told) journal.Write("Display links: the title, artist and album of the display open their pages");
         state.told = true;
     } catch (...) {

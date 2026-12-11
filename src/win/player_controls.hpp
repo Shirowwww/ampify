@@ -54,6 +54,10 @@ winrt::Microsoft::UI::Xaml::Media::ImageSource PlayingArtworkSource(double pixel
 winrt::Microsoft::UI::Xaml::Media::ImageSource QueueArtworkImage(uint64_t itemId, double pixels) noexcept;
 // The catalog id (AdamId, digits) of the song playing, empty for a file that is not in the catalog. Interface thread only.
 std::string PlayingCatalogId() noexcept;
+// The song playing as Apple carries songs dragged or copied from its lists (SerializeContentDescriptors), library
+// songs and files included; empty with the reason in `failure` when nothing plays or Apple writes none. Interface
+// thread only.
+std::string PlayingSongDescriptors(std::string& failure) noexcept;
 // Whether the song playing is one of the user's favourites, as Apple's own menus show it; nothing when no song plays
 // or Apple says it cannot be made one. Any interface thread.
 std::optional<bool> PlayingFavorite() noexcept;

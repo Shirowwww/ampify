@@ -113,6 +113,8 @@ private:
 
 // Reads a string property (a getter whose only parameter is HSTRING*) and returns it as UTF-8. Empty on failure.
 std::string ReadString(const Ref& object, int slot);
+// The text of an HSTRING a method returned, as UTF-8; deletes the HSTRING.
+std::string TakeString(HSTRING text);
 
 // Tests replace the activation of runtime classes with fakes. With a hook set, only the hook is asked.
 using ActivationHook = HRESULT (*)(std::wstring_view className, const GUID& iid, void** factory);

@@ -110,6 +110,8 @@ rt::Ref StartAppleQueueMove(uint64_t itemId, uint64_t anchorId, std::string& fai
 std::string DescriptorIdentifier(const rt::Ref& descriptor);
 // The first descriptor of Apple's JSON (DeserializeContentDescriptors), empty when there is none.
 rt::Ref DescriptorFromJson(const std::string& json, std::string& failure);
+// The other way (SerializeContentDescriptors): Apple's JSON for a list holding `descriptor` alone, empty on failure.
+std::string DescriptorsJson(const rt::Ref& descriptor, std::string& failure);
 // IPlayer.StartOrQueueLibraryPlaybackAsync: plays `container` (an album of the library) from `start` (one of its
 // songs; empty for the first), shuffled or not. Its IAsyncAction, empty on failure.
 rt::Ref StartLibraryPlayback(const rt::Ref& container, const rt::Ref& start, bool shuffle, std::string& failure);

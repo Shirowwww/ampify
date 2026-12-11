@@ -246,6 +246,14 @@ Finding the window and the UI thread is in [how-it-works.md](how-it-works.md#the
 - The song a click on the display's title opens (`GoToNowPlayingItemAction`) is the song where it plays from: a
   playlist, not the album, when the song plays from a playlist. The album comes from the catalog's lookup of the
   song (`src/win/lcd_links.cpp`).
+- A song dragged from Apple's lists carries a boxed string in the format `ContentDescriptorList`: the JSON Apple's
+  `SerializeContentDescriptors` writes (`[{"kind":"song","identifiers":{...}}]`). A drag that puts the same on its
+  `DataPackage` is taken by the sidebar's playlists as one of Apple's own. On the display's cover, a press lands on the
+  hover layer Apple lays over the image (`Grid#ArtworkHoverContent`), so the drag source is their parent
+  `ThumbnailHoverGrid`, not `Image#StaticArtwork`, whose `DragStarting` never fires.
+- Testing a drag: a drag made of cursor jumps (`SetCursorPos`, a UI automation tool's drag) does not start a WinUI
+  drag, even on a row of Apple's lists. Mouse moves sent through `SendInput` do: a press, a pause, small moves past
+  the threshold, the path in steps, and a short hover over the target before the release.
 
 See also [knowledge/apple-music-xaml-tree.md](../../knowledge/apple-music-xaml-tree.md) and
 [knowledge/amexclusive-notes.md](../../knowledge/amexclusive-notes.md).

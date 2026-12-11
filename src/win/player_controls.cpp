@@ -770,6 +770,18 @@ std::string PlayingCatalogId() noexcept {
     }
 }
 
+std::string PlayingSongDescriptors(std::string& failure) noexcept {
+    try {
+        rt::Ref item = PlayingItem();
+        rt::Ref descriptor = item ? ContentDescriptorOf(item) : rt::Ref{};
+        if (!descriptor) failure = "no song is playing";
+        return descriptor ? DescriptorsJson(descriptor, failure) : std::string();
+    } catch (...) {
+        failure = "reading the song playing failed";
+        return {};
+    }
+}
+
 std::optional<bool> PlayingFavorite() noexcept {
     try {
         rt::Ref item = PlayingItem();

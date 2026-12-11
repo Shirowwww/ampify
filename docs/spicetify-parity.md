@@ -179,7 +179,7 @@ Features that only exist in Spotify (podcasts, DJ, Friend Activity, Canvas, ads)
 | New Releases | App `new-releases`: the recent albums and singles of the artists you play, from Apple's public catalog; Apple Music's own New page too | Done |
 | Trash Bin, Auto Skip | Extension `skip-list`: "Never play this" in the menus and a play bar button, the list in the main menu, exported and imported as text; an album or an artist by its kind, a song by its catalog id when Apple gives one; skips live versions, remixes and intros on request | Done |
 | Bookmark | Extension `bookmarks`: songs, albums, artists, playlists and moments of a song, opened again from the main menu | Done |
-| Clickable song info | The title, artist and album of the playback bar's display open their pages | Done |
+| Clickable song info | The title, artist and album of the playback bar's display open their pages; its cover and title drag the song onto a playlist of the sidebar | Done |
 | Loopy Loop | Extension `ab-loop`: the play bar button marks the start, then the end of a passage, which loops until a third press or another song | Done |
 | Better Local Files | Apple Music already lists the files of the PC under Library, by album, artist and song, with their artwork | Built in |
 | Name That Tune | Needs a player for the catalog's previews beside Apple's; Ampify plays sound only through Apple Music | Missing |

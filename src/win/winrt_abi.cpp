@@ -56,7 +56,8 @@ bool ParseGuid(std::string_view text, GUID& out) {
     return true;
 }
 
-// The text of an HSTRING returned by a method, as UTF-8; deletes it.
+}  // namespace
+
 std::string TakeString(HSTRING text) {
     const Combase* api = Api();
     if (!api || !text) return {};
@@ -66,8 +67,6 @@ std::string TakeString(HSTRING text) {
     api->WindowsDeleteString(text);
     return utf8;
 }
-
-}  // namespace
 
 const Combase* Api() {
     static const Combase api = [] {
