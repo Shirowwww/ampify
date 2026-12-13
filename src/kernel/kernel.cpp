@@ -41,7 +41,10 @@
 
 #if defined(AMPIFY_WITH_XAML)
 #include "../core/json.hpp"
+#include "../core/whats_new.hpp"
 #include "../win/close_to_tray.hpp"
+#include "release_facts.hpp"
+#include "release_notes.hpp"
 #include "../win/theme_service.hpp"
 #include "../win/ui_service.hpp"
 #include "../win/xaml_ending.hpp"
@@ -82,6 +85,27 @@ void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
 
 HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 
+#if defined(AMPIFY_WITH_XAML)
+// Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of this
+// release's changes once; the interface shows it as soon as the window is there (core/whats_new.hpp).
+void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
+    bool due = false;
+    std::string error;
+    bool written = ampify::Settings::UpdateFile((kit / "state.txt").string(), [&due](ampify::Settings& state) {
+        ampify::NoteReleaseStart(state, ampify::kKitVersion);
+        due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
+        if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
+    }, error);
+    if (!written) {
+        journal.Write("What's new: state.txt not written, " + error);  // tried again at the next start
+        return;
+    }
+    if (due && ampify::OpenReleaseNotes(model, ampify::kKitVersion, ampify::kReleaseNotes)) {
+        journal.Write("What's new: the changes of Ampify " + std::string(ampify::kKitVersion) + " shown after the update");
+    }
+}
+#endif
+
 // Themes and the native interface only touch the interface, so only AppleMusic.exe starts them. Both reach the
 // interface thread through the DispatcherQueue of Apple Music's main window (src/win/xaml_host.hpp). The clicks and
 // changes of the rendered trees go back to the JavaScript thread through the elements' queues.
@@ -94,8 +118,10 @@ void StartInterface(ampify::Journal& journal, [[maybe_unused]] const std::filesy
     static auto* themes = new ampify::win::ThemeService(journal, kit);
     themes->Start(g_module);
 
+    NoteRelease(journal, kit, model);
     // Never destroyed: it holds XAML objects that may only be released on the interface thread.
-    static auto* ui = new ampify::win::UiService(journal, kit, model, [target = &loader](const ampify::win::UiEvent& event) {
+    static auto* ui = new ampify::win::UiService(journal, kit, model, [target = &loader, notes = &model](const ampify::win::UiEvent& event) {
+        if (ampify::TakeReleaseNotesEvent(*notes, event.elementId, event.entry)) return;
         if (!event.entry.empty()) {
             target->DeliverEventTo(event.elementId, event.entry, event.valueJson);
             return;

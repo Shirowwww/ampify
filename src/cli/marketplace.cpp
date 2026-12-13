@@ -19,6 +19,7 @@
 #include "../core/theme/scheme_choice.hpp"
 #include "../core/theme/theme.hpp"
 #include "../core/ui_render/mods.hpp"
+#include "../core/whats_new.hpp"
 #include "archive.hpp"
 #include "backup.hpp"
 #include "catalog.hpp"
@@ -612,6 +613,28 @@ std::string SchemeInUse(Context& ctx, const Settings& settings) {
     return schemes.empty() ? std::string() : schemes.front();
 }
 
+// The catalog ids that came since an earlier reading and were not opened yet, which the page marks "New"; the reading
+// is recorded in state.txt (core/whats_new.hpp). None when the catalog could not be read or state.txt not written.
+std::vector<std::string> NewCatalogIds(Context& ctx, const Catalog& catalog, bool catalogOk) {
+    if (!catalogOk) return {};
+    std::vector<std::string> ids;
+    for (const CatalogEntry& entry : catalog.entries) ids.push_back(entry.id);
+    std::vector<std::string> fresh;
+    std::string error;
+    auto note = [&](Settings& state) { fresh = NoteCatalogIds(state, ids); };
+    if (!Settings::UpdateFile(ctx.kit.SafeModeState().string(), note, error)) return {};
+    return fresh;
+}
+
+// `ampify market seen <id>`: the element was opened on the Marketplace, it is no longer marked "New".
+int MarkSeen(Context& ctx, const std::string& id) {
+    if (!IsElementId(id)) return Failure(ctx, Tr("invalidId", {{"id", id}}));
+    std::string error;
+    auto seen = [&](Settings& state) { MarkCatalogItemSeen(state, id); };
+    if (!Settings::UpdateFile(ctx.kit.SafeModeState().string(), seen, error)) return Failure(ctx, error);
+    return 0;
+}
+
 // `ampify market --json`: what the Marketplace page shows. The catalogue (empty with catalogOk false when it cannot be
 // read; the reason goes to the error stream), every installed element with its state, and the active theme.
 int PrintMarketJson(Context& ctx) {
@@ -658,6 +681,7 @@ int PrintMarketJson(Context& ctx) {
     }
     Json result = Json::Object{{"catalogOk", catalogOk},
                                {"catalog", std::move(entries)},
+                               {"new", TextList(NewCatalogIds(ctx, catalog, catalogOk))},
                                {"installed", std::move(installed)},
                                {"theme", ActiveThemeId(settings)},
                                {"scheme", settings.GetString("theme.scheme", "")},
@@ -733,6 +757,10 @@ int CmdMarket(Context& ctx) {
     if (ctx.options.positional.size() >= 2 && ctx.options.positional[1] == "readme") {
         if (ctx.options.positional.size() != 3) return Usage(ctx, "market readme needs an element id");
         return PrintReadme(ctx, ctx.options.positional[2]);
+    }
+    if (ctx.options.positional.size() >= 2 && ctx.options.positional[1] == "seen") {
+        if (ctx.options.positional.size() != 3) return Usage(ctx, "market seen needs an element id");
+        return MarkSeen(ctx, ctx.options.positional[2]);
     }
     Catalog catalog;
     bool local = false;

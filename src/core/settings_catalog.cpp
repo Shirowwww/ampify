@@ -31,6 +31,12 @@ KitSetting Choice(std::string_view key, std::string_view label, std::string_view
             .helpKey = help};
 }
 
+// A row that came with `release`: the settings page marks it "New" after the update that brings it.
+KitSetting Since(KitSetting row, std::string_view release) {
+    row.since = release;
+    return row;
+}
+
 // All the lines (the default, as Apple shows them), or 0 to 5 of them.
 std::vector<SettingOption> LyricLineOptions() {
     return {{"all", "tweaks.lyricsLines.all"}, {"0", "tweaks.lyricsLines.0"}, {"1", "tweaks.lyricsLines.1"},
@@ -112,16 +118,18 @@ const std::vector<KitSetting>& Fixed() {
                     {{"soft", "tweaks.lyricsFill.soft"},
                      {"smooth", "tweaks.lyricsFill.smooth"},
                      {"apple", "tweaks.lyricsFill.apple"}}),
-        Choice(kLyricsEmphasisKey, "tweaks.lyricsEmphasis", "tweaks.lyricsEmphasisHelp",
-                    {{"auto", "tweaks.lyricsEmphasis.auto"},
-                     {"always", "tweaks.lyricsEmphasis.always"},
-                     {"never", "tweaks.lyricsEmphasis.never"}}),
+        Since(Choice(kLyricsEmphasisKey, "tweaks.lyricsEmphasis", "tweaks.lyricsEmphasisHelp",
+                     {{"auto", "tweaks.lyricsEmphasis.auto"},
+                      {"always", "tweaks.lyricsEmphasis.always"},
+                      {"never", "tweaks.lyricsEmphasis.never"}}),
+              "1.6.8"),
         Choice(kAlbumClickKey, "tweaks.albumClick", "tweaks.albumClickHelp",
                     {{"expand", "tweaks.albumClick.expand"},
                      {"page", "tweaks.albumClick.page"},
                      {"colors", "tweaks.albumClick.colors"}}),
-        Choice(kLibraryStatusKey, "tweaks.libraryStatus", "tweaks.libraryStatusHelp",
-                    {{"hover", "tweaks.libraryStatus.hover"}, {"always", "tweaks.libraryStatus.always"}}),
+        Since(Choice(kLibraryStatusKey, "tweaks.libraryStatus", "tweaks.libraryStatusHelp",
+                     {{"hover", "tweaks.libraryStatus.hover"}, {"always", "tweaks.libraryStatus.always"}}),
+              "1.6.9"),
         Choice(kEntryKey, "entry.title", "entry.help", {{"sidebar", "entry.sidebar"}, {"header", "entry.header"}}),
         Text("language", "the Windows language"),
     };

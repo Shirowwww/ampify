@@ -5,6 +5,7 @@ string(JSON ampify_release_version GET "${ampify_release_json}" version)
 project(Ampify VERSION ${ampify_release_version} LANGUAGES C CXX)
 include(cmake/facts.cmake)
 include(cmake/layouts.cmake)
+include(cmake/release_notes.cmake)
 
 # Properties > Details of the files people download: product, publisher, description and version. MSVC builds only,
 # the ones the release is made from.

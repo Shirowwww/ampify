@@ -33,6 +33,7 @@ struct KitSetting {
     std::string_view labelKey;
     std::string_view helpKey;  // a choice of the settings page: the i18n keys of its label and its help
     bool secret = false;       // stays on this computer: left out of exports and profiles, hidden in reports
+    std::string_view since;    // the release that brought it, for the "New" mark of the settings page (whats_new.hpp)
 };
 
 inline constexpr char kThemeActiveKey[] = "theme.active";

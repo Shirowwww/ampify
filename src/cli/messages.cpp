@@ -45,6 +45,7 @@ Elements
 Marketplace
   market                       lists the catalog
   market readme <id>           prints an element's README.md (installed copy, or the one published with it)
+  market seen <id>             the Marketplace opened an element: it is no longer marked new
   install <id> [--yes]         installs from the catalog (SHA-256 checked)
   update <id> [--yes]          updates an installed element from the catalog
   update --elements            updates every installed element from the catalog, then writes active.txt

@@ -53,7 +53,8 @@ ampify doctor                            check that everything is in order
 
 | Command | What it does |
 |---|---|
-| `ampify market` | Lists the catalog and what is installed (`--json` for the Marketplace app) |
+| `ampify market` | Lists the catalog and what is installed (`--json` for the Marketplace app; its `new` lists the catalog's elements that came since an earlier reading and were not opened, kept in `state.txt`) |
+| `ampify market seen <id>` | The Marketplace opened the element: it is no longer marked "New" |
 | `ampify market readme <id>` | Prints an element's `README.md`: the installed copy's, or the one published next to the catalog's archive. Nothing when it has none |
 | `ampify install <id> [--yes]` | Downloads, checks the SHA-256, validates and installs. The element starts off ([what is checked](extensions/catalog.md#what-install-checks)) |
 | `ampify update <id> [--yes]` | Updates an element when the catalog has a newer version |

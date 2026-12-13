@@ -149,6 +149,11 @@ Ampify updates**, choose to have it ask first, or never update (`ampify config k
 first" never opens a window that waits for you: a notification offers the new version, a click on it installs it
 (at once, or as soon as Apple Music is closed), and a notification left alone comes back only a week later.
 
+At the first start after an update, a panel lists what the new version changed; **Settings > Ampify > Advanced >
+What's new** opens it again. The settings that came since the version you had before carry a **New** mark until you
+open or change them, and so do the Marketplace's elements that joined the catalog since you last opened it, until you
+open their page.
+
 To update by hand, run the install line again, or `ampify update --apply` with Apple Music closed. Every way keeps your
 settings.
 

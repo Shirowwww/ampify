@@ -1784,9 +1784,10 @@ const marketCopy = (id, kind, permissions = [], extra = {}) =>
 
 // The Marketplace against a fake ampify: each command changes the state `market --json` gives back, as the real one.
 // Its pages open as the kernel opens them: navigating mounts the page anew, and back() is the arrow of the page header.
-function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = {}, language = "en", readmes = {} } = {}) {
+function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = {}, language = "en", readmes = {},
+                           fresh = [] } = {}) {
   const react = fakeReact();
-  const world = { state: { catalogOk: true, catalog, installed, theme, scheme: "" }, commands: [], reads: [],
+  const world = { state: { catalogOk: true, catalog, installed, theme, scheme: "", new: fresh }, commands: [], reads: [],
                   marketError: "", route: "/marketplace", routes: [] };
   const pages = {};
   const history = [];
@@ -1823,6 +1824,11 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
           world.reads.push(command);
           if (world.offline) return Promise.resolve({ code: 1, out: "", err: "cannot reach the catalog" });
           return Promise.resolve({ code: 0, out: readmes[args[2]] || "", err: "" });
+        }
+        if (args[0] === "market" && args[1] === "seen") {
+          world.commands.push(command);
+          world.state.new = (world.state.new || []).filter((id) => id !== args[2]);
+          return Promise.resolve({ code: 0, out: "", err: "" });
         }
         if (args[0] === "market") return Promise.resolve({ code: 0, out: JSON.stringify(world.state), err: world.marketError });
         world.commands.push(command);
@@ -1882,6 +1888,22 @@ test("the Marketplace shows the French name and description on a French Windows,
   buttonIn(card, "Détails").onClick();
   assert.ok(textsOf(page.tree).includes("Démo"));
   assert.ok(textsOf(page.tree).includes("Un test en français."));
+});
+
+test("the Marketplace marks an element new in the catalog until its page is opened", async () => {
+  const { world, page, back } = fakeMarketplace({
+    catalog: [marketEntry("fresh", "extension"), marketEntry("known", "extension")], fresh: ["fresh"] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.ok(textsOf(cardOf(page, "Fresh")).includes("New"), "the new element carries the mark");
+  assert.ok(!textsOf(cardOf(page, "Known")).includes("New"), "an element seen before does not");
+  buttonIn(cardOf(page, "Fresh"), "Details").onClick();
+  await settle();
+  assert.ok(world.commands.includes("market seen fresh"), "opening it tells ampify");
+  back();
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.ok(!textsOf(cardOf(page, "Fresh")).includes("New"), "the mark is gone once opened");
 });
 
 test("the Marketplace labels a number setting on its slider, like the menu of a choice setting", async () => {

@@ -1,0 +1,179 @@
+#include "whats_new.hpp"
+
+#include <algorithm>
+
+#include "api/dispatch_names.hpp"
+#include "i18n.hpp"
+#include "settings_catalog.hpp"
+#include "text_util.hpp"
+#include "ui_model.hpp"
+
+namespace ampify {
+
+namespace {
+
+// The panel's name among its owner's popups: opened again, it replaces itself rather than adding one.
+constexpr char kReleaseNotesPopup[] = "notes";
+
+// A list kept in one state.txt value, items joined by ','. Setting keys and element ids hold no comma.
+std::vector<std::string> ListOf(const Settings& state, const char* key) {
+    std::vector<std::string> items;
+    const std::string value = state.GetString(key, "");
+    std::string_view rest = TrimSpace(value);
+    while (!rest.empty()) {
+        std::size_t comma = rest.find(',');
+        std::string_view item = TrimSpace(rest.substr(0, comma));
+        if (!item.empty()) items.emplace_back(item);
+        rest = comma == std::string_view::npos ? std::string_view() : rest.substr(comma + 1);
+    }
+    return items;
+}
+
+void SetList(Settings& state, const char* key, const std::vector<std::string>& items) {
+    std::string joined;
+    for (const std::string& item : items) joined += (joined.empty() ? "" : ",") + item;
+    state.Set(key, joined);
+}
+
+bool Holds(const std::vector<std::string>& items, std::string_view item) {
+    return std::find(items.begin(), items.end(), item) != items.end();
+}
+
+// `code`, **bold** and [text](address) as their plain words.
+std::string PlainInline(std::string_view text) {
+    std::string plain;
+    for (std::size_t at = 0; at < text.size(); at++) {
+        char c = text[at];
+        if (c == '`') continue;
+        if (c == '*' && at + 1 < text.size() && text[at + 1] == '*') {
+            at++;
+            continue;
+        }
+        if (c == ']' && at + 1 < text.size() && text[at + 1] == '(') {
+            std::size_t close = text.find(')', at);
+            if (close != std::string_view::npos && plain.find('[') != std::string::npos) {
+                plain.erase(plain.rfind('['), 1);
+                at = close;
+                continue;
+            }
+        }
+        plain += c;
+    }
+    return plain;
+}
+
+}  // namespace
+
+bool NoteReleaseStart(Settings& state, std::string_view current) {
+    std::optional<std::string> ran = state.Get(kRanVersionKey);
+    if (!ran) ran = state.Get(kElementsUpdatedKey);
+    std::string last = ran ? std::string(TrimSpace(*ran)) : std::string();
+    if (last == current) return false;
+    state.Set(kPreviousVersionKey, last);
+    state.Set(kRanVersionKey, std::string(current));
+    state.Remove(kSettingsSeenKey);
+    return true;
+}
+
+bool ReleaseNotesDue(const Settings& state, std::string_view current) {
+    std::string previous = state.GetString(kPreviousVersionKey, "");
+    if (state.GetString(kNotesShownKey, "") == current) return false;
+    return !previous.empty() && CompareDottedVersions(previous, current) < 0;
+}
+
+bool IsNewSince(std::string_view since, std::string_view previous, std::string_view current) {
+    if (since.empty() || previous.empty()) return false;
+    return CompareDottedVersions(since, previous) > 0 && CompareDottedVersions(since, current) <= 0;
+}
+
+bool IsNewSetting(const Settings& state, std::string_view key, std::string_view current) {
+    const KitSetting* row = FindKitSetting(key);
+    if (!row || row->key != key) return false;  // a family's keys have no release of their own
+    if (!IsNewSince(row->since, state.GetString(kPreviousVersionKey, ""), current)) return false;
+    return !Holds(ListOf(state, kSettingsSeenKey), key);
+}
+
+void MarkSettingSeen(Settings& state, std::string_view key) {
+    std::vector<std::string> seen = ListOf(state, kSettingsSeenKey);
+    if (Holds(seen, key)) return;
+    seen.emplace_back(key);
+    SetList(state, kSettingsSeenKey, seen);
+}
+
+std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
+    std::vector<NoteBlock> blocks;
+    bool open = false;  // the last block takes the next line of text
+    while (!markdown.empty()) {
+        std::size_t end = markdown.find('\n');
+        std::string_view line = TrimSpace(markdown.substr(0, end));
+        markdown = end == std::string_view::npos ? std::string_view() : markdown.substr(end + 1);
+        if (line.empty() || line.starts_with("## ") || line == "##") {
+            open = false;
+        } else if (line.starts_with("### ")) {
+            blocks.push_back({NoteBlock::Kind::Heading, PlainInline(TrimSpace(line.substr(4)))});
+            open = false;
+        } else if (line.starts_with("- ") || line.starts_with("* ")) {
+            blocks.push_back({NoteBlock::Kind::Bullet, PlainInline(TrimSpace(line.substr(2)))});
+            open = true;
+        } else if (open) {
+            blocks.back().text += " " + PlainInline(line);
+        } else {
+            blocks.push_back({NoteBlock::Kind::Paragraph, PlainInline(line)});
+            open = true;
+        }
+    }
+    return blocks;
+}
+
+Json ReleaseNotesTree(std::span<const NoteBlock> blocks) {
+    constexpr double kHeadingWeight = 600;
+    Json::Array children;
+    for (const NoteBlock& block : blocks) {
+        bool bullet = block.kind == NoteBlock::Kind::Bullet;
+        Json node = Json::Object{{"type", "text"}, {"text", bullet ? "• " + block.text : block.text}};
+        if (block.kind == NoteBlock::Kind::Heading) node.Set("weight", kHeadingWeight);
+        children.push_back(std::move(node));
+    }
+    return Json::Object{{"type", "stack"}, {"children", Json(std::move(children))}};
+}
+
+bool OpenReleaseNotes(UiModel& model, std::string_view version, std::string_view notes) {
+    std::vector<NoteBlock> blocks = ParseReleaseNotes(notes);
+    if (blocks.empty()) return false;
+    model.SetTitle(kReleaseNotesOwner, i18n::Text("whatsNew.title", {{"version", version}}));
+    model.SetPopup(kReleaseNotesOwner, kReleaseNotesPopup, ReleaseNotesTree(blocks));
+    return true;
+}
+
+bool TakeReleaseNotesEvent(UiModel& model, std::string_view elementId, std::string_view entry) {
+    if (elementId != kReleaseNotesOwner) return false;
+    if (entry == dispatch::kPopupClose) model.ClosePopup(kReleaseNotesOwner, kReleaseNotesPopup);
+    return true;
+}
+
+std::vector<std::string> NoteCatalogIds(Settings& state, std::span<const std::string> ids) {
+    if (ids.empty()) return {};
+    const bool first = !state.Get(kMarketKnownKey).has_value();
+    std::vector<std::string> known = ListOf(state, kMarketKnownKey);
+    std::vector<std::string> fresh;
+    for (const std::string& id : ListOf(state, kMarketNewKey)) {
+        if (std::find(ids.begin(), ids.end(), id) != ids.end()) fresh.push_back(id);
+    }
+    for (const std::string& id : ids) {
+        if (!first && !Holds(known, id) && !Holds(fresh, id)) fresh.push_back(id);
+    }
+    SetList(state, kMarketKnownKey, std::vector<std::string>(ids.begin(), ids.end()));
+    SetList(state, kMarketNewKey, fresh);
+    return fresh;
+}
+
+bool MarkCatalogItemSeen(Settings& state, std::string_view id) {
+    std::vector<std::string> fresh = ListOf(state, kMarketNewKey);
+    auto found = std::find(fresh.begin(), fresh.end(), id);
+    if (found == fresh.end()) return false;
+    fresh.erase(found);
+    SetList(state, kMarketNewKey, fresh);
+    return true;
+}
+
+}  // namespace ampify

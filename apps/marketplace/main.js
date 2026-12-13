@@ -33,6 +33,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Turn the theme off first",
     "perm.none": "Asks for no permission.", "perm.can": "It can:", "perm.one": "Asks for 1 permission", "perm.count": "Asks for {count} permissions",
     "perm.new": "new in version {version}",
+    "badge.new": "New",
     "scheme": "Scheme", "tags": "Tags: {tags}",
     "theme.none": "No theme: Apple Music's own look.", "theme.inUse": "Theme in use: {name}",
     "search.theme": "Search themes", "search.extension": "Search extensions", "search.app": "Search apps",
@@ -82,6 +83,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Désactivez d'abord le thème",
     "perm.none": "Ne demande aucune permission.", "perm.can": "Il peut :", "perm.one": "Demande 1 permission", "perm.count": "Demande {count} permissions",
     "perm.new": "nouveau dans la version {version}",
+    "badge.new": "Nouveau",
     "scheme": "Variante", "tags": "Mots-clés : {tags}",
     "theme.none": "Aucun thème : le look d'Apple Music.", "theme.inUse": "Thème utilisé : {name}",
     "search.theme": "Rechercher un thème", "search.extension": "Rechercher une extension", "search.app": "Rechercher une app",
@@ -131,6 +133,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Deaktivieren Sie zuerst das Design",
     "perm.none": "Benötigt keine Berechtigung.", "perm.can": "Es kann:", "perm.one": "Benötigt 1 Berechtigung", "perm.count": "Benötigt {count} Berechtigungen",
     "perm.new": "neu in Version {version}",
+    "badge.new": "Neu",
     "scheme": "Variante", "tags": "Stichwörter: {tags}",
     "theme.none": "Kein Design: der eigene Look von Apple Music.", "theme.inUse": "Aktives Design: {name}",
     "search.theme": "Designs suchen", "search.extension": "Erweiterungen suchen", "search.app": "Apps suchen",
@@ -180,6 +183,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Desactiva primero el tema",
     "perm.none": "No pide ningún permiso.", "perm.can": "Puede:", "perm.one": "Pide 1 permiso", "perm.count": "Pide {count} permisos",
     "perm.new": "nuevo en la versión {version}",
+    "badge.new": "Nuevo",
     "scheme": "Variante", "tags": "Etiquetas: {tags}",
     "theme.none": "Ningún tema: el aspecto propio de Apple Music.", "theme.inUse": "Tema en uso: {name}",
     "search.theme": "Buscar temas", "search.extension": "Buscar extensiones", "search.app": "Buscar apps",
@@ -229,6 +233,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Desative o tema primeiro",
     "perm.none": "Não pede nenhuma permissão.", "perm.can": "Ele pode:", "perm.one": "Pede 1 permissão", "perm.count": "Pede {count} permissões",
     "perm.new": "novo na versão {version}",
+    "badge.new": "Novo",
     "scheme": "Variante", "tags": "Etiquetas: {tags}",
     "theme.none": "Nenhum tema: o visual próprio do Apple Music.", "theme.inUse": "Tema em uso: {name}",
     "search.theme": "Buscar temas", "search.extension": "Buscar extensões", "search.app": "Buscar apps",
@@ -278,6 +283,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Сначала выключите тему",
     "perm.none": "Не запрашивает разрешений.", "perm.can": "Может:", "perm.one": "Запрашивает 1 разрешение", "perm.count": "Запрашивает разрешений: {count}",
     "perm.new": "новое в версии {version}",
+    "badge.new": "Новое",
     "scheme": "Вариант", "tags": "Теги: {tags}",
     "theme.none": "Без темы: собственный вид Apple Music.", "theme.inUse": "Используемая тема: {name}",
     "search.theme": "Поиск тем", "search.extension": "Поиск расширений", "search.app": "Поиск приложений",
@@ -327,6 +333,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "先にテーマをオフにしてください",
     "perm.none": "権限は必要ありません。", "perm.can": "できること：", "perm.one": "1 件の権限が必要です", "perm.count": "{count} 件の権限が必要です",
     "perm.new": "バージョン {version} で追加",
+    "badge.new": "新着",
     "scheme": "バリエーション", "tags": "タグ： {tags}",
     "theme.none": "テーマなし： Apple Music 本来の見た目です。", "theme.inUse": "使用中のテーマ： {name}",
     "search.theme": "テーマを検索", "search.extension": "拡張機能を検索", "search.app": "アプリを検索",
@@ -376,6 +383,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "请先关闭该主题",
     "perm.none": "不需要任何权限。", "perm.can": "它可以：", "perm.one": "需要 1 项权限", "perm.count": "需要 {count} 项权限",
     "perm.new": "版本 {version} 新增",
+    "badge.new": "新",
     "scheme": "配色方案", "tags": "标签：{tags}",
     "theme.none": "没有主题：Apple Music 原本的外观。", "theme.inUse": "正在使用的主题：{name}",
     "search.theme": "搜索主题", "search.extension": "搜索扩展", "search.app": "搜索应用",
@@ -425,6 +433,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "Disattiva prima il tema",
     "perm.none": "Non richiede alcun permesso.", "perm.can": "Può:", "perm.one": "Richiede 1 permesso", "perm.count": "Richiede {count} permessi",
     "perm.new": "novità della versione {version}",
+    "badge.new": "Nuovo",
     "scheme": "Variante", "tags": "Tag: {tags}",
     "theme.none": "Nessun tema: l'aspetto di Apple Music.", "theme.inUse": "Tema in uso: {name}",
     "search.theme": "Cerca temi", "search.extension": "Cerca estensioni", "search.app": "Cerca app",
@@ -474,6 +483,7 @@ Ampify.i18n.define({
     "uninstall.themeFirst": "먼저 테마를 끄세요",
     "perm.none": "권한이 필요하지 않습니다.", "perm.can": "할 수 있는 일:", "perm.one": "권한 1개 필요", "perm.count": "권한 {count}개 필요",
     "perm.new": "버전 {version}에서 추가됨",
+    "badge.new": "신규",
     "scheme": "변형", "tags": "태그: {tags}",
     "theme.none": "테마 없음: Apple Music 기본 모양.", "theme.inUse": "사용 중인 테마: {name}",
     "search.theme": "테마 검색", "search.extension": "확장 기능 검색", "search.app": "앱 검색",
@@ -895,7 +905,9 @@ function itemsOf(state) {
   const installed = state.installed.filter((item) => !(item.kind === "app" && item.id === "marketplace"));
   const keyOf = (item) => item.kind + ":" + item.id;
   const copies = new Map(installed.map((item) => [keyOf(item), item]));
-  const items = state.catalog.map((entry) => merge(entry, copies.get(keyOf(entry))));
+  // The catalog's elements that came since an earlier reading and were not opened yet (ampify market --json).
+  const fresh = new Set(state.new || []);
+  const items = state.catalog.map((entry) => ({ ...merge(entry, copies.get(keyOf(entry))), fresh: fresh.has(entry.id) }));
   const listed = new Set(state.catalog.map(keyOf));
   installed.filter((item) => !listed.has(keyOf(item))).forEach((item) => items.push(merge(null, item)));
   return items.sort((a, b) => a.sortName.localeCompare(b.sortName));
@@ -989,6 +1001,13 @@ function MainAction({ item, activeTheme, busy, act, open }) {
     : primary(t("action.turnOn"), () => act.toggle(item, true));
 }
 
+// The mark of an element new in the catalog, until its page is opened. A faint grey pill that reads on light and dark
+// cards alike, as the preview's band.
+function NewMark() {
+  return h("stack", { background: "#33808080", cornerRadius: 4, padding: "1,6,1,6", valign: "center" },
+    h(Text, { variant: "caption", weight: 600, wrap: false }, t("badge.new")));
+}
+
 // A card: picture, name, who made it, two lines of description, tags; then the action, the state and Details. The
 // permissions are listed in the detail view; the card only counts them, and says nothing when there are none.
 function ItemCard({ item, activeTheme, busy, act, open, previewHeight }) {
@@ -1003,7 +1022,7 @@ function ItemCard({ item, activeTheme, busy, act, open, previewHeight }) {
   // The whole card opens the element's page, and lights up under the pointer; its buttons keep their own clicks.
   return h(Card, { grow: true, valign: "stretch", padding: 14, onClick: open },
     h(Preview, { item, height: previewHeight, onClick: open }),
-    h(Text, { weight: 600, wrap: false }, item.name),
+    h("row", { gap: 8 }, h(Text, { weight: 600, wrap: false }, item.name), item.fresh ? h(NewMark) : null),
     h(Text, { variant: "caption", wrap: false }, meta),
     h("stack", { height: 34 }, h(Text, { variant: "caption", maxLines: 2 }, textPieces(item.description)[0])),
     h(Text, { variant: "caption", wrap: false }, [item.tags.slice(0, 3).join(" · "),
@@ -1437,6 +1456,11 @@ function goTo(path, note = "") {
 
 // The gear of a card opens the page with the settings first, above the picture, where they are seen at once.
 function openItem(item, note, settingsFirst = false) {
+  if (item.fresh) {
+    publish({ ...lastState, new: (lastState.new || []).filter((id) => id !== item.id) });
+    // A failure leaves the mark in state.txt: the next reading shows it again, and the next opening clears it.
+    Ampify.kit.run(["market", "seen", item.id]).catch(() => {});
+  }
   view.item = item.key;
   view.settingsFirst = settingsFirst;
   goTo(ITEM_PAGE, note);

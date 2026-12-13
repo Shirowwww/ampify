@@ -423,6 +423,17 @@ class Marketplace(AmpifyTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_market_json_lists_the_elements_new_since_an_earlier_reading_until_seen(self):
+        os.makedirs(self.kit, exist_ok=True)  # state.txt goes in the kit, which a real install always has
+        first = self.write_catalog([self.demo_entry, self.night_entry], name="first.json")
+        self.assertEqual(self.market_json(first)["new"], [], "the first reading marks nothing new")
+        self.assertEqual(self.market_json(self.catalog)["new"], ["calm"])
+        self.assertEqual(self.market_json(self.catalog)["new"], ["calm"], "still new until opened")
+
+        seen = self.ampify("market", "seen", "calm")
+        self.assertEqual(seen.returncode, 0, seen.stderr)
+        self.assertEqual(self.market_json(self.catalog)["new"], [])
+
     def test_market_json_gives_tags_and_the_absolute_preview_of_an_installed_theme(self):
         folder = self.write_element("glow", "theme", files={"preview.png": "png"})
         manifest_path = os.path.join(folder, "manifest.json")

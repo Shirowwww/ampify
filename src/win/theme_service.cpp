@@ -40,6 +40,7 @@
 #include "../core/settings.hpp"
 #include "../core/settings_catalog.hpp"
 #include "../core/text_util.hpp"
+#include "../core/whats_new.hpp"
 #include "../core/theme/retired.hpp"
 #include "../core/theme/css.hpp"
 #include "../core/theme/fonts.hpp"
@@ -187,8 +188,6 @@ void MarkStartersInstalled(const std::filesystem::path& kit, Journal& journal) {
         journal.Write("Themes: state.txt not written, " + error);
     }
 }
-
-constexpr const char* kElementsUpdatedKey = "elements_updated_for";  // state.txt: the release that last updated them
 
 // At the first start of a new release, once the retired elements are replaced: every element from the catalog goes to
 // its version there, so that one taking in a retired element has what it took in, and active.txt is written again

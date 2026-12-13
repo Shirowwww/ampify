@@ -58,6 +58,12 @@ may touch (read by `src/core/drm_guard.cpp` and the bench). Configure turns them
 `apple_facts.hpp` in the build folder. `scripts/install.ps1` runs without a checkout, so it keeps copies that
 `tools/test_facts.py` checks.
 
+Configure also copies the release's section of `CHANGELOG.md` (from its `## X.Y.Z (date)` heading to the next `## `)
+into `release_notes.hpp` (`cmake/release_notes.cmake`): the kernel shows it once after an update, as plain paragraphs,
+`###` headings and `- ` items. A release whose section is not written yet carries no notes and shows no panel. A
+setting of the catalog that comes with a release gets its version (`Since(...)` in `src/core/settings_catalog.cpp`)
+for the "New" mark of Ampify's page.
+
 ## Tests
 
 ```powershell

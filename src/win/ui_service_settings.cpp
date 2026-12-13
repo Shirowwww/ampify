@@ -7,6 +7,9 @@
 #include "xaml_ending.hpp"
 
 #include "../core/kit_layout.hpp"
+#include "../core/whats_new.hpp"
+#include "release_facts.hpp"
+#include "release_notes.hpp"
 #include "ui_motion.hpp"
 
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
@@ -42,9 +45,9 @@ void CollectPage(const xaml::DependencyObject& page, std::vector<ProbeNode>& nod
     }
 }
 
-// Label and help on the left, the control on the right.
+// Label and help on the left, the control on the right; `mark` (the "New" mark), when given, after the label.
 controls::Grid LabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
-                           const xaml::FrameworkElement& control) {
+                           const xaml::FrameworkElement& control, const xaml::FrameworkElement& mark = nullptr) {
     controls::Grid row;
     row.ColumnSpacing(16);
     controls::ColumnDefinition text;
@@ -55,7 +58,18 @@ controls::Grid LabelledRow(UiService::Shared& shared, const std::string& label, 
     row.ColumnDefinitions().Append(right);
     controls::StackPanel titles;
     titles.VerticalAlignment(xaml::VerticalAlignment::Center);
-    titles.Children().Append(MakeText(Wide(label).c_str(), "body", false, &shared.probe));
+    controls::TextBlock title = MakeText(Wide(label).c_str(), "body", false, &shared.probe);
+    if (mark) {
+        controls::StackPanel line;
+        line.Orientation(controls::Orientation::Horizontal);
+        line.Spacing(8);
+        line.Children().Append(title);
+        mark.VerticalAlignment(xaml::VerticalAlignment::Center);
+        line.Children().Append(mark);
+        titles.Children().Append(line);
+    } else {
+        titles.Children().Append(title);
+    }
     titles.Children().Append(MakeText(Wide(help).c_str(), "caption", true, &shared.probe));
     row.Children().Append(titles);
     control.VerticalAlignment(xaml::VerticalAlignment::Center);
@@ -295,6 +309,56 @@ xaml::FrameworkElement AccentChoice(UiService::Shared& shared) {
     return LabelledRow(shared, i18n::Text("accent.title"), i18n::Text("accent.help"), control);
 }
 
+// The "New" mark of a setting that came after the release run before the update (core/whats_new.hpp), or null.
+controls::Border NewMark(UiService::Shared& shared, const std::string& key) {
+    constexpr double kMarkTextSize = 11;
+    Settings state;
+    state.Load((shared.kit / "state.txt").string());
+    if (!IsNewSetting(state, key, kKitVersion)) return nullptr;
+    controls::Border mark;
+    mark.CornerRadius(xaml::CornerRadius{4, 4, 4, 4});
+    mark.Padding(xaml::Thickness{6, 1, 6, 1});
+    if (auto fill = ThemeResource(L"AccentFillColorDefaultBrush").try_as<media::Brush>()) mark.Background(fill);
+    controls::TextBlock text;
+    text.Text(Wide(i18n::Text("whatsNew.badge")));
+    text.FontSize(kMarkTextSize);
+    text.FontWeight(winrt::Windows::UI::Text::FontWeight{600});
+    if (auto ink = ThemeResource(L"TextOnAccentFillColorPrimaryBrush").try_as<media::Brush>()) text.Foreground(ink);
+    mark.Child(text);
+    Name(mark, "AMPIFY_NewMark_" + key, i18n::Text("whatsNew.badge"));
+    return mark;
+}
+
+// Opening the menu or choosing in it takes the mark away, on screen and for the next visits (state.txt).
+void ClearMarkWhenSeen(UiService::Shared& shared, const controls::ComboBox& combo, const controls::Border& mark,
+                       const std::string& key) {
+    if (!mark) return;
+    UiService::Shared* owner = &shared;
+    auto seen = [owner, mark, key]() {
+        if (mark.Visibility() == xaml::Visibility::Collapsed) return;
+        mark.Visibility(xaml::Visibility::Collapsed);
+        std::string error;
+        auto record = [&key](Settings& state) { MarkSettingSeen(state, key); };
+        if (!Settings::UpdateFile((owner->kit / "state.txt").string(), record, error)) {
+            owner->journal.Write("Settings: state.txt not written, " + error);
+        }
+    };
+    combo.DropDownOpened([seen](IInspectable const&, IInspectable const&) noexcept {
+        try {
+            seen();
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    combo.SelectionChanged([seen](IInspectable const&, controls::SelectionChangedEventArgs const&) noexcept {
+        try {
+            seen();
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+}
+
 // One choice of the card as a menu row, written to settings.txt when it changes (uirender::SetAppleTweak).
 xaml::FrameworkElement TweakRow(UiService::Shared& shared, const uirender::TweakChoice& choice) {
     UiService::Shared* owner = &shared;
@@ -324,7 +388,9 @@ xaml::FrameworkElement TweakRow(UiService::Shared& shared, const uirender::Tweak
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    return LabelledRow(shared, i18n::Text(choice.labelKey), i18n::Text(choice.helpKey), combo);
+    controls::Border mark = NewMark(shared, choice.key);
+    ClearMarkWhenSeen(shared, combo, mark, choice.key);
+    return LabelledRow(shared, i18n::Text(choice.labelKey), i18n::Text(choice.helpKey), combo, mark);
 }
 
 // The theme in use, chosen from the installed ones. A choice is written to settings.txt, which the theme service
@@ -505,6 +571,27 @@ xaml::FrameworkElement FolderRow(UiService::Shared& shared) {
     return LabelledRow(shared, i18n::Text("mods.folder"), i18n::Text("mods.folderHelp"), open);
 }
 
+// Opens again the panel of this release's changes that the first start after the update showed. No row when the build
+// carries none (a release whose section CHANGELOG.md does not have yet).
+void AddWhatsNewRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows) {
+    if (kReleaseNotes.empty()) return;
+    controls::Button open = MakeButton(shared, "whatsNew.open", "AMPIFY_WhatsNew", false);
+    UiModel* model = &shared.model;
+    Journal* journal = &shared.journal;
+    open.Click([model, journal](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+        try {
+            if (OpenReleaseNotes(*model, kKitVersion, kReleaseNotes)) {
+                journal->Write("Settings: what's new opened from the Ampify page");
+            }
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    std::string label = i18n::Text("whatsNew.row");
+    std::string help = i18n::Text("whatsNew.rowHelp", {{"version", kKitVersion}});
+    AddSettingsRow(nav, rows, LabelledRow(shared, label, help, open), {label, help});
+}
+
 }  // namespace
 
 controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
@@ -569,6 +656,7 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
                       AddSettingsGroup(shared, *nav, "Reliability", "section.reliability", "section.reliabilityHelp"),
                       uirender::TweakGroup::Reliability);
     controls::StackPanel helpRows = AddSettingsGroup(shared, *nav, "Help", "mods.help", "");
+    AddWhatsNewRow(shared, *nav, helpRows);
     AddTweakRow(shared, *nav, helpRows, uirender::KitUpdateChoice(shared.kit));
     AddSettingsRow(*nav, helpRows, FolderRow(shared), TextOf("mods.folder", "mods.folderHelp"));
     AddSettingsRow(*nav, helpRows, ReportRow(shared), TextOf("mods.report", "mods.reportHelp"));

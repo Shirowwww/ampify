@@ -1,0 +1,71 @@
+#pragma once
+
+// What is new for the person since the release they ran before: the panel of this release's changes shown once after
+// an update, and the "New" marks on the Ampify page's settings and on the Marketplace's elements. The bookkeeping lives
+// in state.txt; the kernel, the settings page and the command line share these rules.
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "json.hpp"
+#include "settings.hpp"
+
+namespace ampify {
+
+class UiModel;
+
+// state.txt keys. elements_updated_for is the release that last updated the elements: kept by the releases before
+// ampify_version was, it tells an update from one of them from a fresh install.
+inline constexpr char kRanVersionKey[] = "ampify_version";      // the release that started last
+inline constexpr char kPreviousVersionKey[] = "previous_version";  // the one before it; empty after a fresh install
+inline constexpr char kNotesShownKey[] = "whats_new_shown";     // the release whose panel was shown
+inline constexpr char kSettingsSeenKey[] = "new_settings_seen";  // new settings opened or changed, keys joined by ','
+inline constexpr char kElementsUpdatedKey[] = "elements_updated_for";
+inline constexpr char kMarketKnownKey[] = "market_known";  // the catalog ids listed at the last reading
+inline constexpr char kMarketNewKey[] = "market_new";      // the ids that came since and were not opened yet
+
+// At a start of `current`: when another release (or none) started last, records it as the previous one and forgets
+// the settings seen. True when `state` changed and must be saved.
+bool NoteReleaseStart(Settings& state, std::string_view current);
+
+// True when the panel of `current`'s changes is due: an update from an older release, not yet shown.
+bool ReleaseNotesDue(const Settings& state, std::string_view current);
+
+// True when something that came in `since` is new to a person who ran `previous` before `current`. Never after a
+// fresh install (empty previous) nor for an empty since.
+bool IsNewSince(std::string_view since, std::string_view previous, std::string_view current);
+
+// Whether the settings page marks the setting `key` as new (its row's since, the previous release, not seen yet), and
+// the record that it was opened or changed.
+bool IsNewSetting(const Settings& state, std::string_view key, std::string_view current);
+void MarkSettingSeen(Settings& state, std::string_view key);
+
+// One block of a changelog section: a ### heading, a paragraph or a list item, its inline marks taken out.
+struct NoteBlock {
+    enum class Kind { Heading, Paragraph, Bullet };
+    Kind kind = Kind::Paragraph;
+    std::string text;
+};
+std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown);
+
+// The blocks as an interface tree (ui_model.hpp) for the panel: headings in bold, list items after a bullet.
+Json ReleaseNotesTree(std::span<const NoteBlock> blocks);
+
+// Opens the panel of `version`'s changes as a popup of the interface, under an owner no element can be (the ':' is
+// not allowed in an element id). False, and nothing opened, for empty notes.
+inline constexpr char kReleaseNotesOwner[] = "ampify:whats-new";
+bool OpenReleaseNotes(UiModel& model, std::string_view version, std::string_view notes);
+// An event of the interface for the panel's owner, which no extension takes: true when it is one. Closed by the user,
+// the panel leaves the model, so the window rebuilt later does not show it again and the next opening is a new one.
+bool TakeReleaseNotesEvent(UiModel& model, std::string_view elementId, std::string_view entry);
+
+// At a reading of the catalog: ids not listed at the last reading join the new ones (none at the first reading, when
+// everything is new), and ids gone from the catalog are forgotten. Returns the new ids in the catalog. An empty list
+// (a catalog not read) changes nothing.
+std::vector<std::string> NoteCatalogIds(Settings& state, std::span<const std::string> ids);
+// The element was opened: it is no longer new. True when it was.
+bool MarkCatalogItemSeen(Settings& state, std::string_view id);
+
+}  // namespace ampify
