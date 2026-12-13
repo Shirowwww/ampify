@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.7.0 (2026-12-13)
+
+Sing runs faster on NVIDIA graphics cards, Fluent can keep Apple Music's own layout on the window's Mica, and after an
+update Ampify shows what the new version changed.
+
+### Extensions
+
+- Sing 1.1.0: on a PC with an NVIDIA card, Studio gets an Engine row: Auto, DirectML, CUDA and TensorRT. CUDA (about
+  1.6 GB) and TensorRT (about 510 MB more) download the first time you pick them, each file checked against a pinned
+  size and SHA-256, and TensorRT then spends about two minutes preparing each model for your card, once. Auto, the
+  default, takes the fastest engine already downloaded and never downloads anything itself. An engine that can't be
+  downloaded or won't load hands over to the next one, and the popup says so; it also shows which engine runs and how
+  long it takes per window. On an RTX 4070, TensorRT runs the precise model about twice as fast as DirectML (#19).
+
+### Themes
+
+- Fluent 2.2.0: "Rail and pages" gets a third choice, Apple layout. It keeps Apple Music's own look, bar at the top
+  and no cards or margins, and lays only the pages on the window's Mica, like Windows' Media Player (#18).
+
+### Command line
+
+- `ampify sing install cuda` and `ampify sing install tensorrt` download the engines ahead of time. `ampify sing
+  status` lists them, says which engine Auto picks for each model, and which one runs now with its time per window.
+
+### Other
+
+- After an update, a panel lists what the new version changed, once; Settings > Ampify > Advanced > What's new opens
+  it again. Settings that came since your previous version, and Marketplace elements that joined the catalog since you
+  last opened it, carry a "New" tag until you open them.
+
 ## 1.6.10 (2026-12-11)
 
 AutoMix stops calling mixes off on PCs where its second player slowly drifts from Apple's, the playing song can be
