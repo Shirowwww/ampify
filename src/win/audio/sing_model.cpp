@@ -225,6 +225,12 @@ std::unique_ptr<OrtVocalModel> OrtVocalModel::Load(const std::filesystem::path& 
     // static shapes.
     if (why.empty()) why = h.Check(h.api->AddFreeDimensionOverrideByName(h.options, "frames", h.shape[3]));
     if (why.empty() && engine == audio::SingEngine::TensorRt) {
+        // Without its marker, the cache is a build cut short (Apple Music closed meanwhile) or another TensorRT's:
+        // its engines are made again rather than read.
+        if (!TensorRtBuilt(folder, spec)) {
+            std::error_code ec;
+            std::filesystem::remove_all(TensorRtCache(folder, spec), ec);
+        }
         why = AppendTensorRt(h.api, h.options, TensorRtCache(folder, spec));
     }
     if (why.empty()) why = nvidia ? AppendCuda(h.api, h.options) : AppendDirectMl(h.api, h.options, h.runtime);

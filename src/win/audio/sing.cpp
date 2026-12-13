@@ -21,6 +21,7 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <vector>
 
 #include "../../core/audio/audio_share.hpp"
 #include "../../core/sing/engine_choice.hpp"
@@ -446,6 +447,7 @@ private:
     core_sing::EngineFailures m_engineFailed;              // passed over until asked again
     audio::SingEngineNote m_engineNote = audio::SingEngineNote::None;
     std::shared_ptr<Loading> m_loading;
+    std::vector<std::shared_ptr<Loading>> m_setAside;  // loads for a wish that changed, until they end
     std::chrono::steady_clock::time_point m_restingSince{};  // studio mode last asked for, or the model loaded
     core_sing::PaceWatch m_pace{core_sing::kStandard.RunBudget()};  // the loaded model's windows, timed
     std::uint64_t m_missesNoted = 0;                         // the playing stream's misses already in the journal
@@ -540,13 +542,17 @@ private:
     }
 
     // The model, its graphics card memory and the streams' spectra go once studio mode was not asked for a while.
+    // A load that ended after studio mode was left goes the same way.
     void RestModel(bool asked) {
+        DropEndedLoads();
         const auto now = std::chrono::steady_clock::now();
-        if (asked || !m_studio.model) {
+        if (asked || (!m_studio.model && !m_loading)) {
             m_restingSince = now;
             return;
         }
         if (now - m_restingSince < kModelRests) return;
+        if (m_loading && m_loading->done.load(std::memory_order_acquire)) m_loading.reset();
+        if (!m_studio.model) return;
         UnloadModel();
         Note("Sing: the voice model left the graphics card, studio mode unused for a while");
     }
@@ -576,11 +582,14 @@ private:
             reason = m_studio.reason;
             return false;
         }
+        InstallSeen(pack.id);
         const core_sing::EnginePlan plan = PlanEngine();
         if (plan.fetch != audio::SingEngine::Auto) {
             FetchEngine(plan.fetch == audio::SingEngine::TensorRt);
             return false;  // planned again at the next look: in place by then, or passed over
         }
+        if (plan.run == audio::SingEngine::Cuda) InstallSeen("cuda");
+        if (plan.run == audio::SingEngine::TensorRt) InstallSeen("tensorrt");
         const bool loaded = Loaded(plan.run);
         reason = m_studio.failed ? m_studio.reason : "";
         return loaded && rateFits;
@@ -621,6 +630,12 @@ private:
         return false;
     }
 
+    // What an install fetched is in place: how it ended is no news any more, and an install of it later starts afresh
+    // rather than reading that end as its own.
+    void InstallSeen(std::string_view what) {
+        if (!m_studio.installing.load() && m_studio.installWhat == what) m_studio.installEnded = false;
+    }
+
     // An engine asked by name downloads its part first; a failed download passes it over until asked again.
     void FetchEngine(bool tensorRt) {
         const std::filesystem::path cuda = CudaFolder();
@@ -631,13 +646,26 @@ private:
         Note(std::string("Sing: ") + (tensorRt ? "TensorRT" : "CUDA") + " could not be downloaded, another engine instead");
     }
 
-    // Whether the model is loaded with `engine`: starts loading it, or takes what the loading thread made.
+    // Whether the model is loaded with `engine`: starts loading it, or takes what the loading thread made. A load for
+    // another wish is set aside, and taken back if that wish comes again before it ends: two TensorRT builds of a
+    // model would write the same cache, and hold the card twice.
     bool Loaded(audio::SingEngine engine) {
-        if (m_loading && (m_loading->index != m_wishedModel || m_loading->engine != engine)) m_loading.reset();
-        if (!m_loading) {
-            StartLoad(engine);
-            return false;
+        if (m_loading && (m_loading->index != m_wishedModel || m_loading->engine != engine)) {
+            m_setAside.push_back(std::move(m_loading));
+            m_loading.reset();
         }
+        if (!m_loading) {
+            auto same = std::find_if(m_setAside.begin(), m_setAside.end(), [&](const std::shared_ptr<Loading>& job) {
+                return job->index == m_wishedModel && job->engine == engine;
+            });
+            if (same == m_setAside.end()) {
+                StartLoad(engine);
+                return false;
+            }
+            m_loading = std::move(*same);
+            m_setAside.erase(same);
+        }
+        DropEndedLoads();  // after the look above: a load that ended for the wish asked again is taken, not dropped
         if (!m_loading->done.load(std::memory_order_acquire)) return false;
         const std::shared_ptr<Loading> job = std::move(m_loading);
         m_loading.reset();
@@ -647,6 +675,13 @@ private:
         }
         UseModel(*job);
         return true;
+    }
+
+    // The loads set aside that ended: their model leaves the graphics card.
+    void DropEndedLoads() {
+        std::erase_if(m_setAside, [](const std::shared_ptr<Loading>& job) {
+            return job->done.load(std::memory_order_acquire);
+        });
     }
 
     void StartLoad(audio::SingEngine engine) {

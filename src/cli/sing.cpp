@@ -195,7 +195,10 @@ std::string InstallPart(const Context& ctx, const sing_pack::Part& part, const E
         const std::string error = InstallEntry(ctx, *entry, cuda);
         if (!error.empty()) return error;
     }
-    std::ofstream(cuda / std::string(part.marker)) << part.version << "\n";
+    std::ofstream marker(cuda / std::string(part.marker));
+    marker << part.version << "\n";
+    marker.close();
+    if (!marker) return std::string(part.marker) + ": cannot be written in " + Utf8(cuda);
     return {};
 }
 
