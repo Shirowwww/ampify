@@ -551,6 +551,16 @@ every `user.css`, a theme's or a snippet's, reads the place in use as the settin
 }
 ```
 
+One of the theme's own choice settings can move its place for some of its options, with a `"playbar"` field that maps
+those options to `top`, `bottom` or `centred`. Fluent puts the bar back at the top this way when its pages take Apple's
+layout; the place the user chose in Settings > Ampify still wins:
+
+```json
+{"key": "surface", "label": "Rail and pages", "type": "choice",
+ "options": ["Cards", "Window material", "Apple layout"], "default": "Cards",
+ "playbar": {"Apple layout": "top"}}
+```
+
 A theme with at least one `@setting bar-position` block lays out the bar itself, at every place. Under any other theme,
 and with no theme, Ampify puts the bar at the bottom by itself while the place is `Bottom` or `Centred`: `bottom-bar`,
 plus `centre-bar` when centred, applied before the snippets. Themes made before 1.3.0 declared a `bar-position` setting

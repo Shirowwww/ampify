@@ -389,6 +389,27 @@ void ReadSettingText(const Json& item, const char* field, size_t max, const std:
     out = *text;
 }
 
+// The optional "playbar" of a choice: for some of its options, where the bar goes instead of the manifest's place.
+void ReadBarPlaces(const Json& item, const std::string& where, SettingSpec& spec, std::vector<std::string>& errors) {
+    const Json* field = item.Find("playbar");
+    if (!field) return;
+    const Json::Object* places = field->AsObject();
+    if (spec.type != SettingSpec::Type::Choice || !places || places->empty()) {
+        errors.push_back(where + ": playbar must map some of a choice's options to top, bottom or centred");
+        return;
+    }
+    for (const auto& [option, value] : *places) {
+        const std::string* place = value.AsString();
+        const bool known = std::find(spec.options.begin(), spec.options.end(), option) != spec.options.end();
+        if (!known || !place || (*place != "top" && *place != "bottom" && *place != "centred")) {
+            errors.push_back(where + ": playbar." + option + " must be one of the options, mapped to top, bottom or " +
+                             "centred");
+            continue;
+        }
+        spec.barPlaces.emplace_back(option, *place);
+    }
+}
+
 std::optional<SettingSpec::Type> SettingTypeNamed(std::string_view name) {
     for (size_t index = 0; index < std::size(kSettingTypes); index++) {
         if (kSettingTypes[index] == name) return static_cast<SettingSpec::Type>(index);
@@ -400,7 +421,7 @@ std::optional<SettingSpec::Type> SettingTypeNamed(std::string_view name) {
 std::optional<SettingSpec::Type> ReadSettingHead(const Json& item, const std::string& where, SettingSpec& spec,
                                                  std::vector<std::string>& errors) {
     static constexpr std::string_view kFields[] = {"key", "label", "type", "default", "options", "min", "max",
-                                                   "group", "description"};
+                                                   "group", "description", "playbar"};
     for (const auto& [field, value] : *item.AsObject()) {
         (void)value;
         if (std::find(std::begin(kFields), std::end(kFields), field) == std::end(kFields)) {
@@ -438,6 +459,7 @@ std::optional<SettingSpec> ReadSetting(const Json& item, const std::string& wher
     ReadSettingText(item, "group", kMaxGroupText, where, spec.group, errors);
     ReadSettingText(item, "description", kMaxDescriptionText, where, spec.description, errors);
     ReadSettingValue(item, where, spec, errors);
+    ReadBarPlaces(item, where, spec, errors);
     if (errors.size() != before) return std::nullopt;
     return spec;
 }

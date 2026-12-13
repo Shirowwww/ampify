@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "element_ref.hpp"
@@ -27,6 +28,16 @@ struct SettingSpec {
     std::optional<double> max;
     std::string group;        // empty for none
     std::string description;  // empty for none
+    // A theme's choice can move the bar from the manifest's "playbar" while it holds some options: (option, place),
+    // the place as the manifest writes it (top, bottom, centred). Ampify's own apple.playbar still wins.
+    std::vector<std::pair<std::string, std::string>> barPlaces;
+
+    std::optional<std::string> BarPlaceFor(std::string_view value) const {
+        for (const auto& [option, place] : barPlaces) {
+            if (option == value) return place;
+        }
+        return std::nullopt;
+    }
 };
 
 // "toggle", "choice", "text" or "number", as the manifest and the Marketplace page write a setting's type.

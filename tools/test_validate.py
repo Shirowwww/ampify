@@ -471,6 +471,19 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(code, 1, text)
         self.assertIn("description must be 1 to 200 characters, on one line", text)
 
+    def test_a_choice_may_place_the_bar_for_some_options(self):
+        choice = {"key": "surface", "label": "Surface", "type": "choice", "options": ["Cards", "Apple layout"],
+                  "default": "Cards"}
+        code, text = run("manifest", self.install(manifest(settings=[dict(choice, playbar={"Apple layout": "top"})])))
+        self.assertEqual(code, 0, text)
+        toggle = {"key": "a", "label": "A", "type": "toggle", "default": True}
+        wrong = [dict(choice, playbar={"Tiles": "top"}), dict(choice, playbar={"Cards": "left"}),
+                 dict(choice, playbar={}), dict(toggle, playbar={"true": "top"})]
+        for setting in wrong:
+            with self.subTest(setting=setting):
+                code, text = run("manifest", self.install(manifest(settings=[setting])))
+                self.assertEqual(code, 1, text)
+
     def test_a_theme_and_a_snippet_declare_settings(self):
         toggle = {"key": "hide-radio", "label": "Hide Radio", "type": "toggle", "default": False}
         theme = manifest(id="demo-theme", kind="theme", main=None, colors="colors.ini", settings=[toggle])

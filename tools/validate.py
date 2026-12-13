@@ -274,6 +274,9 @@ def check_setting_value(setting, where):
         low, high = setting.get("min", float("-inf")), setting.get("max", float("inf"))
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
             errors.append(f"{where}: default must be a number between min and max")
+    places = setting.get("playbar")
+    if places is not None and (kind != "choice" or not places or not set(places) <= set(setting.get("options", []))):
+        errors.append(f"{where}: playbar maps some of a choice's options to top, bottom or centred")
     return errors
 
 

@@ -75,3 +75,30 @@ TEST_CASE(ManifestSettings_TranslatesGroupsAndSettingDescriptions) {
         "settingDescriptions": {"halo": ")" + std::string(201, 'x') + R"("}}})";
     CHECK(!Check(WithFields(settings, tooLong)).manifest);
 }
+
+TEST_CASE(ManifestSettings_AChoiceCanPlaceTheBarForSomeOfItsOptions) {
+    ampify::ManifestResult result = Check(WithFields(R"([
+        {"key": "surface", "label": "Surface", "type": "choice", "options": ["Cards", "Apple layout"],
+         "default": "Cards", "playbar": {"Apple layout": "top"}}])"));
+    CHECK(result.errors.empty());
+    if (!result.manifest || result.manifest->settings.size() != 1) return;
+    const ampify::SettingSpec& spec = result.manifest->settings[0];
+    CHECK(spec.barPlaces.size() == 1);
+    CHECK(spec.BarPlaceFor("Apple layout").value_or("") == "top");
+    CHECK(!spec.BarPlaceFor("Cards"));
+}
+
+TEST_CASE(ManifestSettings_RefusesABarPlaceThatDoesNotFit) {
+    const std::string choice = R"({"key": "s", "label": "S", "type": "choice", "options": ["A", "B"], "default": "A")";
+    const std::string wrong[] = {
+        kToggle + R"(, "playbar": {"true": "top"}})",  // only a choice places the bar
+        choice + R"(, "playbar": {"C": "top"}})",      // not one of its options
+        choice + R"(, "playbar": {"B": "left"}})",     // not a place
+        choice + R"(, "playbar": "top"})",
+        choice + R"(, "playbar": {}})",
+    };
+    for (const std::string& setting : wrong) {
+        CHECK(!SettingsErrorsOf(WithFields("[" + setting + "]")).empty());
+    }
+    CHECK(SettingsErrorsOf(WithFields("[" + choice + R"(, "playbar": {"B": "centred", "A": "bottom"}}])")).empty());
+}

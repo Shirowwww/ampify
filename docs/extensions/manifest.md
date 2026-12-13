@@ -85,6 +85,7 @@ in one shows in the other the next time it opens.
 | `min`, `max` | For a number, optional |
 | `group` | Optional, 1 to 40 characters. The heading the setting sits under; settings with the same `group` share it |
 | `description` | Optional, 1 to 200 characters. One line shown under the label |
+| `playbar` | A theme's choice only, optional (Ampify 1.7.0): some of its `options` mapped to `top`, `bottom` or `centred`, where the playback bar goes while the choice holds one of them ([format](../themes/format.md#the-playback-bars-place)) |
 
 16 settings at most. Option values and text defaults are one line, with no space at either end. An extension reads
 its settings with `Ampify.config.get(key)`; a theme with `var(--setting-<key>)` and `@setting`

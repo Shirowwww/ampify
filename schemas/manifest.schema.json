@@ -158,7 +158,8 @@
         "min": {"type": "number"},
         "max": {"type": "number"},
         "group": {"type": "string", "minLength": 1, "maxLength": 40, "description": "Heading the setting sits under in the card. Settings with the same group share it."},
-        "description": {"type": "string", "minLength": 1, "maxLength": 200, "description": "One line shown under the label."}
+        "description": {"type": "string", "minLength": 1, "maxLength": 200, "description": "One line shown under the label."},
+        "playbar": {"type": "object", "additionalProperties": {"enum": ["top", "bottom", "centred"]}, "description": "For a theme's choice: where the playback bar goes while the choice holds one of these options, in place of the manifest's playbar. The user's own place (apple.playbar) still wins."}
       }
     },
     "kitApi": {"type": "string", "pattern": "^[0-9]+\\.[0-9]+$"},

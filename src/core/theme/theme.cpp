@@ -125,15 +125,17 @@ void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     std::optional<std::string> theirs;
     if (text) {
         std::vector<std::string> errors;
+        std::optional<std::string> settingsPlace;  // a setting's own place for the bar wins over the manifest's
         for (const SettingSpec& spec : DeclaredSettings(*text, &errors)) {
             auto stored = options.settings.find(spec.key);
             std::string value = SettingValue(
                 spec, stored == options.settings.end() ? std::nullopt : std::optional<std::string>(stored->second));
+            if (std::optional<std::string> place = spec.BarPlaceFor(value)) settingsPlace = place;
             theme.settings[spec.key] = value;
             theme.variables["setting-" + spec.key] = value;
         }
         for (const std::string& error : errors) theme.problems.push_back("manifest.json: " + error + ", settings ignored");
-        theirs = ParseManifest(*text, "", kKitApiMajor, nullptr).partial.playbar;
+        theirs = settingsPlace ? settingsPlace : ParseManifest(*text, "", kKitApiMajor, nullptr).partial.playbar;
     }
     SetPlaybarPlace(options, theirs, theme);
     SetSongRoom(options, theme);

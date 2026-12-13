@@ -86,6 +86,23 @@ TEST_CASE(PlaybarPlace_AnOldThemesOwnSettingStandsUntilOneIsChosen) {
     CHECK(Place(Load(files, "bottom")) == "Bottom");
 }
 
+// A setting of the theme can move the theme's own place (Fluent's Apple layout puts the bar back at the top), never
+// the place the user chose.
+TEST_CASE(PlaybarPlace_AThemeSettingCanMoveTheThemesPlace) {
+    Files files;
+    files.files["manifest.json"] = Manifest(R"(, "playbar": "centred", "settings": [{"key": "surface", "label": "Surface",
+        "type": "choice", "options": ["Cards", "Apple layout"], "default": "Cards", "playbar": {"Apple layout": "top"}}])");
+    files.files["user.css"] = kPlacingCss;
+    th::LoadOptions options;
+    CHECK(Place(th::LoadTheme("test", "C:/themes/test", files, options)) == "Centred");
+    options.settings["surface"] = "Apple layout";
+    th::Theme moved = th::LoadTheme("test", "C:/themes/test", files, options);
+    CHECK(Place(moved) == "Top");
+    CHECK(moved.problems.empty());
+    options.playbar = "bottom";
+    CHECK(Place(th::LoadTheme("test", "C:/themes/test", files, options)) == "Bottom");
+}
+
 TEST_CASE(PlaybarPlace_ThemeThatPlacesTheBarGetsNoLayoutOfAmpifys) {
     Files files;
     files.files["manifest.json"] = Manifest("");
