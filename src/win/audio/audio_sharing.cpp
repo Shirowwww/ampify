@@ -7,6 +7,7 @@
 #include <thread>
 
 #include "../../core/sing_pack.hpp"
+#include "nvidia_card.hpp"
 #include "../win_common.hpp"
 #include "audio_hooks.hpp"
 
@@ -171,9 +172,10 @@ SharedAudioHost& InterfaceAudio() {
     return *host;
 }
 
-bool SharedSingHost::Set(audio::SingMode mode, double voice, audio::SingModel model, double music) {
+bool SharedSingHost::Set(audio::SingMode mode, double voice, audio::SingModel model, double music,
+                         audio::SingEngine engine) {
     audio::SharedAudio* block = SharedAudioBlock();
-    return block && audio::WriteSingRequest(*block, mode, voice, model, music);
+    return block && audio::WriteSingRequest(*block, mode, voice, model, music, engine);
 }
 
 std::optional<audio::SingRequest> SharedSingHost::Request() {
@@ -191,26 +193,36 @@ std::optional<audio::SingStatus> SharedSingHost::Status() {
 }
 
 // The interface reads the state four times a second, and opening the pack's files every two seconds was half of what
-// the extensions cost during playback (profile of 05/12/2026). The folder's write time, read every two seconds at most,
-// changes when a download adds, replaces or removes a file; its files are looked at again then, or once a minute.
-std::optional<SingHost::Pack> SharedSingHost::PackFor(audio::SingModel model) {
+// the extensions cost during playback (profile of 05/12/2026). The folders' write times, read every two seconds at most,
+// change when a download adds, replaces or removes a file; their files are looked at again then, or once a minute. An
+// engine asked by name adds its download, on an NVIDIA card only (elsewhere DirectML runs and nothing is fetched).
+std::optional<SingHost::Pack> SharedSingHost::PackFor(audio::SingModel model, audio::SingEngine engine) {
     constexpr auto kStampAgain = std::chrono::seconds(2);
     constexpr auto kLookAgain = std::chrono::minutes(1);
+    constexpr size_t kEngines = 4;
     const sing_pack::Model& files = model == audio::SingModel::Precise ? sing_pack::kPrecise : sing_pack::kStandard;
-    const size_t index = model == audio::SingModel::Precise ? 1 : 0;
+    const size_t index = (model == audio::SingModel::Precise ? kEngines : 0) + static_cast<size_t>(engine) % kEngines;
     std::lock_guard lock(m_packLock);
     const auto now = std::chrono::steady_clock::now();
     PackSeen& seen = m_packs[index];
     const bool never = seen.lookedAt == std::chrono::steady_clock::time_point{};
     if (!never && now - seen.stampedAt < kStampAgain) return seen.pack;
     const std::filesystem::path folder = KitDirectory() / L"sing";
+    const std::filesystem::path cuda = folder / std::string(sing_pack::kCudaFolder);
     std::error_code error;
     const std::filesystem::file_time_type stamp = std::filesystem::last_write_time(folder, error);
+    const std::filesystem::file_time_type cudaStamp = std::filesystem::last_write_time(cuda, error);
     seen.stampedAt = now;
-    if (!never && stamp == seen.stamp && now - seen.lookedAt < kLookAgain) return seen.pack;
+    const bool same = stamp == seen.stamp && cudaStamp == seen.cudaStamp;
+    if (!never && same && now - seen.lookedAt < kLookAgain) return seen.pack;
     const sing_pack::Look look = sing_pack::LookAt(folder, files);
-    seen.pack = {look.ready, look.downloadSize};
+    const bool nvidia = HasNvidiaCard();
+    const bool named = nvidia && (engine == audio::SingEngine::Cuda || engine == audio::SingEngine::TensorRt);
+    const std::uint64_t engineSize = named ? sing_pack::EngineDownloadSize(cuda, engine == audio::SingEngine::TensorRt)
+                                           : 0;
+    seen.pack = {look.ready && engineSize == 0, look.downloadSize + engineSize, nvidia};
     seen.stamp = stamp;
+    seen.cudaStamp = cudaStamp;
     seen.lookedAt = now;
     return seen.pack;
 }

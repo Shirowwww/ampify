@@ -177,4 +177,8 @@ void ShowNotice(const std::string&, const std::string&) {}
 
 std::optional<bool> OfferNotice(const std::string&, const std::string&, unsigned long) { return std::nullopt; }
 
+std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path&) { return std::nullopt; }
+
+bool ReadSingLive(audio::SingRequest&, audio::SingStatus&) { return false; }
+
 }  // namespace ampify::platform

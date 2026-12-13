@@ -24,7 +24,7 @@ struct SharedAudio {
     static constexpr uint32_t kMagic = 0x41414D50;  // "PMAA": the block is Ampify's
     // Raised when a field moves. It also names the mapping, so builds of two layouts never map the same block, and a
     // reader that finds another layout in it anyway reads nothing.
-    static constexpr uint32_t kLayout = 7;
+    static constexpr uint32_t kLayout = 8;
     static constexpr size_t kMaxBands = 32;
 
     std::atomic<uint32_t> magic;
@@ -59,6 +59,10 @@ struct SharedAudio {
     std::atomic<uint32_t> singReason;             // SingReason
     std::atomic<uint32_t> singRequestModel;       // SingModel: the voice model studio mode runs
     std::atomic<uint32_t> singRequestMusicMilli;  // 0..1000: the share of the music left (the singer alone at 0)
+    std::atomic<uint32_t> singRequestEngine;      // SingEngine: what runs the model (Auto picks)
+    std::atomic<uint32_t> singEngine;             // SingEngine running the model now, Auto while none is
+    std::atomic<uint32_t> singWindowMicros;       // the model's average time for one window, 0 while not known
+    std::atomic<uint32_t> singEngineNote;         // SingEngineNote: why the engine asked for is not the one running
 
     // The speed of Apple's player, in thousandths (1000: normal). The interface asks, the engine applies and says.
     std::atomic<uint32_t> rateRequestMilli;  // 0 until asked
@@ -73,6 +77,9 @@ enum class SingMode : uint32_t { Off = 0, Light = 1, Studio = 2 };
 enum class SingPhase : uint32_t { Off = 0, Downloading = 1, Loading = 2, Buffering = 3, On = 4, Failed = 5 };
 enum class SingModel : uint32_t { Standard = 0, Precise = 1 };
 enum class SingStudio : uint32_t { Unknown = 0, Yes = 1, No = 2 };  // can this PC run the studio quality
+// What runs the voice model: Auto picks the fastest one in place (TensorRT, then CUDA, then DirectML).
+enum class SingEngine : uint32_t { Auto = 0, DirectMl = 1, Cuda = 2, TensorRt = 3 };
+enum class SingEngineNote : uint32_t { None = 0, DownloadFailed = 1, LoadFailed = 2 };
 enum class SingReason : uint32_t {
     None = 0, NoGraphicsCard = 1, DownloadFailed = 2, ModelFailed = 3, DolbyAtmos = 4, AutoMixMixing = 5,
     TooSlow = 6
@@ -84,6 +91,7 @@ struct SingRequest {
     SingModel model = SingModel::Standard;
     double music = 1;       // 0..1: below 1, the music is turned down instead and the singer stays
     uint32_t sequence = 0;  // moves with each request, so the engine sees a repeat of the same one
+    SingEngine engine = SingEngine::Auto;
 };
 
 struct SingStatus {
@@ -93,6 +101,9 @@ struct SingStatus {
     double delaySeconds = 0;
     SingStudio studio = SingStudio::Unknown;
     SingReason reason = SingReason::None;
+    SingEngine engine = SingEngine::Auto;  // running the model; Auto while none is
+    double windowMs = 0;                   // the model's average time for one window, 0 while not known
+    SingEngineNote engineNote = SingEngineNote::None;
 };
 
 // Takes an unused block (all zero) for this layout. False when another program's data is there: leave it alone.
@@ -114,7 +125,7 @@ void DemandSound(SharedAudio& block, int64_t nowMs);
 // Sing. The interface writes the request; the engine reads it and writes the status. Values out of range are clamped on
 // the way in, and read back as off or none when the block holds something else. False when the block is not usable.
 bool WriteSingRequest(SharedAudio& block, SingMode mode, double voice, SingModel model = SingModel::Standard,
-                      double music = 1.0);
+                      double music = 1.0, SingEngine engine = SingEngine::Auto);
 bool ReadSingRequest(const SharedAudio& block, SingRequest& out);
 bool WriteSingStatus(SharedAudio& block, const SingStatus& status);
 bool ReadSingStatus(const SharedAudio& block, SingStatus& out);

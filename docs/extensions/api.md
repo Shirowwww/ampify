@@ -302,9 +302,11 @@ Permission `audio.sing`. Sing turns the singer's voice down, as Apple Music Sing
 and the audio process does the work, so `set` and `state` work from both processes, through the block they share.
 
 ```js
-Ampify.audio.sing.set({ mode, voice, music, model })  // mode "off" | "light" | "studio", voice and music 0 to 1,
-                                                      // model "standard" | "precise"; true once the request is written
-Ampify.audio.sing.state()                // -> { available, mode, voice, music, model, phase, progress, delay, reason, installed, downloadSize }
+Ampify.audio.sing.set({ mode, voice, music, model, engine })  // mode "off" | "light" | "studio", voice and music 0 to 1,
+                                         // model "standard" | "precise", engine "auto" | "directml" | "cuda" | "tensorrt";
+                                         // true once the request is written
+Ampify.audio.sing.state()                // -> { available, mode, voice, music, model, phase, progress, delay, reason, installed,
+                                         //      downloadSize, engine, running, windowMs, engineNote, nvidia }
 Ampify.audio.sing.onChange(fn)           // fn(state) when the state moves (polled every 250 ms); returns the function that stops
 ```
 
@@ -320,8 +322,19 @@ Ampify.audio.sing.onChange(fn)           // fn(state) when the state moves (poll
   its `delay` is 1.5 s longer and it wants a graphics card from the last few years (GeForce RTX 2060 or RTX 3050, Radeon RX 6600 or better;
   about 1.6 GB of its memory). Changing the model while Studio is on stops Studio a moment, frees the
   graphics card of the old model, then starts again with the new one.
-- `mode`, `voice`, `music` and `model` are what was asked last (`voice`, `music` and `model` stay when `set` is called
-  without them). The rest is what the
+- `engine` is what runs the model (since Ampify 1.7.0; older versions have no `engine` in their state and ignore it).
+  `directml` works on any graphics card. On an NVIDIA card, `cuda` runs both models several times faster, and
+  `tensorrt` faster still, once it has prepared the model for the card (a few minutes, the first time with each
+  model). Picked by name, `cuda` or `tensorrt` is downloaded first (`phase` `downloading`, about 1.6 GB for CUDA, 510
+  MB more for TensorRT). `auto` (the default) takes the fastest engine already downloaded: TensorRT once it has
+  prepared that model, then CUDA, otherwise DirectML; it never downloads one. An engine that cannot be downloaded or
+  cannot run the model gives way to the next one, until Studio is asked for again or another engine is picked.
+- `running` is the engine running the model now (`null` while none does), `windowMs` how long the model took for a
+  window lately, on average (0 until timed), `engineNote` why `running` is not the engine asked (`none`,
+  `download-failed` or `load-failed`), and `nvidia` whether this PC has an NVIDIA graphics card (`null` where it
+  cannot be told).
+- `mode`, `voice`, `music`, `model` and `engine` are what was asked last (`voice`, `music`, `model` and `engine` stay
+  when `set` is called without them). The rest is what the
   audio process says: `phase` is `off`, `downloading`, `loading`, `buffering`, `on` or `failed`; `progress` is 0 to 1
   while downloading or loading; `available` is whether Studio can run on this PC (`null` until known).
 - `installed` says whether the files Studio needs with the model asked are downloaded and checked (`null` where it
@@ -337,7 +350,8 @@ Ampify.audio.sing.onChange(fn)           // fn(state) when the state moves (poll
   song after it opens). A song already playing in Dolby Atmos is never switched under way: Apple Music then plays it
   silent with its position running several times too fast. Until then `reason` is `dolby-atmos`. Turned off, Sing
   gives Apple's own choice back at once, and a song that can goes back to Dolby Atmos under way.
-- A mode other than the three, a voice outside 0 to 1, or a model other than the two, throws `RangeError`. Where nothing shares the request (a host
+- A mode other than the three, a voice outside 0 to 1, a model other than the two, or an engine other than the four,
+  throws `RangeError`. Where nothing shares the request (a host
   without audio) `set` answers `false` and `state()` says `off` and `null`, without throwing.
 - Example: `extensions/sing/`.
 

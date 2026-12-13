@@ -339,4 +339,33 @@ std::optional<bool> OfferNotice(const std::string& title, const std::string& tex
     return Balloon(title, text, waitMs);
 }
 
+// cudart's own constants: cudaDevAttrComputeCapabilityMajor and Minor.
+constexpr int kCapabilityMajor = 75;
+constexpr int kCapabilityMinor = 76;
+
+std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path& cudart) {
+    using GetAttribute = int(__stdcall*)(int*, int, int);
+    HMODULE library = LoadLibraryExW(cudart.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!library) return std::nullopt;
+    auto get = reinterpret_cast<GetAttribute>(GetProcAddress(library, "cudaDeviceGetAttribute"));
+    int major = 0;
+    int minor = 0;
+    const bool read = get && get(&major, kCapabilityMajor, 0) == 0 && get(&minor, kCapabilityMinor, 0) == 0;
+    FreeLibrary(library);
+    if (!read || major <= 0) return std::nullopt;
+    return std::pair{major, minor};
+}
+
+bool ReadSingLive(audio::SingRequest& request, audio::SingStatus& status) {
+    const std::wstring name = L"Local\\Ampify.Audio." + std::to_wstring(audio::SharedAudio::kLayout);
+    HANDLE mapping = OpenFileMappingW(FILE_MAP_READ, FALSE, name.c_str());
+    if (!mapping) return false;
+    const auto* block = static_cast<const audio::SharedAudio*>(
+        MapViewOfFile(mapping, FILE_MAP_READ, 0, 0, sizeof(audio::SharedAudio)));
+    const bool read = block && audio::ReadSingRequest(*block, request) && audio::ReadSingStatus(*block, status);
+    if (block) UnmapViewOfFile(block);
+    CloseHandle(mapping);
+    return read;
+}
+
 }  // namespace ampify::platform

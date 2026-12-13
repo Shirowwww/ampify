@@ -23,6 +23,7 @@
 #include <thread>
 
 #include "../../core/audio/audio_share.hpp"
+#include "../../core/sing/engine_choice.hpp"
 #include "../../core/sing/light_filter.hpp"
 #include "../../core/sing/pace_watch.hpp"
 #include "../../core/sing/studio_stream.hpp"
@@ -32,6 +33,7 @@
 #include "../win_common.hpp"
 #include "audio_sharing.hpp"
 #include "hooks_detail.hpp"
+#include "nvidia_card.hpp"
 #include "sing_model.hpp"
 
 namespace ampify::win::audio_hooks {
@@ -310,15 +312,37 @@ struct Studio {
     std::atomic<bool> installEnded{false};  // it ended and nobody looked yet
     std::atomic<int> installCode{0};        // then its exit code: -1 when it could not start or was stopped
     std::uint64_t installSize = 0;          // bytes it downloads
-    int installModel = 0;                   // for that model
+    std::string installWhat;                // for that model, or that engine's part ("cuda", "tensorrt")
+    bool installCountsCuda = false;         // an engine's download fetches CUDA's part too
     bool failed = false;
     std::string reason;
+};
+
+// A model loading on a thread of its own: TensorRT builds its engine for the card the first time, for minutes, and
+// Sing's thread keeps following the interface meanwhile. A load for a wish that changed ends alone, its model dropped.
+struct Loading {
+    int index = 0;  // of core_sing::kModels
+    audio::SingEngine engine = audio::SingEngine::DirectMl;
+    std::atomic<bool> done{false};
+    std::unique_ptr<sing::OrtVocalModel> model;  // null once done when it failed
+    std::string why;
+    double ms = 0;
 };
 
 constexpr std::string_view kDownloadFailed = "download failed";
 constexpr std::string_view kTooSlow = "too slow on this computer";
 
 std::filesystem::path SingFolder() { return KitDirectory() / L"sing"; }
+
+std::filesystem::path CudaFolder() { return SingFolder() / std::string(sing_pack::kCudaFolder); }
+
+std::string EngineName(audio::SingEngine engine) {
+    switch (engine) {
+        case audio::SingEngine::Cuda: return "CUDA";
+        case audio::SingEngine::TensorRt: return "TensorRT";
+        default: return "DirectML";
+    }
+}
 
 const sing_pack::Model& PackModel(int index) { return *sing_pack::kModels[index]; }
 
@@ -337,11 +361,34 @@ double DownloadProgress(const sing_pack::Model& model, std::uint64_t total) {
     return total == 0 ? 0 : std::min(1.0, static_cast<double>(have) / static_cast<double>(total));
 }
 
+// The same for an engine's part: each of its files in place counts its whole span, each one coming in what it holds.
+double EngineProgress(bool tensorRt, bool countsCuda, std::uint64_t total) {
+    const std::filesystem::path downloads = KitDirectory() / L"downloads";
+    const std::filesystem::path cuda = CudaFolder();
+    std::uint64_t have = 0;
+    const auto count = [&](const sing_pack::Entry& entry) {
+        std::error_code ec;
+        if (std::filesystem::is_regular_file(cuda / std::string(entry.name), ec)) {
+            have += entry.span;
+            return;
+        }
+        const std::uintmax_t size = std::filesystem::file_size(downloads / (std::string(entry.name) + ".part"), ec);
+        if (!ec) have += std::min<std::uint64_t>(size, entry.span);
+    };
+    if (countsCuda) std::ranges::for_each(sing_pack::kCudaEntries, count);
+    if (tensorRt) {
+        std::ranges::for_each(sing_pack::kTensorRtEntries, count);
+        std::ranges::for_each(sing_pack::kBuilderResources, count);
+    }
+    return total == 0 ? 0 : std::min(1.0, static_cast<double>(have) / static_cast<double>(total));
+}
+
 struct SingWish {
     Mode mode = Mode::Off;
     double voice = 1;
     int model = 0;  // index of core_sing::kModels
     double music = 1;
+    audio::SingEngine engine = audio::SingEngine::Auto;
 };
 
 // What the interface asked last, through the shared block; off when there is none.
@@ -350,7 +397,7 @@ SingWish ReadWish() {
     audio::SharedAudio* block = SharedAudioBlock();
     if (!block || !audio::ReadSingRequest(*block, request)) return {};
     return {static_cast<Mode>(request.mode), request.voice, request.model == audio::SingModel::Precise ? 1 : 0,
-            request.music};
+            request.music, request.engine};
 }
 
 audio::SingReason ReasonCode(const std::string& reason) {
@@ -394,6 +441,11 @@ private:
     Mode m_reported = Mode::Off;
     Mode m_wished = Mode::Off;
     int m_wishedModel = 0;
+    audio::SingEngine m_wishedEngine = audio::SingEngine::Auto;
+    audio::SingEngine m_engine = audio::SingEngine::Auto;  // running the loaded model
+    core_sing::EngineFailures m_engineFailed;              // passed over until asked again
+    audio::SingEngineNote m_engineNote = audio::SingEngineNote::None;
+    std::shared_ptr<Loading> m_loading;
     std::chrono::steady_clock::time_point m_restingSince{};  // studio mode last asked for, or the model loaded
     core_sing::PaceWatch m_pace{core_sing::kStandard.RunBudget()};  // the loaded model's windows, timed
     std::uint64_t m_missesNoted = 0;                         // the playing stream's misses already in the journal
@@ -408,11 +460,15 @@ private:
             Note("Sing: Apple's local file player moved, studio mode starts again from there");
         }
         const bool retried = m_studio.reason == kDownloadFailed || m_studio.reason == kTooSlow;
-        if (wish.mode == Mode::Studio && m_wished != Mode::Studio && retried) {
-            m_studio.failed = false;  // asked again after a failed download or a slow card: it is tried again
-            m_studio.reason.clear();
+        if (wish.mode == Mode::Studio && m_wished != Mode::Studio) {
+            if (retried) {
+                m_studio.failed = false;  // asked again after a failed download or a slow card: it is tried again
+                m_studio.reason.clear();
+            }
+            m_engineFailed = {};  // and so are the engines that failed
         }
         if (wish.model != m_wishedModel) SwitchModel(wish.model);
+        if (wish.engine != m_wishedEngine) SwitchEngine(wish.engine);
         m_wished = wish.mode;
         Mode effective = wish.mode;
         std::string reason;
@@ -448,12 +504,24 @@ private:
     // Another model asked for: studio mode stops (back to Apple's own time), the old model leaves the graphics card at
     // once, and whatever failed with it is forgotten; the next Follow prepares the new one.
     void SwitchModel(int model) {
+        Forget();
+        m_wishedModel = model;
+        g_model.store(model, std::memory_order_relaxed);  // studio mode is off: no audio thread reads the streams
+    }
+
+    // Another engine asked for: the model is loaded again with it, the same way.
+    void SwitchEngine(audio::SingEngine engine) {
+        Forget();
+        m_wishedEngine = engine;
+    }
+
+    void Forget() {
         if (m_studioOn) StopStudio();
         UnloadModel();
         m_studio.failed = false;
         m_studio.reason.clear();
-        m_wishedModel = model;
-        g_model.store(model, std::memory_order_relaxed);  // studio mode is off: no audio thread reads the streams
+        m_engineFailed = {};
+        m_engineNote = audio::SingEngineNote::None;
     }
 
     void UnloadModel() {
@@ -461,6 +529,7 @@ private:
         m_studio.flag.reset();
         m_studio.model.reset();
         m_studio.index = -1;
+        m_engine = audio::SingEngine::Auto;
         for (ModelStudios* models : {&g_studios, &g_tailStudios}) {
             for (Studios& studios : *models) {
                 for (auto& slot : studios) {
@@ -498,56 +567,133 @@ private:
         const int rate = detail::MainStreamRate();
         const bool rateFits = rate == 0 || RateIndex(rate) >= 0;
         if (m_studio.model) return rateFits;
-        if (!sing_pack::Ready(SingFolder(), PackModel(m_wishedModel))) {
-            Install();
+        const sing_pack::Model& pack = PackModel(m_wishedModel);
+        if (!sing_pack::Ready(SingFolder(), pack)) {
+            if (Install(std::string(pack.id), sing_pack::DownloadSize(SingFolder(), pack))) {
+                m_studio.failed = true;
+                m_studio.reason = std::string(kDownloadFailed);
+            }
+            reason = m_studio.reason;
             return false;
         }
-        LoadModel();
+        const core_sing::EnginePlan plan = PlanEngine();
+        if (plan.fetch != audio::SingEngine::Auto) {
+            FetchEngine(plan.fetch == audio::SingEngine::TensorRt);
+            return false;  // planned again at the next look: in place by then, or passed over
+        }
+        const bool loaded = Loaded(plan.run);
         reason = m_studio.failed ? m_studio.reason : "";
-        return m_studio.model != nullptr && rateFits;
+        return loaded && rateFits;
     }
 
-    // Called while the pack is not ready: starts ampify sing install, or, once it ended without the pack, fails.
-    void Install() {
-        if (m_studio.installing.load()) return;
-        // An install for the model asked before this one ended: its model's own is started now.
-        if (m_studio.installEnded.exchange(false) && m_studio.installModel == m_wishedModel) {
-            m_studio.failed = true;
-            m_studio.reason = std::string(kDownloadFailed);
-            Note("Sing: ampify sing install failed (code " + std::to_string(m_studio.installCode.load()) + ")");
-            return;
+    // The engine that runs the model now, and the part to download first. Auto takes TensorRT only for a model whose
+    // engine it built already: building one takes minutes, and is left to TensorRT chosen by name.
+    core_sing::EnginePlan PlanEngine() const {
+        const std::filesystem::path cuda = CudaFolder();
+        const bool nvidia = HasNvidiaCard();
+        const bool cudaReady = nvidia && sing_pack::CudaReady(cuda);
+        bool tensorRt = cudaReady && sing_pack::TensorRtReady(cuda);
+        if (tensorRt && m_wishedEngine == audio::SingEngine::Auto) {
+            tensorRt = sing::OrtVocalModel::TensorRtBuilt(SingFolder(), *core_sing::kModels[m_wishedModel]);
+        }
+        return core_sing::PlanEngine(m_wishedEngine, {nvidia, cudaReady, tensorRt}, m_engineFailed);
+    }
+
+    // Starts ampify sing install `what` unless an install runs; true once one for `what` ended without what it
+    // fetches, which the caller takes as a failed download.
+    bool Install(const std::string& what, std::uint64_t size) {
+        if (m_studio.installing.load()) return false;
+        if (m_studio.installEnded.exchange(false) && m_studio.installWhat == what) {
+            Note("Sing: ampify sing install " + what + " failed (code " + std::to_string(m_studio.installCode.load()) +
+                 ")");
+            return true;
         }
         m_studio.installing = true;
-        const sing_pack::Model& model = PackModel(m_wishedModel);
-        m_studio.installSize = sing_pack::DownloadSize(SingFolder(), model);
-        m_studio.installModel = m_wishedModel;
-        Note("Sing: downloading the studio files of the " + std::string(model.id) + " model");
-        RunAmpifyInBackground({"sing", "install", std::string(model.id), "--kit-dir", ToUtf8(KitDirectory().wstring())},
+        m_studio.installSize = size;
+        m_studio.installWhat = what;
+        Note("Sing: downloading the studio files of " + what + " (" + std::to_string(size / 1000000) + " MB)");
+        RunAmpifyInBackground({"sing", "install", what, "--kit-dir", ToUtf8(KitDirectory().wstring())},
                               [this](int code) {
             m_studio.installCode = code;
             m_studio.installEnded = true;  // before `installing` goes: Install reads them the other way round
             m_studio.installing = false;
         });
+        return false;
     }
 
-    void LoadModel() {
-        std::string why;
-        const auto started = std::chrono::steady_clock::now();
-        const core_sing::ModelSpec& spec = *core_sing::kModels[m_wishedModel];
-        m_studio.model = sing::OrtVocalModel::Load(SingFolder(), spec, PackModel(m_wishedModel).file, why);
-        if (!m_studio.model) {
+    // An engine asked by name downloads its part first; a failed download passes it over until asked again.
+    void FetchEngine(bool tensorRt) {
+        const std::filesystem::path cuda = CudaFolder();
+        if (!m_studio.installing.load()) m_studio.installCountsCuda = !sing_pack::CudaReady(cuda);
+        if (!Install(tensorRt ? "tensorrt" : "cuda", sing_pack::EngineDownloadSize(cuda, tensorRt))) return;
+        (tensorRt ? m_engineFailed.tensorRt : m_engineFailed.cuda) = true;
+        m_engineNote = audio::SingEngineNote::DownloadFailed;
+        Note(std::string("Sing: ") + (tensorRt ? "TensorRT" : "CUDA") + " could not be downloaded, another engine instead");
+    }
+
+    // Whether the model is loaded with `engine`: starts loading it, or takes what the loading thread made.
+    bool Loaded(audio::SingEngine engine) {
+        if (m_loading && (m_loading->index != m_wishedModel || m_loading->engine != engine)) m_loading.reset();
+        if (!m_loading) {
+            StartLoad(engine);
+            return false;
+        }
+        if (!m_loading->done.load(std::memory_order_acquire)) return false;
+        const std::shared_ptr<Loading> job = std::move(m_loading);
+        m_loading.reset();
+        if (!job->model) {
+            LoadFailed(*job);
+            return false;
+        }
+        UseModel(*job);
+        return true;
+    }
+
+    void StartLoad(audio::SingEngine engine) {
+        auto job = std::make_shared<Loading>();
+        job->index = m_wishedModel;
+        job->engine = engine;
+        m_loading = job;
+        const core_sing::ModelSpec& spec = *core_sing::kModels[job->index];
+        if (engine == audio::SingEngine::TensorRt && !sing::OrtVocalModel::TensorRtBuilt(SingFolder(), spec)) {
+            Note("Sing: TensorRT builds the " + std::string(spec.id) + " model's engine for this graphics card, "
+                 "which takes minutes the first time");
+        }
+        std::thread([job, folder = SingFolder()] {
+            const auto started = std::chrono::steady_clock::now();
+            const core_sing::ModelSpec& model = *core_sing::kModels[job->index];
+            job->model = sing::OrtVocalModel::Load(folder, model, PackModel(job->index).file, job->engine, job->why);
+            job->ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
+            job->done.store(true, std::memory_order_release);
+        }).detach();
+    }
+
+    // DirectML failing leaves studio mode unavailable, as before NVIDIA's engines; one of these gives way to the next.
+    void LoadFailed(const Loading& job) {
+        const std::string id(core_sing::kModels[job.index]->id);
+        if (job.engine == audio::SingEngine::DirectMl) {
             m_studio.failed = true;
-            m_studio.reason = why;
-            Note("Sing: studio mode unavailable: " + why);
+            m_studio.reason = job.why;
+            Note("Sing: studio mode unavailable: " + job.why);
             return;
         }
+        (job.engine == audio::SingEngine::TensorRt ? m_engineFailed.tensorRt : m_engineFailed.cuda) = true;
+        m_engineNote = audio::SingEngineNote::LoadFailed;
+        Note("Sing: " + EngineName(job.engine) + " could not run the " + id + " model, another engine instead: " +
+             job.why);
+    }
+
+    void UseModel(Loading& job) {
+        const core_sing::ModelSpec& spec = *core_sing::kModels[job.index];
+        m_studio.model = std::move(job.model);
         m_studio.flag = std::make_unique<WindowFlag>(*m_studio.model);
         m_studio.splitter = std::make_unique<core_sing::VocalSplitter>(*m_studio.flag);
         m_pace = core_sing::PaceWatch(spec.RunBudget());
-        m_studio.index = m_wishedModel;
-        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - started).count();
-        Note("Sing: the " + std::string(spec.id) + " voice model is loaded and run once on the graphics card in " +
-             Fixed(ms, 0) + " ms");
+        m_studio.index = job.index;
+        m_engine = job.engine;
+        if (job.engine == m_wishedEngine) m_engineNote = audio::SingEngineNote::None;
+        Note("Sing: the " + std::string(spec.id) + " voice model is loaded and run once with " + EngineName(job.engine) +
+             " in " + Fixed(job.ms, 0) + " ms");
     }
 
     // Holds the sound back from now: the stream starts again silent for the delay, Apple's player is told it is that
@@ -637,12 +783,18 @@ private:
             status.phase = audio::SingPhase::Failed;
         } else if (wish.mode == Mode::Studio && m_studio.installing.load()) {
             status.phase = audio::SingPhase::Downloading;
-            status.progress = DownloadProgress(PackModel(m_studio.installModel), m_studio.installSize);
+            const sing_pack::Model* model = sing_pack::FindModel(m_studio.installWhat);
+            status.progress = model ? DownloadProgress(*model, m_studio.installSize)
+                                    : EngineProgress(m_studio.installWhat == "tensorrt", m_studio.installCountsCuda,
+                                                     m_studio.installSize);
         } else if (wish.mode == Mode::Studio && reason.empty()) {
             status.phase = audio::SingPhase::Loading;
         } else {
             status.phase = effective == Mode::Off ? audio::SingPhase::Off : audio::SingPhase::On;
         }
+        status.engine = m_studio.model ? m_engine : audio::SingEngine::Auto;
+        status.windowMs = m_studio.model ? m_pace.Average() * 1000 : 0;
+        status.engineNote = m_engineNote;
         audio::WriteSingStatus(*block, status);
     }
 

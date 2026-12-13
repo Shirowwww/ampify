@@ -3,9 +3,11 @@
 // Whether Sing's studio mode keeps up on this computer: the time of each model window against the model's budget
 // (ModelSpec::RunBudget). A window over budget now and then is a busy moment, and StudioStream covers it with the
 // song as it is. Most of the last windows over it is a graphics card too slow for the model: the voice then comes
-// back for a moment every hop, which is no karaoke, and Sing goes to light mode instead. Pure C++.
+// back for a moment every hop, which is no karaoke, and Sing goes to light mode instead. Their average is what the
+// diagnostic shows. Pure C++.
 
 #include <array>
+#include <cmath>
 #include <cstddef>
 
 namespace ampify::sing {
@@ -18,15 +20,27 @@ public:
     explicit PaceWatch(double budgetSeconds) : m_budget(budgetSeconds) {}
 
     void Add(double seconds) {
-        m_over[m_next] = !(seconds <= m_budget);  // a time that is not a number is no proof of speed
+        m_seconds[m_next] = seconds;
         m_next = (m_next + 1) % kWindows;
         if (m_seen < kWindows) m_seen++;
     }
 
     bool TooSlow() const {
         size_t over = 0;
-        for (size_t i = 0; i < m_seen; i++) over += m_over[i] ? 1 : 0;
+        for (size_t i = 0; i < m_seen; i++) over += m_seconds[i] <= m_budget ? 0 : 1;  // NaN: no proof of speed
         return m_seen == kWindows && over >= kSlowest;
+    }
+
+    // The last windows' average time, 0 before the first one; a time that is not a number is left out.
+    double Average() const {
+        double sum = 0;
+        size_t count = 0;
+        for (size_t i = 0; i < m_seen; i++) {
+            if (!std::isfinite(m_seconds[i])) continue;
+            sum += m_seconds[i];
+            count++;
+        }
+        return count == 0 ? 0 : sum / static_cast<double>(count);
     }
 
     void Clear() {
@@ -38,7 +52,7 @@ public:
 
 private:
     double m_budget;
-    std::array<bool, kWindows> m_over{};
+    std::array<double, kWindows> m_seconds{};
     size_t m_next = 0;
     size_t m_seen = 0;
 };

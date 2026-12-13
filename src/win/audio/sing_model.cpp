@@ -4,6 +4,8 @@
 
 #include <array>
 #include <cstdint>
+#include <fstream>
+#include <optional>
 #include <vector>
 
 #include "../../core/sing_pack.hpp"
@@ -72,6 +74,104 @@ std::string LoadLibraries(const std::filesystem::path& folder, HMODULE& directMl
     return {};
 }
 
+// NVIDIA's ONNX Runtime and its CUDA libraries, from the `cuda` folder. cuDNN and TensorRT load parts of themselves
+// by bare name, which Windows only looks for beside the program: loaded here first by full path, those names find
+// them. The DirectML runtime's providers_shared.dll would be taken for this one's by the CUDA provider, which imports
+// it by name: CUDA is refused when that copy is in the process (the DirectML runtime never loads it).
+std::string LoadGpuLibraries(const std::filesystem::path& cuda, HMODULE& runtime) {
+    if (HMODULE shared = GetModuleHandleW(L"onnxruntime_providers_shared.dll")) {
+        wchar_t path[MAX_PATH] = {};
+        GetModuleFileNameW(shared, path, MAX_PATH);
+        std::error_code ec;
+        if (!std::filesystem::equivalent(path, cuda / "onnxruntime_providers_shared.dll", ec)) {
+            return "another copy of onnxruntime_providers_shared.dll is loaded";
+        }
+    }
+    std::vector<std::filesystem::path> first = {cuda / "onnxruntime_providers_shared.dll"};
+    for (const char* part : {"cudnn_graph64_9.dll", "cudnn_ops64_9.dll", "cudnn_heuristic64_9.dll",
+                             "cudnn_engines_runtime_compiled64_9.dll", "cudnn_engines_precompiled64_9.dll",
+                             "cudnn_cnn64_9.dll", "cudnn_adv64_9.dll"}) {
+        first.push_back(cuda / part);
+    }
+    std::error_code ec;
+    for (const sing_pack::Entry& resource : sing_pack::kBuilderResources) {
+        const std::filesystem::path path = cuda / std::string(resource.name);
+        if (std::filesystem::is_regular_file(path, ec)) first.push_back(path);
+    }
+    for (const std::filesystem::path& path : first) {
+        if (!LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
+            return path.filename().string() + " could not be loaded (code " + std::to_string(GetLastError()) + ")";
+        }
+    }
+    runtime = LoadLibraryExW((cuda / std::string(sing_pack::kRuntimeLibrary)).c_str(), nullptr,
+                             LOAD_WITH_ALTERED_SEARCH_PATH);
+    if (!runtime) return "NVIDIA's onnxruntime.dll could not be loaded (code " + std::to_string(GetLastError()) + ")";
+    return {};
+}
+
+// TensorRT reads its cache folder through a narrow path: an ASCII one, or the folder's short name when the kit's path
+// has other characters.
+std::optional<std::string> AsciiPath(const std::filesystem::path& path) {
+    std::wstring wide = path.wstring();
+    const auto ascii = [](const std::wstring& text) {
+        for (wchar_t c : text) {
+            if (c >= 0x80) return false;
+        }
+        return true;
+    };
+    if (!ascii(wide)) {
+        wchar_t shorter[MAX_PATH] = {};
+        const DWORD length = GetShortPathNameW(wide.c_str(), shorter, MAX_PATH);
+        if (length == 0 || length >= MAX_PATH) return std::nullopt;
+        wide = shorter;
+        if (!ascii(wide)) return std::nullopt;
+    }
+    std::string narrow;
+    narrow.reserve(wide.size());
+    for (wchar_t c : wide) narrow.push_back(static_cast<char>(c));
+    return narrow;
+}
+
+std::filesystem::path TensorRtCache(const std::filesystem::path& folder, const ampify::sing::ModelSpec& spec) {
+    return folder / std::string(sing_pack::kCudaFolder) / std::string(sing_pack::kTensorRtCache) / std::string(spec.id);
+}
+
+// TensorRT in half precision, its engines and timings kept in the model's cache folder; what it cannot run falls to
+// CUDA, appended after it.
+std::string AppendTensorRt(const OrtApi* api, OrtSessionOptions* options, const std::filesystem::path& cache) {
+    std::error_code ec;
+    std::filesystem::create_directories(cache, ec);
+    const std::optional<std::string> path = AsciiPath(cache);
+    if (!path) return "TensorRT cannot read a folder whose path has these characters";
+    OrtTensorRTProviderOptionsV2* tensorRt = nullptr;
+    OrtStatus* status = api->CreateTensorRTProviderOptions(&tensorRt);
+    const char* keys[] = {"device_id", "trt_fp16_enable", "trt_engine_cache_enable", "trt_engine_cache_path",
+                          "trt_timing_cache_enable", "trt_timing_cache_path"};
+    const char* values[] = {"0", "1", "1", path->c_str(), "1", path->c_str()};
+    if (!status) status = api->UpdateTensorRTProviderOptions(tensorRt, keys, values, std::size(keys));
+    if (!status) status = api->SessionOptionsAppendExecutionProvider_TensorRT_V2(options, tensorRt);
+    if (tensorRt) api->ReleaseTensorRTProviderOptions(tensorRt);
+    if (!status) return {};
+    std::string message = api->GetErrorMessage(status);
+    api->ReleaseStatus(status);
+    return "TensorRT: " + message;
+}
+
+// cuDNN picks its convolutions by heuristics rather than by timing them all, which made the first window take seconds.
+std::string AppendCuda(const OrtApi* api, OrtSessionOptions* options) {
+    OrtCUDAProviderOptionsV2* cuda = nullptr;
+    OrtStatus* status = api->CreateCUDAProviderOptions(&cuda);
+    const char* keys[] = {"device_id", "cudnn_conv_algo_search"};
+    const char* values[] = {"0", "HEURISTIC"};
+    if (!status) status = api->UpdateCUDAProviderOptions(cuda, keys, values, std::size(keys));
+    if (!status) status = api->SessionOptionsAppendExecutionProvider_CUDA_V2(options, cuda);
+    if (cuda) api->ReleaseCUDAProviderOptions(cuda);
+    if (!status) return {};
+    std::string message = api->GetErrorMessage(status);
+    api->ReleaseStatus(status);
+    return "CUDA: " + message;
+}
+
 // The graphics card that performs best (a laptop's discrete one, not its integrated one); the plain DirectML entry
 // when this runtime does not take those options.
 std::string AppendDirectMl(const OrtApi* api, OrtSessionOptions* options, HMODULE runtime) {
@@ -91,9 +191,13 @@ std::string AppendDirectMl(const OrtApi* api, OrtSessionOptions* options, HMODUL
 
 }  // namespace
 
+bool OrtVocalModel::TensorRtBuilt(const std::filesystem::path& folder, const ampify::sing::ModelSpec& spec) {
+    return sing_pack::TensorRtBuilt(folder / std::string(sing_pack::kCudaFolder), spec.id);
+}
+
 std::unique_ptr<OrtVocalModel> OrtVocalModel::Load(const std::filesystem::path& folder,
                                                    const ampify::sing::ModelSpec& spec, std::string_view file,
-                                                   std::string& why) {
+                                                   audio::SingEngine engine, std::string& why) {
     std::unique_ptr<OrtVocalModel> model(new OrtVocalModel(spec));
     model->m_handles = std::make_unique<Handles>();
     Handles& h = *model->m_handles;
@@ -101,7 +205,9 @@ std::unique_ptr<OrtVocalModel> OrtVocalModel::Load(const std::filesystem::path& 
     h.shape[1] = 4;
     h.shape[2] = static_cast<std::int64_t>(spec.bins);
     h.shape[3] = static_cast<std::int64_t>(spec.frames);
-    why = LoadLibraries(folder, h.directMl, h.runtime);
+    const bool nvidia = engine == audio::SingEngine::Cuda || engine == audio::SingEngine::TensorRt;
+    why = nvidia ? LoadGpuLibraries(folder / std::string(sing_pack::kCudaFolder), h.runtime)
+                 : LoadLibraries(folder, h.directMl, h.runtime);
     if (!why.empty()) return nullptr;
     auto getApiBase = reinterpret_cast<GetApiBase_t>(GetProcAddress(h.runtime, "OrtGetApiBase"));
     h.api = getApiBase ? getApiBase()->GetApi(ORT_API_VERSION) : nullptr;
@@ -112,12 +218,16 @@ std::unique_ptr<OrtVocalModel> OrtVocalModel::Load(const std::filesystem::path& 
     why = h.Check(h.api->CreateEnv(ORT_LOGGING_LEVEL_ERROR, "ampify-sing", &h.env));
     if (why.empty()) why = h.Check(h.api->CreateSessionOptions(&h.options));
     // DirectML wants one run at a time and no memory pattern.
-    if (why.empty()) why = h.Check(h.api->DisableMemPattern(h.options));
+    if (why.empty() && !nvidia) why = h.Check(h.api->DisableMemPattern(h.options));
     if (why.empty()) why = h.Check(h.api->SetSessionExecutionMode(h.options, ORT_SEQUENTIAL));
     if (why.empty()) why = h.Check(h.api->SetSessionGraphOptimizationLevel(h.options, ORT_ENABLE_ALL));
-    // A model whose time axis is free (named "frames") gets the window's length now: DirectML compiles static shapes.
+    // A model whose time axis is free (named "frames") gets the window's length now: DirectML and TensorRT compile
+    // static shapes.
     if (why.empty()) why = h.Check(h.api->AddFreeDimensionOverrideByName(h.options, "frames", h.shape[3]));
-    if (why.empty()) why = AppendDirectMl(h.api, h.options, h.runtime);
+    if (why.empty() && engine == audio::SingEngine::TensorRt) {
+        why = AppendTensorRt(h.api, h.options, TensorRtCache(folder, spec));
+    }
+    if (why.empty()) why = nvidia ? AppendCuda(h.api, h.options) : AppendDirectMl(h.api, h.options, h.runtime);
     if (why.empty()) {
         const std::filesystem::path path = folder / std::string(file);
         why = h.Check(h.api->CreateSession(h.env, path.c_str(), h.options, &h.session));
@@ -126,13 +236,18 @@ std::unique_ptr<OrtVocalModel> OrtVocalModel::Load(const std::filesystem::path& 
     if (why.empty()) why = h.Check(h.api->CreateRunOptions(&h.runOptions));
     if (why.empty()) why = h.Check(h.api->CreateIoBinding(h.session, &h.binding));
     if (!why.empty()) return nullptr;
-    // The first run compiles the graph on the card (hundreds of ms): done now, not on the first song's time.
+    // The first run compiles the graph on the card (hundreds of ms, TensorRT's minutes the first time): done now, not
+    // on the first song's time.
     std::vector<float> silence(spec.SpectrumSize(), 0.0f), vocals(spec.SpectrumSize());
     if (!model->Run(silence.data(), vocals.data())) {
         why = model->LastError();
         return nullptr;
     }
     model->Unbind();
+    if (engine == audio::SingEngine::TensorRt) {
+        std::ofstream(TensorRtCache(folder, spec) / std::string(sing_pack::kTensorRtBuilt))
+            << sing_pack::kTensorRtPart.version << "\n";
+    }
     return model;
 }
 

@@ -62,20 +62,22 @@ SharedAudioHost& InterfaceAudio();
 // engine's own side (reading the request, writing the status) uses audio::ReadSingRequest and WriteSingStatus.
 class SharedSingHost final : public SingHost {
 public:
-    bool Set(audio::SingMode mode, double voice, audio::SingModel model, double music) override;
+    bool Set(audio::SingMode mode, double voice, audio::SingModel model, double music,
+             audio::SingEngine engine) override;
     std::optional<audio::SingRequest> Request() override;
     std::optional<audio::SingStatus> Status() override;
-    std::optional<Pack> PackFor(audio::SingModel model) override;
+    std::optional<Pack> PackFor(audio::SingModel model, audio::SingEngine engine) override;
 
 private:
     struct PackSeen {
         std::chrono::steady_clock::time_point lookedAt;   // its files read
         std::chrono::steady_clock::time_point stampedAt;  // the folder's write time read
         std::filesystem::file_time_type stamp;
+        std::filesystem::file_time_type cudaStamp;  // NVIDIA's engines have a folder of their own
         Pack pack;
     };
     std::mutex m_packLock;
-    std::array<PackSeen, 2> m_packs{};  // standard, precise
+    std::array<PackSeen, 8> m_packs{};  // standard then precise, each with every audio::SingEngine
 };
 
 SharedSingHost& SharedSing();

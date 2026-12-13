@@ -107,12 +107,14 @@ void DemandSound(SharedAudio& block, int64_t nowMs) {
     block.soundWantedUntilMs.store(nowMs + kWantedForMs, std::memory_order_relaxed);
 }
 
-bool WriteSingRequest(SharedAudio& block, SingMode mode, double voice, SingModel model, double music) {
+bool WriteSingRequest(SharedAudio& block, SingMode mode, double voice, SingModel model, double music,
+                      SingEngine engine) {
     if (!SharedUsable(block)) return false;
     block.singRequestMode.store(static_cast<uint32_t>(mode), std::memory_order_relaxed);
     block.singRequestVoiceMilli.store(ToMilli(voice), std::memory_order_relaxed);
     block.singRequestMusicMilli.store(ToMilli(music), std::memory_order_relaxed);
     block.singRequestModel.store(static_cast<uint32_t>(model), std::memory_order_relaxed);
+    block.singRequestEngine.store(static_cast<uint32_t>(engine), std::memory_order_relaxed);
     block.singRequestSequence.fetch_add(1, std::memory_order_release);
     return true;
 }
@@ -124,6 +126,7 @@ bool ReadSingRequest(const SharedAudio& block, SingRequest& out) {
     out.voice = FromMilli(block.singRequestVoiceMilli.load(std::memory_order_relaxed));
     out.music = FromMilli(block.singRequestMusicMilli.load(std::memory_order_relaxed));
     out.model = Checked(block.singRequestModel.load(std::memory_order_relaxed), SingModel::Precise);
+    out.engine = Checked(block.singRequestEngine.load(std::memory_order_relaxed), SingEngine::TensorRt);
     return true;
 }
 
@@ -136,6 +139,10 @@ bool WriteSingStatus(SharedAudio& block, const SingStatus& status) {
     block.singDelayMs.store(static_cast<uint32_t>(std::min(delay * kMilli, static_cast<double>(kMaxDelayMs))),
                             std::memory_order_relaxed);
     block.singStudio.store(static_cast<uint32_t>(status.studio), std::memory_order_relaxed);
+    block.singEngine.store(static_cast<uint32_t>(status.engine), std::memory_order_relaxed);
+    const double micros = std::isfinite(status.windowMs) ? std::clamp(status.windowMs * kMilli, 0.0, 1e9) : 0.0;
+    block.singWindowMicros.store(static_cast<uint32_t>(std::lround(micros)), std::memory_order_relaxed);
+    block.singEngineNote.store(static_cast<uint32_t>(status.engineNote), std::memory_order_relaxed);
     block.singReason.store(static_cast<uint32_t>(status.reason), std::memory_order_release);
     return true;
 }
@@ -149,6 +156,9 @@ bool ReadSingStatus(const SharedAudio& block, SingStatus& out) {
     out.delaySeconds = block.singDelayMs.load(std::memory_order_relaxed) / kMilli;
     out.studio = Checked(block.singStudio.load(std::memory_order_relaxed), SingStudio::No);
     out.reason = Checked(block.singReason.load(std::memory_order_relaxed), SingReason::TooSlow);
+    out.engine = Checked(block.singEngine.load(std::memory_order_relaxed), SingEngine::TensorRt);
+    out.windowMs = block.singWindowMicros.load(std::memory_order_relaxed) / kMilli;
+    out.engineNote = Checked(block.singEngineNote.load(std::memory_order_relaxed), SingEngineNote::LoadFailed);
     return true;
 }
 

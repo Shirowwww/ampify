@@ -197,8 +197,9 @@ namespace {
 struct BlockSing : ampify::SingHost {
     ampify::audio::SharedAudio block{};
     BlockSing() { ampify::audio::ClaimShared(block); }
-    bool Set(ampify::audio::SingMode mode, double voice, ampify::audio::SingModel model, double music) override {
-        return ampify::audio::WriteSingRequest(block, mode, voice, model, music);
+    bool Set(ampify::audio::SingMode mode, double voice, ampify::audio::SingModel model, double music,
+             ampify::audio::SingEngine engine) override {
+        return ampify::audio::WriteSingRequest(block, mode, voice, model, music, engine);
     }
     std::optional<ampify::audio::SingRequest> Request() override {
         ampify::audio::SingRequest request;
@@ -209,14 +210,16 @@ struct BlockSing : ampify::SingHost {
         return ampify::audio::ReadSingStatus(block, status) ? std::optional(status) : std::nullopt;
     }
     std::optional<Pack> pack;
-    std::optional<Pack> PackFor(ampify::audio::SingModel) override { return pack; }
+    std::optional<Pack> PackFor(ampify::audio::SingModel, ampify::audio::SingEngine) override { return pack; }
 };
 
 // What the state ends with: whether the asked model's files are in place, and how much their download weighs (the
-// runtime and the model when the host cannot tell).
+// runtime and the model when the host cannot tell), then the engine asked, the one running and whether NVIDIA's can.
 std::string PackPart(const char* installed, std::uint64_t size = ampify::sing_pack::kRuntime.size +
-                                                                   ampify::sing_pack::kStandard.download.size) {
-    return std::string(R"(,"installed":)") + installed + R"(,"downloadSize":)" + std::to_string(size) + "}";
+                                                                   ampify::sing_pack::kStandard.download.size,
+                     const char* engines = R"("engine":"auto","running":null,"windowMs":0,"engineNote":"none","nvidia":null)") {
+    return std::string(R"(,"installed":)") + installed + R"(,"downloadSize":)" + std::to_string(size) + "," + engines +
+           "}";
 }
 
 }  // namespace
@@ -254,7 +257,7 @@ TEST_CASE(AudioSing_SetWritesTheRequestAndStateReadsItBackWithTheEngineStatus) {
     auto reader = f.Make("reader", R"(Ampify.log("status " + JSON.stringify(Ampify.audio.sing.state()));)", R"("audio.sing")");
     CHECK(reader->Start());
     CHECK(f.Logged(R"([reader] status {"available":false,"mode":"light","voice":0.2,"music":1,"model":"standard","phase":"downloading","progress":0.42,"delay":0,"reason":"no-graphics-card")" +
-                   PackPart("false", 1234)));
+                   PackPart("false", 1234, R"("engine":"auto","running":null,"windowMs":0,"engineNote":"none","nvidia":false)")));
     element->Stop();
     reader->Stop();
 }
@@ -290,6 +293,35 @@ TEST_CASE(AudioSing_SetChoosesTheModelAndKeepsItWhenNotGiven) {
     CHECK(f.Logged("[chooser] model precise light 0.3 " +
                    std::to_string(ampify::sing_pack::kRuntime.size + ampify::sing_pack::kPrecise.download.size)));
     element->Stop();
+}
+
+TEST_CASE(AudioSing_SetChoosesTheEngineAndStateSaysWhichOneRuns) {
+    Fixture f(false);
+    BlockSing sing;
+    f.host.sing = &sing;
+    sing.pack = ampify::SingHost::Pack{true, 0, true};
+    auto element = f.Make("engines", R"(
+        Ampify.audio.sing.set({ mode: "studio", voice: 0.3, engine: "tensorrt" });
+        Ampify.audio.sing.set({ mode: "studio", voice: 0.3, model: "precise" });
+        Ampify.log("asked " + Ampify.audio.sing.state().engine);
+        try { Ampify.audio.sing.set({ mode: "studio", engine: "vulkan" }); } catch (e) { Ampify.log(e.name + " " + e.message); }
+    )", R"("audio.sing")");
+    CHECK(element->Start());
+    CHECK(f.Logged("[engines] asked tensorrt"));  // left out, the engine stays as it was
+    CHECK(f.Logged(R"([engines] RangeError sing.set expects an engine: "auto", "directml", "cuda" or "tensorrt")"));
+
+    ampify::audio::SingStatus status{ampify::audio::SingMode::Studio, ampify::audio::SingPhase::On, 1, 0.8,
+                                     ampify::audio::SingStudio::Yes, ampify::audio::SingReason::None};
+    status.engine = ampify::audio::SingEngine::Cuda;
+    status.windowMs = 91.26;
+    status.engineNote = ampify::audio::SingEngineNote::LoadFailed;
+    ampify::audio::WriteSingStatus(sing.block, status);
+    auto reader = f.Make("runner", R"(Ampify.log("status " + JSON.stringify(Ampify.audio.sing.state()));)", R"("audio.sing")");
+    CHECK(reader->Start());
+    CHECK(f.Logged(R"([runner] status {"available":true,"mode":"studio","voice":0.3,"music":1,"model":"precise","phase":"on","progress":1,"delay":0.8,"reason":"none")" +
+                   PackPart("true", 0, R"("engine":"tensorrt","running":"cuda","windowMs":91.3,"engineNote":"load-failed","nvidia":true)")));
+    element->Stop();
+    reader->Stop();
 }
 
 TEST_CASE(AudioSing_NeedsItsPermissionAndNothingThrowsWithoutTheCapability) {

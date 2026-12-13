@@ -52,6 +52,31 @@ const char* ReasonName(audio::SingReason reason) {
 
 const char* ModelName(audio::SingModel model) { return model == audio::SingModel::Precise ? "precise" : "standard"; }
 
+const char* EngineName(audio::SingEngine engine) {
+    switch (engine) {
+        case audio::SingEngine::DirectMl: return "directml";
+        case audio::SingEngine::Cuda: return "cuda";
+        case audio::SingEngine::TensorRt: return "tensorrt";
+        default: return "auto";
+    }
+}
+
+std::optional<audio::SingEngine> ParseEngine(const std::string& name) {
+    for (audio::SingEngine engine : {audio::SingEngine::Auto, audio::SingEngine::DirectMl, audio::SingEngine::Cuda,
+                                     audio::SingEngine::TensorRt}) {
+        if (name == EngineName(engine)) return engine;
+    }
+    return std::nullopt;
+}
+
+const char* EngineNoteName(audio::SingEngineNote note) {
+    switch (note) {
+        case audio::SingEngineNote::DownloadFailed: return "download-failed";
+        case audio::SingEngineNote::LoadFailed: return "load-failed";
+        default: return "none";
+    }
+}
+
 std::optional<audio::SingModel> ParseModel(const std::string& name) {
     if (name == "standard") return audio::SingModel::Standard;
     if (name == "precise") return audio::SingModel::Precise;
@@ -98,6 +123,11 @@ std::string StateJson(const std::optional<audio::SingRequest>& request, const st
     members.emplace_back("reason", Json(ReasonName(seen.reason)));
     members.emplace_back("installed", pack ? Json(pack->installed) : Json());
     members.emplace_back("downloadSize", Json(static_cast<double>(pack ? pack->downloadSize : whole)));
+    members.emplace_back("engine", Json(EngineName(asked.engine)));
+    members.emplace_back("running", seen.engine == audio::SingEngine::Auto ? Json() : Json(EngineName(seen.engine)));
+    members.emplace_back("windowMs", Json(std::round(seen.windowMs * 10.0) / 10.0));
+    members.emplace_back("engineNote", Json(EngineNoteName(seen.engineNote)));
+    members.emplace_back("nvidia", pack ? Json(pack->nvidia) : Json());
     return Json(std::move(members)).Dump();
 }
 
@@ -120,8 +150,12 @@ struct SingNatives : ScriptBridge {
         if (!std::isfinite(music) || music < 0 || music > 1) {
             return Throw(ctx, "RangeError", "sing.set expects a music from 0 to 1");
         }
+        std::optional<audio::SingEngine> engine = ParseEngine(argc > 4 ? String(ctx, argc, argv, 4).value_or("") : "auto");
+        if (!engine) {
+            return Throw(ctx, "RangeError", "sing.set expects an engine: \"auto\", \"directml\", \"cuda\" or \"tensorrt\"");
+        }
         SingHost* singer = Singer(ext);
-        return JS_NewBool(ctx, singer && singer->Set(*mode, voice, *model, music));
+        return JS_NewBool(ctx, singer && singer->Set(*mode, voice, *model, music, *engine));
     }
 
     AMPIFY_NATIVE(ReadState) {
@@ -133,7 +167,8 @@ struct SingNatives : ScriptBridge {
         if (singer) {
             const std::optional<audio::SingRequest> request = singer->Request();
             const audio::SingModel model = request ? request->model : audio::SingModel::Standard;
-            json = StateJson(request, singer->Status(), singer->PackFor(model));
+            const audio::SingEngine engine = request ? request->engine : audio::SingEngine::Auto;
+            json = StateJson(request, singer->Status(), singer->PackFor(model, engine));
         }
         return JS_NewStringLen(ctx, json.data(), json.size());
     }
@@ -142,7 +177,7 @@ struct SingNatives : ScriptBridge {
 }  // namespace
 
 void DefineAudioSing(api::NativeScope& scope) {
-    scope.Function("singSet", SingNatives::Set, 4);
+    scope.Function("singSet", SingNatives::Set, 5);
     scope.Function("singState", SingNatives::ReadState, 0);
 }
 

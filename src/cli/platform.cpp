@@ -105,6 +105,25 @@ bool DownloadHttps(const std::string& url, const std::filesystem::path& destinat
     return true;
 }
 
+bool DownloadHttpsRange(const std::string& url, std::uint64_t first, std::uint64_t count,
+                        const std::filesystem::path& destination, std::string& error, int maxSeconds) {
+    if (count == 0) {
+        error = "nothing to download";
+        return false;
+    }
+    std::vector<std::string> command = {kCurl, "--proto", "=https", "--proto-redir", "=https", "--fail", "--silent",
+                                        "--show-error", "--location", "--range",
+                                        std::to_string(first) + "-" + std::to_string(first + count - 1),
+                                        "--max-filesize", std::to_string(count), "--output", destination.string(), url};
+    if (maxSeconds > 0) command.insert(command.end() - 1, {"--max-time", std::to_string(maxSeconds)});
+    int code = Run(command);
+    if (code != 0) {
+        error = "download failed (code " + std::to_string(code) + "): " + url;
+        return false;
+    }
+    return true;
+}
+
 bool ToolWorks(const std::vector<std::string>& command) {
     std::filesystem::path scratch = TemporaryFile("tool");
     int code = Run(command, scratch);

@@ -3,10 +3,14 @@
 // The few things that differ between Windows and Linux: where the kit lives, how a program is started, and
 // which tools unpack a zip. Everything else in the command line is portable.
 
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <string>
+#include <utility>
 #include <vector>
+
+#include "../core/audio/audio_share.hpp"
 
 namespace ampify::platform {
 
@@ -56,6 +60,19 @@ bool ExtractZip(const std::filesystem::path& archive, const std::filesystem::pat
 // `maxSeconds` above 0 gives up after that many seconds (used by the background check for a new kit release).
 bool DownloadHttps(const std::string& url, const std::filesystem::path& destination, std::string& error,
                    int maxSeconds = 0);
+
+// The `count` bytes of an https:// address from byte `first` on, as DownloadHttps. A server that answers with more
+// than those bytes (one that ignores the range and sends the whole file) is cut off.
+bool DownloadHttpsRange(const std::string& url, std::uint64_t first, std::uint64_t count,
+                        const std::filesystem::path& destination, std::string& error, int maxSeconds = 0);
+
+// The compute capability (major, minor) of the first NVIDIA card, asked of the CUDA runtime library `cudart`.
+// Nothing when it cannot load or finds no card, and on systems without one.
+std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path& cudart);
+
+// What Ampify.audio.sing asked and what Sing answers, read from Apple Music's audio block while it runs. False when
+// Apple Music does not run, or on systems without it.
+bool ReadSingLive(audio::SingRequest& request, audio::SingStatus& status);
 
 // The folder of the installed Apple Music package (under C:\Program Files\WindowsApps), read-only. Nothing when
 // Apple Music is not installed, and always nothing outside Windows.

@@ -3859,12 +3859,14 @@ function fakeSing({ storage = new Map(), language = "en", sing = {} } = {}) {
     audio: {
       sing: {
         state: () => (need("audio.sing"), structuredClone(world.state)),
-        set: ({ mode, voice, model, music }) => {
+        set: ({ mode, voice, model, music, engine }) => {
           need("audio.sing");
-          // An Ampify with a music level (1.5.6) has it in its state; an older one ignores it.
+          // An Ampify with a music level (1.5.6) has it in its state, one with engines (1.7.0) its engine; an older
+          // one ignores them.
           const withMusic = "music" in world.state ? { music } : {};
-          world.sets.push({ mode, voice, model, ...withMusic });
-          world.state = { ...world.state, mode, voice, model, ...withMusic };
+          const withEngine = "engine" in world.state ? { engine } : {};
+          world.sets.push({ mode, voice, model, ...withMusic, ...withEngine });
+          world.state = { ...world.state, mode, voice, model, ...withMusic, ...withEngine };
           return true;
         },
         onChange: (fn) => (need("audio.sing"), world.listeners.push(fn), () => world.listeners.splice(world.listeners.indexOf(fn), 1)),
@@ -3920,7 +3922,7 @@ test("sing writes the voice as the slider moves and remembers it", () => {
   assert.equal(fake.world.writes, writes, "nothing written while the slider moves");
   fake.rest();
   assert.equal(fake.world.writes, writes + 1, "written once it rests");
-  assert.deepEqual(fake.storage.get("sing"), { enabled: true, mode: null, model: "standard", voice: 0.6, solo: false, music: 0 });
+  assert.deepEqual(fake.storage.get("sing"), { enabled: true, mode: null, model: "standard", engine: "auto", voice: 0.6, solo: false, music: 0 });
   fake.find("tabs").onChange("light");
   assert.deepEqual(fake.world.sets.at(-1), { mode: "light", voice: 0.6, model: "standard" });
   fake.find("toggle").onChange(false);
@@ -3942,7 +3944,7 @@ test("sing keeps the singer alone, turning the music down instead, and remembers
   assert.deepEqual(fake.world.sets.at(-1), { mode: "studio", voice: 0.1, model: "standard", music: 1 }, "back to karaoke");
   fake.find("tabs").onChange("solo");
   fake.rest();
-  assert.deepEqual(fake.storage.get("sing"), { enabled: true, mode: null, model: "standard", voice: 0.1, solo: true, music: 0.2 });
+  assert.deepEqual(fake.storage.get("sing"), { enabled: true, mode: null, model: "standard", engine: "auto", voice: 0.1, solo: true, music: 0.2 });
 });
 
 test("sing offers no singer alone on an Ampify without a music level", () => {
@@ -4038,6 +4040,36 @@ test("sing offers Studio's two models, says what the precise one asks of the PC,
   assert.equal(models(), undefined, "Light has no model to choose");
   const again = fakeSing({ storage: new Map([["sing", { enabled: true, mode: "studio", model: "precise", voice: 0.2 }]]) });
   assert.deepEqual(again.world.sets, [{ mode: "studio", voice: 0.2, model: "precise" }]);
+});
+
+test("sing offers the engine on an NVIDIA card, says which one runs and how fast, and remembers it", () => {
+  const nvidia = { music: 1, engine: "auto", running: null, windowMs: 0, engineNote: "none", nvidia: true };
+  const fake = fakeSing({ sing: nvidia });
+  fake.open();
+  fake.find("toggle").onChange(true);
+  assert.deepEqual(fake.world.sets.at(-1), { mode: "studio", voice: 0.1, model: "standard", music: 1, engine: "auto" });
+  const engines = () => allNodes(fake.react.page.tree).find((node) => node.type === "tabs" && node.key === "engine");
+  const texts = () => textsOf(fake.react.page.tree);
+  assert.deepEqual(Array.from(engines().options, (option) => option.label), ["Auto", "DirectML", "CUDA", "TensorRT"]);
+  assert.ok(texts().some((text) => text.includes("fastest engine already downloaded")), texts().join(" | "));
+  engines().onChange("tensorrt");
+  assert.equal(fake.world.sets.at(-1).engine, "tensorrt");
+  fake.emit({ phase: "loading" });
+  assert.ok(texts().some((text) => text.includes("TensorRT is preparing")), texts().join(" | "));
+  fake.emit({ phase: "on", running: "cuda", windowMs: 61.4, engineNote: "load-failed" });
+  assert.ok(texts().includes("TensorRT is not available here, CUDA runs instead"), texts().join(" | "));
+  engines().onChange("auto");
+  fake.emit({ phase: "on", running: "tensorrt", windowMs: 59.2, engineNote: "none" });
+  assert.ok(texts().includes("TensorRT · computes in 59 ms"), texts().join(" | "));
+  engines().onChange("cuda");
+  fake.rest();
+  assert.equal(fake.storage.get("sing").engine, "cuda");
+  const again = fakeSing({ storage: new Map([["sing", { enabled: true, mode: "studio", model: "precise", engine: "cuda", voice: 0.2 }]]), sing: nvidia });
+  assert.deepEqual(again.world.sets, [{ mode: "studio", voice: 0.2, model: "precise", music: 1, engine: "cuda" }]);
+  const other = fakeSing({ sing: { ...nvidia, nvidia: false } });
+  other.open();
+  other.find("toggle").onChange(true);
+  assert.equal(allNodes(other.react.page.tree).find((node) => node.key === "engine"), undefined, "no engine to choose without NVIDIA");
 });
 
 test("sing has every string in all ten languages, with a name and a description each", () => {

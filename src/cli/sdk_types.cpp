@@ -116,20 +116,29 @@ type AudioAnalysis = {
 type SingMode = "off" | "light" | "studio";
 // Studio's voice model: standard (UVR's Voc_FT), or precise (Kim's Mel-Band RoFormer: better, heavier)
 type SingModel = "standard" | "precise";
-// available: whether Studio can run on this PC, null until known. mode, voice and model: what was asked last.
-// installed and downloadSize: of the model asked.
+// What runs Studio's model: auto takes the fastest one already on the PC; cuda and tensorrt need an NVIDIA card
+type SingEngine = "auto" | "directml" | "cuda" | "tensorrt";
+// available: whether Studio can run on this PC, null until known. mode, voice, model and engine: what was asked last.
+// installed and downloadSize: of the model asked. running: the engine that runs it (null when none does), windowMs: its
+// time for a window.
+// engineNote: why the engine asked does not run. nvidia: whether the PC has an NVIDIA card, null until known.
 type SingState = {
   available: boolean | null;
   mode: SingMode;
   voice: number;
   music: number;
   model: SingModel;
+  engine: SingEngine;
   phase: "off" | "downloading" | "loading" | "buffering" | "on" | "failed";
   progress: number;
   delay: number;
   reason: "none" | "no-graphics-card" | "download-failed" | "model-failed" | "dolby-atmos" | "automix-mixing" | "too-slow";
   installed: boolean | null;
   downloadSize: number;
+  running: "directml" | "cuda" | "tensorrt" | null;
+  windowMs: number;
+  engineNote: "none" | "download-failed" | "load-failed";
+  nvidia: boolean | null;
 };
 type EqBand = { frequency: number; gainDb: number; q: number; type: "peaking" | "lowshelf" | "highshelf" };
 // name: the song's stream address without its query, what a plan's `next` gives
@@ -333,7 +342,7 @@ declare const Ampify: {
     volume(): number | null;
     // permission audio.sing; voice is the share of the singer's voice kept, music that of the rest, 0 to 1
     sing: {
-      set(options: { mode: SingMode; voice?: number; music?: number; model?: SingModel }): boolean;
+      set(options: { mode: SingMode; voice?: number; music?: number; model?: SingModel; engine?: SingEngine }): boolean;
       state(): SingState;
       onChange(fn: (state: SingState) => void): () => void;
     };

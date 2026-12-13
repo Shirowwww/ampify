@@ -25,6 +25,7 @@
 #include "../src/cli/release.hpp"
 #include "../src/cli/sha256.hpp"
 #include "../src/cli/watch.hpp"
+#include "../src/cli/zip_piece.hpp"
 #include "../src/cli/zip_writer.hpp"
 #include "support.hpp"
 #include "test.hpp"
@@ -828,6 +829,66 @@ TEST_CASE(WriteZip_GivesTheBytesThatPackPyGives) {
     REQUIRE(ampify::cli::WriteZip(root / "golden.zip", files, error));
     CHECK(ampify::Sha256File(root / "golden.zip") ==
           std::optional<std::string>("37e93ce42dec78b704561e8191016bad688a7414c1e2a80a5842b139211ad6fd"));
+}
+
+namespace {
+
+std::uint32_t LittleEndian(const std::string& bytes, std::size_t at, int count) {
+    std::uint32_t value = 0;
+    for (int i = count - 1; i >= 0; i--) value = (value << 8) | static_cast<unsigned char>(bytes[at + i]);
+    return value;
+}
+
+}  // namespace
+
+// One entry's bytes cut from the middle of a wheel, as `ampify sing install` fetches them: closed into a zip of that
+// one file, its directory after it.
+TEST_CASE(ZipPiece_ClosesOneEntryCutFromAnArchive) {
+    ampify::test::ScratchDir root("zip-piece");
+    std::string error;
+    REQUIRE(ampify::cli::WriteZip(root / "wheel.zip",
+                                  {{"a.txt", {}, "first"}, {"lib/b.dll", {}, "second entry"}, {"z.txt", {}, "last"}},
+                                  error));
+    const std::string wheel = ReadFile(root / "wheel.zip");
+    const std::size_t start = wheel.find("PK\x03\x04", 1);
+    const std::size_t end = wheel.find("PK\x03\x04", start + 1);
+    REQUIRE(start != std::string::npos && end != std::string::npos);
+    WriteFile(root / "b.part", wheel.substr(start, end - start));
+
+    std::string entry;
+    CHECK(ampify::cli::CloseZipPiece(root / "b.part", entry).empty());
+    CHECK(entry == "lib/b.dll");
+    const std::string piece = ReadFile(root / "b.part");
+    const std::size_t directory = end - start;
+    CHECK(piece.compare(directory, 4, "PK\x01\x02") == 0);
+    CHECK(piece.compare(directory + 46, entry.size(), entry) == 0);
+    CHECK(LittleEndian(piece, directory + 42, 4) == 0);  // the entry starts the piece
+    const std::size_t close = piece.size() - 22;
+    CHECK(piece.compare(close, 4, "PK\x05\x06") == 0);
+    CHECK(LittleEndian(piece, close + 10, 2) == 1);
+    CHECK(LittleEndian(piece, close + 16, 4) == directory);
+}
+
+TEST_CASE(ZipPiece_RefusesBytesThatAreNotOneWholeSafeEntry) {
+    ampify::test::ScratchDir root("zip-piece-bad");
+    std::string error;
+    REQUIRE(ampify::cli::WriteZip(root / "one.zip", {{"a.txt", {}, "hello"}}, error));
+    const std::string zip = ReadFile(root / "one.zip");
+    const std::size_t end = zip.find("PK\x01\x02");
+    std::string entry;
+
+    WriteFile(root / "short.part", zip.substr(0, end - 1));
+    CHECK(ampify::cli::CloseZipPiece(root / "short.part", entry).find("do not match") != std::string::npos);
+    WriteFile(root / "long.part", zip);  // a server that sent the whole archive
+    CHECK(!ampify::cli::CloseZipPiece(root / "long.part", entry).empty());
+    WriteFile(root / "html.part", "<html>not a zip</html> padding padding padding");
+    CHECK(ampify::cli::CloseZipPiece(root / "html.part", entry) == "not the start of a zip entry");
+
+    std::string escaping = zip.substr(0, end);
+    escaping.replace(30, 5, "../ab");
+    WriteFile(root / "escape.part", escaping);
+    CHECK(ampify::cli::CloseZipPiece(root / "escape.part", entry).find("../ab") == 0);
+    CHECK(ReadFile(root / "escape.part") == escaping);  // left as it was
 }
 
 TEST_CASE(Manifest_ProcessesAreOneOrTwoDistinctNames) {

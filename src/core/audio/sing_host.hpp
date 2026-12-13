@@ -19,17 +19,19 @@ struct SingHost {
     virtual ~SingHost() = default;
 
     // False when the request could not be written (no shared block). `voice` and `music`, 0..1: how much of each stays.
-    virtual bool Set(audio::SingMode mode, double voice, audio::SingModel model, double music) = 0;
+    virtual bool Set(audio::SingMode mode, double voice, audio::SingModel model, double music,
+                     audio::SingEngine engine) = 0;
     // Empty when the block cannot be read.
     virtual std::optional<audio::SingRequest> Request() = 0;
     virtual std::optional<audio::SingStatus> Status() = 0;
-    // Whether the files studio mode needs with `model` are downloaded and checked, and how many bytes using it would
-    // download; empty when this host cannot tell.
+    // Whether the files studio mode needs with `model` and `engine` are downloaded and checked, how many bytes using
+    // them would download, and whether NVIDIA's engines can run here; empty when this host cannot tell.
     struct Pack {
         bool installed = false;
         std::uint64_t downloadSize = 0;
+        bool nvidia = false;
     };
-    virtual std::optional<Pack> PackFor(audio::SingModel) { return std::nullopt; }
+    virtual std::optional<Pack> PackFor(audio::SingModel, audio::SingEngine) { return std::nullopt; }
 };
 
 }  // namespace ampify

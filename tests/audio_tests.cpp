@@ -623,6 +623,36 @@ TEST_CASE(AudioShare_TheSingStatusCrossesWithEveryField) {
     CHECK(status.reason == SingReason::NoGraphicsCard);
 }
 
+TEST_CASE(AudioShare_TheSingEngineCrossesBothWays) {
+    using namespace ampify::audio;
+    SharedAudio block{};
+    ClaimShared(block);
+    SingRequest request;
+    CHECK(WriteSingRequest(block, SingMode::Studio, 0.2));
+    CHECK(ReadSingRequest(block, request));
+    CHECK(request.engine == SingEngine::Auto);  // unless asked otherwise
+    CHECK(WriteSingRequest(block, SingMode::Studio, 0.2, SingModel::Standard, 1.0, SingEngine::TensorRt));
+    CHECK(ReadSingRequest(block, request));
+    CHECK(request.engine == SingEngine::TensorRt);
+
+    SingStatus status{SingMode::Studio, SingPhase::On, 1, 1.5, SingStudio::Yes, SingReason::None};
+    status.engine = SingEngine::Cuda;
+    status.windowMs = 91.25;
+    status.engineNote = SingEngineNote::LoadFailed;
+    CHECK(WriteSingStatus(block, status));
+    SingStatus read;
+    CHECK(ReadSingStatus(block, read));
+    CHECK(read.engine == SingEngine::Cuda && read.engineNote == SingEngineNote::LoadFailed);
+    CHECK_NEAR(read.windowMs, 91.25, 1e-3);
+
+    for (double odd : {std::nan(""), -5.0}) {
+        status.windowMs = odd;
+        WriteSingStatus(block, status);
+        ReadSingStatus(block, read);
+        CHECK_NEAR(read.windowMs, 0.0, 1e-9);
+    }
+}
+
 TEST_CASE(AudioShare_ASingFieldOfAnotherBuildReadsAsOff) {
     using namespace ampify::audio;
     SharedAudio block{};
@@ -630,11 +660,15 @@ TEST_CASE(AudioShare_ASingFieldOfAnotherBuildReadsAsOff) {
     block.singRequestMode = 99;
     block.singPhase = 99;
     block.singReason = 99;
+    block.singRequestEngine = 99;
+    block.singEngine = 99;
+    block.singEngineNote = 99;
     SingRequest request;
     SingStatus status;
-    CHECK(ReadSingRequest(block, request) && request.mode == SingMode::Off);
+    CHECK(ReadSingRequest(block, request) && request.mode == SingMode::Off && request.engine == SingEngine::Auto);
     CHECK(ReadSingStatus(block, status));
     CHECK(status.phase == SingPhase::Off && status.reason == SingReason::None);
+    CHECK(status.engine == SingEngine::Auto && status.engineNote == SingEngineNote::None);
 }
 
 TEST_CASE(AudioShare_SingIsNotWrittenInABlockOfAnotherLayout) {
