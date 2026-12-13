@@ -366,6 +366,31 @@ void MountPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
     if (!context->pageClosed && ShowPageHost(*context, true)) CoverApplePage(shared, context);
 }
 
+// The dialog's frame, its template's BackgroundElement, a few levels down; null before the template is applied.
+xaml::FrameworkElement DialogFrame(const xaml::DependencyObject& node, int depth) {
+    constexpr int kFrameDepth = 12;
+    if (auto element = node.try_as<xaml::FrameworkElement>(); element && element.Name() == L"BackgroundElement") {
+        return element;
+    }
+    if (depth >= kFrameDepth) return nullptr;
+    for (int i = 0, count = media::VisualTreeHelper::GetChildrenCount(node); i < count; ++i) {
+        if (auto found = DialogFrame(media::VisualTreeHelper::GetChild(node, i), depth + 1)) return found;
+    }
+    return nullptr;
+}
+
+// A dialog as tall as the window reaches the title bar's strip, and one opened before Ampify's strip (the panel of
+// what's new, at the start) lay under it, the strip's popup being opened later and so drawn above. Centred, the
+// dialog keeps a strip's height clear at the top and the bottom.
+void KeepDialogOffTopStrip(const controls::ContentDialog& dialog) {
+    constexpr double kTemplateMaxHeight = 756;  // ContentDialogMaxHeight of WinUI's theme
+    xaml::XamlRoot root = dialog.XamlRoot();
+    xaml::FrameworkElement frame = DialogFrame(dialog, 0);
+    if (!root || !frame) return;
+    const double room = root.Size().Height - 2 * kTopbarHeight;
+    if (room > 0) frame.MaxHeight(std::min(kTemplateMaxHeight, room));
+}
+
 // The dialog of a popup. Close, alone, stands for the default button: Apple's plain style with Ampify's accent
 // template, as Ampify's other primary buttons (Apple's AccentButtonStyle draws text in WebDings). Its font, and that of
 // the content's buttons: GiveDialogButtonsTextFont, once open.
@@ -391,6 +416,15 @@ controls::ContentDialog MakePopupDialog(UiService::Shared& shared, const Surface
     dialog.Opened([](controls::ContentDialog const& sender, controls::ContentDialogOpenedEventArgs const&) noexcept {
         try {
             GiveDialogButtonsTextFont(sender);
+            KeepDialogOffTopStrip(sender);
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    // The window resized: the dialog's room with it.
+    dialog.SizeChanged([](IInspectable const& sender, xaml::SizeChangedEventArgs const&) noexcept {
+        try {
+            if (auto shown = sender.try_as<controls::ContentDialog>()) KeepDialogOffTopStrip(shown);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
