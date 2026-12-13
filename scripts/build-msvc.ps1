@@ -65,6 +65,15 @@ try {
             Remove-Item -LiteralPath (Join-Path $build 'CMakeCache.txt'), (Join-Path $build 'CMakeFiles'), (Join-Path $build 'build.ninja') -Recurse -Force
         }
     }
+    # A Visual Studio update replaces the toolset's folder: the cached compiler no longer exists and every compile fails.
+    $cache = Join-Path $build 'CMakeCache.txt'
+    if (Test-Path -LiteralPath $cache) {
+        $compiler = Select-String -LiteralPath $cache -Pattern '^CMAKE_CXX_COMPILER:\w+=(.+)$' | Select-Object -First 1
+        if ($compiler -and -not (Test-Path -LiteralPath $compiler.Matches[0].Groups[1].Value)) {
+            Write-Host "Reconfiguring ${build}: its compiler is gone (Visual Studio was updated)"
+            Remove-Item -LiteralPath $cache, (Join-Path $build 'CMakeFiles'), (Join-Path $build 'build.ninja') -Recurse -Force
+        }
+    }
     if (-not (Test-Path -LiteralPath (Join-Path $build 'build.ninja'))) {
         cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
             -DAMPIFY_XAML=ON "-DAMPIFY_BENCH=$benchFlag" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DAMPIFY_WINAPPSDK_INCLUDE=$gen"
