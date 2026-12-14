@@ -520,17 +520,18 @@ void ResetAll(UiService::Shared& shared, const uirender::ModEntry& mod, const Se
 // A card with fewer settings than this has no search box: there is little to find.
 constexpr size_t kSearchFromSettings = 6;
 
-// The search box. `query` keeps what was typed, so a card built again after a change shows the same search.
-controls::TextBox SearchBox(UiService::Shared& shared, const std::shared_ptr<SearchTargets>& targets,
-                            const std::shared_ptr<std::string>& query) {
-    controls::TextBox search;
-    if (shared.probe.textBox) search.Style(shared.probe.textBox);
+// WinUI's search box, as the page's own. `query` keeps what was typed, so a card built again after a change shows the
+// same search.
+controls::AutoSuggestBox SearchBox(const std::shared_ptr<SearchTargets>& targets, const std::shared_ptr<std::string>& query) {
+    controls::AutoSuggestBox search;
+    search.QueryIcon(controls::SymbolIcon(controls::Symbol::Find));
     search.MinWidth(200);
     search.PlaceholderText(Wide(i18n::Text("settings.search")));
     automation::AutomationProperties::SetName(search, Wide(i18n::Text("settings.search")));
-    search.TextChanged([targets, query](IInspectable const& sender, controls::TextChangedEventArgs const&) noexcept {
+    search.TextChanged([targets, query](controls::AutoSuggestBox const& sender,
+                                        controls::AutoSuggestBoxTextChangedEventArgs const&) noexcept {
         try {
-            *query = Utf8(sender.as<controls::TextBox>().Text());
+            *query = Utf8(sender.Text());
             ApplySearch(*targets, *query);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
@@ -559,7 +560,7 @@ controls::StackPanel SettingsToolbar(UiService::Shared& shared, const std::share
     controls::StackPanel buttons;
     buttons.Orientation(controls::Orientation::Horizontal);
     buttons.Spacing(8);
-    if (mod.settings.size() >= kSearchFromSettings) buttons.Children().Append(SearchBox(shared, targets, query));
+    if (mod.settings.size() >= kSearchFromSettings) buttons.Children().Append(SearchBox(targets, query));
     buttons.Children().Append(ToolButton(shared, "settings.resetAll", [&shared, mod, refresh] { ResetAll(shared, mod, refresh); }));
     buttons.Children().Append(ToolButton(shared, "settings.export", [&shared, mod, say] { ExportElementSettings(shared, mod, say); }));
     buttons.Children().Append(ToolButton(shared, "settings.import", [&shared, mod, refresh, say] {

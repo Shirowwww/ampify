@@ -170,37 +170,18 @@ controls::Border MakeCardBorder(const StyleProbe& probe) {
     return card;
 }
 
-// A primary button: the accent brushes in every visual state. Under Apple Music's button style the pointer brought back
-// the plain button's brushes, and a brush set directly stayed the one read when the button was drawn (a dark accent in
-// a light window after a theme change). {ThemeResource} follows the light and dark modes and the theme's colours.
-controls::ControlTemplate PrimaryButtonTemplate() {
-    return LoadXaml<controls::ControlTemplate>(
-        L"<ControlTemplate " + std::wstring(kXmlns) +
-        L" xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='Button'>"
-        L"<Grid x:Name='Root' Background='{ThemeResource AccentFillColorDefaultBrush}'"
-        L" BorderBrush='{ThemeResource AccentControlElevationBorderBrush}' BorderThickness='{TemplateBinding BorderThickness}'"
-        L" CornerRadius='{TemplateBinding CornerRadius}' Padding='{TemplateBinding Padding}'>"
-        L"<VisualStateManager.VisualStateGroups><VisualStateGroup x:Name='CommonStates'>"
-        L"<VisualState x:Name='Normal'/>"
-        L"<VisualState x:Name='PointerOver'><VisualState.Setters>"
-        L"<Setter Target='Root.Background' Value='{ThemeResource AccentFillColorSecondaryBrush}'/>"
-        L"</VisualState.Setters></VisualState>"
-        L"<VisualState x:Name='Pressed'><VisualState.Setters>"
-        L"<Setter Target='Root.Background' Value='{ThemeResource AccentFillColorTertiaryBrush}'/>"
-        L"<Setter Target='Label.Foreground' Value='{ThemeResource TextOnAccentFillColorSecondaryBrush}'/>"
-        L"</VisualState.Setters></VisualState>"
-        L"<VisualState x:Name='Disabled'><VisualState.Setters>"
-        L"<Setter Target='Root.Background' Value='{ThemeResource AccentFillColorDisabledBrush}'/>"
-        L"<Setter Target='Root.BorderBrush' Value='{ThemeResource ControlFillColorTransparentBrush}'/>"
-        L"<Setter Target='Label.Foreground' Value='{ThemeResource TextOnAccentFillColorDisabledBrush}'/>"
-        L"</VisualState.Setters></VisualState>"
-        L"</VisualStateGroup></VisualStateManager.VisualStateGroups>"
-        L"<ContentPresenter x:Name='Label' Content='{TemplateBinding Content}'"
-        L" Foreground='{ThemeResource TextOnAccentFillColorPrimaryBrush}' FontFamily='{TemplateBinding FontFamily}'"
-        L" FontSize='{TemplateBinding FontSize}' FontWeight='{TemplateBinding FontWeight}'"
-        L" HorizontalAlignment='{TemplateBinding HorizontalContentAlignment}'"
-        L" VerticalAlignment='{TemplateBinding VerticalContentAlignment}'/>"
-        L"</Grid></ControlTemplate>");
+xaml::Style AccentButtonStyle() noexcept {
+    return ThemeResource(L"AccentButtonStyle").try_as<xaml::Style>();
+}
+
+// The style's states read the AccentButton* keys, which the theme engine derives from a theme's accent
+// (DefineAccentControls), so the button follows themes and the accent chosen over them in every state.
+bool MakeAccentButton(const controls::Button& button) {
+    xaml::Style style = AccentButtonStyle();
+    if (!style) return false;
+    button.Style(style);
+    button.FontFamily(media::FontFamily::XamlAutoFontFamily());
+    return true;
 }
 
 controls::TextBlock MakeText(const std::wstring& text, const std::string& variant, bool secondary, const StyleProbe* probe) {

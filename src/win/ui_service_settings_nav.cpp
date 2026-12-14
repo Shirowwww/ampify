@@ -11,10 +11,6 @@ namespace ampify::win::ui_service_detail {
 
 namespace {
 
-constexpr double kIndicatorWidth = 100;  // the indicator's own width, stretched by its scale to the tab's
-constexpr double kIndicatorHeight = 3;
-constexpr double kIndicatorInset = 10;   // the indicator is shorter than its tab, centred under its text
-constexpr double kIdleTabOpacity = 0.65;
 constexpr double kPaneSpacing = 24;
 
 xaml::Visibility Show(bool shown) {
@@ -83,81 +79,64 @@ xaml::FrameworkElement FoldHeader(UiService::Shared& shared, const uirender::Mod
     return header;
 }
 
-void PlaceIndicator(SettingsNav& nav, std::size_t tab, bool animate) {
-    if (tab >= nav.panes.size() || !nav.tabRow || !nav.indicator) return;
-    controls::Button button = nav.panes[tab].tab;
-    double width = button.ActualWidth();
-    if (width <= 0) return;  // not laid out yet: SizeChanged places it
-    auto at = button.TransformToVisual(nav.tabRow).TransformPoint({0, 0});
-    double length = std::max(width - 2 * kIndicatorInset, 8.0);
-    motion::Glide(nav.indicator, static_cast<float>(at.X + (width - length) / 2),
-                  static_cast<float>(length / kIndicatorWidth), animate && nav.placed);
-    nav.placed = true;
-}
-
+// A tab chosen in the bar. Setting the bar's selection from the code (the page built again) tells it back here: the
+// tab already shown changes nothing.
 void SelectTab(UiService::Shared& shared, SettingsNav& nav, std::size_t tab) {
     if (tab >= nav.panes.size()) return;
+    if (tab == shared.settingsTab && shared.settingsQuery.empty()) return;
     shared.settingsTab = tab;
-    if (!shared.settingsQuery.empty() && nav.search) {
-        nav.search.Text(L"");  // TextChanged empties the query and shows the tab
-        return;
-    }
+    shared.settingsQuery.clear();
+    if (nav.search) nav.search.Text(L"");  // its TextChanged comes later and finds the query already empty
     ShowSettingsState(shared, nav, true);
 }
 
-controls::Button TabButton(UiService::Shared& shared, const std::weak_ptr<SettingsNav>& weak, std::size_t index,
-                           const std::string& title, controls::TextBlock& label) {
-    controls::Button tab;
-    tab.Background(Clear());
-    tab.BorderThickness(xaml::Thickness{0, 0, 0, 0});
-    tab.Padding(xaml::Thickness{12, 8, 12, 10});
-    label = MakeText(Wide(title).c_str(), "body", false, &shared.probe);
-    tab.Content(label);
-    Name(tab, "AMPIFY_SettingsTab_" + std::to_string(index), title);
+// WinUI's own tab row (SelectorBar): the accent pill under the tab shown, Left, Right, Home and End, and selectable
+// items for screen readers come with it. Inside Apple Music its items draw their text in WebDings (boxes for Korean),
+// as WinUI's accent and dialog buttons do: each tab takes WinUI's own text font, as a TextBlock has.
+controls::SelectorBar TabBar(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
+    controls::SelectorBar bar;
+    Name(bar, "AMPIFY_SettingsTabs");
+    for (std::size_t index = 0; index < nav->panes.size(); index++) {
+        SettingsNav::Pane& pane = nav->panes[index];
+        std::string title = Utf8(pane.heading.as<controls::TextBlock>().Text());
+        controls::SelectorBarItem tab;
+        tab.FontFamily(media::FontFamily::XamlAutoFontFamily());
+        tab.Text(Wide(title));
+        Name(tab, "AMPIFY_SettingsTab_" + std::to_string(index), title);
+        bar.Items().Append(tab);
+        pane.tab = tab;
+    }
+    if (shared.settingsTab < nav->panes.size()) bar.SelectedItem(nav->panes[shared.settingsTab].tab);
     UiService::Shared* owner = &shared;
-    tab.Click([owner, weak, index](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+    std::weak_ptr<SettingsNav> weak = nav;
+    bar.SelectionChanged([owner, weak](controls::SelectorBar const& sender,
+                                       controls::SelectorBarSelectionChangedEventArgs const&) noexcept {
         try {
-            if (auto nav = weak.lock()) SelectTab(*owner, *nav, index);
+            auto live = weak.lock();
+            controls::SelectorBarItem chosen = sender.SelectedItem();
+            std::uint32_t index = 0;
+            if (live && chosen && sender.Items().IndexOf(chosen, index)) SelectTab(*owner, *live, index);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    return tab;
+    return bar;
 }
 
-// Left and Right move between the tabs, as in Windows' own tab rows.
-void FollowArrowKeys(UiService::Shared& shared, const controls::StackPanel& buttons, const std::weak_ptr<SettingsNav>& weak) {
-    UiService::Shared* owner = &shared;
-    buttons.KeyDown([owner, weak](IInspectable const&, xaml::Input::KeyRoutedEventArgs const& args) noexcept {
-        try {
-            auto nav = weak.lock();
-            if (!nav || nav->panes.empty()) return;
-            using winrt::Windows::System::VirtualKey;
-            std::size_t count = nav->panes.size();
-            std::size_t next = owner->settingsTab;
-            if (args.Key() == VirtualKey::Right) next = (next + 1) % count;
-            else if (args.Key() == VirtualKey::Left) next = (next + count - 1) % count;
-            else return;
-            args.Handled(true);
-            SelectTab(*owner, *nav, next);
-            nav->panes[next].tab.Focus(xaml::FocusState::Keyboard);
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-}
-
-controls::TextBox SearchField(UiService::Shared& shared, const std::weak_ptr<SettingsNav>& weak) {
-    controls::TextBox search;
-    if (shared.probe.textBox) search.Style(shared.probe.textBox);
+// WinUI's search box, with its magnifier and its clear button. Every change of its text counts, typed or not: the
+// clear button, a tab chosen and Escape empty it too.
+controls::AutoSuggestBox SearchField(UiService::Shared& shared, const std::weak_ptr<SettingsNav>& weak) {
+    controls::AutoSuggestBox search;
+    search.QueryIcon(controls::SymbolIcon(controls::Symbol::Find));
     search.PlaceholderText(Wide(i18n::Text("settings.search")));
     search.HorizontalAlignment(xaml::HorizontalAlignment::Stretch);
     Name(search, "AMPIFY_SettingsSearch", i18n::Text("settings.search"));
     search.Text(Wide(shared.settingsQuery));
     UiService::Shared* owner = &shared;
-    search.TextChanged([owner, weak](IInspectable const& sender, controls::TextChangedEventArgs const&) noexcept {
+    search.TextChanged([owner, weak](controls::AutoSuggestBox const& sender,
+                                     controls::AutoSuggestBoxTextChangedEventArgs const&) noexcept {
         try {
-            std::string query = Utf8(sender.as<controls::TextBox>().Text());
+            std::string query = Utf8(sender.Text());
             if (query == owner->settingsQuery) return;
             owner->settingsQuery = query;
             if (auto nav = weak.lock()) ShowSettingsState(*owner, *nav, true);
@@ -165,17 +144,21 @@ controls::TextBox SearchField(UiService::Shared& shared, const std::weak_ptr<Set
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    search.KeyDown([](IInspectable const& sender, xaml::Input::KeyRoutedEventArgs const& args) noexcept {
+    // Escape empties the search. The box's own Escape only puts back what was typed and marks the key handled, so this
+    // listens to handled keys too.
+    xaml::Input::KeyEventHandler escape([owner, weak](IInspectable const& sender,
+                                                      xaml::Input::KeyRoutedEventArgs const& args) noexcept {
         try {
-            if (args.Key() != winrt::Windows::System::VirtualKey::Escape) return;
-            auto box = sender.as<controls::TextBox>();
-            if (box.Text().empty()) return;
-            box.Text(L"");
+            if (args.Key() != winrt::Windows::System::VirtualKey::Escape || owner->settingsQuery.empty()) return;
+            owner->settingsQuery.clear();
+            sender.as<controls::AutoSuggestBox>().Text(L"");
+            if (auto nav = weak.lock()) ShowSettingsState(*owner, *nav, true);
             args.Handled(true);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
+    search.AddHandler(xaml::UIElement::KeyDownEvent(), winrt::box_value(escape), true);
     return search;
 }
 
@@ -287,55 +270,14 @@ controls::Expander AddSettingsFold(UiService::Shared& shared, const std::shared_
     return fold;
 }
 
-// The search over the whole page, then one tab per pane with the accent's line under the one shown.
+// The search over the whole page, then one tab per pane.
 xaml::FrameworkElement SettingsNavBar(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
-    std::weak_ptr<SettingsNav> weak = nav;
     controls::StackPanel bar;
     bar.Spacing(12);
-    nav->search = SearchField(shared, weak);
+    nav->search = SearchField(shared, nav);
     bar.Children().Append(nav->search);
-
-    controls::Grid tabs;
-    controls::StackPanel buttons;
-    buttons.Orientation(controls::Orientation::Horizontal);
-    buttons.Spacing(2);
-    Name(buttons, "AMPIFY_SettingsTabs");
-    for (std::size_t index = 0; index < nav->panes.size(); index++) {
-        SettingsNav::Pane& pane = nav->panes[index];
-        std::string title = Utf8(pane.heading.as<controls::TextBlock>().Text());
-        pane.tab = TabButton(shared, weak, index, title, pane.label);
-        buttons.Children().Append(pane.tab);
-    }
-    FollowArrowKeys(shared, buttons, weak);
-    tabs.Children().Append(buttons);
-
-    xaml::FrameworkElement line = MakeDivider();
-    line.VerticalAlignment(xaml::VerticalAlignment::Bottom);
-    tabs.Children().Append(line);
-    // The accent through {ThemeResource}: themes and the accent chosen over them replace that resource, and the line
-    // follows them, in light and dark mode alike.
-    nav->indicator = LoadKitXaml(L"<Border " + std::wstring(KitXmlns()) +
-                                 L" Background='{ThemeResource AccentFillColorDefaultBrush}'/>")
-                         .try_as<controls::Border>();
-    if (!nav->indicator) nav->indicator = controls::Border();
-    nav->indicator.Width(kIndicatorWidth);
-    nav->indicator.Height(kIndicatorHeight);
-    nav->indicator.CornerRadius(xaml::CornerRadius{1.5, 1.5, 1.5, 1.5});
-    nav->indicator.HorizontalAlignment(xaml::HorizontalAlignment::Left);
-    nav->indicator.VerticalAlignment(xaml::VerticalAlignment::Bottom);
-    nav->indicator.IsHitTestVisible(false);
-    tabs.Children().Append(nav->indicator);
-    nav->tabRow = tabs;
-
-    UiService::Shared* owner = &shared;
-    tabs.SizeChanged([owner, weak](IInspectable const&, xaml::SizeChangedEventArgs const&) noexcept {
-        try {
-            if (auto live = weak.lock()) PlaceIndicator(*live, owner->settingsTab, false);
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-    bar.Children().Append(tabs);
+    nav->tabs = TabBar(shared, nav);
+    bar.Children().Append(nav->tabs);
     return bar;
 }
 
@@ -379,11 +321,15 @@ void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate
         pane.panel.Visibility(Show(shown));
         pane.heading.Visibility(Show(searching));
         anything = anything || shown;
-        if (pane.label) motion::FadeTo(pane.label, !searching && index == shared.settingsTab ? 1.0 : kIdleTabOpacity);
     }
     if (nav.none) nav.none.Visibility(Show(searching && !anything));
-    if (nav.indicator) motion::FadeTo(nav.indicator, searching ? 0.0 : 1.0);
-    PlaceIndicator(nav, shared.settingsTab, animate);
+    // A search shows every tab's matches, each under its pane's name: the bar steps aside until it is emptied.
+    if (nav.tabs) {
+        nav.tabs.Visibility(Show(!searching));
+        if (!searching && shared.settingsTab < nav.panes.size() && nav.tabs.SelectedItem() != nav.panes[shared.settingsTab].tab) {
+            nav.tabs.SelectedItem(nav.panes[shared.settingsTab].tab);
+        }
+    }
 
     // Only a change of what is shown moves in: a new tab, the search starting or ending. Typing on does not.
     std::size_t shownPane = searching ? nav.panes.size() : shared.settingsTab;

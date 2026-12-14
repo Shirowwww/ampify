@@ -123,9 +123,12 @@ winrt::Microsoft::UI::Xaml::FrameworkElement MakeIconElement(const std::string& 
 // A one-pixel line with the theme's divider brush, between the rows of a card.
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeDivider();
 
-// The template of a primary button: the accent brushes in every visual state. Apple Music's AccentButtonStyle draws
-// its text in a symbol font (WebDings), so a primary button takes the plain button style with this template.
-winrt::Microsoft::UI::Xaml::Controls::ControlTemplate PrimaryButtonTemplate();
+// WinUI's AccentButtonStyle, for the main action of a surface, or null when the application has none.
+winrt::Microsoft::UI::Xaml::Style AccentButtonStyle() noexcept;
+
+// Gives `button` WinUI's accent style and WinUI's own text font: inside Apple Music the style alone draws its text in
+// WebDings (xaml-lessons.md). False, and nothing changed, without the style.
+bool MakeAccentButton(const winrt::Microsoft::UI::Xaml::Controls::Button& button);
 
 // One surface (panel, page or popup) of one element. It holds its controls: destroy it on the interface thread.
 class XamlRenderer {
@@ -171,7 +174,7 @@ private:
     std::shared_ptr<int> m_updating;  // > 0 while the renderer sets values itself: the change events are ignored
     std::unique_ptr<uirender::RenderNode> m_tree;
     std::unique_ptr<Mounted> m_root;
-    winrt::Microsoft::UI::Xaml::Controls::ControlTemplate m_primaryTemplate{nullptr};  // shared by the primary buttons
+    winrt::Microsoft::UI::Xaml::Style m_accentStyle{nullptr};  // shared by the primary buttons
     double m_cornerLimit = std::numeric_limits<double>::infinity();
 };
 

@@ -405,21 +405,18 @@ struct SettingsNav {
     struct Pane {
         controls::StackPanel panel{nullptr};
         xaml::FrameworkElement heading{nullptr};  // shown while searching only: the tab says it otherwise
-        controls::Button tab{nullptr};
-        controls::TextBlock label{nullptr};
+        controls::SelectorBarItem tab{nullptr};
     };
     std::vector<Row> rows;
     std::vector<Group> groups;
     std::vector<Pane> panes;
-    controls::TextBox search{nullptr};
-    controls::Grid tabRow{nullptr};
-    controls::Border indicator{nullptr};
+    controls::AutoSuggestBox search{nullptr};
+    controls::SelectorBar tabs{nullptr};
     controls::TextBlock none{nullptr};
     controls::StackPanel host{nullptr};
     std::size_t shownPane = std::numeric_limits<std::size_t>::max();  // the pane on screen, to animate a change only
     bool wasSearching = false;
     bool searching = false;  // the search is opening folds: their state is not remembered
-    bool placed = false;     // the indicator has its first place
 };
 
 using SharedPtr = std::shared_ptr<UiService::Shared>;

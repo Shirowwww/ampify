@@ -554,6 +554,7 @@ constexpr std::string_view kColourKeys[] = {
     "SectionAlternateBackgroundBrush",
     "SelectorBackgroundBrush",
     "SelectorBarItemBorderBrush",
+    "SelectorBarItemPillFill",
     "SliderBorderThemeBrush",
     "SliderDisabledBorderThemeBrush",
     "SliderHeaderForegroundThemeBrush",

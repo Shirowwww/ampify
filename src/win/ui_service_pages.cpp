@@ -281,12 +281,17 @@ controls::Border EnsurePageHost(UiService::Shared& shared, const std::shared_ptr
     header.Orientation(controls::Orientation::Horizontal);
     header.Spacing(12);
     header.Margin(xaml::Thickness{0, 0, 0, 16});
-    // An arrow, as Apple Music's own back button; its name stays readable for screen readers and in the tooltip.
+    // WinUI's own back button, NavigationView's (its arrow and its states come with the style), else an arrow in a plain
+    // button; its name stays readable for screen readers and in the tooltip.
     controls::Button back;
-    controls::FontIcon arrow;
-    arrow.Glyph(L"\xE72B");  // Back, in Segoe Fluent Icons
-    arrow.FontSize(14);
-    back.Content(arrow);
+    if (auto style = ThemeResource(L"NavigationBackButtonNormalStyle").try_as<xaml::Style>()) {
+        back.Style(style);
+    } else {
+        controls::FontIcon arrow;
+        arrow.Glyph(L"\xE72B");  // Back, in Segoe Fluent Icons
+        arrow.FontSize(14);
+        back.Content(arrow);
+    }
     controls::ToolTipService::SetToolTip(back, winrt::box_value(winrt::to_hstring(i18n::Text("page.back"))));
     Name(back, "AMPIFY_PageHost_back", i18n::Text("page.back"));
     controls::TextBlock title = MakeText(L"", "title", false);
@@ -391,9 +396,9 @@ void KeepDialogOffTopStrip(const controls::ContentDialog& dialog) {
     if (room > 0) frame.MaxHeight(std::min(kTemplateMaxHeight, room));
 }
 
-// The dialog of a popup. Close, alone, stands for the default button: Apple's plain style with Ampify's accent
-// template, as Ampify's other primary buttons (Apple's AccentButtonStyle draws text in WebDings). Its font, and that of
-// the content's buttons: GiveDialogButtonsTextFont, once open.
+// The dialog of a popup. Close, alone, stands for the default button: WinUI's accent button, as Ampify's other primary
+// buttons. Its font, and that of the content's buttons: GiveDialogButtonsTextFont, once open (the style alone draws
+// text in WebDings inside Apple Music).
 controls::ContentDialog MakePopupDialog(UiService::Shared& shared, const Surface& surface,
                                         const xaml::FrameworkElement& root, const xaml::XamlRoot& xamlRoot) {
     controls::ContentDialog dialog;
@@ -402,15 +407,11 @@ controls::ContentDialog MakePopupDialog(UiService::Shared& shared, const Surface
     dialog.Title(winrt::box_value(Wide(surface.title.empty() ? surface.elementId : surface.title)));
     dialog.Content(root);
     dialog.CloseButtonText(Wide(i18n::Text("ui.close")));
-    auto accent = xaml::Markup::XamlReader::Load(
-                      L"<Style xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' TargetType='Button'>"
-                      L"<Setter Property='CornerRadius' Value='{ThemeResource ControlCornerRadius}'/></Style>")
-                      .as<xaml::Style>();
-    if (shared.probe.button) accent.BasedOn(shared.probe.button);
-    if (controls::ControlTemplate primary = PrimaryButtonTemplate()) {
-        accent.Setters().Append(xaml::Setter(controls::Control::TemplateProperty(), primary));
+    if (xaml::Style accent = AccentButtonStyle()) {
+        dialog.CloseButtonStyle(accent);
+    } else if (shared.probe.button) {
+        dialog.CloseButtonStyle(shared.probe.button);
     }
-    dialog.CloseButtonStyle(accent);
     Name(dialog, uirender::ElementName(surface.elementId, surface.nodeId) + "_dialog",
          surface.title.empty() ? surface.elementId : surface.title);
     dialog.Opened([](controls::ContentDialog const& sender, controls::ContentDialogOpenedEventArgs const&) noexcept {

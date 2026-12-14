@@ -149,13 +149,16 @@ changed. Styles are copied from the native controls of Settings > Playback.
 | Sidebar entries | A small panel in place of the sidebar's footer, since adding to Apple Music's own list crashed it |
 
 The settings page (`src/win/ui_service_settings.cpp`) is built from panes, groups and rows (`SettingsNav`,
-`src/win/ui_service_settings_nav.cpp`): one tab per pane, a search that looks through every row's label and help and
-every element's settings at once (`settings_panel::MatchingSettings`), and each element's settings in a WinUI
-`Expander` that stays open across rebuilds when it was left open. A new row is one `AddSettingsRow` call with its
-text, so the search finds it. Everything that moves on Ampify's own surfaces uses `src/win/ui_motion.hpp` (`Enter`,
-`Glide`, `FadeTo`): the same durations and easing, and the final state at once when Windows' animation effects are
-off. The page takes its colours from theme resources (`AccentFillColorDefaultBrush`, the `Expander*` keys), so every
-theme recolours it.
+`src/win/ui_service_settings_nav.cpp`): one tab per pane in a WinUI `SelectorBar`, a WinUI `AutoSuggestBox` that
+looks through every row's label and help and every element's settings at once (`settings_panel::MatchingSettings`),
+and each element's settings in a WinUI `Expander` that stays open across rebuilds when it was left open. While a search
+shows matches from every pane, the tab bar is hidden and each pane's name heads its matches. A new row is one
+`AddSettingsRow` call with its text, so the search finds it. Where WinUI has a control for a part of the page, the page
+uses it; the Community Toolkit's (`SettingsCard`, `SettingsExpander`) ship for .NET only and cannot load in Apple
+Music, a C++ app, so the rows are WinUI layout panels in a card. Everything that moves on Ampify's own surfaces uses
+`src/win/ui_motion.hpp` (`Enter`, `FadeTo`): the same durations and easing, and the final state at once when Windows'
+animation effects are off. The page takes its colours from theme resources (`AccentFillColorDefaultBrush`, the
+`Expander*` and `SelectorBarItem*` keys), so every theme recolours it.
 
 The page holds the extensions, the themes and their settings, and three choices for Apple Music itself, stored
 in `settings.txt` and read within a second:

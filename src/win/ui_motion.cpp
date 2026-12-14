@@ -53,28 +53,6 @@ void Enter(const xaml::UIElement& element, float rise, std::chrono::milliseconds
     }
 }
 
-void Glide(const xaml::UIElement& element, float x, float scaleX, bool animate,
-           std::chrono::milliseconds duration) noexcept {
-    try {
-        if (!element) return;
-        if (!animate || !MotionAllowed()) {
-            element.TranslationTransition(nullptr);
-            element.ScaleTransition(nullptr);
-        } else if (!element.TranslationTransition()) {
-            xaml::Vector3Transition move;
-            move.Duration(duration);
-            element.TranslationTransition(move);
-            xaml::Vector3Transition stretch;
-            stretch.Duration(duration);
-            element.ScaleTransition(stretch);
-        }
-        element.Translation(float3{x, 0, 0});
-        element.Scale(float3{scaleX, 1, 1});
-    } catch (...) {
-        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
-    }
-}
-
 void FadeTo(const xaml::UIElement& element, double opacity, std::chrono::milliseconds duration) noexcept {
     try {
         if (!element) return;
