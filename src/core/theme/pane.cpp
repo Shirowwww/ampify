@@ -4,6 +4,7 @@
 #include <array>
 
 #include "css_values.hpp"
+#include "properties.hpp"
 
 namespace ampify::theme {
 
@@ -42,21 +43,39 @@ bool TemplatePlacesPane(std::string_view property) {
     return property == "HorizontalAlignment" || property == "Grid.Column" || property == "Grid.ColumnSpan";
 }
 
-std::optional<double> FittedPaneWidth(std::string_view openPaneLength, std::string_view margin) {
-    const std::optional<double> length = ParseNumber(openPaneLength);
-    if (!length) return std::nullopt;
+std::optional<std::array<double, 4>> ThicknessSides(std::string_view text) {
     std::array<double, 4> sides{};
     size_t start = 0;
     for (size_t side = 0; side < sides.size(); side++) {
-        const size_t comma = margin.find(',', start);
+        const size_t comma = text.find(',', start);
         const bool last = side + 1 == sides.size();
         if (last != (comma == std::string_view::npos)) return std::nullopt;
-        std::optional<double> number = ParseNumber(margin.substr(start, last ? std::string_view::npos : comma - start));
+        std::optional<double> number = ParseNumber(text.substr(start, last ? std::string_view::npos : comma - start));
         if (!number) return std::nullopt;
         sides[side] = *number;
         start = comma + 1;
     }
-    return std::max(0.0, *length - sides[0] - sides[2]);
+    return sides;
+}
+
+std::optional<double> FittedPaneWidth(std::string_view openPaneLength, std::string_view margin) {
+    const std::optional<double> length = ParseNumber(openPaneLength);
+    const std::optional<std::array<double, 4>> sides = ThicknessSides(margin);
+    if (!length || !sides) return std::nullopt;
+    return std::max(0.0, *length - (*sides)[0] - (*sides)[2]);
+}
+
+std::optional<std::string> WindowInsetMargin(std::string_view margin, std::optional<double> left,
+                                             std::optional<double> right, const NodeBox& parent, double windowWidth) {
+    std::optional<std::array<double, 4>> sides = ThicknessSides(margin);
+    if (!sides) return std::nullopt;
+    // Only a side that reaches past the parent (a negative margin, under the sidebar): a side inside the column is the
+    // theme placing the element there (Cinema's capsule, Mirror's bar beside its full-height sidebar).
+    if (left && (*sides)[0] < 0) (*sides)[0] = *left - parent.x;
+    if (right && (*sides)[2] < 0) (*sides)[2] = *right - (windowWidth - parent.x - parent.width);
+    std::string text;
+    for (double side : *sides) text += (text.empty() ? "" : ",") + FormatNumber(side);
+    return text;
 }
 
 std::array<CornerEllipse, 4> InnerCorners(const std::array<double, 4>& radius, const std::array<double, 4>& border) {

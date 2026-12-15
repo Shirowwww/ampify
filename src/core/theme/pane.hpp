@@ -2,6 +2,7 @@
 
 #include <array>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -29,6 +30,15 @@ bool TemplatePlacesPane(std::string_view property);
 // text, "left,top,right,bottom"), so the pane fits its column instead of being cut by its margin. Never below 0.
 // Nothing when either cannot be read.
 std::optional<double> FittedPaneWidth(std::string_view openPaneLength, std::string_view margin);
+
+// A Thickness text ("left,top,right,bottom") as its four numbers; nothing when it is not four finite numbers.
+std::optional<std::array<double, 4>> ThicknessSides(std::string_view text);
+
+// window-inset-left and -right (tree.hpp): `margin` (a Thickness text) with the given sides measured from the window's
+// edges instead of the parent's, the parent laid out at `parent` in a window `windowWidth` wide. A side is measured
+// again only where `margin` reaches past the parent (negative). Nothing when the margin cannot be read.
+std::optional<std::string> WindowInsetMargin(std::string_view margin, std::optional<double> left,
+                                             std::optional<double> right, const NodeBox& parent, double windowWidth);
 
 // WinUI rounds a panel's background and border, never what it holds: a child that paints into a rounded corner
 // squares it again. A rounded pane clips its content to the corners inside its border (CSS's inner radius).

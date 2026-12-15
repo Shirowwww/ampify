@@ -38,6 +38,7 @@
 #include "../core/color_extract.hpp"
 #include "../core/now_playing.hpp"
 #include "../core/theme/colour_keys.hpp"
+#include "../core/theme/pane.hpp"
 #include "../core/theme/properties.hpp"
 #include "../core/theme/selector.hpp"
 #include "../core/text_util.hpp"
@@ -125,6 +126,48 @@ void XamlTreeBackend::WatchSidebarOverPages(bool watch) {
     if (watch == m_watchOverPages) return;
     m_watchOverPages = watch;
     m_mediaAnswers = MediaAnswers();
+}
+
+void XamlTreeBackend::WatchPlacement(const std::vector<theme::Placement>& placements) {
+    if (placements == m_placements) return;
+    m_placementSizes.clear();
+    bool all = true;
+    std::weak_ptr<bool> alive = m_alive;
+    for (const theme::Placement& placement : placements) {
+        try {
+            auto parent = Resolve(placement.parent).try_as<xaml::FrameworkElement>();
+            if (!parent) {
+                all = false;
+                continue;
+            }
+            m_placementSizes.push_back(parent.SizeChanged(
+                winrt::auto_revoke, [this, alive, placement](IInspectable const&, xaml::SizeChangedEventArgs const&) noexcept {
+                    if (!alive.expired()) PlaceAgain(placement);
+                }));
+        } catch (...) {
+            all = false;  // gone since the snapshot
+        }
+    }
+    // One missed is watched at the next pass, which gives the same placements again.
+    m_placements = all ? placements : std::vector<theme::Placement>{};
+}
+
+// Each step of a dragged sidebar resizes the page column: a whole pass for each cost 130 to 210 ms, and the edge fell
+// behind the pointer. Only the margin the pass would write is written, at once.
+void XamlTreeBackend::PlaceAgain(const theme::Placement& placement) noexcept {
+    try {
+        std::optional<theme::NodeBox> box = Box(placement.parent);
+        std::optional<theme::ViewSize> size = WindowSize();
+        std::optional<std::string> text =
+            box && size && !placement.margin.empty()
+                ? theme::WindowInsetMargin(placement.margin, placement.left, placement.right, *box, size->width)
+                : std::nullopt;
+        if (!text || !Write(placement.element, "Margin", theme::Value{theme::ValueKind::Thickness, *text})) {
+            SchedulePass(0);  // not laid out, or gone: the pass places it
+        }
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame.
+    }
 }
 
 // Resizing fires many times a second: only a change of answer costs a pass.
@@ -808,7 +851,8 @@ bool XamlTreeBackend::Alive(theme::NodeId id) {
     }
 }
 
-// Only the inspector asks, once per dump: an element out of the live tree (a closed menu's entries) throws and has none.
+// The inspector, once per dump, and the parent of an element a window inset places. An element out of the live tree (a
+// closed menu's entries) throws and has none.
 std::optional<theme::NodeBox> XamlTreeBackend::Box(theme::NodeId id) {
     try {
         auto element = Resolve(id).try_as<xaml::FrameworkElement>();

@@ -117,6 +117,11 @@ private:
     // A SplitView's pane keeps its template's placement (pane.hpp): `fitted` holds the width written instead of auto.
     void PlacePane(const std::vector<NodeInfo>& nodes, int position, std::map<std::string, const Assignment*>& winners,
                    std::optional<Assignment>& fitted, TreeBackend& tree, Report& report);
+    // window-inset-left and -right become the element's Margin, from where its parent is laid out: `reached` holds
+    // that margin. The element goes to `watched`, laid out or not, so the backend places it again at each new size.
+    static void ReachWindow(const std::vector<NodeInfo>& nodes, int position, Winners& winners,
+                            std::optional<Assignment>& reached, const std::optional<ViewSize>& size, TreeBackend& tree,
+                            std::vector<Placement>& watched);
     bool WriteValue(const NodeInfo& node, const Assignment& assignment, TreeBackend& tree, Report& report, bool keep);
     std::optional<Value> Resolve(NodeId id, const std::string& property, const Value& value, const Value& current,
                                  TreeBackend& tree);

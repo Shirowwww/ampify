@@ -208,6 +208,7 @@ explain them in one line; the page also resets them, and exports or imports them
 | `min-width`, `min-height` | `MinWidth`, `MinHeight` | A length, or `auto` |
 | `max-width`, `max-height` | `MaxWidth`, `MaxHeight` | A length, or `none` |
 | `compact-pane-length` | `CompactPaneLength` | On `.navigation`: the width of the folded sidebar (48 in Apple Music) |
+| `window-inset-left`, `window-inset-right` | `Margin` | One length: that side of the margin, measured from the window's edge instead of the parent's, and measured again whenever the parent changes size. For an element in the page column that runs under the sidebar (the bar of `bottom-bar`), so it stays put when the sidebar is dragged wider, folded or moved to the right. Only a side whose `margin` is negative (it reaches past the parent) is measured again: a bar the theme keeps inside the column, such as a capsule centred under it, stays where its margin puts it. Until the parent is laid out, `margin` places it; Ampify before 1.7.3 ignores these two, so keep a `margin` for it |
 | `track-height`, `track-radius` | `TrackHeight`, `TrackRectRadius` | On `.scrubber`: properties of Apple's progress line itself, the height and corner radius its template gives the track. A length, not negative and not `auto`. Unlike `height`, they leave the control's place in the display alone. A track thicker than 2 pixels, set here or by `height` on `.scrubber Rectangle#HorizontalTrackRect` and `#HorizontalDecreaseRect`, makes Ampify grow the line's slot upwards so the whole track shows and its bottom stays in place (checked from 1 to 6 pixels with the rectangles' `height`); the elapsed and remaining times above it rise by as much as the track did, unless the theme gives them a `transform` of its own |
 | `thumb-visibility` | `ThumbVisibility` | On `.scrubber`: `visible` or `collapsed`, the line's thumb (Apple hides it in the play bar). Not yet checked on screen |
 | `opacity` | `Opacity` | 0 to 1. On `.sidebar` or `.sidebar-column`, it holds only while the sidebar does not stand over the pages: open over them (under the pointer, or pinned in a narrow window), the pane stays opaque |
@@ -490,7 +491,8 @@ For a whole layout whose edges line up, import a ready-made one, then add your o
 | `--page-top` | `8`, or `40` with `bottom-bar` | Space above a page's first line |
 | `--bar-height` | `72` | `bottom-bar`: height of the bar |
 | `--bar-room` | `--bar-height` + two `--gap` | `bottom-bar`: space the panels leave at the bottom (the bar stands a gap above the window's foot, and a gap under the panels) |
-| `--bar-reach` | `calc(var(--gap) - 290)` | `bottom-bar`: how far left the bar reaches past the page column |
+| `--bar-inset`, `--bar-inset-end` | `--gap` | `bottom-bar`: the bar's distance from the window's left and right edges (`window-inset-left` and `-right`), whatever the sidebar's width or side |
+| `--bar-reach` | `calc(var(--gap) - 290)` | `bottom-bar`: how far left the bar reaches past the page column, until that column is laid out (and in Ampify before 1.7.3) |
 | `--bar-reach-folded` | `calc(var(--gap) - var(--compact-pane))` | `bottom-bar`: the same with the sidebar folded |
 | `--bar-reach-end` | `0` | `bottom-bar`: how far right the bar reaches past the page column, for a sidebar on the right |
 | `--line-inset` | the song's width (`--song-width`... at each step), a gap and 16 | `centre-bar`: space from the cell's edges to the times; the line starts `--time-room` further in, on both sides, so it stays clear of the song and centred under the buttons |

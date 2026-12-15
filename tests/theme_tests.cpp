@@ -184,6 +184,13 @@ public:
     void WatchSize(const std::vector<th::MediaQuery>& queries) override { watched = queries; }
     bool watchedOverPages = false;
     void WatchSidebarOverPages(bool watch) override { watchedOverPages = watch; }
+    std::map<th::NodeId, th::NodeBox> boxes;  // laid out elements, in the window; none by default
+    std::optional<th::NodeBox> Box(th::NodeId id) override {
+        auto found = boxes.find(id);
+        return found != boxes.end() ? std::optional<th::NodeBox>(found->second) : std::nullopt;
+    }
+    std::vector<th::Placement> placementWatched;
+    void WatchPlacement(const std::vector<th::Placement>& placements) override { placementWatched = placements; }
 
     bool SetHover(th::NodeId id, const std::vector<th::HoverValue>& values) override {
         bool alive = Find(id) != nullptr;
@@ -1775,6 +1782,50 @@ TEST_CASE(Pane_HoldsItsContentWithinTheCornersInsideItsBorder) {
     CHECK(!th::Rounded(th::InnerCorners({0, 0, 0, 0}, {0, 0, 0, 0})));
     CHECK(!th::Rounded(th::InnerCorners({2, 2, 2, 2}, {2, 2, 2, 2})));
     CHECK(th::Rounded(uneven));
+}
+
+TEST_CASE(Engine_WindowInsetsHoldAnElementFromTheWindowEdgesWhereverItsColumnStands) {
+    MemoryFiles files;
+    files.files["user.css"] = "Grid#TransportBar { margin: 0 -4 8 -282; window-inset-left: 8; window-inset-right: 12; }\n";
+    th::Theme theme = Load(files);
+
+    FakeTree tree;
+    tree.Add(-1, "Grid", "Root");
+    th::NodeId column = tree.Add(0, "Grid", "ContentRoot");
+    th::NodeId bar = tree.Add(1, "Grid", "TransportBar", {{"Margin", {th::ValueKind::Thickness, "0,0,0,0"}}});
+    tree.size = th::ViewSize{2000, 1000};
+    tree.boxes[column] = th::NodeBox{298, 0, 1702, 1000};  // the sidebar dragged to 298
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+
+    engine.Apply(theme, tree);
+    // The top and bottom stay the theme's; the sides reach the window's edges, the right one against no gap at all.
+    CHECK(tree.Shown(bar, "Margin").text == "-290,0,12,8");
+    // What the backend needs to place the bar again by itself while the sidebar is dragged: the theme's margin.
+    const std::vector<th::Placement> placements{th::Placement{bar, column, 8.0, 12.0, "-282,0,-4,8"}};
+    CHECK(tree.placementWatched == placements);
+    CHECK(th::WindowInsetMargin("-282,0,-4,8", 8.0, 12.0, th::NodeBox{200, 0, 1790, 1000}, 2000) == "-192,0,2,8");
+    CHECK(th::WindowInsetMargin("-282,0,-4,8", std::nullopt, 12.0, th::NodeBox{200, 0, 1790, 1000}, 2000) ==
+          "-282,0,2,8");  // one side only
+    // A side inside the column is the theme's choice (a capsule centred under it): it stays.
+    CHECK(th::WindowInsetMargin("0,0,8,8", 8.0, 12.0, th::NodeBox{200, 0, 1790, 1000}, 2000) == "0,0,8,8");
+    CHECK(!th::WindowInsetMargin("", 8.0, 12.0, th::NodeBox{200, 0, 1790, 1000}, 2000));
+    CHECK(log.str().find("WindowInset") == std::string::npos);  // not a property of the element: nothing refused
+
+    // The sidebar narrower: the bar follows the column back, its left edge where it was in the window.
+    tree.boxes[column] = th::NodeBox{200, 0, 1790, 1000};
+    engine.Apply(theme, tree);
+    CHECK(tree.Shown(bar, "Margin").text == "-192,0,2,8");
+
+    // Not laid out yet: the theme's own margin, and the column is still watched for the pass that follows.
+    tree.boxes.clear();
+    engine.Apply(theme, tree);
+    CHECK(tree.Shown(bar, "Margin").text == "-282,0,-4,8");
+    CHECK(tree.placementWatched == placements);
+
+    engine.Restore(tree);
+    CHECK(tree.Shown(bar, "Margin").text == "0,0,0,0");
 }
 
 TEST_CASE(Engine_FitsASplitViewPaneInsteadOfLettingItFollowItsContent) {

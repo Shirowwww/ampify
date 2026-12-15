@@ -22,7 +22,7 @@ using namespace detail;
 
 namespace {
 
-constexpr std::array<PropertySpec, 60> kProperties{{
+constexpr std::array<PropertySpec, 62> kProperties{{
     {"background", "Background", PropertyKind::Brush},
     {"backdrop", "Background", PropertyKind::Backdrop},
     {"color", "Foreground", PropertyKind::Brush},
@@ -50,6 +50,9 @@ constexpr std::array<PropertySpec, 60> kProperties{{
     {"text-overflow", "TextTrimming", PropertyKind::Keyword},
     {"white-space", "TextWrapping", PropertyKind::Keyword},
     {"margin", "Margin", PropertyKind::Thickness},
+    // One side's margin from the window's edge (tree.hpp): Apple's player bar sits in the column after the sidebar
+    {"window-inset-left", kWindowInsetLeft, PropertyKind::Length},
+    {"window-inset-right", kWindowInsetRight, PropertyKind::Length},
     {"padding", "Padding", PropertyKind::Thickness},
     {"width", "Width", PropertyKind::Length},
     {"height", "Height", PropertyKind::Length},

@@ -1,9 +1,13 @@
 /* Laid out as at the top: a gap from the window's edges, below and on both sides, and a gap above it to the panels
-   (--bar-room). Flush with the window's foot, it read as part of Apple's frame. */
+   (--bar-room). Flush with the window's foot, it read as part of Apple's frame. The bar sits in the page column, after
+   the sidebar: the insets hold it to the window's edges however wide the sidebar is dragged, folded or on the right.
+   The margins below place it until the column is laid out. */
 .playbar {
     vertical-alignment: bottom;
     height: var(--bar-height, 72);
     margin: 0 var(--bar-reach-end, var(--gap, 8)) var(--gap, 8) var(--bar-reach, calc(var(--gap, 8) - 290));
+    window-inset-left: var(--bar-inset, var(--gap, 8));
+    window-inset-right: var(--bar-inset-end, var(--gap, 8));
 }
 
 /* At 1324 pixels and less Apple Music folds the sidebar to its icons: the page column starts there instead. A theme

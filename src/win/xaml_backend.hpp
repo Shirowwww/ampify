@@ -101,6 +101,8 @@ public:
     std::optional<theme::ViewSize> WindowSize() override;
     void WatchSize(const std::vector<theme::MediaQuery>& queries) override;
     void WatchSidebarOverPages(bool watch) override;
+    // A change of size of a placed element's parent places it again: the sidebar dragged or folded moves the page column.
+    void WatchPlacement(const std::vector<theme::Placement>& placements) override;
     void WatchStates(bool watch) override {
         if (watch && !m_watchStates) SchedulePass(0);  // this pass's snapshot was taken without them
         m_watchStates = watch;
@@ -380,6 +382,9 @@ private:
     std::vector<theme::MediaQuery> m_mediaQueries;  // the theme's @media conditions (WatchSize)
     std::vector<bool> m_mediaAnswers;               // whether each matched at the last pass
     bool m_watchOverPages = false;                  // WatchSidebarOverPages: the theme dims the sidebar's pane
+    std::vector<theme::Placement> m_placements;     // WatchPlacement: the elements a window inset places
+    void PlaceAgain(const theme::Placement& placement) noexcept;
+    std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker> m_placementSizes;
     bool m_watchStates = false;                     // WatchStates: the theme has :checked, :selected or :disabled
     bool m_idle = false;                            // :idle on this pass: nothing in the player
     // The controls whose IsChecked, IsOn or IsSelected asks for a pass when it changes (TakeStates).

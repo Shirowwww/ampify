@@ -99,6 +99,10 @@ inline constexpr std::string_view kOrderProperty = "Order";
 // not a value of the element: the engine moves it once, takes it back on Restore, and moves it again when Apple
 // rebuilds it.
 inline constexpr std::string_view kMoveToProperty = "MoveTo";
+// `window-inset-left` and `-right`: the element's margin on that side, measured from the window's edge instead of its
+// parent's (ThemeEngine::ReachWindow). Not properties of the element: the engine turns them into its Margin.
+inline constexpr std::string_view kWindowInsetLeft = "WindowInsetLeft";
+inline constexpr std::string_view kWindowInsetRight = "WindowInsetRight";
 // `checked-color`: the ToggleButtonForegroundChecked keys in a control's own resources, not a property of it.
 inline constexpr std::string_view kCheckedForegroundProperty = "CheckedForeground";
 // A control's template, given back before the control's other values (ThemeEngine::Restore).
@@ -164,6 +168,17 @@ enum class DecorChange {
     Unchanged,  // already in place as asked (or nothing to take off)
     Applied,    // inserted, changed or taken off
     Refused,    // the element is gone, is not a panel, or refused the image
+};
+
+// An element a window inset places (ThemeEngine::ReachWindow): what the backend needs to place it again by itself
+// when its parent changes size, without a pass.
+struct Placement {
+    NodeId element = 0;
+    NodeId parent = 0;
+    std::optional<double> left;   // window-inset-left
+    std::optional<double> right;  // window-inset-right
+    std::string margin;           // the margin the insets start from (a Thickness text); empty when unknown
+    bool operator==(const Placement&) const = default;
 };
 
 // The size of the window's content, in device-independent pixels.
@@ -284,8 +299,13 @@ public:
     // NodeInfo's states and asks for a pass when a toggle or a selection changes, and reads nothing otherwise.
     virtual void WatchStates(bool watch) { (void)watch; }
 
-    // Where the element is laid out, in the coordinates of its window or popup root, for the inspector and the offline
-    // bench's wireframe. Never used to style: nothing when unknown or not laid out.
+    // The elements a window inset places, given on each pass: when the parent of one changes size (the sidebar dragged
+    // wider or folded, the window resized), the backend places it again (WindowInsetMargin), or asks for a pass when
+    // its margin is unknown. Nothing is watched otherwise.
+    virtual void WatchPlacement(const std::vector<Placement>& placements) { (void)placements; }
+
+    // Where the element is laid out, in the coordinates of its window or popup root: for the inspector, the offline
+    // bench's wireframe, and the parent of an element a window inset places. Nothing when unknown or not laid out.
     virtual std::optional<NodeBox> Box(NodeId id) {
         (void)id;
         return std::nullopt;

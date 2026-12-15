@@ -6,6 +6,7 @@
 #include <optional>
 #include <vector>
 
+#include "css_values.hpp"
 #include "pane.hpp"
 #include "properties.hpp"
 
@@ -140,6 +141,12 @@ bool KeepSidebarOpaque(const std::vector<NodeInfo>& nodes, int position,
     return true;
 }
 
+// The margin an element gets this pass: the theme's winner, else what it has now.
+std::optional<Value> MarginNow(NodeId id, const std::map<std::string, const Assignment*>& winners, TreeBackend& tree) {
+    auto margin = winners.find("Margin");
+    return margin != winners.end() ? std::optional<Value>(margin->second->value) : tree.Read(id, "Margin");
+}
+
 }  // namespace
 
 ThemeEngine::ThemeEngine(Journal& journal) : m_journal(journal) {}
@@ -197,6 +204,7 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
     }));
     std::vector<Winners> inherited(nodes.size());
     bool sidebarDimmed = false;
+    std::vector<Placement> placed;  // the elements a window inset places
     for (int position = 0; position < static_cast<int>(nodes.size()); position++) {
         const NodeInfo& node = nodes[position];
 
@@ -232,8 +240,10 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
             }
         });
         std::optional<Assignment> fittedWidth;  // `winners` may point to it until the end of this element
+        std::optional<Assignment> reachedMargin;  // the same
         InheritTextValues(node, position, winners, inherited, tree);
         PlacePane(nodes, position, winners, fittedWidth, tree, report);
+        ReachWindow(nodes, position, winners, reachedMargin, size, tree, placed);
         sidebarDimmed = KeepSidebarOpaque(nodes, position, winners, size) || sidebarDimmed;
 
         // The transition first, so a transform or opacity written in the same pass already animates. The animation
@@ -266,6 +276,7 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
         }
     }
     tree.WatchSidebarOverPages(sidebarDimmed);
+    tree.WatchPlacement(placed);
     ApplyMoves(pending, tree, report);
     GiveBackReparents(reparents, nodes, tree, report);
     ApplyReparents(reparents, nodes, tree, report);
@@ -512,9 +523,7 @@ void ThemeEngine::PlacePane(const std::vector<NodeInfo>& nodes, int position,
     }
     auto width = winners.find("Width");
     if (width == winners.end() || width->second->value.text != "NaN") return;
-    auto margin = winners.find("Margin");
-    std::optional<Value> sides = margin != winners.end() ? std::optional<Value>(margin->second->value)
-                                                         : tree.Read(node.id, "Margin");
+    std::optional<Value> sides = MarginNow(node.id, winners, tree);
     std::optional<Value> length = tree.Read(nodes[owner].id, "OpenPaneLength");
     std::optional<double> fit = sides && length ? FittedPaneWidth(length->text, sides->text) : std::nullopt;
     if (!fit) {
@@ -525,6 +534,36 @@ void ThemeEngine::PlacePane(const std::vector<NodeInfo>& nodes, int position,
     fitted = *width->second;
     fitted->value = Value{ValueKind::Length, FormatNumber(*fit)};
     width->second = &*fitted;
+}
+
+// Apple's player bar sits in the page column, which starts after the sidebar: a bar run under the sidebar with a margin
+// of minus Apple's sidebar width moved as soon as the sidebar was dragged wider. Its insets are taken from the window.
+void ThemeEngine::ReachWindow(const std::vector<NodeInfo>& nodes, int position, Winners& winners,
+                              std::optional<Assignment>& reached, const std::optional<ViewSize>& size, TreeBackend& tree,
+                              std::vector<Placement>& watched) {
+    auto inset = [&](std::string_view property) -> std::pair<const Assignment*, std::optional<double>> {
+        auto found = winners.find(std::string(property));
+        if (found == winners.end()) return {nullptr, std::nullopt};
+        const Assignment* assignment = found->second;
+        winners.erase(found);  // never written: the Margin carries it
+        return {assignment, ParseNumber(assignment->value.text)};
+    };
+    const auto [leftFrom, left] = inset(kWindowInsetLeft);
+    const auto [rightFrom, right] = inset(kWindowInsetRight);
+    const NodeInfo& node = nodes[position];
+    if ((!left && !right) || node.parent < 0) return;
+    const NodeId parent = nodes[node.parent].id;
+    std::optional<Value> base = MarginNow(node.id, winners, tree);
+    watched.push_back(Placement{node.id, parent, left, right, base ? base->text : std::string()});
+    const std::optional<NodeBox> box = tree.Box(parent);
+    if (!box || !size || !base) return;  // not laid out yet: the theme's margin, until the layout places it
+    std::optional<std::string> text = WindowInsetMargin(base->text, left, right, *box, size->width);
+    if (!text) return;
+    auto margin = winners.find("Margin");
+    reached = margin != winners.end() ? *margin->second : *(leftFrom ? leftFrom : rightFrom);
+    reached->property = "Margin";
+    reached->value = Value{ValueKind::Thickness, *text};
+    winners["Margin"] = &*reached;
 }
 
 // Writes one value when it differs from the current one. `keep` stores the first value seen, for Restore.
