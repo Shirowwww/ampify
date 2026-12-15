@@ -714,7 +714,7 @@ TEST_CASE(WriteTextFile_CreatesFoldersAndReplacesAtomically) {
     CHECK(ampify::WriteTextFile(file, "first\n", error));
     CHECK(ampify::WriteTextFile(file, "second\n", error));
     CHECK(ReadFile(file) == "second\n");
-    CHECK(!std::filesystem::exists(file.string() + ".tmp"));
+    CHECK(ampify::test::NoTemporaryIn(file.parent_path()));
 }
 
 TEST_CASE(Backup_CreateListAndRestore) {

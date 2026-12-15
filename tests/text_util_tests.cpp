@@ -2,6 +2,7 @@
 
 #include <atomic>
 #include <charconv>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -174,6 +175,23 @@ TEST_CASE(TextUtil_WriteFileAtomicallyReplacesTheFileByteForByte) {
     CHECK(ampify::WriteFileAtomically(folderTarget, "x") == ampify::WriteResult::CannotReplace);
     CHECK(fs::is_directory(folderTarget));
     CHECK(FilesIn(folderTarget.parent_path()) == 1);
+}
+
+// A process that ended between writing its temporary file and moving it left a file no later write replaces.
+TEST_CASE(TextUtil_WriteFileAtomicallyRemovesOldLeftoversOnly) {
+    fs::path folder = Scratch("write-leftovers");
+    fs::path old = folder / "data.txt.999-1.tmp";
+    fs::path fresh = folder / "data.txt.999-2.tmp";
+    fs::path other = folder / "other.txt.999-3.tmp";
+    for (const fs::path& path : {old, fresh, other}) std::ofstream(path) << "x";
+    fs::last_write_time(old, fs::file_time_type::clock::now() - std::chrono::hours(1));
+    fs::last_write_time(other, fs::file_time_type::clock::now() - std::chrono::hours(1));
+
+    CHECK(ampify::WriteFileAtomically(folder / "data.txt", "new") == ampify::WriteResult::Written);
+
+    CHECK(!fs::exists(old));
+    CHECK(fs::exists(fresh));  // perhaps another writer's, still at work
+    CHECK(fs::exists(other));  // another file's
 }
 
 // A reader that finds the file missing takes it for a first start and one that reads half of it loses the rest, so

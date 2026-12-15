@@ -53,6 +53,15 @@ inline const std::filesystem::path& ScratchRoot() {
     return root.path;
 }
 
+// True when no write left a temporary file (*.tmp, whatever its name) in `folder`.
+inline bool NoTemporaryIn(const std::filesystem::path& folder) {
+    std::error_code ec;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+        if (entry.path().extension() == ".tmp") return false;
+    }
+    return !ec;
+}
+
 // A new empty folder under ScratchRoot, removed with the object. `name` only says what it is for: a counter keeps
 // every folder of the run apart, so a name may repeat and a leftover of an earlier run never feeds this one.
 class ScratchDir {

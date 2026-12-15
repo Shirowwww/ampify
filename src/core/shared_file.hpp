@@ -11,6 +11,10 @@ namespace ampify {
 // temporary file and half of one's content was moved into place by the other.
 std::filesystem::path TemporaryBeside(const std::filesystem::path& file);
 
+// Removes the temporary files of `file` (TemporaryBeside) that a process ended without moving into place, once they
+// are ten minutes old: each name is new, so nothing else would ever replace them.
+void RemoveLeftovers(const std::filesystem::path& file);
+
 // Moves `temporary` over `target` in one step, so no reader ever finds the target missing. A reader that holds it open
 // makes Windows refuse: tried again for a fifth of a second. False, with both files left as they are, after that.
 bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::path& target);
@@ -29,6 +33,7 @@ public:
 private:
 #ifdef _WIN32
     void* m_mutex = nullptr;
+    bool m_owned = false;  // the mutex is ours to release
 #else
     int m_folder = -1;
 #endif

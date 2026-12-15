@@ -60,7 +60,10 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
             return WriteResult::CannotWrite;
         }
     }
-    if (MoveOver(temporary, file)) return WriteResult::Written;
+    if (MoveOver(temporary, file)) {
+        RemoveLeftovers(file);
+        return WriteResult::Written;
+    }
     std::filesystem::remove(temporary, ec);
     return WriteResult::CannotReplace;
 }

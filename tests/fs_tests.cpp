@@ -43,7 +43,7 @@ TEST_CASE(OutputFiles_WriteReplaceAndLimits) {
     CHECK(ReadText(root / "demo" / "now.txt") == "Title - Artist");
     CHECK(ampify::WriteOutputFile(root, "demo", "now.txt", "Autre", &error));
     CHECK(ReadText(root / "demo" / "now.txt") == "Autre");
-    CHECK(!fs::exists(root / "demo" / "now.txt.tmp"));
+    CHECK(ampify::test::NoTemporaryIn(root / "demo"));
 
     CHECK(!ampify::WriteOutputFile(root, "demo", "../evil.txt", "x", &error));
     CHECK(!fs::exists(root / "evil.txt"));

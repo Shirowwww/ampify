@@ -30,6 +30,8 @@ namespace {
 constexpr int kMoveTries = 40;
 constexpr std::chrono::milliseconds kMovePause{5};
 constexpr std::chrono::milliseconds kTurnWait{2000};
+// A write takes milliseconds: a temporary file this old was left by a process that ended before moving it.
+constexpr std::chrono::minutes kLeftoverAge{10};
 
 #ifdef _WIN32
 
@@ -104,6 +106,21 @@ std::filesystem::path TemporaryBeside(const std::filesystem::path& file) {
     return temporary;
 }
 
+void RemoveLeftovers(const std::filesystem::path& file) {
+    const std::string prefix = file.filename().string() + ".";
+    std::error_code ec;
+    const auto oldest = std::filesystem::file_time_type::clock::now() - kLeftoverAge;
+    for (const auto& entry : std::filesystem::directory_iterator(file.parent_path().empty() ? "." : file.parent_path(), ec)) {
+        const std::string name = entry.path().filename().string();
+        std::error_code ignored;
+        if (name.size() <= prefix.size() + 4 || name.compare(0, prefix.size(), prefix) != 0 ||
+            entry.path().extension() != ".tmp" || entry.last_write_time(ignored) > oldest || ignored) {
+            continue;
+        }
+        std::filesystem::remove(entry.path(), ignored);
+    }
+}
+
 bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::path& target) {
     for (int tries = 1; !MoveInOneStep(temporary, target); tries++) {
         std::error_code ignored;
@@ -116,13 +133,17 @@ bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::pat
 #ifdef _WIN32
 
 FileTurn::FileTurn(const std::filesystem::path& file) : m_mutex(CreateMutexW(nullptr, FALSE, TurnName(file).c_str())) {
-    // Abandoned: its owner ended in the middle of a turn. The file is whole, since it is only ever replaced.
-    if (m_mutex) m_taken = WaitForSingleObject(m_mutex, static_cast<DWORD>(kTurnWait.count())) != WAIT_TIMEOUT;
+    if (!m_mutex) return;
+    // Abandoned: its owner ended in the middle of a turn. The file is whole, since it is only ever replaced. A wait
+    // that fails takes the turn without the lock, as where the system gives none.
+    const DWORD waited = WaitForSingleObject(m_mutex, static_cast<DWORD>(kTurnWait.count()));
+    m_owned = waited == WAIT_OBJECT_0 || waited == WAIT_ABANDONED;
+    m_taken = waited != WAIT_TIMEOUT;
 }
 
 FileTurn::~FileTurn() {
     if (!m_mutex) return;
-    if (m_taken) ReleaseMutex(m_mutex);
+    if (m_owned) ReleaseMutex(m_mutex);
     CloseHandle(m_mutex);
 }
 

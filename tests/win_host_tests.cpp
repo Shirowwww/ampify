@@ -122,7 +122,7 @@ TEST_CASE(WinHost_StorageRoundTripsThroughTheKitFolder) {
     CHECK(host.WriteStorage("demo", R"({"launches":2})"));
     CHECK(host.ReadStorage("demo").value_or("") == R"({"launches":2})");
     CHECK(fs::exists(kit / "storage" / "demo.json"));
-    CHECK(!fs::exists(kit / "storage" / "demo.json.tmp"));
+    CHECK(ampify::test::NoTemporaryIn(kit / "storage"));
 }
 
 TEST_CASE(WinHost_SettingsArePersistedToSettingsTxt) {
