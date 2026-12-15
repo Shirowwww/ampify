@@ -72,6 +72,11 @@ closes normally before that (its interface thread ends, which a crash or a hang 
 a row that got to neither, the launcher starts Apple Music without the kernel (`src/core/safe_mode.*`, counter
 `unhealthy_launches` in `state.txt`).
 
+The launcher, the kernel in both of Apple's processes and the command line write `state.txt` and `settings.txt` within
+seconds of each other at a start. They change them through `Settings::UpdateFile` only: one process at a time reads the
+file, changes its keys and puts the new content in place in one step (`src/core/shared_file.*`), and a file that cannot
+be read is left alone, never taken for an empty one.
+
 ## The kernel
 
 On load, the kernel reads `%USERPROFILE%\Ampify\settings.txt`, opens its log (`logs\AppleMusic.log` or

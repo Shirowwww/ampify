@@ -308,9 +308,8 @@ void Supervise(ampify::Journal& journal, const std::filesystem::path& packageDir
         }
 
         if (actions.markHealthy) {
-            healthCheck->MarkHealthy();
-            journal.Write("Healthy after 20 s, reported by the launcher: "
-                          "safe mode count reset");
+            journal.Write(std::string("Healthy after 20 s, reported by the launcher: ") +
+                          (healthCheck->MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
         }
 
         if (actions.stop) {

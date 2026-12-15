@@ -21,7 +21,8 @@ bool KeepsItsValue(std::string_view text);
 // starting with '#' are ignored.
 class Settings {
 public:
-    // A missing file is not an error: it yields empty settings.
+    // A missing file is not an error: it yields empty settings. False for a file that is there and cannot be read: the
+    // settings are then empty but not known, and saving them would lose every key of the file (UpdateFile).
     bool Load(const std::string& path);
 
     // Writes to a temporary file first, then replaces the target, so a crash mid-write
@@ -47,7 +48,7 @@ public:
 
     // Changes keys of the file as it is now and keeps every other key: the kernel, the Ampify page and the command line
     // share settings.txt, and saving an older copy would undo another writer's change. A file that exists but cannot
-    // be read is left alone. Writers of one process take turns.
+    // be read is left alone. Writers take turns, those of other processes included (FileTurn).
     static bool UpdateFile(const std::string& path, const std::function<void(Settings&)>& change, std::string& error);
     // One key; false with an error, and nothing written, for a key or a value that Set refuses.
     static bool UpdateFile(const std::string& path, const std::string& key, const std::string& value,

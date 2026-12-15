@@ -169,10 +169,11 @@ void InstallFromCatalog(std::vector<ElementRef> wanted, std::filesystem::path ki
 constexpr const char* kStartersKey = "catalog_starters";  // state.txt: "installed" once the starters were put in
 
 // The catalog elements that start on (Now Playing, Time on hover) and that this kit lacks, or none once they were put
-// in: a kit that had them is left alone after that, so an element the user removed stays removed.
+// in: a kit that had them is left alone after that, so an element the user removed stays removed. None either when
+// state.txt cannot be read: taken for empty, it put removed elements back. The next start looks again.
 std::vector<ElementRef> MissingCatalogStarters(const std::filesystem::path& kit) {
     Settings state;
-    state.Load((kit / "state.txt").string());
+    if (!state.Load((kit / "state.txt").string())) return {};
     if (state.GetString(kStartersKey, "") == "installed") return {};
     const theme::InstalledCheck installed = InstalledIn(kit);
     std::vector<ElementRef> missing;
@@ -195,7 +196,7 @@ void MarkStartersInstalled(const std::filesystem::path& kit, Journal& journal) {
 void UpdateElementsForRelease(const std::filesystem::path& kit, Journal& journal) {
     const std::string state = (kit / "state.txt").string();
     Settings current;
-    current.Load(state);
+    if (!current.Load(state)) return;
     if (current.GetString(kElementsUpdatedKey, "") == kKitVersion) return;
     journal.Write("Themes: updating the elements from the catalog for Ampify " + std::string(kKitVersion));
     RunAmpifyInBackground({"update", "--elements", "--kit-dir", ToUtf8(kit.wstring())}, [state, &journal](int code) {

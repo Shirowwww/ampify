@@ -21,9 +21,8 @@ std::optional<std::string> ReadWholeFile(const std::filesystem::path& file);
 enum class WriteResult { Written, CannotWrite, CannotReplace };
 
 // Replaces `file` with `bytes` (binary, no newline translation) through a temporary file beside it, so a crash
-// mid-write keeps the previous content. When the rename is refused because a reader holds the target open on Windows,
-// the target is removed and the rename tried once more. The temporary file is gone after a failure. The folder must
-// exist.
+// mid-write keeps the previous content. The change is made in one step (shared_file.hpp): another process sees the old
+// content or the new one, never a missing file. The temporary file is gone after a failure. The folder must exist.
 WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes);
 
 // A path from UTF-8 text. A plain std::string would be read as the ANSI code page on Windows.

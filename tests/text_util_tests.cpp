@@ -1,12 +1,17 @@
 // The small routines everything shares (src/core/text_util.*): UTF-8, numbers, versions and the atomic file write.
 
+#include <atomic>
 #include <charconv>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <functional>
+#include <iterator>
+#include <optional>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/core/settings.hpp"
@@ -22,6 +27,10 @@ fs::path Scratch(const std::string& name) {
     fs::remove_all(dir);
     fs::create_directories(dir);
     return dir;
+}
+
+size_t FilesIn(const fs::path& folder) {
+    return static_cast<size_t>(std::distance(fs::directory_iterator(folder), fs::directory_iterator()));
 }
 
 // The two number formatters this one replaced, kept here as the oracle of the corpus below.
@@ -156,7 +165,7 @@ TEST_CASE(TextUtil_WriteFileAtomicallyReplacesTheFileByteForByte) {
     CHECK(ampify::WriteFileAtomically(file, "old") == ampify::WriteResult::Written);
     CHECK(ampify::WriteFileAtomically(file, bytes) == ampify::WriteResult::Written);
     CHECK(ampify::ReadWholeFile(file).value_or("") == bytes);
-    CHECK(!fs::exists(fs::path(file) += ".tmp"));
+    CHECK(FilesIn(file.parent_path()) == 1);  // no temporary file stays behind
 
     CHECK(ampify::WriteFileAtomically(Scratch("write") / "missing" / "x.txt", "x") == ampify::WriteResult::CannotWrite);
 
@@ -164,7 +173,39 @@ TEST_CASE(TextUtil_WriteFileAtomicallyReplacesTheFileByteForByte) {
     fs::create_directories(folderTarget / "inside");
     CHECK(ampify::WriteFileAtomically(folderTarget, "x") == ampify::WriteResult::CannotReplace);
     CHECK(fs::is_directory(folderTarget));
-    CHECK(!fs::exists(fs::path(folderTarget) += ".tmp"));
+    CHECK(FilesIn(folderTarget.parent_path()) == 1);
+}
+
+// A reader that finds the file missing takes it for a first start and one that reads half of it loses the rest, so
+// neither may happen while two writers replace it at once.
+TEST_CASE(TextUtil_WriteFileAtomicallyNeverShowsAMissingOrPartFile) {
+    fs::path file = Scratch("write-shared") / "data.txt";
+    const std::string one(4000, 'a');
+    const std::string two(9000, 'b');
+    CHECK(ampify::WriteFileAtomically(file, one) == ampify::WriteResult::Written);
+
+    constexpr int kRounds = 300;
+    std::atomic<int> writers{2};
+    auto write = [&](const std::string& text) {
+        for (int i = 0; i < kRounds; i++) ampify::WriteFileAtomically(file, text);
+        writers--;
+    };
+    std::thread first(write, std::cref(one));
+    std::thread second(write, std::cref(two));
+    int missing = 0;
+    int partial = 0;
+    while (writers > 0) {
+        std::error_code ignored;
+        // Windows may refuse to show a file for a moment, which is not the same as having none (Settings::Load).
+        if (fs::status(file, ignored).type() == fs::file_type::not_found) missing++;
+        std::optional<std::string> text = ampify::ReadWholeFile(file);
+        if (text && *text != one && *text != two) partial++;
+    }
+    first.join();
+    second.join();
+    CHECK(missing == 0);
+    CHECK(partial == 0);
+    CHECK(FilesIn(file.parent_path()) == 1);
 }
 
 TEST_CASE(TextUtil_SettingsSaveKeepsItsLineEndingsAndOrder) {

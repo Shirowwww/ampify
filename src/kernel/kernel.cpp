@@ -268,8 +268,8 @@ DWORD WINAPI KernelMain(LPVOID) {
             try {
                 ampify::SafeMode safeMode((ampify::win::KitDirectory() / "state.txt").string());
                 if (safeMode.UnhealthyLaunches() == 0) return;
-                safeMode.MarkHealthy();
-                journal.Write("Apple Music closed normally: safe mode count reset");
+                journal.Write(std::string("Apple Music closed normally: ") +
+                              (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
             } catch (...) {
                 // On Apple Music's interface thread as it ends: nothing may escape.
             }
@@ -293,8 +293,8 @@ DWORD WINAPI KernelMain(LPVOID) {
         }
 
         ampify::SafeMode safeMode((kit / "state.txt").string());
-        safeMode.MarkHealthy();
-        journal.Write("Healthy after 8 s: safe mode count reset");
+        journal.Write(std::string("Healthy after 8 s: ") +
+                      (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
     }
     return 0;
 }

@@ -17,15 +17,14 @@ SafeMode::SafeMode(std::string statePath, int maxUnhealthyLaunches)
     : m_statePath(std::move(statePath)), m_maxUnhealthyLaunches(maxUnhealthyLaunches) {}
 
 bool SafeMode::BeginLaunch() {
-    Settings state;
-    state.Load(m_statePath);
-
-    int unhealthy = state.GetInt(kUnhealthyKey, 0);
-    bool safe = unhealthy >= m_maxUnhealthyLaunches;
-
-    state.SetInt(kUnhealthyKey, unhealthy + 1);
-    state.SetInt(kSafeLaunchKey, safe ? 1 : 0);
-    state.Save(m_statePath);
+    bool safe = false;
+    std::string error;
+    Settings::UpdateFile(m_statePath, [&](Settings& state) {
+        int unhealthy = state.GetInt(kUnhealthyKey, 0);
+        safe = unhealthy >= m_maxUnhealthyLaunches;
+        state.SetInt(kUnhealthyKey, unhealthy + 1);
+        state.SetInt(kSafeLaunchKey, safe ? 1 : 0);
+    }, error);
     return safe;
 }
 
@@ -35,11 +34,9 @@ bool SafeMode::ThisLaunchSafe() const {
     return state.GetInt(kSafeLaunchKey, 0) != 0;
 }
 
-void SafeMode::MarkHealthy() {
-    Settings state;
-    state.Load(m_statePath);
-    state.SetInt(kUnhealthyKey, 0);
-    state.Save(m_statePath);
+bool SafeMode::MarkHealthy() {
+    std::string error;
+    return Settings::UpdateFile(m_statePath, [](Settings& state) { state.SetInt(kUnhealthyKey, 0); }, error);
 }
 
 int SafeMode::UnhealthyLaunches() const {
