@@ -813,6 +813,38 @@ TEST_CASE(Builtins_CoverPlayButtonIsTheOverArtworkButtonNotTheAlbumOne) {
     CHECK(!ClassReaches(".cover-play-button", nodes, 3));
 }
 
+// The search page lays its top results and its artists' and albums' tiles in the same tile control: only a top result
+// is a box. An artist's round picture on a square would show the square's corners.
+TEST_CASE(Builtins_SearchTopResultIsNotAnArtistOrAlbumTile) {
+    std::vector<th::NodeInfo> nodes(11);
+    nodes[0] = {1, "Frame", "", "SearchContentFrame", -1, 0};
+    nodes[1] = {2, "TileControl", "", "", 0, 1};
+    nodes[2] = {3, "HoverGrid", "", "RootGrid", 1, 2};
+    nodes[3] = {4, "ContentPresenter", "", "", 2, 3};
+    nodes[4] = {5, "Grid", "", "", 3, 4};
+    nodes[5] = {6, "ArtworkImage", "", "TopSearchArtwork", 4, 5};
+    nodes[6] = {7, "TileControl", "", "", 0, 1};
+    nodes[7] = {8, "HoverGrid", "", "RootGrid", 6, 2};
+    nodes[8] = {9, "ContentPresenter", "", "", 7, 3};
+    nodes[9] = {10, "Grid", "", "", 8, 4};
+    nodes[10] = {11, "ArtworkImage", "", "ArtworkHasImage", 9, 5};
+    CHECK(ClassReaches(".search-top-result", nodes, 4));
+    CHECK(!ClassReaches(".search-top-result", nodes, 9));
+}
+
+// Apple Music 1.1795 draws an album's Play as a CutoutButton; earlier versions as a Button. The name finds both.
+TEST_CASE(Builtins_AlbumPlayButtonIsFoundAsAButtonAndAsACutoutButton) {
+    std::vector<th::NodeInfo> nodes(4);
+    nodes[0] = {1, "StackPanel", "", "", -1, 0};
+    nodes[1] = {2, "Button", "", "PlayButtonElement", 0, 1};
+    nodes[2] = {3, "CutoutButton", "", "PlayButtonElement", 0, 1};
+    nodes[3] = {4, "Button", "", "ShuffleButtonElement", 0, 1};
+    CHECK(ClassReaches(".album-play-button", nodes, 1));
+    CHECK(ClassReaches(".album-play-button", nodes, 2));
+    CHECK(!ClassReaches(".album-play-button", nodes, 3));
+    CHECK(ClassReaches(".album-shuffle-button", nodes, 3));
+}
+
 TEST_CASE(Builtins_ExplicitGroupIsTheBadgeAndTheFavouriteStar) {
     std::vector<th::NodeInfo> nodes(2);
     nodes[0] = {1, "Grid", "", "", -1, 0};

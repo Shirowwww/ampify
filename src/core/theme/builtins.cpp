@@ -225,7 +225,8 @@ const std::vector<ClassEntry> kClasses{
     {"album-header",
      {"Grid#ContainerDetailHeaderLockupRegularContent", "Grid#AlbumDetailHeaderLockupContent",
       "Grid#PlaylistDetailHeaderLockupContent"}},
-    {"album-play-button", {"Button#PlayButtonElement"}},
+    // Apple Music 1.1795 draws Play as a CutoutButton (shuffle stays a Button).
+    {"album-play-button", {"Button#PlayButtonElement", "CutoutButton#PlayButtonElement"}},
     {"album-shuffle-button", {"Button#ShuffleButtonElement"}},
     {"album-description", {"ContentControl#DescriptionText"}},
     {"album-artist",
@@ -262,7 +263,10 @@ const std::vector<ClassEntry> kClasses{
     {"search-scopes", {"Grid#SearchPageSelector"}},
     {"search-scope", {"ToggleButton#SearchAppleMusic", "ToggleButton#SearchLibrary", "ToggleButton#SearchStore"}},
     {"search-status", {"TextBlock#SearchPageStatus"}},
-    {"search-top-result", {"Frame#SearchContentFrame TileControl > HoverGrid#RootGrid > ContentPresenter > Grid"}},
+    // The artists' and albums' tiles below share the tile control: their picture is an ArtworkHasImage.
+    {"search-top-result",
+     {"Frame#SearchContentFrame TileControl > HoverGrid#RootGrid > ContentPresenter > "
+      "Grid:except(:has(ArtworkImage#ArtworkHasImage))"}},
     // Apple's full-screen player, a window of its own: only selectors that name it reach it (selector.cpp).
     {"fullscreen-player", {"FullScreenPlayerPage"}},
     {"fullscreen-background", {"FullScreenPlayerPage ImmersionLockup#immersionLockup"}},
