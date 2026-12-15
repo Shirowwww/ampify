@@ -44,9 +44,10 @@ inline double LyricsCentringShift(SungSpan sung, double area, int before, int af
 // The top margin of the lines while some are hidden. Apple scrolls the sung line to the top of its lines and a margin
 // of its own puts it lower (412 in an area 1080 high, 1.1792); a quick run of "next" once left that margin at 0, and
 // since Ampify moves the scroller as a whole, the lines above the sung one stood outside it. Half the area leaves the
-// sung line room above it in the middle. Apple's own margin while a side shows all its lines.
-inline double LyricsTopRoom(double appleTop, double area, int before, int after) {
-    if (before == kAllLines || after == kAllLines || area <= 0) return appleTop;
+// sung line room above it in the middle. Apple's own margin while a side shows all its lines, and wherever Apple blurs
+// the lines around its own place for the sung one (`appleFocus`, 1.1795): its sharp band stays at that margin.
+inline double LyricsTopRoom(double appleTop, double area, int before, int after, bool appleFocus) {
+    if (before == kAllLines || after == kAllLines || area <= 0 || appleFocus) return appleTop;
     return appleTop > area / 2 ? appleTop : area / 2;
 }
 

@@ -30,6 +30,8 @@ namespace hosting = xaml::Hosting;
 
 constexpr wchar_t kListName[] = L"TimeBasedLyricsItemsControl";  // Apple's list of synced lines (docs/themes/names.md)
 constexpr wchar_t kFooterName[] = L"TimeBasedLyricsFooter";      // the writers' credits after the last line
+constexpr wchar_t kOverlayName[] = L"FadeOverlay";  // Apple's blurred copy of the lines over its scroller (1.1795)
+constexpr int kOverlaySearchDepth = 3;              // parents walked up from the scroller to the overlay's
 constexpr int kSearchEvery = 4;                                   // ticks of a quarter second between two searches
 constexpr std::size_t kSearchLimit = 3000;                        // elements walked in the player to find the list
 constexpr std::size_t kLineSearchLimit = 40;                      // elements walked in a line to find its states
@@ -44,7 +46,9 @@ std::atomic<int> g_after{kAllLines};
 // Interface thread only; never destroyed: it holds XAML references, released with the process (xaml-lessons.md).
 struct Window {
     winrt::weak_ref<controls::Panel> lines;  // the list's items panel, one container per line
-    winrt::weak_ref<controls::ScrollViewer> scroller;  // Apple's scroller around them: Ampify moves it as a whole
+    winrt::weak_ref<controls::ScrollViewer> scroller;  // Apple's scroller around them
+    winrt::weak_ref<xaml::UIElement> block;  // what Ampify moves as a whole: the scroller, with Apple's overlay if any
+    bool appleFocus = false;  // Apple blurs the lines around its own place for the sung one (OverlayHostOf)
     winrt::weak_ref<xaml::UIElement> footer;           // the credits after the last line
     std::vector<xaml::VisualStateGroup> groups;  // each line's group with Apple's "Current" state, by index
     std::vector<xaml::VisualStateGroup::CurrentStateChanged_revoker> watches;
@@ -187,11 +191,12 @@ double CentringShift(const Window& state, const controls::ScrollViewer& scroller
     const bool singing = sung.first >= 0 && static_cast<uint32_t>(sung.last) < children.Size();
     if (!singing) return LyricsCentringShift({}, 0, before, after, false);
     auto content = scroller.Content().try_as<xaml::UIElement>();
-    if (!content) return ShiftOf(scroller);
+    const xaml::UIElement block = state.block.get() ? state.block.get() : xaml::UIElement(scroller);
+    if (!content) return ShiftOf(block);
     xaml::UIElement last = children.GetAt(static_cast<uint32_t>(sung.last));
     auto top = LayoutTop(children.GetAt(static_cast<uint32_t>(sung.first)), content);
     auto lastTop = LayoutTop(last, content);
-    if (!top || !lastTop) return ShiftOf(scroller);
+    if (!top || !lastTop) return ShiftOf(block);
     const double zoom = scroller.ZoomFactor();
     const double origin = content.ActualOffset().y;  // the content's margin in the scrolled extent
     const double end = state.scrollEnd.value_or(scroller.VerticalOffset());
@@ -205,7 +210,8 @@ void KeepRoomAbove(Window& state, const controls::ScrollViewer& scroller, int be
     if (!content) return;
     xaml::Thickness margin = content.Margin();
     if (!state.appleTop || !state.ownTop || margin.Top != *state.ownTop) state.appleTop = margin.Top;
-    const double top = LyricsTopRoom(*state.appleTop, scroller.ViewportHeight(), before, after);
+    const double top =
+        LyricsTopRoom(*state.appleTop, scroller.ViewportHeight(), before, after, state.appleFocus);
     state.ownTop = top;
     if (margin.Top == top) return;
     margin.Top = top;
@@ -215,8 +221,9 @@ void KeepRoomAbove(Window& state, const controls::ScrollViewer& scroller, int be
 void Recentre(Window& state) {
     controls::Panel lines = state.lines.get();
     controls::ScrollViewer scroller = state.scroller.get();
-    if (!lines || !scroller || std::chrono::steady_clock::now() < state.waitsForLine) return;
-    Move(scroller, CentringShift(state, scroller, lines, g_before.load(), g_after.load()));
+    xaml::UIElement block = state.block.get();
+    if (!lines || !scroller || !block || std::chrono::steady_clock::now() < state.waitsForLine) return;
+    Move(block, CentringShift(state, scroller, lines, g_before.load(), g_after.load()));
 }
 
 void WatchScroll(Window& state, const controls::ScrollViewer& scroller) {
@@ -246,6 +253,22 @@ controls::ScrollViewer ScrollerOf(const controls::Panel& lines) {
     xaml::DependencyObject at = lines;
     for (int depth = 0; at && depth < kAreaSearchDepth; depth++) {
         if (auto scroller = at.try_as<controls::ScrollViewer>()) return scroller;
+        at = media::VisualTreeHelper::GetParent(at);
+    }
+    return nullptr;
+}
+
+// The panel that holds the scroller and Apple's overlay over it, if any (1.1795). Apple then draws the lines through
+// that overlay, a copy of the scroller sharp around its own place for the sung line and blurred elsewhere: moved with
+// the scroller, the sharp band follows the sung line to the middle.
+xaml::UIElement OverlayHostOf(const controls::ScrollViewer& scroller) {
+    xaml::DependencyObject at = media::VisualTreeHelper::GetParent(scroller);
+    for (int depth = 0; at && depth < kOverlaySearchDepth; depth++) {
+        const int count = media::VisualTreeHelper::GetChildrenCount(at);
+        for (int child = 0; child < count; child++) {
+            auto element = media::VisualTreeHelper::GetChild(at, child).try_as<xaml::FrameworkElement>();
+            if (element && element.Name() == kOverlayName) return at.try_as<xaml::UIElement>();
+        }
         at = media::VisualTreeHelper::GetParent(at);
     }
     return nullptr;
@@ -299,6 +322,9 @@ void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
             if (!scroller) return;
             state.lines = winrt::make_weak(lines);
             state.scroller = winrt::make_weak(scroller);
+            xaml::UIElement overlayHost = OverlayHostOf(scroller);
+            state.block = winrt::make_weak(overlayHost ? overlayHost : xaml::UIElement(scroller));
+            state.appleFocus = overlayHost != nullptr;
             auto footer = FindNamed(scroller, kFooterName, kSearchLimit);
             state.footer = footer ? winrt::make_weak(footer.as<xaml::UIElement>()) : winrt::weak_ref<xaml::UIElement>{};
             state.groups.clear();
@@ -321,10 +347,8 @@ void ReleaseLyricsWindow() noexcept {
         if (controls::Panel lines = state.lines.get(); lines && state.touched) {
             for (const xaml::UIElement& line : lines.Children()) Fade(line, true);
             if (auto footer = state.footer.get()) Fade(footer, true);
-            if (auto scroller = state.scroller.get()) {
-                KeepRoomAbove(state, scroller, kAllLines, kAllLines);
-                Move(scroller, 0);
-            }
+            if (auto scroller = state.scroller.get()) KeepRoomAbove(state, scroller, kAllLines, kAllLines);
+            if (auto block = state.block.get()) Move(block, 0);
         }
         state.watches.clear();
         state.groups.clear();
@@ -336,6 +360,8 @@ void ReleaseLyricsWindow() noexcept {
         state.sung = {};
         state.lines = nullptr;
         state.scroller = nullptr;
+        state.block = nullptr;
+        state.appleFocus = false;
         state.footer = nullptr;
         state.touched = false;
         state.ticks = 0;

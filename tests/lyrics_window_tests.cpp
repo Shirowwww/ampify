@@ -64,15 +64,22 @@ TEST_CASE(LyricsWindow_NothingMovesWhileASideShowsAllOrNothingIsSung) {
 // Apple scrolls the sung line to the top of its lines, which a top margin then puts lower: 412 in an area 1080 high
 // (1.1792). A quick run of "next" left that margin at 0 and no line showed above the sung one.
 TEST_CASE(LyricsWindow_TheLinesKeepHalfTheAreaAboveThemForTheLinesBefore) {
-    CHECK_NEAR(ampify::LyricsTopRoom(0, 1080, 2, 2), 540, 1e-9);
-    CHECK_NEAR(ampify::LyricsTopRoom(412, 1080, 2, 2), 540, 1e-9);
-    CHECK_NEAR(ampify::LyricsTopRoom(700, 1080, 5, 0), 700, 1e-9);  // more than half: Apple's stays
+    CHECK_NEAR(ampify::LyricsTopRoom(0, 1080, 2, 2, false), 540, 1e-9);
+    CHECK_NEAR(ampify::LyricsTopRoom(412, 1080, 2, 2, false), 540, 1e-9);
+    CHECK_NEAR(ampify::LyricsTopRoom(700, 1080, 5, 0, false), 700, 1e-9);  // more than half: Apple's stays
 }
 
 TEST_CASE(LyricsWindow_AppleKeepsItsTopMarginWhileASideShowsAllLines) {
-    CHECK_NEAR(ampify::LyricsTopRoom(0, 1080, kAllLines, 2), 0, 1e-9);
-    CHECK_NEAR(ampify::LyricsTopRoom(412, 1080, 2, kAllLines), 412, 1e-9);
-    CHECK_NEAR(ampify::LyricsTopRoom(60, 0, 2, 2), 60, 1e-9);  // not laid out yet
+    CHECK_NEAR(ampify::LyricsTopRoom(0, 1080, kAllLines, 2, false), 0, 1e-9);
+    CHECK_NEAR(ampify::LyricsTopRoom(412, 1080, 2, kAllLines, false), 412, 1e-9);
+    CHECK_NEAR(ampify::LyricsTopRoom(60, 0, 2, 2, false), 60, 1e-9);  // not laid out yet
+}
+
+// Apple Music 1.1795 draws the lines sharp only where its margin puts the sung line (392 in an area 1087 high) and
+// blurs them elsewhere: half the area put the sung line a line lower, under the blur.
+TEST_CASE(LyricsWindow_AppleKeepsItsTopMarginWhereItBlursAroundTheSungLine) {
+    CHECK_NEAR(ampify::LyricsTopRoom(391.6, 1087.2, 2, 2, true), 391.6, 1e-9);
+    CHECK_NEAR(ampify::LyricsTopRoom(391.6, 1087.2, 5, 0, true), 391.6, 1e-9);
 }
 
 TEST_CASE(LyricsWindow_AScrollBeforeItsLineLightsIsNotFollowed) {

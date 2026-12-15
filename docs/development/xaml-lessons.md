@@ -239,6 +239,12 @@ Finding the window and the UI thread is in [how-it-works.md](how-it-works.md#the
 - A copy of an element through a Composition visual surface (`filter`, `src/win/element_blur.cpp`) does not show
   everything Apple draws: in a word-by-word line, the copy left every row but the last unlit. The filter now leaves the
   element itself on screen where it is sharp, and copies it only where it blurs.
+- Apple Music 1.1795 blurs the full-screen lyrics itself: `Grid#TimeBasedLyricsHost` stays at opacity 0.01, and a
+  sibling `Border#FadeOverlay` draws the lines through two sprites that copy `ScrollViewer#TimeBasedLyrics` with a
+  Composition visual surface, sharp only where Apple's own top margin of the lines puts the sung one (392 in an area
+  1087 high). The lines window (`src/win/lyrics_window.cpp`) had raised that margin to half the area, so the sung line
+  stood a line lower than the sharp band and came out blurred, or sharp on its first row only. With the overlay there,
+  Apple's margin stays, and the block that recentres the lines is the panel holding both the scroller and the overlay.
 - Apple's full-screen player filling the screen: a window that merely covers the monitor stays under the taskbar
   (`ITaskbarList2::MarkFullscreenWindow` did not change that); WinUI's `FullScreen` presenter does it, and the
   overlapped presenter comes back for a window.
