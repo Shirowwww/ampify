@@ -225,6 +225,7 @@ void ReleaseXaml(WindowContext& context) noexcept {
         ClearWatches(context);
         UncoverApplePage(context);
         ForgetSelectionBars(context);
+        ReleaseSettingsClip(context);
         ReleasePages(context);  // the pages' grid outlives the context: it takes its padding back
         if (context.panelPopup) context.panelPopup.IsOpen(false);
         RemoveFromParent(context.pageHost);
@@ -241,6 +242,8 @@ void ReleaseXaml(WindowContext& context) noexcept {
         context.panelDocked = false;
         context.panelStack = nullptr;
         context.pageHost = nullptr;
+        context.pageHeader = nullptr;
+        context.pageFrame = nullptr;
         context.pageSlot = nullptr;
         context.pageScroll = nullptr;
         context.pageTitle = nullptr;
@@ -309,6 +312,7 @@ void Discover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& c
     std::unordered_map<std::uintptr_t, int> parentOf;
     xaml::FrameworkElement settings{nullptr};
     xaml::FrameworkElement mainSettings{nullptr};
+    xaml::FrameworkElement settingsRoot{nullptr};
     std::size_t pages = 0;
 
     uirender::WalkBounded(
@@ -327,6 +331,7 @@ void Discover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& c
             if (isPage) pages++;
             if (isSettings) settings = element;
             if (isPage && probe.className.find("MainSettingsPage") != std::string::npos) mainSettings = element;
+            if (isPage && probe.className.ends_with(".SettingsPage")) settingsRoot = element;
 
             // The logical child of a Frame or a UserControl, or a ContentControl that holds a Page: the route
             // to the pages, shorter than the visual tree of their templates.
@@ -395,6 +400,7 @@ void Discover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& c
     context->probeObjects = std::move(objects);
     context->foundSettings = settings ? winrt::make_weak(settings) : winrt::weak_ref<xaml::FrameworkElement>{};
     context->foundMainSettings = mainSettings ? winrt::make_weak(mainSettings) : winrt::weak_ref<xaml::FrameworkElement>{};
+    context->foundSettingsRoot = settingsRoot ? winrt::make_weak(settingsRoot) : winrt::weak_ref<xaml::FrameworkElement>{};
     shared.Once("discover|" + WindowLabel(*context) + "|" + std::to_string(revision),
                 "Interface: discovery of \"" + WindowLabel(*context) + "\": " +
                     std::to_string(context->probe.size()) + " node(s) walked, " + std::to_string(pages) +
@@ -450,6 +456,7 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
         context->placed.clear();
         UncoverApplePage(*context);
         ForgetSelectionBars(*context);
+        ReleaseSettingsClip(*context);
         try {
             ReleasePages(*context);  // the old content's grid: the new pages make room again when a panel shows
             if (context->panelPopup) context->panelPopup.IsOpen(false);  // the overlays of the old content
@@ -463,6 +470,8 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
         context->panelHost = nullptr;
         context->panelStack = nullptr;
         context->pageHost = nullptr;
+        context->pageHeader = nullptr;
+        context->pageFrame = nullptr;
         context->pageSlot = nullptr;
         context->pageScroll = nullptr;
         context->pageTitle = nullptr;
@@ -495,6 +504,7 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
     WatchSettingsPage(shared, context);
     if (context->role == WindowRole::Main) {
         WatchSettingsEntry(shared, context);
+        KeepSettingsOffSidebar(*context);
         FollowFoldedLogo(shared, context);
         FollowSongRoom(shared, context);
         ApplySurfaces(shared, context, content);

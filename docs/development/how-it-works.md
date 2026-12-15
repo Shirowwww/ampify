@@ -148,7 +148,7 @@ changed. Styles are copied from the native controls of Settings > Playback.
 | Panels | A 380 px column on the right, in a popup of the window (Apple Music removes unknown children from `Grid#PageRoot`) |
 | Dialogs | A native dialog, one at a time |
 | Full-screen view | A popup over the whole window, closed by its button or Escape |
-| App pages | Over the content, with a Back arrow to the app's previous page (up to 16) or closing the page |
+| App pages | Over the content, with a Back arrow to the app's previous page (up to 16) or closing the page. They come in as Apple Music's pages do: Settings > Ampify slides in from the right like Settings' own subpages, any other page rises like the Settings page. Each leaves the same way, backwards. From one Ampify page to another WinUI's navigation transitions play; over Apple's page, which they cannot reach, Ampify plays the same keyframes |
 | Playback bar buttons | In `StackPanel#NowPlayingToggleButtons` |
 | Ampify settings page | The kernel's page at `/ampify/settings`, drawn like an app page. The "Ampify" row after Advanced on the Settings page opens it, and so does the Marketplace's Settings button |
 | Sidebar entries | A small panel in place of the sidebar's footer, since adding to Apple Music's own list crashed it |
