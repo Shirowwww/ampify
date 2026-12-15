@@ -474,8 +474,8 @@ AppleMusicCheck CheckAppleMusic(Log& log) {
     check.tested = ampify::IsKnownAppVersion(check.version, ampify::KnownAppVersionsWith(extra));
     log.Write(check.tested ? "Apple Music " + check.version + ": family " +
                                  std::string(ampify::AppVersionFamily(check.version)) + " tested"
-                           : "Apple Music " + check.version + " not tested: Ampify installs anyway, and the kernel stays "
-                                                              "off in it until it is tested");
+                           : "Apple Music " + check.version + " not tested yet: Ampify loads in it when its player "
+                                                              "matches, and safe mode turns it off after two crashes");
     return check;
 }
 

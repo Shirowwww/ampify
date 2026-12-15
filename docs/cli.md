@@ -62,9 +62,9 @@ ampify doctor                            check that everything is in order
 | `ampify remove <id>` | Removes an element, after a backup |
 | `ampify update` | Downloads the latest Ampify release and checks it. `--check` only says whether one exists, `--apply` installs it (Apple Music closed). `--auto` follows `kit_update`, at most one look a day: the launcher runs it once at each sign-in, and every hour while Apple Music is closed where it stays in the background (Windows refused to start it with Apple Music), with its output in `logs\update.log` |
 | `ampify install-kit <version> [--apply]` | Installs a given Ampify release, even an older one |
-| `ampify versions [list]` | The tested Apple Music versions, and the installed one: every build of a tested family (same first two numbers, such as 1.1792) is accepted when its player library still exports what Ampify needs |
+| `ampify versions [list]` | The tested Apple Music versions (every build of their family, same first two numbers such as 1.1792), and the installed one. Ampify loads in any version whose player library exports what it needs, tested or not; safe mode turns it off after two crashes in a row |
 | `ampify versions update` | Downloads the list of tested versions published with the catalog into `versions.txt` |
-| `ampify notice safe-mode` / `notice version <v>` / `notice exports <v>` | The Windows notification the launcher starts, once, when Ampify stays off (safe mode, an Apple Music version not tested yet, or a tested one whose player library no longer matches; only the first can say a new list just arrived). `--dry-run` prints its text instead |
+| `ampify notice safe-mode` / `notice version <v>` / `notice exports <v>` | The Windows notification the launcher starts, once, when Ampify stays off (safe mode, or an Apple Music version whose player library no longer has what Ampify needs; `notice version` is the older text for a version not tested yet, which no longer keeps Ampify off). `--dry-run` prints its text instead |
 
 ## Applying
 

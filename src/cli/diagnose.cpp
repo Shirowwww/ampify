@@ -209,13 +209,13 @@ int CmdDoctor(Context& ctx) {
         versions += (versions.empty() ? "" : ", ") + std::string(version);
     }
     ok("tested Apple Music versions: " + versions + (extra.empty() ? "" : " (with versions.txt)") +
-       "; every build of their family is accepted");
+       "; other builds load when their player has what Ampify needs");
     if (std::optional<std::string> installed = platform::AppPackageVersion()) {
         if (IsKnownAppVersion(*installed, KnownAppVersionsWith(extra))) {
             ok("installed Apple Music " + *installed + ": family " + std::string(AppVersionFamily(*installed)) + " tested");
         } else {
-            warn("installed Apple Music " + *installed + ": family not tested, the kernel stays off "
-                 "(try ampify versions update)");
+            warn("installed Apple Music " + *installed + ": not tested yet, Ampify loads in it when its player "
+                 "matches (safe mode turns it off after two crashes)");
         }
     }
     ok(std::string("Apple Music ") +

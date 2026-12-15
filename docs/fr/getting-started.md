@@ -12,8 +12,8 @@ d'Apple Music : le désinstaller vous rend l'application d'origine. La documenta
 
 - Windows 10 ou 11 (x64), avec Apple Music installé depuis le Microsoft Store et connecté. Ampify ne demande jamais
   votre identifiant Apple.
-- Une version d'Apple Music testée. Sur une autre, Apple Music s'ouvre normalement et Ampify reste éteint (voir plus
-  bas).
+- Une version d'Apple Music dont le lecteur a ce qu'il faut à Ampify, ce qui est le cas de toutes celles sorties
+  jusqu'ici. Sinon, Apple Music s'ouvre normalement et Ampify reste éteint (voir plus bas).
 
 ## Installer
 
@@ -70,15 +70,14 @@ Trois façons, de la plus légère à la plus complète :
 
 ## Quand Apple Music se met à jour
 
-Apple Music se met à jour tout seul par le Microsoft Store. Ampify ne se charge que sur les versions qu'il a testées, donc
-après une mise à jour il peut rester éteint : Apple Music s'ouvre alors comme d'habitude, sans votre thème, et rien n'est
-cassé. Il s'éteint aussi pour un démarrage quand Apple Music s'est fermé de lui-même deux fois de suite.
+Apple Music se met à jour tout seul par le Microsoft Store. Ampify se charge aussi dans une version qu'il n'a pas encore
+testée, dès que le lecteur d'Apple a ce qu'il lui faut. S'il ne l'a plus, Ampify reste éteint : Apple Music s'ouvre
+alors comme d'habitude, sans votre thème, et rien n'est cassé ; une nouvelle version d'Ampify le ramène (les mises à
+jour s'installent seules). Il s'éteint aussi pour un démarrage quand Apple Music s'est fermé de lui-même deux fois de
+suite.
 
 Windows affiche alors une notification, une seule fois par version : « Ampify est coupé pour le moment » (ou « Ampify
-a sauté ce démarrage »). Si elle dit qu'Ampify a reçu la nouvelle liste, fermez complètement Apple Music (aussi dans la
-zone de notification), puis rouvrez-le. Sinon, Ampify revient quand la nouvelle version est testée : une nouvelle
-version d'Ampify l'apporte (les mises à jour s'installent seules), et `ampify versions update` cherche la liste tout de
-suite. `ampify doctor` donne le même état à tout moment.
+a sauté ce démarrage »). `ampify doctor` donne le même état à tout moment.
 
 ## Quand Ampify se met à jour
 

@@ -7,8 +7,9 @@ uninstalling it gives you the original app back.
 
 - Windows 10 or 11 (x64), with Apple Music installed from the Microsoft Store and signed in. Ampify never asks for
   your Apple ID.
-- A tested Apple Music version (`ampify versions` lists them). On another version, Apple Music opens normally and
-  Ampify stays off (see [Safe mode and new Apple Music versions](#safe-mode-and-new-apple-music-versions)).
+- An Apple Music version whose player has what Ampify needs, as every version released so far does. Otherwise
+  Apple Music opens normally and Ampify stays off (see
+  [Safe mode and new Apple Music versions](#safe-mode-and-new-apple-music-versions)).
 
 ## Install
 
@@ -18,8 +19,7 @@ Close Apple Music first, also from the notification area next to the clock, wher
 page, extract the whole zip (right-click, Extract All) and double-click `ampify_setup.exe` in the new folder. Run from
 inside the zip, the installer reports a missing file. If Windows shows "Windows protected your PC", click "More info",
 then "Run anyway": the files are not code-signed yet. The installer shows what it is about to do, then each step as it goes;
-if Apple Music is open, it closes it first. On an Apple Music version not tested yet, it says so and installs anyway:
-Ampify then stays off in Apple Music until that version is tested (see
+if Apple Music is open, it closes it first. On an Apple Music version not tested yet, it says so and installs anyway (see
 [Safe mode and new Apple Music versions](#safe-mode-and-new-apple-music-versions)).
 
 **From PowerShell.** Open it (Start menu, type "PowerShell") and paste:
@@ -129,16 +129,13 @@ An Apple Music already open keeps Ampify until you close it. Your themes, extens
 
 - If Apple Music crashes or freezes at start twice in a row, Ampify turns itself off for the next start. Once Apple
   Music has run for 8 seconds with its window responding, Ampify tries again at the following start.
-- Ampify only loads on Apple Music versions it was tested with. Apple Music updates itself through the Microsoft
-  Store, so after an update Ampify can stay off until the new version is tested. Apple Music then opens as usual, without
-  your theme, and nothing is broken.
+- Apple Music updates itself through the Microsoft Store. Ampify also loads on a version it was not tested with yet,
+  as long as Apple's player still has what it needs. If it no longer does, Ampify stays off: Apple Music opens as
+  usual, without your theme, nothing is broken, and a new Ampify release brings it back (updates install themselves).
 
 Either way, Windows shows one notification the first time it happens ("Ampify is off for now", or "Ampify skipped this
-start"), once for each new Apple Music version. When it says Ampify got a new list of tested versions, close Apple
-Music completely (also from the notification area), then open it again. Otherwise Ampify comes back once the new version
-is tested: a new Ampify release brings it (updates install themselves), and `ampify versions update` looks for the
-list now. `ampify doctor` shows the same state at any time, and `ampify notice safe-mode --dry-run` prints what a
-notification says.
+start"), once for each new Apple Music version. `ampify doctor` shows the same state at any time, and
+`ampify notice safe-mode --dry-run` prints what a notification says.
 
 ## Update
 

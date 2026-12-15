@@ -54,7 +54,7 @@ Features that only exist in Spotify (podcasts, DJ, Friend Activity, Canvas, ads)
 | `update`, `upgrade` | `ampify update`, SHA-256 checked | Done |
 | `enable-devtools` | `ampify devtools`: the XAML tree of the page on screen within a few seconds; `ampify devtools pick`: put the pointer on an element, and it prints the element under it, a selector and the elements above it | Done |
 | `path`, `config-dir`, `--help`, `--version`, chained verbs | `ampify path`, `ampify config --dir`, chained verbs | Done |
-| Restore after a broken Spotify update | The kernel stays off on an untested Apple Music; `ampify versions update` | Done |
+| Restore after a broken Spotify update | A new Apple Music is used once its player has what Ampify needs; otherwise the kernel stays off, and safe mode turns it off after two crashes | Done |
 | `spotify_launch_flags`, `check_spicetify_update` | `app_launch_flags`, `check_kit_update` | Done |
 | `current_theme`, `color_scheme`, `inject_css`, `inject_theme_js`, `replace_colors`, `overwrite_assets` | `theme.active`, `theme.scheme` (also `auto` and `theme.schedule`), `theme.parts.*` | Done |
 | `sidebar_config`, `home_config` | `sidebar.json`, `home.json` (hide, reorder); the names are not all read from the real app | Fragile |

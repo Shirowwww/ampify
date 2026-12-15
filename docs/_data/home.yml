@@ -36,7 +36,7 @@ en:
   safe:
     - Nothing is written into Apple Music's package; uninstalling puts everything back.
     - Copy protection is never touched.
-    - On an Apple Music version of a family that was not tested, Ampify stays off until it is.
+    - On a new Apple Music version, Ampify first checks that Apple's player has what it needs, and turns itself off after two crashes in a row.
     - Every theme and extension in the Marketplace has its source on GitHub, reviewed before it is listed.
 fr:
   title: Apple Music, à votre façon
@@ -76,7 +76,7 @@ fr:
   safe:
     - Rien n'est écrit dans le paquet d'Apple Music ; désinstaller remet tout comme avant.
     - La protection contre la copie n'est jamais touchée.
-    - Sur une version d'Apple Music pas encore testée, Ampify reste éteint jusqu'à ce qu'elle le soit.
+    - Sur une nouvelle version d'Apple Music, Ampify vérifie d'abord que le lecteur d'Apple a ce qu'il lui faut, et se coupe après deux plantages de suite.
     - Chaque thème et extension du Marketplace a son code sur GitHub, relu avant d'être listé.
 it:
   title: Apple Music a modo tuo
@@ -116,7 +116,7 @@ it:
   safe:
     - Non viene scritto nulla nel pacchetto di Apple Music; disinstallare rimette tutto com'era.
     - La protezione dalla copia non viene mai toccata.
-    - Su una versione di Apple Music non ancora provata, Ampify resta spento finché non lo è.
+    - Su una nuova versione di Apple Music, Ampify controlla prima che il lettore di Apple abbia ciò che gli serve, e si spegne dopo due arresti anomali di fila.
     - Ogni tema ed estensione del Marketplace ha il suo codice su GitHub, rivisto prima di essere inserito nell'elenco.
 ko:
   title: 나만의 Apple Music
@@ -156,7 +156,7 @@ ko:
   safe:
     - Apple Music 패키지에는 아무것도 쓰지 않으며, 제거하면 모든 것이 원래대로 돌아갑니다.
     - 복사 방지는 절대 건드리지 않습니다.
-    - 아직 테스트하지 않은 Apple Music 버전에서는 테스트가 끝날 때까지 Ampify가 꺼진 채로 있습니다.
+    - 새 Apple Music 버전에서는 Ampify가 먼저 Apple 플레이어에 필요한 것이 있는지 확인하고, 연속으로 두 번 충돌하면 스스로 꺼집니다.
     - Marketplace의 모든 테마와 확장 기능은 소스가 GitHub에 있으며, 목록에 오르기 전에 검토를 거칩니다.
 de:
   title: Apple Music nach Ihrem Geschmack
@@ -196,7 +196,7 @@ de:
   safe:
     - Nichts wird ins Paket von Apple Music geschrieben; beim Deinstallieren ist alles wieder wie vorher.
     - Der Kopierschutz wird nie angetastet.
-    - Bei einer Apple-Music-Version, die noch nicht getestet wurde, bleibt Ampify aus, bis sie es ist.
+    - Bei einer neuen Apple-Music-Version prüft Ampify zuerst, ob Apples Player alles Nötige hat, und schaltet sich nach zwei Abstürzen hintereinander aus.
     - Jedes Design und jede Erweiterung im Marketplace hat ihren Quellcode auf GitHub, geprüft, bevor sie gelistet wird.
 es:
   title: Apple Music a tu manera
@@ -236,7 +236,7 @@ es:
   safe:
     - No se escribe nada en el paquete de Apple Music; al desinstalar, todo vuelve a como estaba.
     - La protección contra copia nunca se toca.
-    - En una versión de Apple Music que aún no se ha probado, Ampify se queda apagado hasta que se pruebe.
+    - En una versión nueva de Apple Music, Ampify comprueba primero que el reproductor de Apple tenga lo que necesita, y se apaga tras dos cierres inesperados seguidos.
     - Cada tema y extensión del Marketplace tiene su código en GitHub, revisado antes de aparecer en la lista.
 pt:
   title: O Apple Music do seu jeito
@@ -276,7 +276,7 @@ pt:
   safe:
     - Nada é escrito no pacote do Apple Music; ao desinstalar, tudo volta como estava.
     - A proteção contra cópia nunca é tocada.
-    - Numa versão do Apple Music que ainda não foi testada, o Ampify fica desligado até que seja.
+    - Numa versão nova do Apple Music, o Ampify verifica primeiro se o player da Apple tem o que ele precisa, e se desliga após dois travamentos seguidos.
     - Cada tema e extensão do Marketplace tem o código no GitHub, revisado antes de entrar na lista.
 ru:
   title: Apple Music под себя
@@ -316,7 +316,7 @@ ru:
   safe:
     - В пакет Apple Music ничего не записывается; при удалении всё возвращается как было.
     - Защита от копирования никогда не затрагивается.
-    - На версии Apple Music из непроверенного семейства Ampify остаётся выключенным, пока её не проверят.
+    - На новой версии Apple Music Ampify сначала проверяет, что в плеере Apple есть всё нужное, и отключается после двух сбоев подряд.
     - У каждой темы и каждого расширения в Marketplace исходный код лежит на GitHub, и его проверяют до публикации в списке.
 ja:
   title: Apple Music を、自分らしく
@@ -356,7 +356,7 @@ ja:
   safe:
     - Apple Music のパッケージには何も書き込みません。アンインストールすれば、すべて元に戻ります。
     - コピー保護には一切手を触れません。
-    - まだテストしていない系統の Apple Music では、テストが済むまで Ampify はオフのままです。
+    - 新しいバージョンの Apple Music では、Ampify はまず Apple のプレーヤーに必要なものがあるかを確認し、2 回続けてクラッシュすると自動的にオフになります。
     - Marketplace のテーマと拡張機能はすべて、ソースが GitHub にあり、掲載前に確認しています。
 zh:
   title: 让 Apple Music 成为你的
@@ -396,5 +396,5 @@ zh:
   safe:
     - 不会向 Apple Music 的程序包写入任何内容；卸载后一切恢复原样。
     - 绝不触碰版权保护。
-    - 在尚未测试的 Apple Music 版本系列上，Ampify 会保持关闭，直到测试完成。
+    - 在新版本的 Apple Music 上，Ampify 会先检查 Apple 的播放器是否具备所需功能；如果连续崩溃两次，它会自动关闭。
     - Marketplace 中的每个主题和扩展，源码都在 GitHub 上，并在上架前经过审核。

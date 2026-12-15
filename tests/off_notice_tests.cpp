@@ -21,14 +21,16 @@ fs::path FreshFile(const char* name) {
     return file;
 }
 
+// A new build whose player lost an export Ampify needs: Ampify stays off in it.
 ampify::PolicyVerdict Untested(const char* version = kNewBuild) {
-    return ampify::DecideInjection(version, false, kMatching);
+    return ampify::DecideInjection(version, false, ampify::BuildSignature{true, {"AVCFPlayerSetVolume"}});
 }
 
 }  // namespace
 
-TEST_CASE(OffNotice_AnUntestedBuildAndSafeModeCallForOne_OthersDoNot) {
+TEST_CASE(OffNotice_AChangedPlayerAndSafeModeCallForOne_OthersDoNot) {
     CHECK(ampify::OffNoticeKey(Untested(), kNewBuild) == std::string("version:") + kNewBuild);
+    CHECK(ampify::OffNoticeKey(ampify::DecideInjection(kNewBuild, false, kMatching), kNewBuild).empty());  // it loads
     CHECK(ampify::OffNoticeKey(ampify::DecideInjection(kTested, true, kMatching), kTested) == "safe-mode");
     CHECK(ampify::OffNoticeKey(ampify::DecideInjection("", false, kMatching), "").empty());
     CHECK(ampify::OffNoticeKey(ampify::DecideInjection(kTested, false, kMatching), kTested).empty());
@@ -38,7 +40,7 @@ TEST_CASE(OffNotice_ABuildWithTheWrongExportsHasItsOwnCauseAndIsToldOnce) {
     ampify::BuildSignature missing{true, {"AVCFPlayerSetVolume"}};
     ampify::PolicyVerdict verdict = ampify::DecideInjection(kTested, false, missing);
     CHECK(verdict.cause == ampify::OffCause::WrongExports);
-    CHECK(Untested().cause == ampify::OffCause::UntestedVersion);
+    CHECK(Untested().cause == ampify::OffCause::WrongExports);
     CHECK(ampify::OffNoticeKey(verdict, kTested) == std::string("version:") + kTested);
 }
 

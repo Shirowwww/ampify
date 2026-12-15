@@ -8,7 +8,8 @@
 
 namespace ampify {
 
-// Ampify stays off when Apple Music updated itself to a build that was not tested, and for one start after two crashes.
+// Ampify stays off when Apple Music updated itself to a build whose player lacks what Ampify needs, and for one start
+// after two crashes.
 // Apple Music then opens as usual, so the person is told once, by a Windows notification (`ampify notice`, started by
 // the launcher), instead of finding the theme gone.
 

@@ -8,8 +8,7 @@ namespace ampify {
 std::string OffNoticeKey(const PolicyVerdict& verdict, std::string_view appVersion) {
     if (verdict.allowed) return {};
     if (verdict.cause == OffCause::SafeMode) return "safe-mode";
-    bool buildCause = verdict.cause == OffCause::UntestedVersion || verdict.cause == OffCause::WrongExports;
-    if (buildCause && !appVersion.empty()) return "version:" + std::string(appVersion);
+    if (verdict.cause == OffCause::WrongExports && !appVersion.empty()) return "version:" + std::string(appVersion);
     return {};
 }
 

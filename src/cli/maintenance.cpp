@@ -236,7 +236,7 @@ int CmdVersions(Context& ctx) {
         bool known = IsKnownAppVersion(installed, KnownAppVersionsWith(extra));
         ctx.out << "Installed Apple Music: " << installed
                 << (known ? " (family " + std::string(AppVersionFamily(installed)) + " tested)\n"
-                          : std::string(" (family not tested: the kernel stays off. Try ampify versions update)\n"));
+                          : std::string(" (not tested yet: Ampify loads when its player has what it needs)\n"));
         return 0;
     }
 

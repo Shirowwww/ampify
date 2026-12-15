@@ -102,10 +102,11 @@ TEST_CASE(VersionGate_FileAddsAVersion) {
 
     ampify::PolicyVerdict launch = ampify::DecideInjection("1.1600.1.0", false, GoodSignature(), known);
     CHECK(launch.allowed);
-    ampify::PolicyVerdict kernel = ampify::DecideKernel(ampify::ProcessRole::AppleMusic, "1.1600.1.0", GoodSignature(), known);
+    CHECK(launch.reason.find("family 1.1600 tested") != std::string::npos);
+    // Without the file, the same build still loads, and is said not tested yet.
+    ampify::PolicyVerdict kernel = ampify::DecideKernel(ampify::ProcessRole::AppleMusic, "1.1600.1.0", GoodSignature());
     CHECK(kernel.allowed);
-    // Without the file, the same build stays unknown and the kernel idle.
-    CHECK(!ampify::DecideKernel(ampify::ProcessRole::AppleMusic, "1.1600.1.0", GoodSignature()).allowed);
+    CHECK(kernel.reason.find("not tested yet") != std::string::npos);
 }
 
 TEST_CASE(VersionGate_MalformedFileIsIgnored) {
@@ -115,7 +116,6 @@ TEST_CASE(VersionGate_MalformedFileIsIgnored) {
     CHECK(extra.empty());
     std::vector<std::string_view> known = ampify::KnownAppVersionsWith(extra);
     CHECK(!ampify::IsKnownAppVersion("1.1600.1.0", known));
-    CHECK(!ampify::DecideInjection("1.1600.1.0", false, GoodSignature(), known).allowed);
 
     Write(dir / "versions.txt", std::string(70 * 1024, '1'));  // too big to be a version list
     CHECK(ampify::LoadVersionList(dir / "versions.txt").empty());

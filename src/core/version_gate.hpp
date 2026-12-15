@@ -13,9 +13,9 @@ namespace ampify {
 // `version` is not a build of four numbers.
 std::string_view AppVersionFamily(std::string_view version);
 
-// Hooks are only installed on a build of a family tested in kKnownAppVersions (facts/apple.json) or versions.txt:
-// Apple ships several builds of one family, and the build signature, checked next, says whether the player changed.
-// On a build of any other family the kernel stays idle: the app runs untouched, nothing is guessed by address.
+// Whether `version` belongs to a family tested in kKnownAppVersions (facts/apple.json) or versions.txt (Apple ships
+// several builds of one family). It does not decide whether Ampify loads, the build signature does
+// (injection_policy.hpp): it says whether the build was tried, in the log, ampify doctor and the installer.
 bool IsKnownAppVersion(std::string_view version,
                        std::span<const std::string_view> known = kKnownAppVersions);
 
