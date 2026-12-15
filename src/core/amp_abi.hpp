@@ -29,16 +29,37 @@ inline constexpr int kInspectableSlots = 6;
 // Interface identifiers (see above).
 inline constexpr char kIidPlayerStatics[] = "34D100F9-0F0A-5980-8F04-7AF57FDB29B0";  // AMP.Services.IPlayerStatics
 inline constexpr char kIidPlayerState[] = "BEFB99EB-336F-5199-9FB2-63635BC47319";  // ...CommonModels.IPlayerState
-// IPlayer and INowPlayingItem, newest Apple Music first. 1.1792 added SetPositionAsync overloads to IPlayer and
-// methods at the end of INowPlayingItem, so both identifiers changed; the slots below did not move (checked against
-// knowledge/winmd/AMP.Services.txt, read from 1.1792). The kit tries each identifier in turn.
-inline constexpr const char* kIidsPlayer[] = {
-    "F807B158-B2E7-5CF7-A512-8B0BE767DF1B",  // AMP.Services.IPlayer, 1.1792
-    "958DA6F6-2E93-5BA7-B604-28DD57FEB8E0",  // 1.1540
+// IPlayer and INowPlayingItem change with Apple Music, and their identifiers with them. Each layout pairs an
+// identifier with the slots that moved; the kit takes the first layout whose identifier QueryInterface accepts, newest
+// Apple Music first. 1.1792 added SetPositionAsync overloads and methods at the end of INowPlayingItem, without moving
+// a slot the kit calls. 1.1795 inserted IPlayer.EnsureObjectGraphAsync at slot 12 and four SeekToDate methods after
+// the first SetPositionAsync, and INowPlayingItem.get_MaximumVideoResolution at slot 44 (knowledge/winmd/1.1795/).
+// The 1.1540 identifiers come from AMExclusive, which lists nothing past SetPositionAsync nor the item's cover and
+// lyrics: that layout calls neither.
+struct PlayerLayout {
+    const char* iid;
+    int playAsync;
+    int pauseAsync;
+    int skipPreviousAsync;
+    int skipNextAsync;
+    int setPositionAsync;
+    int lyricsAsync;  // GetLyricsAsync, or -1 where the kit does not know it
 };
-inline constexpr const char* kIidsNowPlayingItem[] = {
-    "2DC5F65C-28F6-58AA-87CF-E4A7DF9B9A4B",  // AMP.Services.CommonModels.INowPlayingItem, 1.1792
-    "E376ACB7-0569-56C5-8443-A288ACD362EA",  // 1.1540
+struct NowPlayingItemLayout {
+    const char* iid;
+    int playQueueItemId;
+    int lyricsInfo;     // -1 where the kit does not know it
+    bool hasArtwork;    // get_Artwork and IArtwork are known for this version
+};
+inline constexpr PlayerLayout kPlayerLayouts[] = {
+    {"17D33871-0F1A-5864-A0B3-4923C9D4AA79", 13, 14, 17, 18, 23, 55},  // AMP.Services.IPlayer, 1.1795
+    {"F807B158-B2E7-5CF7-A512-8B0BE767DF1B", 12, 13, 16, 17, 22, 50},  // 1.1792
+    {"958DA6F6-2E93-5BA7-B604-28DD57FEB8E0", 12, 13, 16, 17, 22, -1},  // 1.1540
+};
+inline constexpr NowPlayingItemLayout kNowPlayingItemLayouts[] = {
+    {"EF795F24-429F-5D31-A8AF-D7CE387602F0", 46, 47, true},   // AMP.Services.CommonModels.INowPlayingItem, 1.1795
+    {"2DC5F65C-28F6-58AA-87CF-E4A7DF9B9A4B", 45, 46, true},   // 1.1792
+    {"E376ACB7-0569-56C5-8443-A288ACD362EA", 45, -1, false},  // 1.1540
 };
 
 // The cover and the lyrics of the item, in AMP.Services.winmd 1.1792 (the ids are the GuidAttribute values of
@@ -53,8 +74,15 @@ inline constexpr char kIidLyricsInfo[] = "8DC3CA60-B650-5649-B901-D152B6C110F4";
 // DataContext, and gives it with get_ViewModel; a line's StartTime is a TimeSpan (100 ns ticks). GuidAttribute values
 // and method order read from AMP.UI.Views.winmd and AMP.Services.winmd 1.1792.
 inline constexpr char kClassKaraokeLyricsView[] = "AMP.UI.Views.KaraokeLyricsView";
-inline constexpr char kIidKaraokeLyricsView[] = "0DA7B411-6991-57FC-B8FE-6DE18C8E35E2";
-inline constexpr int kKaraokeLyricsViewViewModel = 20;
+// 1.1795 added IsBlurEnabled before get_ViewModel. Newest first, as the player layouts above.
+struct KaraokeLyricsViewLayout {
+    const char* iid;
+    int viewModel;
+};
+inline constexpr KaraokeLyricsViewLayout kKaraokeLyricsViewLayouts[] = {
+    {"5624806D-DC72-5B58-AA8E-07F5FE7D4E1B", 22},  // 1.1795
+    {"0DA7B411-6991-57FC-B8FE-6DE18C8E35E2", 20},  // 1.1792
+};
 inline constexpr char kIidKaraokeLyricsViewModel[] = "A454EA99-2DC3-540F-883A-05E1EB4FA2AE";
 inline constexpr int kKaraokeLyricsViewModelCurrentLine = 6;
 inline constexpr char kIidKaraokeLyricsLine[] = "AD6B009B-E221-5827-8A3B-85DC8B27DD87";
@@ -94,13 +122,20 @@ inline constexpr int kArtworkImageGetMaxSize = 12;
 inline constexpr int kArtworkImagePutMaxSize = 13;
 
 // AMP.UI.Views.IUIBrokerStatics: GetImageSource(Artwork, Double effectivePixelScale, Double width, Double height) ->
-// ImageSource at slot 34, the loader Apple's own artwork images use (read from AMP.UI.Views.winmd 1.1792).
+// ImageSource, the loader Apple's own artwork images use, and GlobalDispatchActionAsync(Object action) ->
+// IAsyncAction, how Apple runs one of its actions (an object with no runtime class name, not an ICommand), such as the
+// display's GoToNowPlayingItemAction. 1.1795 inserted DispatchSegueOnClick before both (AMP.UI.Views.winmd 1.1792
+// and 1.1795, signatures read with System.Reflection.Metadata).
 inline constexpr char kClassUiBroker[] = "AMP.UI.Views.UIBroker";
-inline constexpr char kIidUiBrokerStatics[] = "AC46998B-3672-56BA-BD84-3BC95C07A943";
-inline constexpr int kUiBrokerGetImageSource = 34;
-// GlobalDispatchActionAsync(Object action) -> IAsyncAction at slot 25: how Apple runs one of its actions (an object
-// with no runtime class name, not an ICommand), such as the display's GoToNowPlayingItemAction.
-inline constexpr int kUiBrokerGlobalDispatchAction = 25;
+struct UiBrokerLayout {
+    const char* iid;
+    int globalDispatchAction;
+    int getImageSource;
+};
+inline constexpr UiBrokerLayout kUiBrokerLayouts[] = {
+    {"D90A4976-0109-55FB-B1B8-EE1B87A074C8", 26, 35},  // 1.1795
+    {"AC46998B-3672-56BA-BD84-3BC95C07A943", 25, 34},  // 1.1792
+};
 // Windows.Foundation.IUriRuntimeClass, from the Windows SDK (windows.foundation.h).
 inline constexpr char kIidUriRuntimeClass[] = "9E365E57-48B2-4160-956F-C7385120BBFC";
 
@@ -191,7 +226,11 @@ inline constexpr char kIidMiniPlayer[] = "5BCBEBFA-C49D-5FB2-BBC4-4BFE6F2247BB";
 // gives one of Apple's actions, which UIBroker.GlobalDispatchActionAsync runs, as the "Favorite" entry of its menus does.
 inline constexpr char kIidItemStatusProvider[] = "5E8D6C28-32B3-525B-8C3D-D4C4BC65BB5E";
 inline constexpr char kClassActionHelper[] = "AMP.Services.CommonModels.ActionHelper";
-inline constexpr char kIidActionHelperStatics[] = "69765FDD-B278-535B-81F6-DF696B0BF3D3";
+// 1.1795 added CreatePlayerActionWithClickMetrics after CreateFavoriteOrSuggestLessAction, which keeps its slot.
+inline constexpr const char* kIidsActionHelperStatics[] = {
+    "C8BB4AE2-7FA2-5B08-B2DD-0FAB619173B7",  // 1.1795
+    "69765FDD-B278-535B-81F6-DF696B0BF3D3",  // 1.1792
+};
 
 // The add / download / downloaded button of a song's row (AMP.UI.Views.winmd and AMP.UI.Controls.winmd 1.1792, read
 // with System.Reflection.Metadata). The row's HoverGrid sets IsHovering on it under the pointer, and only then does
@@ -225,19 +264,11 @@ inline constexpr int kPlayerStaticsCurrent = 6;
 // AMP.Services.IPlayer.
 inline constexpr int kPlayerNowPlayingItem = 6;
 inline constexpr int kPlayerPlayerState = 7;
-inline constexpr int kPlayerPlayAsync = 12;
-inline constexpr int kPlayerPauseAsync = 13;
-inline constexpr int kPlayerSkipPreviousAsync = 16;
-inline constexpr int kPlayerSkipNextAsync = 17;
-// The first SetPositionAsync overload: (TimeSpan position, Boolean scrubbing) -> IAsyncAction. The winmd list gives no
-// parameters; these come from winmdidl run on AMP.Services.winmd 1.1792.
-inline constexpr int kPlayerSetPositionAsync = 22;
-// GetNowPlayingLyricsAsync(LyricsSource) -> IAsyncAction, read from AMP.Services.winmd 1.1792 with
-// System.Reflection.Metadata. Apple calls it when its lyrics pane opens; until then the item has no lyrics.
-inline constexpr int kPlayerNowPlayingLyricsAsync = 49;
-// GetLyricsAsync(ContentDescriptor, LyricsSource) -> IAsyncOperation<LyricsInfo>: with StoreSyllable, the lyrics
-// timed word by word that Apple's karaoke view shows, when the song has them (the item's own are often by line).
-inline constexpr int kPlayerLyricsAsync = 50;
+// The rest of IPlayer is in kPlayerLayouts. Play, pause and the skips take no argument. The first SetPositionAsync
+// overload is (TimeSpan position, Boolean scrubbing) -> IAsyncAction (winmdidl on AMP.Services.winmd 1.1792, the same
+// signature in 1.1795). GetLyricsAsync(ContentDescriptor, LyricsSource) -> IAsyncOperation<LyricsInfo>: with
+// StoreSyllable, the lyrics timed word by word that Apple's karaoke view shows, when the song has them (the item's own
+// are often by line). Apple's lyrics pane calls GetNowPlayingLyricsAsync when it opens; until then the item has none.
 // AMP.Services.CommonModels.LyricsSource: Any = 0, None = 0, UserCustom = 1, Store = 2, StoreSyllable = 3 (timed word
 // by word). A value past the enum, such as 4, gets the lyrics by line, and Apple keeps them for its own pane.
 inline constexpr int32_t kLyricsSourceStoreSyllable = 3;
@@ -261,8 +292,7 @@ inline constexpr int kItemAudioFormat = 38;
 // get_AudioFormatSampleRate and get_AudioFormatBitDepth: HSTRINGs (signature 0x0E in AMP.Services.winmd 1.1792).
 inline constexpr int kItemAudioFormatSampleRate = 39;
 inline constexpr int kItemAudioFormatBitDepth = 40;
-inline constexpr int kItemPlayQueueItemId = 45;
-inline constexpr int kItemLyricsInfo = 46;
+// get_PlayQueueItemID and get_LyricsInfo: kNowPlayingItemLayouts.
 
 // AMP.Services.CommonModels.IArtwork. get_BGColor writes a Windows.UI.Color (four bytes A, R, G, B) through the out
 // pointer, get_Height and get_Width a double, get_Uri a Windows.Foundation.Uri.
@@ -331,7 +361,8 @@ inline constexpr int kScrubberTrackHeightProperty = 7;
 inline constexpr int kScrubberTrackRectRadiusProperty = 8;
 }  // namespace slot
 
-// Every slot above with its interface and method, for the test against the lists of knowledge/winmd/.
+// Every slot above with its interface and method, for the test against the lists of knowledge/winmd/ (1.1792)
+// and knowledge/winmd/1.1795/: these slots are the same in both versions.
 struct SlotEvidence {
     const char* interfaceName;
     const char* method;
@@ -342,13 +373,6 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.Services.IPlayerStatics", "get_Current", slot::kPlayerStaticsCurrent},
     {"AMP.Services.IPlayer", "get_NowPlayingItem", slot::kPlayerNowPlayingItem},
     {"AMP.Services.IPlayer", "get_PlayerState", slot::kPlayerPlayerState},
-    {"AMP.Services.IPlayer", "PlayAsync", slot::kPlayerPlayAsync},
-    {"AMP.Services.IPlayer", "PauseAsync", slot::kPlayerPauseAsync},
-    {"AMP.Services.IPlayer", "SkipPreviousAsync", slot::kPlayerSkipPreviousAsync},
-    {"AMP.Services.IPlayer", "SkipNextAsync", slot::kPlayerSkipNextAsync},
-    {"AMP.Services.IPlayer", "SetPositionAsync", slot::kPlayerSetPositionAsync},
-    {"AMP.Services.IPlayer", "GetNowPlayingLyricsAsync", slot::kPlayerNowPlayingLyricsAsync},
-    {"AMP.Services.IPlayer", "GetLyricsAsync", slot::kPlayerLyricsAsync},
     {"AMP.Services.CommonModels.IPlayerState", "get_IsPaused", slot::kStateIsPaused},
     {"AMP.Services.CommonModels.IPlayerState", "get_IsPlaying", slot::kStateIsPlaying},
     {"AMP.Services.CommonModels.INowPlayingItem", "get_Subtitle", slot::kItemSubtitle},
@@ -362,9 +386,7 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.Services.CommonModels.INowPlayingItem", "get_AudioFormat", slot::kItemAudioFormat},
     {"AMP.Services.CommonModels.INowPlayingItem", "get_AudioFormatSampleRate", slot::kItemAudioFormatSampleRate},
     {"AMP.Services.CommonModels.INowPlayingItem", "get_AudioFormatBitDepth", slot::kItemAudioFormatBitDepth},
-    {"AMP.Services.CommonModels.INowPlayingItem", "get_PlayQueueItemID", slot::kItemPlayQueueItemId},
     {"AMP.Services.CommonModels.INowPlayingItem", "get_Artwork", slot::kItemArtwork},
-    {"AMP.Services.CommonModels.INowPlayingItem", "get_LyricsInfo", slot::kItemLyricsInfo},
     {"AMP.Services.CommonModels.IArtwork", "get_BGColor", slot::kArtworkBgColor},
     {"AMP.Services.CommonModels.IArtwork", "get_Format", slot::kArtworkFormat},
     {"AMP.Services.CommonModels.IArtwork", "get_Height", slot::kArtworkHeight},
@@ -423,15 +445,12 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Views.IMiniPlayer", "Show", slot::kMiniPlayerShow},
     {"AMP.UI.Views.INowPlayingControl", "get_ViewModel", kNowPlayingControlViewModel},
     {"AMP.Services.CommonModels.INowPlayingViewModel", "get_GoToNowPlayingItemAction", kNowPlayingViewModelGoToItemAction},
-    {"AMP.UI.Views.IUIBrokerStatics", "GlobalDispatchActionAsync", kUiBrokerGlobalDispatchAction},
-    {"AMP.UI.Views.IUIBrokerStatics", "GetImageSource", kUiBrokerGetImageSource},
     {"AMP.UI.Controls.IVolumeControl", "get_Level", kVolumeControlGetLevel},
     {"AMP.UI.Controls.IVolumeControl", "put_Level", kVolumeControlPutLevel},
     {"AMP.UI.Views.IArtworkImage", "get_Artwork", kArtworkImageGetArtwork},
     {"AMP.UI.Views.IArtworkImage", "put_Artwork", kArtworkImagePutArtwork},
     {"AMP.UI.Views.IArtworkImage", "get_ArtworkMaxSize", kArtworkImageGetMaxSize},
     {"AMP.UI.Views.IArtworkImage", "put_ArtworkMaxSize", kArtworkImagePutMaxSize},
-    {"AMP.UI.Views.IKaraokeLyricsView", "get_ViewModel", kKaraokeLyricsViewViewModel},
     {"AMP.Services.CommonModels.IKaraokeLyricsViewModel", "get_CurrentLine", kKaraokeLyricsViewModelCurrentLine},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_StartTime", kKaraokeLyricsLineStartTime},
     {"AMP.Services.CommonModels.IKaraokeLyricsViewModel", "get_Lines", kKaraokeLyricsViewModelLines},
@@ -446,6 +465,39 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Controls.IScrubberControlStatics", "get_ThumbVisibilityProperty", slot::kScrubberThumbVisibilityProperty},
     {"AMP.UI.Controls.IScrubberControlStatics", "get_TrackHeightProperty", slot::kScrubberTrackHeightProperty},
     {"AMP.UI.Controls.IScrubberControlStatics", "get_TrackRectRadiusProperty", slot::kScrubberTrackRectRadiusProperty},
+};
+
+// The slots of the layouts, each with the version whose lists give it. The 1.1540 layouts have no list to check.
+struct VersionedSlotEvidence {
+    const char* version;
+    const char* interfaceName;
+    const char* method;
+    int slot;
+};
+
+inline constexpr VersionedSlotEvidence kVersionedSlotEvidence[] = {
+    {"1.1795", "AMP.Services.IPlayer", "PlayAsync", kPlayerLayouts[0].playAsync},
+    {"1.1795", "AMP.Services.IPlayer", "PauseAsync", kPlayerLayouts[0].pauseAsync},
+    {"1.1795", "AMP.Services.IPlayer", "SkipPreviousAsync", kPlayerLayouts[0].skipPreviousAsync},
+    {"1.1795", "AMP.Services.IPlayer", "SkipNextAsync", kPlayerLayouts[0].skipNextAsync},
+    {"1.1795", "AMP.Services.IPlayer", "SetPositionAsync", kPlayerLayouts[0].setPositionAsync},
+    {"1.1795", "AMP.Services.IPlayer", "GetLyricsAsync", kPlayerLayouts[0].lyricsAsync},
+    {"1.1795", "AMP.Services.CommonModels.INowPlayingItem", "get_PlayQueueItemID", kNowPlayingItemLayouts[0].playQueueItemId},
+    {"1.1795", "AMP.Services.CommonModels.INowPlayingItem", "get_LyricsInfo", kNowPlayingItemLayouts[0].lyricsInfo},
+    {"1.1795", "AMP.UI.Views.IUIBrokerStatics", "GlobalDispatchActionAsync", kUiBrokerLayouts[0].globalDispatchAction},
+    {"1.1795", "AMP.UI.Views.IUIBrokerStatics", "GetImageSource", kUiBrokerLayouts[0].getImageSource},
+    {"1.1795", "AMP.UI.Views.IKaraokeLyricsView", "get_ViewModel", kKaraokeLyricsViewLayouts[0].viewModel},
+    {"1.1792", "AMP.Services.IPlayer", "PlayAsync", kPlayerLayouts[1].playAsync},
+    {"1.1792", "AMP.Services.IPlayer", "PauseAsync", kPlayerLayouts[1].pauseAsync},
+    {"1.1792", "AMP.Services.IPlayer", "SkipPreviousAsync", kPlayerLayouts[1].skipPreviousAsync},
+    {"1.1792", "AMP.Services.IPlayer", "SkipNextAsync", kPlayerLayouts[1].skipNextAsync},
+    {"1.1792", "AMP.Services.IPlayer", "SetPositionAsync", kPlayerLayouts[1].setPositionAsync},
+    {"1.1792", "AMP.Services.IPlayer", "GetLyricsAsync", kPlayerLayouts[1].lyricsAsync},
+    {"1.1792", "AMP.Services.CommonModels.INowPlayingItem", "get_PlayQueueItemID", kNowPlayingItemLayouts[1].playQueueItemId},
+    {"1.1792", "AMP.Services.CommonModels.INowPlayingItem", "get_LyricsInfo", kNowPlayingItemLayouts[1].lyricsInfo},
+    {"1.1792", "AMP.UI.Views.IUIBrokerStatics", "GlobalDispatchActionAsync", kUiBrokerLayouts[1].globalDispatchAction},
+    {"1.1792", "AMP.UI.Views.IUIBrokerStatics", "GetImageSource", kUiBrokerLayouts[1].getImageSource},
+    {"1.1792", "AMP.UI.Views.IKaraokeLyricsView", "get_ViewModel", kKaraokeLyricsViewLayouts[1].viewModel},
 };
 
 // AMP.Services.CommonModels.AudioFormat, in the order of its fields in AMP.Services.txt: Other, Lossless,

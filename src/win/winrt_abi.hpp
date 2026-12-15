@@ -83,6 +83,16 @@ bool QueryAny(const Ref& object, const char* const (&iids)[N], Ref& out) {
     return false;
 }
 
+// The first of `layouts` (each with an `iid`, newest Apple Music first) that `object` answers to, with `out` set to
+// that interface; null when none. A layout holds the slots of its version (core/amp_abi.hpp).
+template <class Layout, size_t N>
+const Layout* QueryLayout(const Ref& object, const Layout (&layouts)[N], Ref& out) {
+    for (const Layout& layout : layouts) {
+        if (Query(object, GuidOf(layout.iid), out)) return &layout;
+    }
+    return nullptr;
+}
+
 // Calls the method in `slot` of the vtable of `object`. The slot is a named constant that holds its evidence.
 template <class... Args>
 HRESULT CallSlot(void* object, int slot, Args... args) {
@@ -130,6 +140,23 @@ struct Activation {
 // ("AMP.Services.dll" for "AMP.Services.Player") — only when that DLL is already loaded in this process, so the kit
 // never loads Apple's code into a process that does not have it.
 Activation GetActivationFactory(std::wstring_view className, const GUID& iid, Ref& factory);
+
+// The activation factory of `className` as the first of `layouts` it answers to (see QueryLayout); null when none.
+template <class Layout, size_t N>
+const Layout* FactoryLayout(std::wstring_view className, const Layout (&layouts)[N], Ref& factory) {
+    for (const Layout& layout : layouts) {
+        if (SUCCEEDED(GetActivationFactory(className, GuidOf(layout.iid), factory).result) && factory) return &layout;
+    }
+    return nullptr;
+}
+// The same with identifiers alone, for an interface whose slots did not move (see QueryAny).
+template <size_t N>
+bool FactoryAny(std::wstring_view className, const char* const (&iids)[N], Ref& factory) {
+    for (const char* iid : iids) {
+        if (SUCCEEDED(GetActivationFactory(className, GuidOf(iid), factory).result) && factory) return true;
+    }
+    return false;
+}
 
 enum class AsyncState { Running, Completed, Failed };
 // IAsyncInfo::get_Status of an IAsyncAction or IAsyncOperation<T>.

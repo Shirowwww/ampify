@@ -683,8 +683,9 @@ long long ReadLyricsLineStart() noexcept {
         rt::Ref model;
         rt::Ref lineObject;
         rt::Ref line;
-        if (!rt::Query(unknown, rt::GuidOf(amp::kIidKaraokeLyricsView), viewInterface) ||
-            FAILED(rt::CallSlot(viewInterface, amp::kKaraokeLyricsViewViewModel, inspectable.Put())) ||
+        const amp::KaraokeLyricsViewLayout* layout =
+            rt::QueryLayout(unknown, amp::kKaraokeLyricsViewLayouts, viewInterface);
+        if (!layout || FAILED(rt::CallSlot(viewInterface, layout->viewModel, inspectable.Put())) ||
             !inspectable || !rt::Query(inspectable, rt::GuidOf(amp::kIidKaraokeLyricsViewModel), model) ||
             FAILED(rt::CallSlot(model, amp::kKaraokeLyricsViewModelCurrentLine, lineObject.Put())) || !lineObject ||
             !rt::Query(lineObject, rt::GuidOf(amp::kIidKaraokeLyricsLine), line)) {
@@ -706,12 +707,13 @@ rt::Ref PlayingItem() {
     rt::Activation activation =
         rt::GetActivationFactory(L"AMP.Services.Player", rt::GuidOf(amp::kIidPlayerStatics), statics);
     if (FAILED(activation.result) || FAILED(rt::CallSlot(statics, amp::slot::kPlayerStaticsCurrent, current.Put())) ||
-        !current || !rt::QueryAny(current, amp::kIidsPlayer, player) ||
-        FAILED(rt::CallSlot(player, amp::slot::kPlayerNowPlayingItem, itemObject.Put())) || !itemObject ||
-        !rt::Query(itemObject, rt::GuidOf(amp::kIidsNowPlayingItem[0]), item)) {
+        !current || !rt::QueryLayout(current, amp::kPlayerLayouts, player) ||
+        FAILED(rt::CallSlot(player, amp::slot::kPlayerNowPlayingItem, itemObject.Put())) || !itemObject) {
         return {};
     }
-    return item;
+    // Not the 1.1540 item: its cover, favourite and descriptor were never checked.
+    const amp::NowPlayingItemLayout* layout = rt::QueryLayout(itemObject, amp::kNowPlayingItemLayouts, item);
+    return layout && layout->hasArtwork ? item : rt::Ref{};
 }
 
 // IArtwork of the item Apple's player holds now, or an empty Ref.
@@ -729,10 +731,10 @@ rt::Ref PlayingArtwork() {
 media::ImageSource BrokerImage(const rt::Ref& artwork, double pixels) {
     if (!artwork) return nullptr;
     rt::Ref broker, image;
-    rt::Activation activation = rt::GetActivationFactory(winrt::to_hstring(amp::kClassUiBroker).c_str(),
-                                                         rt::GuidOf(amp::kIidUiBrokerStatics), broker);
-    if (FAILED(activation.result) ||
-        FAILED(rt::CallSlot(broker, amp::kUiBrokerGetImageSource, artwork.Get(), 1.0, pixels, pixels, image.Put())) ||
+    const amp::UiBrokerLayout* layout =
+        rt::FactoryLayout(winrt::to_hstring(amp::kClassUiBroker).c_str(), amp::kUiBrokerLayouts, broker);
+    if (!layout ||
+        FAILED(rt::CallSlot(broker, layout->getImageSource, artwork.Get(), 1.0, pixels, pixels, image.Put())) ||
         !image) {
         return nullptr;
     }
@@ -803,23 +805,23 @@ bool SetPlayingFavorite(bool favorite) noexcept {
         rt::Ref descriptor = item ? ContentDescriptorOf(item) : rt::Ref{};
         if (!descriptor) return false;
         rt::Ref helper, action, broker, operation;
-        rt::Activation activation = rt::GetActivationFactory(winrt::to_hstring(amp::kClassActionHelper).c_str(),
-                                                             rt::GuidOf(amp::kIidActionHelperStatics), helper);
+        const bool haveHelper =
+            rt::FactoryAny(winrt::to_hstring(amp::kClassActionHelper).c_str(), amp::kIidsActionHelperStatics, helper);
         // Apple's action goes from the state it is told the song has now (seen 24/11: told 1 for a song that was no
         // favourite, it did nothing).
         const std::uint8_t isFavorited = favorite ? 0 : 1;
         const std::uint8_t no = 0;
         const std::uint8_t metrics = 1;  // as Apple's own menu entry: the click counts in Apple's statistics
-        if (FAILED(activation.result) ||
+        if (!haveHelper ||
             FAILED(rt::CallSlot(helper, amp::slot::kActionHelperCreateFavorite, descriptor.Get(), isFavorited, no, no,
                                 metrics, action.Put())) ||
             !action) {
             return false;
         }
-        activation = rt::GetActivationFactory(winrt::to_hstring(amp::kClassUiBroker).c_str(),
-                                              rt::GuidOf(amp::kIidUiBrokerStatics), broker);
-        return SUCCEEDED(activation.result) &&
-               SUCCEEDED(rt::CallSlot(broker, amp::kUiBrokerGlobalDispatchAction, action.Get(), operation.Put()));
+        const amp::UiBrokerLayout* layout =
+            rt::FactoryLayout(winrt::to_hstring(amp::kClassUiBroker).c_str(), amp::kUiBrokerLayouts, broker);
+        return layout &&
+               SUCCEEDED(rt::CallSlot(broker, layout->globalDispatchAction, action.Get(), operation.Put()));
     } catch (...) {
         return false;
     }

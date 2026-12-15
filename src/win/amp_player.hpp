@@ -21,6 +21,7 @@
 #include <string>
 #include <vector>
 
+#include "../core/amp_abi.hpp"
 #include "../core/host.hpp"
 #include "../core/lyrics.hpp"
 #include "../core/player_model.hpp"
@@ -63,6 +64,7 @@ private:
     bool RequestLyrics(const rt::Ref& item) noexcept;
 
     rt::Ref m_player;  // AMP.Services.IPlayer
+    const amp::PlayerLayout* m_layout = nullptr;  // its slots in this Apple Music
     std::string m_how;
     std::shared_ptr<std::atomic<unsigned>> m_changes = std::make_shared<std::atomic<unsigned>>(0);
 

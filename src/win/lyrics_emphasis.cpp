@@ -102,8 +102,8 @@ rt::Ref At(const rt::Ref& vector, uint32_t index) {
 rt::Ref LinesOf(const winrt::Microsoft::UI::Xaml::FrameworkElement& view) {
     rt::Ref unknown(winrt::detach_abi(view.as<winrt::Windows::Foundation::IUnknown>()));
     rt::Ref viewInterface, inspectable, model, object, lines;
-    if (!rt::Query(unknown, rt::GuidOf(amp::kIidKaraokeLyricsView), viewInterface) ||
-        FAILED(rt::CallSlot(viewInterface, amp::kKaraokeLyricsViewViewModel, inspectable.Put())) || !inspectable ||
+    const amp::KaraokeLyricsViewLayout* layout = rt::QueryLayout(unknown, amp::kKaraokeLyricsViewLayouts, viewInterface);
+    if (!layout || FAILED(rt::CallSlot(viewInterface, layout->viewModel, inspectable.Put())) || !inspectable ||
         !rt::Query(inspectable, rt::GuidOf(amp::kIidKaraokeLyricsViewModel), model) ||
         FAILED(rt::CallSlot(model, amp::kKaraokeLyricsViewModelLines, object.Put())) || !object ||
         !rt::Query(object, rt::GuidOf(amp::kIidVectorOfKaraokeLyricsLine), lines)) {

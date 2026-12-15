@@ -39,11 +39,14 @@ void ReadWinmdList(std::istream& file, std::map<std::string, std::vector<std::st
     }
 }
 
-// "AMP.Services.IPlayer" -> its methods, in order, from the lists of knowledge/winmd/.
-std::map<std::string, std::vector<std::string>> WinmdMethods() {
+// "AMP.Services.IPlayer" -> its methods, in order, from the lists of knowledge/winmd/ (1.1792) or of one of its
+// version folders.
+std::map<std::string, std::vector<std::string>> WinmdMethods(const std::string& version = "1.1792") {
+    fs::path folder = fs::path(AMPIFY_SOURCE_DIR) / "knowledge" / "winmd";
+    if (version != "1.1792") folder /= version;
     std::map<std::string, std::vector<std::string>> types;
     for (const char* name : {"AMP.Services.txt", "AMP.UI.Views.txt", "AMP.UI.Controls.txt"}) {
-        std::ifstream file(fs::path(AMPIFY_SOURCE_DIR) / "knowledge" / "winmd" / name);
+        std::ifstream file(folder / name);
         ReadWinmdList(file, types);
     }
     return types;
@@ -54,6 +57,20 @@ int SlotIn(const std::vector<std::string>& methods, const std::string& method) {
         if (methods[i] == method) return ampify::amp::kInspectableSlots + static_cast<int>(i);
     }
     return -1;
+}
+
+void CheckSlot(const std::map<std::string, std::vector<std::string>>& types, const std::string& where,
+               const char* interfaceName, const char* method, int expected) {
+    auto found = types.find(interfaceName);
+    if (found == types.end()) {
+        ampify::test::ReportFailure(__FILE__, __LINE__, where + ": type missing from the winmd: " + interfaceName);
+        return;
+    }
+    int slot = SlotIn(found->second, method);
+    if (slot != expected) {
+        ampify::test::ReportFailure(__FILE__, __LINE__, where + ": " + interfaceName + "." + method + " : slot " +
+                                                         std::to_string(expected) + ", winmd " + std::to_string(slot));
+    }
 }
 
 struct Fixture : ampify::test::ElementFixture<> {
@@ -115,22 +132,23 @@ ampify::AmpReading Reading() {
 }  // namespace
 
 TEST_CASE(AmpAbi_EverySlotMatchesTheMethodOrderOfTheWinmd) {
-    auto types = WinmdMethods();
-    CHECK(!types.empty());
-    for (const ampify::amp::SlotEvidence& evidence : ampify::amp::kSlotEvidence) {
-        auto found = types.find(evidence.interfaceName);
-        if (found == types.end()) {
-            ampify::test::ReportFailure(__FILE__, __LINE__,
-                                     std::string("type missing from the winmd: ") + evidence.interfaceName);
-            continue;
-        }
-        int slot = SlotIn(found->second, evidence.method);
-        if (slot != evidence.slot) {
-            ampify::test::ReportFailure(__FILE__, __LINE__, std::string(evidence.interfaceName) + "." + evidence.method +
-                                                             " : slot " + std::to_string(evidence.slot) + ", winmd " +
-                                                             std::to_string(slot));
+    for (const char* version : {"1.1792", "1.1795"}) {
+        auto types = WinmdMethods(version);
+        CHECK(!types.empty());
+        for (const ampify::amp::SlotEvidence& evidence : ampify::amp::kSlotEvidence) {
+            CheckSlot(types, version, evidence.interfaceName, evidence.method, evidence.slot);
         }
     }
+}
+
+TEST_CASE(AmpAbi_EachVersionLayoutMatchesTheWinmdOfItsVersion) {
+    std::map<std::string, std::map<std::string, std::vector<std::string>>> lists;
+    for (const ampify::amp::VersionedSlotEvidence& evidence : ampify::amp::kVersionedSlotEvidence) {
+        auto& types = lists[evidence.version];
+        if (types.empty()) types = WinmdMethods(evidence.version);
+        CheckSlot(types, evidence.version, evidence.interfaceName, evidence.method, evidence.slot);
+    }
+    CHECK(lists.size() == 2);
 }
 
 TEST_CASE(PlayerModel_SplitsArtistAndAlbumOnTheEmDash) {

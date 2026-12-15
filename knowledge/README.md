@@ -26,10 +26,12 @@ address.
 
 | Path | Content | Read by |
 |---|---|---|
-| `winmd/*.txt` | Types, methods and fields of `AMP.Services`, `AMP.UI.Controls` and `AMP.UI.Views` | `tests/player_model_tests.cpp`, `tests/win/amp_player_tests.cpp` (the slot number of each player method) |
+| `winmd/*.txt`, `winmd/1.1795/*.txt` | Types, methods and fields of `AMP.Services`, `AMP.UI.Controls` and `AMP.UI.Views` (1.1792, then 1.1795) | `tests/player_model_tests.cpp`, `tests/win/amp_player_tests.cpp` (the slot number of each player method) |
 | `exports/AVFoundationCF.txt` | Export names of `AVFoundationCF.dll` | `tools/validate.py` (every export the kit requires must be in the list) |
 | `manifest-com.txt` | The COM server section of Apple Music's `AppxManifest.xml` | Referenced by the bench case `30-bench-injection.ps1` |
 
 After an Apple Music update, regenerate a `winmd` list with `pwsh -File tools/dump-winmd.ps1 -Winmd <file.winmd> -Out
-knowledge/winmd/<name>.txt` and compare it with the old one. A changed method order in `winmd/AMP.Services.txt` changes
-the slot numbers `src/win/amp_player.cpp` uses.
+knowledge/winmd/<version>/<name>.txt` and compare it with the old one. A method inserted in an interface the kit calls
+changes that interface's identifier and the slots after it: add a layout for the new version in `src/core/amp_abi.hpp`
+(`kPlayerLayouts` and the others), newest first, with its rows in `kVersionedSlotEvidence`. The identifiers are the
+`GuidAttribute` values of each type, read with `System.Reflection.Metadata`.

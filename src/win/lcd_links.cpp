@@ -139,10 +139,9 @@ bool GoToPlayingItem(const xaml::FrameworkElement& display) {
     }
     // Apple Music 1.1792 gives one of its own actions, which its UIBroker runs as its "···" menu does.
     rt::Ref broker, operation;
-    rt::Activation activation = rt::GetActivationFactory(winrt::to_hstring(amp::kClassUiBroker).c_str(),
-                                                         rt::GuidOf(amp::kIidUiBrokerStatics), broker);
-    if (FAILED(activation.result) ||
-        FAILED(rt::CallSlot(broker, amp::kUiBrokerGlobalDispatchAction, actionObject.Get(), operation.Put()))) {
+    const amp::UiBrokerLayout* layout =
+        rt::FactoryLayout(winrt::to_hstring(amp::kClassUiBroker).c_str(), amp::kUiBrokerLayouts, broker);
+    if (!layout || FAILED(rt::CallSlot(broker, layout->globalDispatchAction, actionObject.Get(), operation.Put()))) {
         NoteOnce(state.actionRefused, state.journal, "Display links: Apple's go-to action did not run");
         return false;
     }

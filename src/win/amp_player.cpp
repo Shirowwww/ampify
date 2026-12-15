@@ -91,10 +91,11 @@ std::optional<RawLyrics> ReadLyricsInfo(const rt::Ref& object) {
     return raw;
 }
 
-// The lyrics of an INowPlayingItem (1.1792 interface only).
-std::optional<RawLyrics> ReadLyrics(const rt::Ref& item) {
+// The lyrics of an INowPlayingItem, read through the layout it answered to.
+std::optional<RawLyrics> ReadLyrics(const rt::Ref& item, const amp::NowPlayingItemLayout& layout) {
     rt::Ref object;
-    if (FAILED(rt::CallSlot(item, slot::kItemLyricsInfo, object.Put())) || !object) return std::nullopt;
+    if (layout.lyricsInfo < 0) return std::nullopt;
+    if (FAILED(rt::CallSlot(item, layout.lyricsInfo, object.Put())) || !object) return std::nullopt;
     return ReadLyricsInfo(object);
 }
 
@@ -113,6 +114,7 @@ void AmpPlayer::Drop() {
     m_stateObject.Reset();
     m_item.Reset();
     m_player.Reset();
+    m_layout = nullptr;
 }
 
 bool AmpPlayer::Activate(std::string& failure) {
@@ -131,7 +133,8 @@ bool AmpPlayer::Activate(std::string& failure) {
         return false;
     }
     // The identifier of IPlayer is a hash of its methods (src/core/amp_abi.hpp): if Apple changed them, this fails.
-    if (!rt::QueryAny(current, amp::kIidsPlayer, m_player)) {
+    m_layout = rt::QueryLayout(current, amp::kPlayerLayouts, m_player);
+    if (!m_layout) {
         failure = "IPlayer missing: this version of Apple Music changed the player interface";
         return false;
     }
@@ -186,8 +189,9 @@ std::optional<AmpReading> AmpPlayer::Read() {
     // Null while nothing is loaded.
     rt::Ref itemObject;
     rt::Ref item;
+    const amp::NowPlayingItemLayout* itemLayout = nullptr;
     if (SUCCEEDED(rt::CallSlot(m_player, slot::kPlayerNowPlayingItem, itemObject.Put())) &&
-        rt::QueryAny(itemObject, amp::kIidsNowPlayingItem, item)) {
+        (itemLayout = rt::QueryLayout(itemObject, amp::kNowPlayingItemLayouts, item)) != nullptr) {
         reading.hasItem = true;
         unsigned char placeholder = 0;
         rt::CallSlot(item, slot::kItemIsPlaceholder, &placeholder);
@@ -196,7 +200,7 @@ std::optional<AmpReading> AmpPlayer::Read() {
         rt::CallSlot(item, slot::kItemDuration, &reading.durationRaw);
         rt::CallSlot(item, slot::kItemAudioFormat, &reading.audioFormat);
         rt::CallSlot(item, slot::kItemExplicitState, &reading.explicitState);
-        rt::CallSlot(item, slot::kItemPlayQueueItemId, &reading.queueItemId);
+        rt::CallSlot(item, itemLayout->playQueueItemId, &reading.queueItemId);
 
         // The strings are copied by Apple's getters while the interface thread may replace them: they are read
         // only when the item changes, and every 5 s for late metadata.
@@ -212,9 +216,6 @@ std::optional<AmpReading> AmpPlayer::Read() {
         }
         bool lyricsDue = !m_lyrics && m_lyricsTries < kLyricsMaxTries && now >= m_lyricsNextTry;
 
-        // The cover and the lyrics only exist on the 1.1792 interface: the older identifier is not asked for them.
-        rt::Ref newest;
-        if (stringsDue || lyricsDue) rt::Query(itemObject, rt::GuidOf(amp::kIidsNowPlayingItem[0]), newest);
         if (stringsDue) {
             m_title = rt::ReadString(item, slot::kItemName);
             m_artist = rt::ReadString(item, slot::kItemArtist);
@@ -224,7 +225,7 @@ std::optional<AmpReading> AmpPlayer::Read() {
             m_bitDepth = rt::ReadString(item, slot::kItemAudioFormatBitDepth);
             rt::Ref descriptor = ContentDescriptorOf(itemObject);
             m_catalogId = descriptor ? rt::ReadString(descriptor, slot::kDescriptorAdamId) : std::string();
-            m_artwork = newest ? ReadArtwork(newest) : ArtworkReading{};
+            m_artwork = itemLayout->hasArtwork ? ReadArtwork(item) : ArtworkReading{};
             m_item = itemObject;
             m_itemQueueId = reading.queueItemId;
             m_stringsAt = now;
@@ -252,7 +253,7 @@ std::optional<AmpReading> AmpPlayer::Read() {
             ++m_lyricsTries;
             m_lyricsNextTry = now + kLyricsRetryMs;
             if (lyricsDue) {
-                if (newest) m_lyrics = ReadLyrics(newest);
+                if (itemLayout->lyricsInfo >= 0) m_lyrics = ReadLyrics(item, *itemLayout);
                 else m_lyricsTries = kLyricsMaxTries;
             }
             if (wordsDue) m_wordsObtained = !RequestLyrics(itemObject);
@@ -281,25 +282,24 @@ std::optional<AmpReading> AmpPlayer::Read() {
 // loaded them, and the next reads pick them up. False when nothing can be asked.
 bool AmpPlayer::RequestLyrics(const rt::Ref& item) noexcept {
     m_syllable.Reset();
-    // Slot 50 exists on the newest IPlayer only: the older identifier has other slots after 22.
-    rt::Ref player;
-    if (!m_player || !rt::Query(m_player, rt::GuidOf(amp::kIidsPlayer[0]), player)) return false;
+    // The 1.1540 layout does not know GetLyricsAsync.
+    if (!m_player || !m_layout || m_layout->lyricsAsync < 0) return false;
     rt::Ref descriptor = ContentDescriptorOf(item);
     if (!descriptor) return false;
     ++m_wordsTries;
-    rt::CallSlot(player, slot::kPlayerLyricsAsync, descriptor.Get(), slot::kLyricsSourceStoreSyllable, m_syllable.Put());
+    rt::CallSlot(m_player, m_layout->lyricsAsync, descriptor.Get(), slot::kLyricsSourceStoreSyllable, m_syllable.Put());
     return true;
 }
 
 bool AmpPlayer::Command(PlayerCommand command, int64_t seekMs) {
-    if (!m_player) return false;
+    if (!m_player || !m_layout) return false;
     int method = 0;
     switch (command) {
-        case PlayerCommand::Play: method = slot::kPlayerPlayAsync; break;
-        case PlayerCommand::Pause: method = slot::kPlayerPauseAsync; break;
-        case PlayerCommand::Next: method = slot::kPlayerSkipNextAsync; break;
-        case PlayerCommand::Previous: method = slot::kPlayerSkipPreviousAsync; break;
-        case PlayerCommand::Seek: method = slot::kPlayerSetPositionAsync; break;
+        case PlayerCommand::Play: method = m_layout->playAsync; break;
+        case PlayerCommand::Pause: method = m_layout->pauseAsync; break;
+        case PlayerCommand::Next: method = m_layout->skipNextAsync; break;
+        case PlayerCommand::Previous: method = m_layout->skipPreviousAsync; break;
+        case PlayerCommand::Seek: method = m_layout->setPositionAsync; break;
     }
     // The winmd list gives the names, not the parameters: play, pause, next and previous take none and return an
     // asynchronous action, which is why player.appleCommands is off by default until the PC confirms them.
@@ -555,7 +555,7 @@ rt::Ref CurrentPlayer(std::string& failure) {
     rt::Ref statics, current, player;
     rt::GetActivationFactory(L"AMP.Services.Player", kIidPlayerStatics, statics);
     if (!statics || FAILED(rt::CallSlot(statics, slot::kPlayerStaticsCurrent, current.Put())) || !current ||
-        !rt::QueryAny(current, amp::kIidsPlayer, player)) {
+        !rt::QueryLayout(current, amp::kPlayerLayouts, player)) {
         failure = "Apple's player is not reachable";
         return {};
     }

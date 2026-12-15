@@ -1,6 +1,6 @@
 // Windows only: Apple's player reached through fake WinRT objects whose vtables are filled slot by
-// slot, with the slot numbers written here from knowledge/winmd/AMP.Services.txt (6 + position in the "methods:"
-// line). Any other slot records a mistake. So these tests prove that src/win/amp_player.cpp calls the slots the winmd
+// slot, with the slot numbers written here from knowledge/winmd/ (6 + position in the "methods:" line), and those of
+// the newest IPlayer and INowPlayingItem layouts of src/core/amp_abi.hpp. Any other slot records a mistake. So these tests prove that src/win/amp_player.cpp calls the slots the winmd
 // gives, and that the bridge falls back to SMTC and the media keys when Apple's player cannot be reached.
 
 #include <windows.h>
@@ -158,39 +158,39 @@ HRESULT STDMETHODCALLTYPE PlayerState(Facet*, void** out) {  // IPlayer.get_Play
     *out = &stateF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE PlayAsync(Facet*, void** out) {  // IPlayer.PlayAsync, slot 12
+HRESULT STDMETHODCALLTYPE PlayAsync(Facet*, void** out) {  // IPlayer.PlayAsync (slots: kPlayerLayouts)
     ++g.play;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE PauseAsync(Facet*, void** out) {  // slot 13
+HRESULT STDMETHODCALLTYPE PauseAsync(Facet*, void** out) {
     ++g.pause;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE SkipPreviousAsync(Facet*, void** out) {  // slot 16
+HRESULT STDMETHODCALLTYPE SkipPreviousAsync(Facet*, void** out) {
     ++g.previous;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE SkipNextAsync(Facet*, void** out) {  // slot 17
+HRESULT STDMETHODCALLTYPE SkipNextAsync(Facet*, void** out) {
     ++g.next;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE SetPositionAsync(Facet*, int64_t position, unsigned char scrubbing, void** out) {  // slot 22
+HRESULT STDMETHODCALLTYPE SetPositionAsync(Facet*, int64_t position, unsigned char scrubbing, void** out) {
     g.seekTicks = position;
     g.seekScrubbing = scrubbing;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE NowPlayingLyricsAsync(Facet*, int32_t source, void** out) {  // slot 49
+HRESULT STDMETHODCALLTYPE NowPlayingLyricsAsync(Facet*, int32_t source, void** out) {
     ++g.lyricsRequested;
     g.lyricsSource = source;
     *out = &asyncF;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE LyricsAsync(Facet*, void*, int32_t, void** out) {  // GetLyricsAsync, slot 50
+HRESULT STDMETHODCALLTYPE LyricsAsync(Facet*, void*, int32_t, void** out) {  // GetLyricsAsync
     ++g.wordsRequested;
     *out = nullptr;  // no operation: the request is made again later
     return S_OK;
@@ -467,7 +467,10 @@ void Build() {
     static bool built = false;
     if (built) return;
     built = true;
-    const GUID player = rt::GuidOf(ampify::amp::kIidsPlayer[0]);
+    // The newest layout: the slots the kit calls on the newest Apple Music.
+    const ampify::amp::PlayerLayout& layout = ampify::amp::kPlayerLayouts[0];
+    const ampify::amp::NowPlayingItemLayout& itemLayout = ampify::amp::kNowPlayingItemLayouts[0];
+    const GUID player = rt::GuidOf(layout.iid);
     staticsObj.facets = {{rt::GuidOf(ampify::amp::kIidPlayerStatics), &staticsF}};
     staticsVt.slots[6] = Fn(&CurrentPlayer);
 
@@ -475,13 +478,14 @@ void Build() {
     playerObj.className = "AMP.Services.Player";
     playerVt.slots[6] = Fn(&NowPlayingItem);
     playerVt.slots[7] = Fn(&PlayerState);
-    playerVt.slots[12] = Fn(&PlayAsync);
-    playerVt.slots[13] = Fn(&PauseAsync);
-    playerVt.slots[16] = Fn(&SkipPreviousAsync);
-    playerVt.slots[17] = Fn(&SkipNextAsync);
-    playerVt.slots[22] = Fn(&SetPositionAsync);
-    playerVt.slots[49] = Fn(&NowPlayingLyricsAsync);
-    playerVt.slots[50] = Fn(&LyricsAsync);
+    playerVt.slots[layout.playAsync] = Fn(&PlayAsync);
+    playerVt.slots[layout.pauseAsync] = Fn(&PauseAsync);
+    playerVt.slots[layout.skipPreviousAsync] = Fn(&SkipPreviousAsync);
+    playerVt.slots[layout.skipNextAsync] = Fn(&SkipNextAsync);
+    playerVt.slots[layout.setPositionAsync] = Fn(&SetPositionAsync);
+    // GetNowPlayingLyricsAsync comes right before GetLyricsAsync in every version listed.
+    playerVt.slots[layout.lyricsAsync - 1] = Fn(&NowPlayingLyricsAsync);
+    playerVt.slots[layout.lyricsAsync] = Fn(&LyricsAsync);
     notifyVt.slots[6] = Fn(&AddHandler);
     notifyVt.slots[7] = Fn(&RemoveHandler);
 
@@ -491,7 +495,7 @@ void Build() {
     stateNotifyVt.slots[6] = Fn(&AddHandler);
     stateNotifyVt.slots[7] = Fn(&RemoveHandler);
 
-    itemObj.facets = {{rt::GuidOf(ampify::amp::kIidsNowPlayingItem[0]), &itemF},
+    itemObj.facets = {{rt::GuidOf(itemLayout.iid), &itemF},
                       {rt::GuidOf(ampify::amp::kIidContentDescriptorDriven), &itemDrivenF}};
     itemDrivenVt.slots[6] = Fn(&ItemDescriptor);
     itemVt.slots[6] = Fn(&Subtitle);
@@ -506,8 +510,8 @@ void Build() {
     itemVt.slots[13] = Fn(&ExplicitState);
     itemVt.slots[39] = Fn(&SampleRate);
     itemVt.slots[40] = Fn(&BitDepth);
-    itemVt.slots[45] = Fn(&QueueItemId);
-    itemVt.slots[46] = Fn(&ItemLyricsInfo);
+    itemVt.slots[itemLayout.playQueueItemId] = Fn(&QueueItemId);
+    itemVt.slots[itemLayout.lyricsInfo] = Fn(&ItemLyricsInfo);
 
     artworkObj.facets = {{rt::GuidOf(ampify::amp::kIidArtwork), &artworkF}};
     artworkVt.slots[6] = Fn(&ArtworkColor);
