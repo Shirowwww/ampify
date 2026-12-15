@@ -5,6 +5,9 @@
 
 #include "ui_service_detail.hpp"
 
+#include <charconv>
+#include <system_error>
+
 namespace ampify::win::ui_service_detail {
 
 namespace {
@@ -62,9 +65,13 @@ const wchar_t* WeightName(int weight) {
 // The text of an item, in Apple's font: the trail's buttons draw theirs in WebDings inside Apple Music, where the
 // style of Button asks for it. Its colour is the item's, which follows the pointer.
 xaml::DataTemplate ItemTemplate(const controls::TextBlock& model) {
+    // to_chars, not to_wstring: XAML wants a dot, whatever the C locale of the process says.
+    char size[32] = {};
+    const auto written = std::to_chars(size, size + sizeof(size) - 1, model.FontSize());
+    if (written.ec != std::errc{}) return nullptr;
     return LoadKitXaml(L"<DataTemplate " + std::wstring(KitXmlns()) + L"><TextBlock Text='{Binding}' TextWrapping='NoWrap'" +
                        L" FontFamily='" + XmlValue(model.FontFamily().Source()) + L"' FontSize='" +
-                       std::to_wstring(model.FontSize()) + L"' FontWeight='" + WeightName(model.FontWeight().Weight) +
+                       std::wstring(size, written.ptr) + L"' FontWeight='" + WeightName(model.FontWeight().Weight) +
                        L"'/></DataTemplate>")
         .try_as<xaml::DataTemplate>();
 }
@@ -135,10 +142,17 @@ controls::BreadcrumbBar MakeTrail(const std::optional<AppleSettings>& settings, 
 // Where Apple's trail and list stand in Apple's frame: a theme may have moved them.
 std::optional<SettingsPlace> PlaceOfSettings(const WindowContext& context) {
     std::optional<AppleSettings> settings = ShownAppleSettings(context);
-    if (!settings) return std::nullopt;
+    if (!settings || !settings->trail.IsLoaded() || !settings->detail.IsLoaded()) return std::nullopt;
     controls::Frame frame = ContentFrame(context);
-    const auto trail = settings->trail.TransformToVisual(frame).TransformPoint({0, 0});
-    const auto list = settings->detail.TransformToVisual(frame).TransformPoint({0, 0});
+    if (!frame || !frame.IsLoaded()) return std::nullopt;
+    winrt::Windows::Foundation::Point trail{};
+    winrt::Windows::Foundation::Point list{};
+    try {
+        trail = settings->trail.TransformToVisual(frame).TransformPoint({0, 0});
+        list = settings->detail.TransformToVisual(frame).TransformPoint({0, 0});
+    } catch (const winrt::hresult_error&) {
+        return std::nullopt;  // Apple rebuilt its Settings in between: the next refresh reads the new ones
+    }
     SettingsPlace place;
     place.trailX = trail.X;
     place.trailY = trail.Y;
@@ -154,7 +168,11 @@ std::optional<SettingsPlace> PlaceOfSettings(const WindowContext& context) {
 double SettingsInset(const WindowContext& context, const AppleSettings& settings) {
     controls::Button row = context.settingsEntry;
     if (!row || !row.IsLoaded() || context.entryPage.get() != settings.list) return 0;
-    return std::max(0.0f, row.TransformToVisual(settings.list).TransformPoint({0, 0}).X);
+    try {
+        return std::max(0.0f, row.TransformToVisual(settings.list).TransformPoint({0, 0}).X);
+    } catch (const winrt::hresult_error&) {
+        return 0;  // the row left Apple's list in between
+    }
 }
 
 // Cuts what `element` draws past its left and right edges, at its size from now on. Up and down stay open: a page runs

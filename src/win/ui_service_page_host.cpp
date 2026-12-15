@@ -69,12 +69,16 @@ bool AttachPageHost(WindowContext& context) {
 void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top) {
     const xaml::Thickness padding{place.listX, std::max(0.0, place.trailY - top), std::max(0.0, place.listRight), kHostBottom};
     const xaml::Thickness margin{std::max(0.0, place.trailX - place.listX), 0, 0, 0};
-    const xaml::GridLength row{place.listY - place.trailY, xaml::GridUnitType::Pixel};
+    // Least sizes, not fixed ones: with a larger Windows text size the trail grows past the sizes of 1.1792 (kSettingsPlace)
+    // and was cut. Grown, it moves the page down a little rather than overlap it.
+    const xaml::GridLength row{0, xaml::GridUnitType::Auto};
+    const double rowHeight = place.listY - place.trailY;
     if (context.pageHost.Padding() != padding) context.pageHost.Padding(padding);
     if (context.pageHeader.Margin() != margin) context.pageHeader.Margin(margin);
-    if (context.pageHeader.Height() != place.trailHeight) context.pageHeader.Height(place.trailHeight);
+    if (context.pageHeader.MinHeight() != place.trailHeight) context.pageHeader.MinHeight(place.trailHeight);
     controls::RowDefinition headerRow = context.pageHost.RowDefinitions().GetAt(0);
     if (headerRow.Height() != row) headerRow.Height(row);
+    if (headerRow.MinHeight() != rowHeight) headerRow.MinHeight(rowHeight);
 }
 
 }  // namespace

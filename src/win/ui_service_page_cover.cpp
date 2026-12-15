@@ -5,9 +5,19 @@
 
 #include "ui_service_detail.hpp"
 
+#include "xaml_ending.hpp"
+
+#include <chrono>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
 namespace ampify::win::ui_service_detail {
+
+namespace {
+
+// Building and laying out an Ampify page takes 100 to 200 ms: a page not drawn by then is shown without waiting more.
+constexpr std::chrono::milliseconds kPageSwapWaitLimit{600};
+
+}  // namespace
 
 // Shows Apple Music's page again, and gives the host its own background back. Safe to call when nothing is covered.
 // The sidebar's selection goes back as it was, unless Apple Music's navigation closed the page (it selects for itself)
@@ -142,10 +152,13 @@ void StartPageSwap(const std::shared_ptr<WindowContext>& owner, PageMotion how, 
     if (page) page.Opacity(1);
     WeakContext weakContext = owner;
     motion::Navigation navigation = how == PageMotion::Subpage ? motion::Navigation::Subpage : motion::Navigation::Page;
+    motion::Settle(context.swap);  // one swap at a time: one left running would keep its transforms on Apple's page
     context.swap = motion::SwapPages(parts, navigation, motion::Heading::Forward, [weakContext, run]() noexcept {
         try {
             auto live = weakContext.lock();
             if (!live || live->swapRun != run) return;
+            // This runs in the Storyboard's own Completed: it stays alive until the handler returns.
+            [[maybe_unused]] const auto story = live->swap.story;
             motion::Settle(live->swap);
             if (live->coveredFrame) live->coveredFrame.Opacity(0);  // after Settle, which lets go of the animated one
         } catch (...) {
@@ -164,18 +177,41 @@ void SwapApplePage(const std::shared_ptr<WindowContext>& owner, PageMotion how) 
     }
     if (context.pageHeader) context.pageHeader.Opacity(0);
     page.Opacity(0);
+    // The swap begins once, from the first frame drawn after the page loaded or, should that frame never come (a
+    // window that stays minimised), from the timer: a page left hidden would still take the clicks over Apple's.
+    struct Wait {
+        bool begun = false;
+        dispatching::DispatcherQueueTimer timer{nullptr};
+    };
+    auto wait = std::make_shared<Wait>();
     WeakContext weakContext = owner;
+    auto begin = [weakContext, how, run, wait]() {
+        if (wait->begun) return;
+        wait->begun = true;
+        if (wait->timer) wait->timer.Stop();
+        wait->timer = nullptr;  // the timer's handler holds `wait`: let go of each other
+        if (auto live = weakContext.lock()) StartPageSwap(live, how, run);
+    };
+    if (auto queue = page.DispatcherQueue()) {
+        wait->timer = queue.CreateTimer();
+        wait->timer.Interval(kPageSwapWaitLimit);
+        wait->timer.IsRepeating(false);
+        OnUiTick(wait->timer, [begin](auto&&, auto&&) { begin(); });
+        wait->timer.Start();
+    }
     auto token = std::make_shared<winrt::event_token>();
-    *token = page.Loaded([weakContext, how, run, token](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+    *token = page.Loaded([begin, token](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
+            const auto start = begin;  // held here: removing the handler may let go of its captures
             if (auto loaded = sender.try_as<controls::Page>()) loaded.Loaded(*token);  // once
             // The first frame drawn after the page loaded: the work of building and laying it out is behind.
             auto rendered = std::make_shared<winrt::event_token>();
-            *rendered = media::CompositionTarget::Rendered([weakContext, how, run, rendered](
+            *rendered = media::CompositionTarget::Rendered([start, rendered](
                                                                IInspectable const&, media::RenderedEventArgs const&) noexcept {
                 try {
+                    const auto once = start;
                     media::CompositionTarget::Rendered(*rendered);  // once
-                    if (auto live = weakContext.lock()) StartPageSwap(live, how, run);
+                    once();
                 } catch (...) {
                     // A handler runs inside Apple Music's XAML frame: nothing may escape it.
                 }
