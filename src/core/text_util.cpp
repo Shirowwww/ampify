@@ -8,6 +8,8 @@
 #include <sstream>
 #include <system_error>
 
+#include "shared_file.hpp"
+
 namespace ampify {
 
 namespace {
@@ -47,8 +49,7 @@ std::optional<std::string> ReadWholeFile(const std::filesystem::path& file) {
 }
 
 WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes) {
-    std::filesystem::path temporary = file;
-    temporary += ".tmp";
+    const std::filesystem::path temporary = TemporaryBeside(file);
     std::error_code ec;
     {
         std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
@@ -59,14 +60,7 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
             return WriteResult::CannotWrite;
         }
     }
-    std::filesystem::rename(temporary, file, ec);
-    std::error_code ignored;
-    if (ec && std::filesystem::is_regular_file(file, ignored)) {
-        // A reader can hold the target open on Windows: remove it, then rename once more.
-        std::filesystem::remove(file, ec);
-        std::filesystem::rename(temporary, file, ec);
-    }
-    if (!ec) return WriteResult::Written;
+    if (MoveOver(temporary, file)) return WriteResult::Written;
     std::filesystem::remove(temporary, ec);
     return WriteResult::CannotReplace;
 }

@@ -226,6 +226,19 @@ class Basics(AmpifyTestCase):
         listing = self.ampify("config").stdout
         self.assertIn("theme.active = night", listing)
 
+    def test_commands_at_the_same_time_keep_each_other_s_settings(self):
+        self.assertEqual(self.ampify("config", "extensions.demo.kept", "yes").returncode, 0)
+        command = [Ampify, "--kit-dir", self.kit, "config"]
+        running = [subprocess.Popen(command + [f"extensions.demo.k{i}", str(i)], stdout=subprocess.PIPE,
+                                    stderr=subprocess.STDOUT) for i in range(24)]
+        codes = [(process.communicate(timeout=60), process.returncode)[1] for process in running]
+        self.assertEqual(codes, [0] * len(running))
+        with open(os.path.join(self.kit, "settings.txt"), encoding="utf-8") as file:
+            lines = file.read().splitlines()
+        self.assertIn("extensions.demo.kept = yes", lines)
+        missing = [i for i in range(len(running)) if f"extensions.demo.k{i} = {i}" not in lines]
+        self.assertEqual(missing, [])
+
 
 class Messages(AmpifyTestCase):
     def test_help_and_errors_are_in_english(self):

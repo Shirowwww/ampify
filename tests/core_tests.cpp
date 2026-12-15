@@ -1,8 +1,10 @@
+#include <atomic>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "../src/core/extension.hpp"
@@ -151,6 +153,35 @@ TEST_CASE(SafeMode_CountSurvivesANewInstance) {
     }
     ampify::SafeMode second(path, 2);
     CHECK(second.BeginLaunch());  // the count was saved to disk, so this launch is safe
+}
+
+// At a start of Apple Music the launcher, the kernel and the command line all write state.txt: what one of them keeps
+// there was lost when another read the file while it was being replaced, took it for empty and saved that.
+TEST_CASE(SafeMode_KeepsWhatOthersWriteInItsFile) {
+    ampify::test::ScratchDir scratch("safe-mode-shared");
+    std::string path = (scratch / "state.txt").string();
+    std::string error;
+    CHECK(ampify::Settings::UpdateFile(path, "catalog_starters", "installed", error));
+
+    constexpr int kRounds = 300;
+    std::atomic<bool> writing{true};
+    std::thread other([&] {
+        std::string failed;
+        for (int i = 0; i < kRounds; i++) ampify::Settings::UpdateFile(path, "ampify_version", std::to_string(i), failed);
+        writing = false;
+    });
+    ampify::SafeMode safeMode(path, 2);
+    while (writing) {
+        safeMode.BeginLaunch();
+        safeMode.MarkHealthy();
+    }
+    other.join();
+
+    ampify::Settings now;
+    CHECK(now.Load(path));
+    CHECK(now.GetString("catalog_starters", "") == "installed");
+    CHECK(now.GetInt("ampify_version", -1) == kRounds - 1);
+    CHECK(safeMode.UnhealthyLaunches() == 0);
 }
 
 TEST_CASE(VersionGate_KnowsOnlyTestedFamilies) {

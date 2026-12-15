@@ -14,11 +14,13 @@ class SafeMode {
 public:
     explicit SafeMode(std::string statePath, int maxUnhealthyLaunches = 2);
 
-    // Call once when the kernel starts. True when extensions must stay off for this launch.
+    // Call once when the kernel starts. True when extensions must stay off for this launch. A state that cannot be read
+    // or written is left as it is, since others keep their keys in it: that launch is not counted, and not safe.
     bool BeginLaunch();
 
     // Call once the app has been up and responsive for a while (8 seconds in the kernel), or once it closes normally.
-    void MarkHealthy();
+    // False when the count could not be cleared.
+    bool MarkHealthy();
 
     int UnhealthyLaunches() const;
 

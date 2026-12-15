@@ -1,6 +1,7 @@
 # The modules of the Ampify object are in api.cmake.
 list(APPEND AMPIFY_CORE_SOURCES
     src/core/settings.cpp
+    src/core/shared_file.cpp
     src/core/settings_catalog.cpp
     src/core/whats_new.cpp
     src/core/journal.cpp

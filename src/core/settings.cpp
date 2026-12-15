@@ -2,11 +2,14 @@
 
 #include <cctype>
 #include <charconv>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <system_error>
+#include <thread>
 
+#include "shared_file.hpp"
 #include "text_util.hpp"
 
 namespace ampify {
@@ -21,6 +24,24 @@ constexpr const char* kLineEnd = "\n";
 #endif
 
 bool FitsOnOneLine(std::string_view text) { return text.find_first_of("\r\n") == std::string_view::npos; }
+
+// True only when the system says the file is not there: one it refuses to show for now is not missing.
+bool IsMissing(const std::string& path) {
+    std::error_code ignored;
+    return std::filesystem::status(path, ignored).type() == std::filesystem::file_type::not_found;
+}
+
+// The file opened for reading. Windows refuses for a moment while another process puts a new content in place.
+std::ifstream OpenToRead(const std::string& path) {
+    constexpr int kTries = 10;
+    constexpr std::chrono::milliseconds kPause{5};
+    std::ifstream in(path);
+    for (int tries = 1; !in && tries < kTries && !IsMissing(path); tries++) {
+        std::this_thread::sleep_for(kPause);
+        in = std::ifstream(path);
+    }
+    return in;
+}
 
 }  // namespace
 
@@ -43,8 +64,8 @@ bool Settings::Load(const std::string& path) {
     // Linux opens a directory as a stream that reads nothing: it must fail like on Windows, or a save would follow.
     std::error_code ignored;
     if (std::filesystem::exists(path, ignored) && !std::filesystem::is_regular_file(path, ignored)) return false;
-    std::ifstream in(path);
-    if (!in) return !std::filesystem::exists(path);
+    std::ifstream in = OpenToRead(path);
+    if (!in) return IsMissing(path);
 
     std::string line;
     bool first = true;
@@ -133,6 +154,11 @@ void Settings::Remove(const std::string& key) {
 bool Settings::UpdateFile(const std::string& path, const std::function<void(Settings&)>& change, std::string& error) {
     static std::mutex turns;
     std::lock_guard<std::mutex> lock(turns);
+    FileTurn turn{std::filesystem::path(path)};
+    if (!turn.Taken()) {
+        error = "in use by another program: " + path;
+        return false;
+    }
     Settings current;
     if (!current.Load(path)) {
         error = "cannot read: " + path;
