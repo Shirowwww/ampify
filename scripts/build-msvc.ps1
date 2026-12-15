@@ -1,7 +1,7 @@
 # Builds the kit with MSVC on a Windows PC, XAML included, the same way as the CI jobs.
 # Needs Visual Studio 2022 (C++ workload, Windows SDK) and CMake; Ninja comes with Visual Studio.
 #
-#   pwsh -File scripts\build-msvc.ps1            release build (tested versions only) in build-msvc\release
+#   pwsh -File scripts\build-msvc.ps1            release build (to ship) in build-msvc\release
 #   pwsh -File scripts\build-msvc.ps1 -Bench     bench build (any Apple Music version, never ship) in build-msvc\bench
 #   pwsh -File scripts\build-msvc.ps1 -Target ampify_tests   one target only, e.g. while Apple Music holds the kernel
 #

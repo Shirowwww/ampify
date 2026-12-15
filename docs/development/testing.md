@@ -16,8 +16,8 @@ bench (not `bench/windows/live/`), and by hand from the Actions tab. A new push 
 | Build the release kit, Build the bench kit | The two MSVC kits with XAML, in parallel |
 | Split the bench cases, Bench (group 1 to 6) | `bench/windows/shards.sh` reads the case ids from the case files and deals them over six runners, each with its own Apple Music. A new case needs no edit in `ci.yml` |
 
-The release build injects only on tested versions. The bench build (`AMPIFY_BENCH=ON`) accepts the version installed on
-the runner. Results are in the job summary and an artifact: `report.md`, `results.json`, `winget.log`,
+The release build injects in any Apple Music version whose player library has what Ampify needs, and calls an
+untested one "not tested yet". The bench build (`AMPIFY_BENCH=ON`) counts any version as tested. Results are in the job summary and an artifact: `report.md`, `results.json`, `winget.log`,
 `preparation.txt`, and per case the Ampify logs and screenshots. The report records the runner image (`ImageOS`,
 `ImageVersion`).
 

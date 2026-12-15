@@ -8,7 +8,8 @@
 #   scripts/package.sh --msvc <dir>      the ampify-msvc-kit artifacts of ci.yml, or an MSVC build folder
 #   options: --out <dir> (default dist), --commit <sha> (written to BUILD_INFO.txt)
 #
-# Only the release build is taken (tested Apple Music versions only). A bench build (AMPIFY_BENCH=ON) is refused.
+# Only the release build is taken (any Apple Music version whose player has what Ampify needs). A bench build
+# (AMPIFY_BENCH=ON) is refused.
 #
 # The zip is flat, as `ampify update` and ampify_setup.exe both need: ampify.exe, ampify_launcher.exe and ampify_kernel.dll at the
 # root, next to ampify_setup.exe (the installer copies the launcher and the kernel from its own folder). The elements
@@ -153,7 +154,7 @@ bom() { printf '\xEF\xBB\xBF'; }
     echo "Ampify $version"
     echo "Commit: $commit"
     echo "Compiler: MSVC, with the XAML binding (themes, Ampify card, panels)"
-    echo "Release build: injects the kernel only on tested Apple Music versions."
+    echo "Release build: injects the kernel in any Apple Music version whose player has what Ampify needs."
     echo "Package made on $(date -u '+%Y-%m-%d %H:%M UTC') by scripts/package.sh ($layout)."
 } | sed 's/$/\r/' > "$pkg/BUILD_INFO.txt"
 
