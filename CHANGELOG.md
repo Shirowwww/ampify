@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.2 (2026-12-15)
+
+Themes colour an album's Play button again in Apple Music 1.1795, and a new theme in the Marketplace makes Apple
+Music look like the Mac app.
+
+### Themes
+
+- Cupertino 1.0.0, in the Marketplace: Apple Music as it looks on macOS Tahoe, with a glass sidebar, the player
+  floating in a capsule at the bottom of the pages and red accents, in light and dark. A setting sets the player's
+  width.
+- Fluent 2.2.1: in light mode, an album page stays light and its title readable when the artwork is dark.
+- `.album-play-button` finds the album's Play button again in Apple Music 1.1795, which draws it with another kind of
+  button: themes give it their colours again.
+- `.search-top-result` no longer matches the artist and album tiles below the top results, which put a grey square
+  behind every round artist photo of the Search page.
+
 ## 1.7.1 (2026-12-15)
 
 Ampify works again with Apple Music 1.1795 and no longer waits for a release to load in a new Apple Music build, the
