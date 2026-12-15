@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.7.3 (2026-12-15)
+
+Dragging the sidebar's edge now keeps up with the pointer, and the player bar at the bottom stays where it is while
+the sidebar changes width.
+
+### Themes
+
+- The player bar of the bottom and centred layouts no longer slides with the sidebar: the artwork and title stay a gap
+  from the window's edge whether the sidebar is dragged wider, narrower, folded or moved to the right. Every theme
+  that puts the bar at the bottom gets this without an update.
+- For theme authors: `window-inset-left` and `window-inset-right` measure a side of an element's margin from the
+  window's edge, when that margin reaches past the element's column. The `--bar-inset` and `--bar-inset-end` variables
+  set the bar's distance from each edge.
+
+### Other
+
+- Dragging the sidebar's edge no longer freezes Apple Music at each step: the pages keep their width while the edge
+  moves and take the new one when it is let go.
+
 ## 1.7.2 (2026-12-15)
 
 Themes colour an album's Play button again in Apple Music 1.1795, and a new theme in the Marketplace makes Apple
