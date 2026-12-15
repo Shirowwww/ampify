@@ -243,10 +243,11 @@ void ReleaseXaml(WindowContext& context) noexcept {
         context.panelStack = nullptr;
         context.pageHost = nullptr;
         context.pageHeader = nullptr;
+        context.pageBack = nullptr;
+        context.pageTrail = nullptr;
         context.pageFrame = nullptr;
         context.pageSlot = nullptr;
         context.pageScroll = nullptr;
-        context.pageTitle = nullptr;
         context.pageBackground = nullptr;
         context.ampifyPage = nullptr;
         context.sidebarHost = nullptr;
@@ -471,10 +472,11 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
         context->panelStack = nullptr;
         context->pageHost = nullptr;
         context->pageHeader = nullptr;
+        context->pageBack = nullptr;
+        context->pageTrail = nullptr;
         context->pageFrame = nullptr;
         context->pageSlot = nullptr;
         context->pageScroll = nullptr;
-        context->pageTitle = nullptr;
         context->pageBackground = nullptr;
         context->ampifyPage = nullptr;
         context->routeHistory.clear();

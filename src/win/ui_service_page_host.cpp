@@ -34,9 +34,12 @@ xaml::DependencyObject FindNamedBelow(const xaml::DependencyObject& parent, std:
 
 namespace {
 
-constexpr xaml::Thickness kHostPadding{32, 16, 16, 16};
-constexpr double kHeaderGap = 16;      // under the header
+constexpr double kHostBottom = 16;     // under a page
 constexpr double kScrollBarRoom = 16;  // at the right of a page
+// Where Apple's Settings has its trail and its list (1.1792), from the top of the pages, and how far in its rows start:
+// every page of the host stands there, read from Apple's Settings while it is under the host.
+constexpr SettingsPlace kSettingsPlace{38, 22, 50, 26, 84, 10};
+constexpr double kSettingsInset = 13;
 
 // Puts the host in the grid of Apple Music's frame, in its cell and just above it: the app page lives in the layer of
 // Apple's pages, under the sidebar's pane when it opens over them (a Popup drew over the pane). Put back if Apple
@@ -61,6 +64,19 @@ bool AttachPageHost(WindowContext& context) {
     return true;
 }
 
+// The header's row and the pages' edges, where Apple's Settings has its trail and its list: nothing moves when a page of
+// the host takes Settings' place, or another page of the host the first one's.
+void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top) {
+    const xaml::Thickness padding{place.listX, std::max(0.0, place.trailY - top), std::max(0.0, place.listRight), kHostBottom};
+    const xaml::Thickness margin{std::max(0.0, place.trailX - place.listX), 0, 0, 0};
+    const xaml::GridLength row{place.listY - place.trailY, xaml::GridUnitType::Pixel};
+    if (context.pageHost.Padding() != padding) context.pageHost.Padding(padding);
+    if (context.pageHeader.Margin() != margin) context.pageHeader.Margin(margin);
+    if (context.pageHeader.Height() != place.trailHeight) context.pageHeader.Height(place.trailHeight);
+    controls::RowDefinition headerRow = context.pageHost.RowDefinitions().GetAt(0);
+    if (headerRow.Height() != row) headerRow.Height(row);
+}
+
 }  // namespace
 
 // Keeps the host clear of Apple Music's see-through play bar, which the frame runs under, above or below it.
@@ -73,9 +89,31 @@ void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
     // header went under them. It starts below that strip, as Apple's pages do with their top spacer.
     double top = std::max(0.0, std::max(area.top, kTopbarHeight) - frame->Y);
     double bottom = area.height > 0 ? std::max(0.0, frame->Y + frame->Height - (area.top + area.height)) : 0.0;
+    std::optional<SettingsPlace> place = PlaceOfSettings(context);
+    if (place) {
+        top = std::min(top, place->trailY);
+    } else if (!context.pageOverSettings) {
+        place = kSettingsPlace;
+        place->trailY += top;
+        place->listY += top;
+    }
+    if (place) PlaceHeader(context, *place, top);  // else Settings is being laid out: the header stays where it was
     xaml::Thickness margin{0, top, 0, bottom};
     if (context.pageHost.Margin() != margin) context.pageHost.Margin(margin);
 }
+
+namespace {
+
+// Taken out of the header by hand: once the host has left the window, the trail reads no parent (RemoveFromParent) while
+// the header still holds it, and the next page's title was drawn over it.
+void DropTrail(WindowContext& context) {
+    auto trail = std::exchange(context.pageTrail, nullptr);
+    std::uint32_t index = 0;
+    if (trail && context.pageHeader.Children().IndexOf(trail, index)) context.pageHeader.Children().RemoveAt(index);
+    context.pagePath.clear();
+}
+
+}  // namespace
 
 // True when the host is shown: not before Apple's frame is found, which the next refresh tries again.
 bool ShowPageHost(WindowContext& context, bool visible, Selection selection) {
@@ -92,7 +130,84 @@ bool ShowPageHost(WindowContext& context, bool visible, Selection selection) {
     }
     context.pageSlot = nullptr;
     context.pageScroll = nullptr;
+    DropTrail(context);
     return false;
+}
+
+namespace {
+
+// The title of a page of the host.
+winrt::hstring TitleOf(const WindowContext& context, const std::pair<std::string, std::string>& route) {
+    if (route.second == kAmpifyPagePath) return kAmpifyPageTitle;
+    for (const auto& [key, mounted] : context.surfaces) {
+        const Surface& surface = mounted.surface;
+        if (surface.kind != SurfaceKind::Page || surface.elementId != route.first || surface.id != route.second) continue;
+        if (!surface.title.empty()) return Wide(surface.title);
+    }
+    return Wide(route.second);
+}
+
+constexpr std::size_t kToSettings = static_cast<std::size_t>(-1);  // PathStep::page of Apple's Settings
+
+// The places the page on screen was opened from, then its own title: Apple's Settings when the visit began with
+// Ampify's page there, then each app once, for the last of its pages. The pages of one app share its title, and the
+// arrow leads back between them.
+std::vector<PathStep> PathOf(const WindowContext& context) {
+    std::vector<PathStep> path;
+    if (!context.pageFrom.empty()) path.push_back({context.pageFrom, kToSettings});
+    const auto& history = context.routeHistory;
+    for (std::size_t i = 0; i < history.size(); i++) {
+        const auto& next = i + 1 < history.size() ? history[i + 1] : *context.route;
+        if (next.first != history[i].first) path.push_back({TitleOf(context, history[i]), i});
+    }
+    path.push_back({TitleOf(context, *context.route), history.size()});
+    return path;
+}
+
+void GoBackTo(const WeakShared& weakShared, const std::shared_ptr<WindowContext>& context, std::size_t index) {
+    if (index >= context->pagePath.size()) return;
+    const std::size_t page = context->pagePath[index].page;
+    if (page == kToSettings) {
+        ClosePage(context);
+    } else if (page < context->routeHistory.size()) {  // else the page on screen
+        context->routeHistory.resize(page + 1);
+        GoBackInPage(weakShared, context);
+    }
+}
+
+}  // namespace
+
+// The header of the page on screen, as Apple's Settings has it: its title after the places it was opened from, whose
+// names go back there ("Settings > Ampify", "Marketplace > Ampify"), and an arrow when the same app has a page to go
+// back to. Called at each refresh: an app may change its title while its page shows.
+void ShowHeader(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner) {
+    WindowContext& context = *owner;
+    if (!context.route || !context.pageHeader) return;
+    const bool arrow = !context.routeHistory.empty() && context.routeHistory.back().first == context.route->first;
+    context.pageBack.Visibility(arrow ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
+    std::vector<PathStep> path = PathOf(context);
+    if (context.pageTrail && context.pagePath == path) return;
+    DropTrail(context);
+    controls::BreadcrumbBar trail = MakeTrail(ShownAppleSettings(context), path);
+    if (!trail) {
+        shared.Once("page-header", "Interface: the header of the app pages could not be made");
+        return;
+    }
+    trail.VerticalAlignment(xaml::VerticalAlignment::Top);
+    controls::Grid::SetColumn(trail, 1);
+    WeakShared weakShared = shared.weak_from_this();
+    WeakContext weakContext = owner;
+    trail.ItemClicked([weakShared, weakContext](controls::BreadcrumbBar const&,
+                                                controls::BreadcrumbBarItemClickedEventArgs const& args) noexcept {
+        try {
+            if (auto live = weakContext.lock()) GoBackTo(weakShared, live, static_cast<std::size_t>(args.Index()));
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    context.pageHeader.Children().Append(trail);
+    context.pageTrail = trail;
+    context.pagePath = std::move(path);
 }
 
 namespace {
@@ -142,7 +257,6 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
                               .try_as<controls::Grid>();
     if (!host) host = controls::Grid();
     Name(host, "AMPIFY_PageHost", "App page");
-    host.Padding(kHostPadding);
     controls::RowDefinition headerRow;
     headerRow.Height(xaml::GridLength{1.0, xaml::GridUnitType::Auto});
     controls::RowDefinition bodyRow;
@@ -150,14 +264,15 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
     host.RowDefinitions().Append(headerRow);
     host.RowDefinitions().Append(bodyRow);
 
-    controls::StackPanel header;
-    header.Orientation(controls::Orientation::Horizontal);
-    header.Margin(xaml::Thickness{0, 0, 0, kHeaderGap});
-    controls::TextBlock title = MakeText(L"", "title", false);
-    title.FontWeight(winrt::Windows::UI::Text::FontWeight{600});  // as Apple's page titles (Settings, 28 or 34 px)
-    title.VerticalAlignment(xaml::VerticalAlignment::Center);
-    header.Children().Append(MakeBackButton(shared, owner));
-    header.Children().Append(title);
+    controls::Grid header;
+    header.VerticalAlignment(xaml::VerticalAlignment::Top);
+    for (xaml::GridUnitType unit : {xaml::GridUnitType::Auto, xaml::GridUnitType::Star}) {
+        controls::ColumnDefinition column;
+        column.Width(xaml::GridLength{1.0, unit});
+        header.ColumnDefinitions().Append(column);
+    }
+    controls::Button back = MakeBackButton(shared, owner);
+    header.Children().Append(back);
     host.Children().Append(header);
 
     // WinUI's navigation transitions play on the Pages of a Frame through its ContentTransitions, which the Frame's
@@ -174,8 +289,8 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
     ClipSides(host);  // its pages slide in from 200 px past its right edge, over what stands there
     context.pageHost = host;
     context.pageHeader = header;
+    context.pageBack = back;
     context.pageFrame = frame;
-    context.pageTitle = title;
     shared.Once("page-host", "Interface: app page host made, beside Apple Music's frame");
     return true;
 }
@@ -190,7 +305,7 @@ controls::ScrollViewer MakePageBody(WindowContext& context) {
     scroll.HorizontalScrollMode(controls::ScrollMode::Disabled);
     scroll.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
     controls::Border slot;
-    slot.Margin(xaml::Thickness{0, 0, kScrollBarRoom, 0});
+    slot.Margin(xaml::Thickness{context.pageInset, 0, std::max(kScrollBarRoom, context.pageInset), 0});
     scroll.Content(slot);
     QuietScrollBar(scroll);
     context.pageScroll = scroll;
@@ -213,9 +328,13 @@ PageView EnterPage(UiService::Shared& shared, const std::shared_ptr<WindowContex
     PageView view;
     // Over Apple Music's page, which the Frame does not hold, the Frame plays nothing: SwapApplePage does it all.
     if (entry && !context.coveredFrame) {
+        std::optional<AppleSettings> settings = ShownAppleSettings(context);
+        context.pageOverSettings = settings.has_value();
+        context.pageInset = settings ? SettingsInset(context, *settings) : kSettingsInset;
         // Ampify's page opened from Settings' list is a subpage of Settings; from elsewhere, a page like the others.
-        const bool subpage = entry->motion == PageMotion::Subpage && ShownSettingsList(context);
-        view.leave = subpage ? PageMotion::Subpage : PageMotion::Page;
+        const bool subpage = settings && context.routeHistory.empty() && entry->motion == PageMotion::Subpage;
+        context.pageFrom = subpage ? SettingsName(*settings) : winrt::hstring();
+        view.leave = context.pageFrom.empty() ? PageMotion::Page : PageMotion::Subpage;
     }
     animation::NavigationTransitionInfo info = animation::SuppressNavigationTransitionInfo();
     if (entry && !view.leave && entry->motion == PageMotion::Subpage) {

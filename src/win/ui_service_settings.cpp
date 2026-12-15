@@ -26,7 +26,6 @@ constexpr auto kFieldFade = std::chrono::milliseconds(150);
 constexpr auto kRingFade = std::chrono::milliseconds(200);   // the accent ring, from one swatch to the next
 constexpr auto kRingSettle = std::chrono::milliseconds(40);  // a frame or two more before the accent is written
 
-constexpr char kAmpifyPageOwner[] = "ampify";
 constexpr char kAtmosLeveler[] = "atmos-leveler";
 static_assert(IsBuiltInExtension(kAtmosLeveler), "AddSoundRows writes the row of an extension built into the kernel");
 
@@ -771,7 +770,7 @@ controls::TextBlock TextLike(const controls::TextBlock& model, const std::string
 }
 
 // A row like Playback's (Apple's style, so the chevron, the hover and the press come with it). A click opens Ampify's
-// own settings page over Settings, as Apple's rows open theirs; Apple's back arrow or the page's own closes it.
+// own settings page over Settings, as Apple's rows open theirs; Apple's back arrow or the page's own trail closes it.
 controls::Button BuildSettingsEntry(UiService::Shared& shared, const controls::Button& playback,
                                     const controls::TextBlock& titleModel, const controls::TextBlock& textModel) {
     controls::Grid content;

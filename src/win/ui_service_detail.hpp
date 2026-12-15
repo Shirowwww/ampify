@@ -99,6 +99,24 @@ struct PageEntry {
     bool back = false;
 };
 
+// Apple's Settings while its list shows (ShownAppleSettings): the page of the list, the frame it slides in, and the
+// trail over it.
+struct AppleSettings {
+    xaml::FrameworkElement list{nullptr};
+    xaml::FrameworkElement detail{nullptr};
+    controls::BreadcrumbBar trail{nullptr};
+};
+// Where the trail and that frame stand in Apple's frame of pages; `listRight` is the room right of the second.
+struct SettingsPlace {
+    double trailX = 0, trailY = 0, trailHeight = 0;
+    double listX = 0, listY = 0, listRight = 0;
+};
+// A name in the header of an app page, and the page of the visit's history it goes back to (PathOf).
+struct PathStep {
+    winrt::hstring name;
+    std::size_t page = 0;
+    bool operator==(const PathStep&) const = default;
+};
 // An element cut at its left and right edges (ClipSides).
 struct SideClip {
     winrt::weak_ref<xaml::FrameworkElement> element;
@@ -114,6 +132,8 @@ struct PageView {
 // Ampify's own settings page, shown in the host of the app pages: the Ampify row of Settings and any app with ui.page
 // (Ampify.ui.navigate) open it.
 constexpr char kAmpifyPagePath[] = "/ampify/settings";
+constexpr char kAmpifyPageOwner[] = "ampify";  // whichever element opened it
+constexpr wchar_t kAmpifyPageTitle[] = L"Ampify";
 
 // Every menu and text field of that page has this width, so they line up and a longer choice never moves the row.
 constexpr double kSettingControlWidth = 280;
@@ -298,14 +318,23 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     // refresh, never on screen). Released on the interface thread (ReleaseXaml, DropContext).
     primitives::Popup panelPopup{nullptr};
     controls::Grid pageHost{nullptr};  // app pages, beside Apple's frame; strong, like the panels: see MountedSurface
-    controls::StackPanel pageHeader{nullptr};  // the back arrow and the title, which stay while the pages change
+    // What stays while the pages change (ShowHeader): a trail with the title of the page on screen after the places it was
+    // opened from (`pagePath`), and an arrow back to another page of the same app. `pageFrom`: the name of Apple's Settings when the visit began with Ampify's page there,
+    // which then begins the path. `pageOverSettings`: the visit began over Apple's Settings, and its header stands where
+    // Apple's does. `pageInset`: how far in from their frame the pages start, as Settings' rows.
+    controls::Grid pageHeader{nullptr};
+    controls::Button pageBack{nullptr};
+    controls::BreadcrumbBar pageTrail{nullptr};
+    std::vector<PathStep> pagePath;
+    winrt::hstring pageFrom;
+    bool pageOverSettings = false;
+    double pageInset = 0;
     // The pages under the header, each in a Page of its own that this Frame navigates to (EnterPage), with WinUI's
     // transitions from one Ampify page to another, as Apple Music's frames do, and with none over Apple's page, where
     // SwapApplePage plays them. Its body is the scroll of the page on screen and the slot within it.
     controls::Frame pageFrame{nullptr};
     controls::Border pageSlot{nullptr};
     controls::ScrollViewer pageScroll{nullptr};
-    controls::TextBlock pageTitle{nullptr};
     std::optional<PageEntry> pageEntry;  // a new route's way in, until its page is first mounted
     // The swap of Apple Music's page for a new Ampify page (SwapApplePage) or back (ClosePage), and the count that tells
     // the end of the current swap from that of one cut short. On the way back Apple's frame is no longer covered, and
@@ -587,7 +616,11 @@ void MountPanel(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
                 const xaml::DependencyObject& content, const Surface& surface);
 
 // ui_service_apple_settings.cpp
-xaml::FrameworkElement ShownSettingsList(const WindowContext& context);
+std::optional<AppleSettings> ShownAppleSettings(const WindowContext& context);
+winrt::hstring SettingsName(const AppleSettings& settings);
+controls::BreadcrumbBar MakeTrail(const std::optional<AppleSettings>& settings, const std::vector<PathStep>& path);
+std::optional<SettingsPlace> PlaceOfSettings(const WindowContext& context);
+double SettingsInset(const WindowContext& context, const AppleSettings& settings);
 SideClip ClipSides(const xaml::FrameworkElement& element);
 void KeepSettingsOffSidebar(WindowContext& context);
 void ReleaseSettingsClip(WindowContext& context) noexcept;
@@ -609,6 +642,7 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
                     const xaml::DependencyObject& content);
 bool ShowPageHost(WindowContext& context, bool visible, Selection selection = Selection::GiveBack);
 void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root);
+void ShowHeader(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner);
 PageView EnterPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner);
 
 // ui_service_pages.cpp
