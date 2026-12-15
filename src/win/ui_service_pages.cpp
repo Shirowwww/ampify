@@ -1,5 +1,5 @@
-// The app pages beside Apple Music's frame, the popups (dialogs) and the fullscreen view, and the mounting of every
-// surface of the model in one window (ApplySurfaces).
+// The popups (dialogs) and the fullscreen view, the app pages' content, and the mounting of every surface of the model in
+// one window (ApplySurfaces). The host of the app pages: ui_service_page_host.cpp.
 
 #if defined(AMPIFY_WITH_XAML)
 
@@ -12,326 +12,6 @@
 namespace ampify::win::ui_service_detail {
 
 namespace {
-
-constexpr std::size_t kMaxRouteHistory = 16;
-
-// The frame of Apple Music's pages, from the last walk of the window.
-controls::Frame ContentFrame(const WindowContext& context) {
-    std::optional<int> index = uirender::FindByName(context.probe, "ContentFrame");
-    if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
-    return context.probeObjects[*index].get().try_as<controls::Frame>();
-}
-
-// Puts the host in the grid of Apple Music's frame, in its cell and just above it: the app page lives in the layer of
-// Apple's pages, under the sidebar's pane when it opens over them (a Popup drew over the pane). Put back if Apple
-// Music takes it out.
-bool AttachPageHost(WindowContext& context) {
-    controls::Frame frame = ContentFrame(context);
-    auto grid = frame ? media::VisualTreeHelper::GetParent(frame).try_as<controls::Panel>() : nullptr;
-    if (!grid) return false;
-    if (media::VisualTreeHelper::GetParent(context.pageHost) != grid) {
-        RemoveFromParent(context.pageHost);
-        std::uint32_t at = 0;
-        grid.Children().IndexOf(frame, at);
-        grid.Children().InsertAt(at + 1, context.pageHost);
-    }
-    controls::Grid::SetRow(context.pageHost, controls::Grid::GetRow(frame));
-    controls::Grid::SetColumn(context.pageHost, controls::Grid::GetColumn(frame));
-    controls::Grid::SetRowSpan(context.pageHost, controls::Grid::GetRowSpan(frame));
-    controls::Grid::SetColumnSpan(context.pageHost, controls::Grid::GetColumnSpan(frame));
-    // Apple's modal state moves the frame's z-index: the host follows it, so Apple's modal still covers both.
-    int z = controls::Canvas::GetZIndex(frame);
-    if (controls::Canvas::GetZIndex(context.pageHost) != z) controls::Canvas::SetZIndex(context.pageHost, z);
-    return true;
-}
-
-// Keeps the host clear of Apple Music's see-through play bar, which the frame runs under, above or below it.
-void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
-    if (!context.pageHost || !media::VisualTreeHelper::GetParent(context.pageHost)) return;
-    std::optional<winrt::Windows::Foundation::Rect> frame = NamedBounds(context, "ContentFrame");
-    if (!frame) return;
-    ContentArea area = FindContentArea(context, root.Size().Height);
-    // With the bar at the bottom, the pages run under the window's caption and the search strip (Cosy): the page's
-    // header went under them. It starts below that strip, as Apple's pages do with their top spacer.
-    double top = std::max(0.0, std::max(area.top, kTopbarHeight) - frame->Y);
-    double bottom = area.height > 0 ? std::max(0.0, frame->Y + frame->Height - (area.top + area.height)) : 0.0;
-    xaml::Thickness margin{0, top, 0, bottom};
-    if (context.pageHost.Margin() != margin) context.pageHost.Margin(margin);
-}
-
-}  // namespace
-
-// Shows Apple Music's page again, and gives the host its own background back. Safe to call when nothing is covered.
-// The sidebar's selection goes back as it was, unless Apple Music's navigation closed the page (it selects for itself)
-// or the host only hides while the route changes (Keep: the next cover finds the selection already cleared).
-void UncoverApplePage(WindowContext& context, Selection selection) noexcept {
-    try {
-        if (auto frame = std::exchange(context.coveredFrame, nullptr)) {
-            frame.Navigated(context.coveredNavigated);
-            frame.Navigating(context.coveredNavigating);
-            frame.Opacity(context.coveredOpacity);
-        }
-        if (auto sidebar = std::exchange(context.coveredSidebar, nullptr)) {
-            sidebar.ItemInvoked(context.coveredInvoked);
-            if (selection == Selection::GiveBack && context.coveredSelection && !sidebar.SelectedItem()) {
-                sidebar.SelectedItem(context.coveredSelection);
-            }
-        }
-        if (selection != Selection::Keep) context.coveredSelection = nullptr;
-        if (context.pageHost && context.pageBackground) context.pageHost.Background(context.pageBackground);
-    } catch (...) {
-        // The element may be torn down already: nothing is left to put back.
-    }
-}
-
-// Takes the watch of WatchSelectionBars off and lets the bars go. Interface thread only, as the bars are XAML.
-void ForgetSelectionBars(WindowContext& context) noexcept {
-    try {
-        if (context.barsSidebar && context.barsToken) context.barsSidebar.SelectionChanged(context.barsToken);
-    } catch (...) {
-        // The element may be torn down already: nothing is left to put back.
-    }
-    context.barsSidebar = nullptr;
-    context.barsToken = {};
-    context.barsSelection = nullptr;
-    context.hiddenBars.clear();
-}
-
-namespace {
-
-// True when the host is shown: not before Apple's frame is found, which the next refresh tries again.
-bool ShowPageHost(WindowContext& context, bool visible, Selection selection = Selection::GiveBack) {
-    if (!context.pageHost) return false;
-    if (visible && !AttachPageHost(context)) return false;
-    context.pageHost.Visibility(visible ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
-    if (visible) return true;
-    UncoverApplePage(context, selection);
-    RemoveFromParent(context.pageHost);  // Apple's grid holds only its own children while no app page shows
-    return false;
-}
-
-constexpr int kPaneDepth = 12;          // the pane's grid sits 7 levels under the NavigationView
-constexpr int kSelectionBarDepth = 26;  // and the bars 14 to 20 levels under that grid (1.1792, nested groups)
-
-// The first element named `name` under `parent`, depth first, no deeper than `depth` levels.
-xaml::DependencyObject FindNamedBelow(const xaml::DependencyObject& parent, std::wstring_view name, int depth) {
-    if (depth <= 0) return nullptr;
-    int32_t count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int32_t i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == name) return child;
-        if (auto found = FindNamedBelow(child, name, depth - 1)) return found;
-    }
-    return nullptr;
-}
-
-// The NavigationView puts out only the bar it lit itself: an item lit before its row was realized (the page Apple
-// Music opens on, in the folded column) kept its bar once the selection was cleared. Every lit bar of the pane goes
-// out here, kept with its opacity for WatchSelectionBars.
-void HideSelectionBars(WindowContext& context, const xaml::DependencyObject& parent, int depth) {
-    if (depth <= 0) return;
-    int32_t count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int32_t i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == L"SelectionIndicator") {
-            if (element.Opacity() != 0) {
-                context.hiddenBars.emplace_back(element, element.Opacity());
-                element.Opacity(0);
-            }
-            continue;
-        }
-        HideSelectionBars(context, child, depth - 1);
-    }
-}
-
-// WinUI, which did not light those bars, does not light them again when their item comes back either: the next
-// selection of the sidebar puts them back when it is the item they were lit for. Another item lights its own bar.
-void WatchSelectionBars(const std::shared_ptr<WindowContext>& owner, const controls::NavigationView& sidebar) {
-    if (owner->hiddenBars.empty() || owner->barsSidebar) return;
-    WeakContext weakContext = owner;
-    owner->barsSidebar = sidebar;
-    owner->barsSelection = owner->coveredSelection;
-    using ChangedArgs = controls::NavigationViewSelectionChangedEventArgs;
-    owner->barsToken = sidebar.SelectionChanged(
-        [weakContext](controls::NavigationView const& sender, ChangedArgs const&) noexcept {
-            try {
-                auto live = weakContext.lock();
-                IInspectable selected = live ? sender.SelectedItem() : nullptr;
-                if (!selected) return;  // Ampify's own clearing, or nothing selected yet
-                if (selected == live->barsSelection) {
-                    for (auto& [bar, opacity] : live->hiddenBars) bar.Opacity(opacity);
-                }
-                ForgetSelectionBars(*live);
-            } catch (...) {
-                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-            }
-        });
-}
-
-// Apple Music lights the sidebar item of its page: while an app page shows, none of Apple's items is lit (Ampify's
-// entry is), as on Apple's own Settings page. The item comes back when the app page closes (UncoverApplePage).
-void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const controls::NavigationView& sidebar) {
-    if (auto selected = sidebar.SelectedItem()) {
-        owner->coveredSelection = selected;
-        sidebar.SelectedItem(nullptr);
-    }
-    if (auto pane = FindNamedBelow(sidebar, L"PaneContentGrid", kPaneDepth)) {
-        HideSelectionBars(*owner, pane, kSelectionBarDepth);
-        WatchSelectionBars(owner, sidebar);
-    }
-}
-
-// The app page's own back: to the page shown before in this visit (a detail view of the Marketplace to its list), or,
-// from the first page of the visit, the host closes on Apple Music's page under it.
-void GoBackInPage(const WeakShared& weakShared, const std::shared_ptr<WindowContext>& context) {
-    if (!context->routeHistory.empty()) {
-        context->backPending = true;
-        QueueRefresh(weakShared, context);
-        return;
-    }
-    context->pageClosed = true;
-    ShowPageHost(*context, false);
-}
-
-// Hides Apple Music's page under the shown app page: the host turns see-through, so the app page sits on the theme's
-// panel (its colour, acrylic, corners) as Apple Music's pages do. A navigation of Apple Music (sidebar, back arrow,
-// search) closes the app page, as leaving a Spicetify app does.
-void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner) {
-    WindowContext& context = *owner;
-    controls::Frame frame = ContentFrame(context);
-    if (!frame || !context.pageHost || frame == context.coveredFrame) return;
-    UncoverApplePage(context, Selection::Keep);
-    WeakContext weakContext = owner;
-    WeakShared weakShared = shared.weak_from_this();
-    // Apple's back (its arrow, the top bar's, the mouse's back button) would leave the page under the app page, a step
-    // too far: it does what the app page's arrow does instead, so every back arrow agrees.
-    using NavigatingArgs = xaml::Navigation::NavigatingCancelEventArgs;
-    context.coveredNavigating = frame.Navigating([weakShared, weakContext](IInspectable const&,
-                                                                            NavigatingArgs const& args) noexcept {
-        try {
-            auto live = weakContext.lock();
-            if (!live || args.NavigationMode() != xaml::Navigation::NavigationMode::Back) return;
-            args.Cancel(true);
-            GoBackInPage(weakShared, live);
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-    auto leave = [weakContext]() noexcept {
-        try {
-            if (auto live = weakContext.lock()) {
-                live->pageClosed = true;
-                ShowPageHost(*live, false, Selection::Drop);
-            }
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    };
-    context.coveredNavigated = frame.Navigated(
-        [leave](IInspectable const&, xaml::Navigation::NavigationEventArgs const&) noexcept { leave(); });
-    if (std::optional<int> nav = uirender::FindByName(context.probe, "NavView");
-        nav && *nav < static_cast<int>(context.probeObjects.size())) {
-        if (auto sidebar = context.probeObjects[*nav].get().try_as<controls::NavigationView>()) {
-            // A folder of the sidebar that only opens or closes leaves the page where it is.
-            using InvokedArgs = controls::NavigationViewItemInvokedEventArgs;
-            context.coveredInvoked = sidebar.ItemInvoked([leave](IInspectable const&, InvokedArgs const& args) noexcept {
-                try {
-                    auto item = args.InvokedItemContainer().try_as<controls::NavigationViewItem>();
-                    if (args.IsSettingsInvoked() || !item || item.SelectsOnInvoked()) leave();
-                } catch (...) {
-                    // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-                }
-            });
-            context.coveredSidebar = sidebar;
-            ClearSidebarSelection(owner, sidebar);
-        }
-    }
-    context.coveredFrame = frame;
-    context.coveredOpacity = frame.Opacity();
-    frame.Opacity(0);
-    if (!context.pageBackground) context.pageBackground = context.pageHost.Background();
-    context.pageHost.Background(media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));  // still takes clicks
-}
-
-// The host of an app page: a grid beside Apple Music's frame while the route points to the page (AttachPageHost).
-// Apple Music's own frame is not replaced.
-controls::Border EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner,
-                                const xaml::DependencyObject& content) {
-    WindowContext& context = *owner;
-    auto rootElement = content.try_as<xaml::UIElement>();
-    xaml::XamlRoot xamlRoot = rootElement ? rootElement.XamlRoot() : nullptr;
-    if (!xamlRoot) return nullptr;
-    if (context.pageSlot) return context.pageSlot;
-    controls::Grid host = LoadKitXaml(L"<Grid " + std::wstring(KitXmlns()) +
-                                      L" Background='{ThemeResource SolidBackgroundFillColorBaseBrush}'/>")
-                              .try_as<controls::Grid>();
-    if (!host) host = controls::Grid();
-    Name(host, "AMPIFY_PageHost", "App page");
-    host.Padding(xaml::Thickness{32, 16, 16, 16});
-    controls::RowDefinition headerRow;
-    headerRow.Height(xaml::GridLength{1.0, xaml::GridUnitType::Auto});
-    controls::RowDefinition bodyRow;
-    bodyRow.Height(xaml::GridLength{1.0, xaml::GridUnitType::Star});
-    host.RowDefinitions().Append(headerRow);
-    host.RowDefinitions().Append(bodyRow);
-
-    controls::StackPanel header;
-    header.Orientation(controls::Orientation::Horizontal);
-    header.Spacing(12);
-    header.Margin(xaml::Thickness{0, 0, 0, 16});
-    // WinUI's own back button, NavigationView's (its arrow and its states come with the style), else an arrow in a plain
-    // button; its name stays readable for screen readers and in the tooltip.
-    controls::Button back;
-    if (auto style = ThemeResource(L"NavigationBackButtonNormalStyle").try_as<xaml::Style>()) {
-        back.Style(style);
-    } else {
-        controls::FontIcon arrow;
-        arrow.Glyph(L"\xE72B");  // Back, in Segoe Fluent Icons
-        arrow.FontSize(14);
-        back.Content(arrow);
-    }
-    controls::ToolTipService::SetToolTip(back, winrt::box_value(winrt::to_hstring(i18n::Text("page.back"))));
-    Name(back, "AMPIFY_PageHost_back", i18n::Text("page.back"));
-    controls::TextBlock title = MakeText(L"", "title", false);
-    title.FontWeight(winrt::Windows::UI::Text::FontWeight{600});  // as Apple's page titles (Settings, 28 or 34 px)
-    title.VerticalAlignment(xaml::VerticalAlignment::Center);
-    header.Children().Append(back);
-    header.Children().Append(title);
-    host.Children().Append(header);
-
-    // Apple Music's style lets a ScrollViewer scroll sideways, which measured the page wider than the panel and cut its
-    // right column. The right margin keeps the content clear of the scroll bar, which Windows draws over it.
-    controls::ScrollViewer scroll;
-    controls::Grid::SetRow(scroll, 1);
-    scroll.HorizontalScrollMode(controls::ScrollMode::Disabled);
-    scroll.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
-    controls::Border slot;
-    slot.Margin(xaml::Thickness{0, 0, 16, 0});
-    scroll.Content(slot);
-    QuietScrollBar(scroll);
-    host.Children().Append(scroll);
-
-    host.Visibility(xaml::Visibility::Collapsed);
-
-    // The handler holds the window context weakly, not the host: the host holds the button that holds the handler.
-    WeakShared weakShared = shared.weak_from_this();
-    WeakContext weakContext = owner;
-    back.Click([weakShared, weakContext](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
-        try {
-            if (auto live = weakContext.lock()) GoBackInPage(weakShared, live);
-        } catch (...) {
-            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
-        }
-    });
-    context.pageHost = host;
-    context.pageSlot = slot;
-    context.pageScroll = scroll;
-    context.pageTitle = title;
-    shared.Once("page-host", "Interface: app page host made, beside Apple Music's frame");
-    return slot;
-}
 
 // A page shown and laid out whose slot holds nothing, or a root of no height in a slot that has some.
 bool DrawnEmpty(const MountedSurface& mounted, const controls::Border& slot) {
@@ -349,7 +29,10 @@ void MountPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
         mounted.surface = surface;
         return;  // rendered when the extension navigates to it
     }
-    controls::Border slot = EnsurePageHost(shared, context, content);
+    if (!EnsurePageHost(shared, context, content)) return;
+    if (context->pageEntry && !ShowPageHost(*context, true)) return;  // a transition plays only in the live tree
+    PageView view = EnterPage(shared, context);
+    controls::Border slot = view.slot;
     if (!slot) return;
     if (DrawnEmpty(mounted, slot)) {
         // Seen after a change of theme: the first visit showed an empty page, the second one drew it. Drawn again
@@ -368,7 +51,7 @@ void MountPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
         JournalRender(shared, "page", surface, stats, first);
     }
     // On every refresh: the host waits for Apple's frame, and goes back beside it if Apple Music took it out.
-    if (!context->pageClosed && ShowPageHost(*context, true)) CoverApplePage(shared, context);
+    if (!context->pageClosed && ShowPageHost(*context, true)) CoverApplePage(shared, context, view.leave);
 }
 
 // The dialog's frame, its template's BackgroundElement, a few levels down; null before the template is applied.
@@ -692,7 +375,8 @@ void Unmount(WindowContext& context, MountedSurface& mounted) {
         if (auto dialog = mounted.dialog) dialog.Hide();
         if (mounted.surface.kind == SurfaceKind::Panel) SlidePanelOut(context, mounted.panelFrame);
         if (mounted.surface.kind == SurfaceKind::Page) {
-            if (auto slot = mounted.slot; slot && mounted.renderer && slot.Child() == mounted.renderer->Root()) {
+            if (auto slot = mounted.slot; slot && slot == context.pageSlot && mounted.renderer &&
+                                          slot.Child() == mounted.renderer->Root()) {
                 slot.Child(nullptr);
                 ShowPageHost(context, false);
             }
@@ -702,37 +386,50 @@ void Unmount(WindowContext& context, MountedSurface& mounted) {
     }
 }
 
+constexpr std::size_t kMaxRouteHistory = 16;
+
 // Keeps the page the host leaves in the history of the visit. A visit starts again after Apple Music's navigation
-// closed the host, and a link to the page just left (the Marketplace's list after an uninstall) goes back instead.
-void RememberRoute(WindowContext& context, const std::pair<std::string, std::string>& next) {
+// closed the host, and a link to the page just left (the Marketplace's list after an uninstall) goes back instead:
+// true then.
+bool RememberRoute(WindowContext& context, const std::pair<std::string, std::string>& next) {
     auto& history = context.routeHistory;
     if (!context.route || context.pageClosed) {
         history.clear();
-        return;
+        return false;
     }
-    if (*context.route == next) return;
+    if (*context.route == next) return false;
     if (!history.empty() && history.back() == next) {
         history.pop_back();
-        return;
+        return true;
     }
     history.push_back(*context.route);
     if (history.size() > kMaxRouteHistory) history.erase(history.begin());
+    return false;
+}
+
+PageMotion MotionOf(const std::pair<std::string, std::string>& route) {
+    return route.second == kAmpifyPagePath ? PageMotion::Subpage : PageMotion::Page;
 }
 
 // Ampify's settings page, in the host of the app pages while the route points to it.
 void MountAmpifyPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context,
                      const xaml::DependencyObject& content) {
     if (!context->route || context->route->second != kAmpifyPagePath || context->pageClosed) return;
-    controls::Border slot = EnsurePageHost(shared, context, content);
-    if (!slot) return;
+    if (!EnsurePageHost(shared, context, content)) return;
+    if (context->pageEntry && !ShowPageHost(*context, true)) return;  // a transition plays only in the live tree
+    PageView view = EnterPage(shared, context);
+    if (!view.slot) return;
     if (!context->ampifyPage || context->ampifyPageStale) {
         context->ampifyPage = BuildAmpifyPage(shared);
         context->ampifyPageStale = false;
         shared.journal.Write("Settings: Ampify page built");
     }
-    if (slot.Child() != context->ampifyPage) slot.Child(context->ampifyPage);
+    if (view.slot.Child() != context->ampifyPage) {
+        RemoveFromParent(context->ampifyPage);  // still in the page that left
+        view.slot.Child(context->ampifyPage);
+    }
     if (context->pageTitle && context->pageTitle.Text() != L"Ampify") context->pageTitle.Text(L"Ampify");
-    if (ShowPageHost(*context, true)) CoverApplePage(shared, context);
+    if (ShowPageHost(*context, true)) CoverApplePage(shared, context, view.leave);
 }
 
 }  // namespace
@@ -761,21 +458,32 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     if (applePlayer) OpenApplePlayer(context->window.get(), shared.journal, playerMode);
     else if (playerCheck) FollowApplePlayer(context->window.get(), shared.journal, playerMode);
     if (goTo) GoToPlaying(*goTo, shared.journal);
+    std::optional<std::pair<std::string, std::string>> left;  // the page on screen
+    if (!context->pageClosed) left = context->route;
+    bool back = false;
     if (route) {
         context->backPending = false;  // a navigation came after the click: it wins
-        RememberRoute(*context, *route);
+        back = RememberRoute(*context, *route);
     } else if (std::exchange(context->backPending, false) && !context->routeHistory.empty()) {
         route = context->routeHistory.back();
         context->routeHistory.pop_back();
+        back = true;
     }
     if (route) {
+        if (context->closingFrame) ShowPageHost(*context, false);  // the page on its way out is gone at once
         context->route = route;
         context->pageClosed = false;
         if (route->second == kAmpifyPagePath) context->ampifyPageStale = true;  // what is installed may have changed
-        if (context->pageScroll) {
-            context->pageScroll.ChangeView(nullptr, winrt::Windows::Foundation::IReference<double>(0.0), nullptr, true);
+        if (left && *left == *route) {
+            // The page on screen, asked for again: drawn again where it is, from its top.
+            if (context->pageScroll) {
+                context->pageScroll.ChangeView(nullptr, winrt::Windows::Foundation::IReference<double>(0.0), nullptr,
+                                               true);
+            }
+        } else {
+            // Back plays the way the page left came in, as a Frame's GoBack does.
+            context->pageEntry = PageEntry{MotionOf(back && left ? *left : *route), back};
         }
-        ShowPageHost(*context, false, Selection::Keep);
         for (auto& [key, mounted] : context->surfaces) {
             if (mounted.surface.kind != SurfaceKind::Page) continue;
             mounted.surface.revision = 0;  // render again for the new route
@@ -822,6 +530,8 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     } catch (const winrt::hresult_error& error) {
         shared.journal.Write("Settings: the Ampify page failed (" + HresultText(error.code().value) + ")");
     }
+    // A new route whose page did not come in this refresh: Apple Music's page shows until it does.
+    if (context->pageEntry) ShowPageHost(*context, false, Selection::Keep);
 
     bool anyPanel = false;
     for (const auto& [key, mounted] : context->surfaces) {

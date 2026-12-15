@@ -71,6 +71,7 @@
 #include "kit_command.hpp"
 #include "artwork_motion.hpp"
 #include "mini_player_window.hpp"
+#include "ui_motion.hpp"
 #include "xaml_host.hpp"
 
 namespace ampify::win {
@@ -87,6 +88,28 @@ using winrt::Windows::Foundation::IInspectable;
 using uirender::ProbeNode;
 using uirender::Surface;
 using uirender::SurfaceKind;
+
+// How a page of the host comes in, as Apple Music's pages do: Ampify's settings page as a subpage of Apple's Settings
+// (SlideNavigationTransitionInfo, from the right), any other page as Apple's Settings page itself
+// (EntranceNavigationTransitionInfo). WinUI plays them from one Ampify page to another, and Ampify plays their keyframes
+// over Apple's page (SwapApplePage). Going back plays the way the page left came in, backwards.
+enum class PageMotion { Subpage, Page };
+struct PageEntry {
+    PageMotion motion = PageMotion::Page;
+    bool back = false;
+};
+
+// An element cut at its left and right edges (ClipSides).
+struct SideClip {
+    winrt::weak_ref<xaml::FrameworkElement> element;
+    media::RectangleGeometry clip{nullptr};
+    winrt::event_token size{};
+};
+// The slot of the page on screen (EnterPage).
+struct PageView {
+    controls::Border slot{nullptr};
+    std::optional<PageMotion> leave;  // came in over Apple Music's page, swapped with it this way (SwapApplePage)
+};
 
 // Ampify's own settings page, shown in the host of the app pages: the Ampify row of Settings and any app with ui.page
 // (Ampify.ui.navigate) open it.
@@ -207,6 +230,8 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     std::uint64_t settingsSeenMs = 0;
     // The Ampify row at the top of Settings, next to Apple's own (General, Playback...).
     winrt::weak_ref<xaml::FrameworkElement> foundMainSettings;  // from the last discovery
+    winrt::weak_ref<xaml::FrameworkElement> foundSettingsRoot;  // Apple's SettingsPage, which holds the one above
+    SideClip settingsClip;                                      // on that page (KeepSettingsOffSidebar)
     winrt::weak_ref<xaml::FrameworkElement> entryPage;          // the page that has the row
     controls::Button settingsEntry{nullptr};                    // strong, like the panels: see MountedSurface
     // The sidebar's back arrow, header logo and pane, followed while the sidebar is folded (FollowFoldedLogo).
@@ -273,9 +298,22 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     // refresh, never on screen). Released on the interface thread (ReleaseXaml, DropContext).
     primitives::Popup panelPopup{nullptr};
     controls::Grid pageHost{nullptr};  // app pages, beside Apple's frame; strong, like the panels: see MountedSurface
+    controls::StackPanel pageHeader{nullptr};  // the back arrow and the title, which stay while the pages change
+    // The pages under the header, each in a Page of its own that this Frame navigates to (EnterPage), with WinUI's
+    // transitions from one Ampify page to another, as Apple Music's frames do, and with none over Apple's page, where
+    // SwapApplePage plays them. Its body is the scroll of the page on screen and the slot within it.
+    controls::Frame pageFrame{nullptr};
     controls::Border pageSlot{nullptr};
-    controls::ScrollViewer pageScroll{nullptr};  // shared by the pages: back to the top for each new one
+    controls::ScrollViewer pageScroll{nullptr};
     controls::TextBlock pageTitle{nullptr};
+    std::optional<PageEntry> pageEntry;  // a new route's way in, until its page is first mounted
+    // The swap of Apple Music's page for a new Ampify page (SwapApplePage) or back (ClosePage), and the count that tells
+    // the end of the current swap from that of one cut short. On the way back Apple's frame is no longer covered, and
+    // its navigation ends the swap.
+    motion::PageSwap swap;
+    std::uint64_t swapRun = 0;
+    controls::Frame closingFrame{nullptr};
+    winrt::event_token closingNavigated{};
     // While an app page shows, Apple Music's page under it is hidden, so the theme's panel shows through the host, and
     // Apple Music's navigation closes the app page. Strong until the app page closes (UncoverApplePage).
     controls::Frame coveredFrame{nullptr};
@@ -548,11 +586,32 @@ void SlidePanelOut(WindowContext& context, const xaml::FrameworkElement& frame);
 void MountPanel(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context,
                 const xaml::DependencyObject& content, const Surface& surface);
 
-// ui_service_pages.cpp
+// ui_service_apple_settings.cpp
+xaml::FrameworkElement ShownSettingsList(const WindowContext& context);
+SideClip ClipSides(const xaml::FrameworkElement& element);
+void KeepSettingsOffSidebar(WindowContext& context);
+void ReleaseSettingsClip(WindowContext& context) noexcept;
+
+// ui_service_page_cover.cpp
 // What the sidebar's selection does when the app page stops covering Apple's.
 enum class Selection { GiveBack, Drop, Keep };
 void UncoverApplePage(WindowContext& context, Selection selection = Selection::GiveBack) noexcept;
 void ForgetSelectionBars(WindowContext& context) noexcept;
+void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner,
+                    std::optional<PageMotion> leaveAs = std::nullopt);
+void ClosePage(const std::shared_ptr<WindowContext>& context);
+void GoBackInPage(const WeakShared& weakShared, const std::shared_ptr<WindowContext>& context);
+
+// ui_service_page_host.cpp
+controls::Frame ContentFrame(const WindowContext& context);
+xaml::DependencyObject FindNamedBelow(const xaml::DependencyObject& parent, std::wstring_view name, int depth);
+bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner,
+                    const xaml::DependencyObject& content);
+bool ShowPageHost(WindowContext& context, bool visible, Selection selection = Selection::GiveBack);
+void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root);
+PageView EnterPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner);
+
+// ui_service_pages.cpp
 UiEvent FullscreenClosed(const std::string& elementId, const std::string& session);
 void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context,
                    const xaml::DependencyObject& content);
