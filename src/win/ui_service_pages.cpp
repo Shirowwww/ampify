@@ -45,11 +45,11 @@ void MountPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
     if (first || mounted.surface.revision != surface.revision) {
         if (first) mounted.renderer.reset();
         mounted.slot = slot;
-        mounted.title = context->pageTitle;
         uirender::PatchStats stats = RenderInto(shared, mounted, surface);
         mounted.mounted = true;
         JournalRender(shared, "page", surface, stats, first);
     }
+    if (!context->pageClosed) ShowHeader(shared, context);
     // On every refresh: the host waits for Apple's frame, and goes back beside it if Apple Music took it out.
     if (!context->pageClosed && ShowPageHost(*context, true)) CoverApplePage(shared, context, view.leave);
 }
@@ -389,8 +389,8 @@ void Unmount(WindowContext& context, MountedSurface& mounted) {
 constexpr std::size_t kMaxRouteHistory = 16;
 
 // Keeps the page the host leaves in the history of the visit. A visit starts again after Apple Music's navigation
-// closed the host, and a link to the page just left (the Marketplace's list after an uninstall) goes back instead:
-// true then.
+// closed the host, and a link to the page just left (the Marketplace's list after an uninstall) goes back instead, as
+// does one to a page of another app already in the history, so the header never names a place twice: true then.
 bool RememberRoute(WindowContext& context, const std::pair<std::string, std::string>& next) {
     auto& history = context.routeHistory;
     if (!context.route || context.pageClosed) {
@@ -398,8 +398,9 @@ bool RememberRoute(WindowContext& context, const std::pair<std::string, std::str
         return false;
     }
     if (*context.route == next) return false;
-    if (!history.empty() && history.back() == next) {
-        history.pop_back();
+    auto earlier = std::find(history.rbegin(), history.rend(), next);
+    if (earlier != history.rend() && (earlier == history.rbegin() || next.first != context.route->first)) {
+        history.erase(std::prev(earlier.base()), history.end());
         return true;
     }
     history.push_back(*context.route);
@@ -428,7 +429,7 @@ void MountAmpifyPage(UiService::Shared& shared, const std::shared_ptr<WindowCont
         RemoveFromParent(context->ampifyPage);  // still in the page that left
         view.slot.Child(context->ampifyPage);
     }
-    if (context->pageTitle && context->pageTitle.Text() != L"Ampify") context->pageTitle.Text(L"Ampify");
+    ShowHeader(shared, context);
     if (ShowPageHost(*context, true)) CoverApplePage(shared, context, view.leave);
 }
 
@@ -462,6 +463,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     if (!context->pageClosed) left = context->route;
     bool back = false;
     if (route) {
+        if (route->second == kAmpifyPagePath) route->first = kAmpifyPageOwner;  // one page, whoever opens it
         context->backPending = false;  // a navigation came after the click: it wins
         back = RememberRoute(*context, *route);
     } else if (std::exchange(context->backPending, false) && !context->routeHistory.empty()) {

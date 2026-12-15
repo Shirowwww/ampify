@@ -117,8 +117,8 @@ void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const co
 
 // The Ampify page comes in over Apple Music's page, which no Frame of Ampify's holds, as WinUI's navigation would bring
 // it in over a page of its own Frame: one Storyboard of WinUI's keyframes (motion::SwapPages), so the page that leaves,
-// the header and the page that comes keep in step. Before a subpage, the list of Apple's Settings slides away under
-// Apple's trail, as before Settings' own subpages; before a page, Apple's whole page fades, as before Apple's Settings page. It
+// the header and the page that comes keep in step. Before a subpage, the list of Apple's Settings slides away under the
+// trail, as before Settings' own subpages; before a page, Apple's whole page fades, as before Apple's Settings page. It
 // begins at the first frame drawn after the new page loaded, as WinUI's own transitions wait for theirs: begun with the
 // route, its clock ran through the 100 to 200 ms of building and laying out the Ampify page and it reached its end
 // undrawn. The new page and the header wait hidden until then.
@@ -131,7 +131,11 @@ void StartPageSwap(const std::shared_ptr<WindowContext>& owner, PageMotion how, 
     parts.coming = page;
     parts.headerComing = context.pageHeader;
     if (how == PageMotion::Subpage) {
-        if (auto list = ShownSettingsList(context)) parts.leaving = list;
+        if (std::optional<AppleSettings> settings = ShownAppleSettings(context)) {
+            parts.leaving = settings->list;
+            parts.headerLeaving = settings->trail;  // Ampify's, one step longer, takes its place at once
+            parts.headersAtOnce = true;
+        }
         parts.hidden = context.coveredFrame;  // the slide moves the list only; a page's fade hides the frame itself
     }
     if (context.pageHeader) context.pageHeader.Opacity(1);  // the Storyboard holds what comes later hidden
@@ -190,8 +194,8 @@ bool StartPageClose(const std::shared_ptr<WindowContext>& owner) {
     controls::Frame frame = context.coveredFrame;
     auto page = context.pageFrame ? context.pageFrame.Content().try_as<controls::Page>() : nullptr;
     if (!frame || !page || !page.IsLoaded() || (!context.swap.story && frame.Opacity() != 0)) return false;
-    xaml::FrameworkElement list{nullptr};  // of Apple's Settings, which Ampify's page leaves as a subpage of it
-    if (context.route && context.route->second == kAmpifyPagePath) list = ShownSettingsList(context);
+    std::optional<AppleSettings> settings;
+    if (!context.pageFrom.empty()) settings = ShownAppleSettings(context);
     UncoverApplePage(context);  // Apple's page is the one that shows from here on: its selection and its back with it
     context.pageHost.Background(media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
     context.pageHost.IsHitTestVisible(false);
@@ -211,10 +215,10 @@ bool StartPageClose(const std::shared_ptr<WindowContext>& owner) {
     motion::PageSwapParts parts;
     parts.leaving = page;
     parts.hidden = page;
-    parts.coming = list ? list : xaml::FrameworkElement(frame);
+    parts.coming = settings ? settings->list : xaml::FrameworkElement(frame);
     parts.headerLeaving = context.pageHeader;
-    parts.headersAtOnce = list != nullptr;  // Settings' trail shows at once, where Ampify's header stood
-    context.swap = motion::SwapPages(parts, list ? motion::Navigation::Subpage : motion::Navigation::Page,
+    parts.headersAtOnce = settings.has_value();  // Apple's trail is there already, under Ampify's
+    context.swap = motion::SwapPages(parts, settings ? motion::Navigation::Subpage : motion::Navigation::Page,
                                      motion::Heading::Back, close);
     return true;
 }
