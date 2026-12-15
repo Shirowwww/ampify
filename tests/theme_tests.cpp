@@ -3302,7 +3302,7 @@ TEST_CASE(Inspector_ShowsTheColourOfAnAppBrushKeptAsAnObject) {
 
 TEST_CASE(Examples_LoadWithoutProblems) {
     for (const char* name : {"glass", "artwork", "palettes", "console", "mirror", "cinema", "paper-light", "greenroom",
-                             "fluent", "cosy"}) {
+                             "fluent", "cosy", "cupertino"}) {
         std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
         th::FolderFiles files(folder);
         th::Theme theme = th::LoadTheme(name, folder.generic_string(), files);
@@ -3446,7 +3446,7 @@ TEST_CASE(Examples_EveryCosySchemeLoadsWithoutProblems) {
 // Each shipped theme with settings, every setting moved off its default: still no problem, and more or fewer rules.
 TEST_CASE(Examples_LoadWithEverySettingChanged) {
     for (const char* name : {"greenroom", "glass", "palettes", "artwork", "cinema", "console", "mirror", "fluent",
-                             "paper-light", "cosy"}) {
+                             "paper-light", "cosy", "cupertino"}) {
         std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
         th::FolderFiles files(folder);
         std::optional<std::string> manifest = files.Read("manifest.json");
