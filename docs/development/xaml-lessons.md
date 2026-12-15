@@ -257,6 +257,11 @@ Finding the window and the UI thread is in [how-it-works.md](how-it-works.md#the
   `DataPackage` is taken by the sidebar's playlists as one of Apple's own. On the display's cover, a press lands on the
   hover layer Apple lays over the image (`Grid#ArtworkHoverContent`), so the drag source is their parent
   `ThumbnailHoverGrid`, not `Image#StaticArtwork`, whose `DragStarting` never fires.
+- A change of the `NavigationView`'s `OpenPaneLength` lays Apple's whole page out again: 0.4 to 1.2 s on the UI
+  thread for a page of tiles, at every step of a drag of the sidebar's edge. Holding the page area
+  (`SplitView#ContentSplitView`) at its width, aligned left, for the drag turns each step into a move; it gets its
+  width back once, at the release (`src/win/sidebar_width.cpp`). Anything placed in the content column against
+  Apple's default pane width moves with every change of it: `window-inset-left` places it from the window instead.
 - Testing a drag: a drag made of cursor jumps (`SetCursorPos`, a UI automation tool's drag) does not start a WinUI
   drag, even on a row of Apple's lists. Mouse moves sent through `SendInput` do: a press, a pause, small moves past
   the threshold, the path in steps, and a short hover over the target before the release.
