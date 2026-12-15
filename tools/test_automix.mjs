@@ -1160,6 +1160,51 @@ test("in stabs, the next song comes in on its beats over the current song, witho
   assert.ok(half[1] < 0.2, "mostly gone within half of it");
 });
 
+test("no stabs over a break of the current song: the gaps between them would be silent", () => {
+  const b = song({ attributes: { albumName: "Other" } });
+  const { gate } = planMix(song({ loudTo: 190 }), b, { ...STYLED, prefer: "stabs" }).plan;
+  const breakFrom = gate.until - 2 * BAR;
+  // A rap beat that drops out under its last two bars, 11 dB down (heard on 15/12: a stab, nothing, a stab...).
+  const broken = song({ level: (t) => (t >= breakFrom && t < gate.until ? -19 : t < 190 ? -8 : -60) });
+  const result = planMix(broken, b, { ...STYLED, prefer: "stabs" });
+  assert.ok(result.plan, "still a mix");
+  assert.notEqual(result.style, "stabs", "another style than stabs over the break");
+  assert.equal(result.plan.gate, undefined, "and no gate");
+  // A softer bar, still heard between the stabs, keeps them.
+  const softer = song({ level: (t) => (t >= breakFrom && t < gate.until ? -13 : t < 190 ? -8 : -60) });
+  assert.equal(planMix(softer, b, { ...STYLED, prefer: "stabs" }).style, "stabs");
+});
+
+// Heard on 15/12 on rap at 65 bpm: half a beat is half a second of the next song, then half a second without it,
+// "sound, nothing, sound, nothing". Stabs only chop a fast beat, never rap.
+test("stabs only on a fast beat, and never on rap", () => {
+  const slow = { bpm: 65 };
+  const slowPlan = planMix(song({ ...slow, loudTo: 190 }), song({ ...slow, attributes: { albumName: "Other" } }),
+                           { ...STYLED, prefer: "stabs" });
+  assert.ok(slowPlan.plan, "a slow pair still mixes");
+  assert.notEqual(slowPlan.style, "stabs", "but not in stabs");
+  const rap = { genreNames: ["Hip-hop/Rap"] };
+  const fastRap = planMix(song({ bpm: 140, loudTo: 190, attributes: rap }),
+                          song({ bpm: 140, attributes: { ...rap, albumName: "Other" } }), { ...STYLED, prefer: "stabs" });
+  assert.ok(fastRap.plan, "rap still mixes");
+  assert.notEqual(fastRap.style, "stabs", "but never in stabs, however fast");
+  const fast = planMix(song({ bpm: 140, loudTo: 190 }), song({ bpm: 140, attributes: { albumName: "Other" } }),
+                       { ...STYLED, prefer: "stabs" });
+  assert.equal(fast.style, "stabs", "a fast electronic pair keeps them");
+});
+
+test("no stabs over a looped bar of the current song that is a break", () => {
+  const b = song({ attributes: { albumName: "Other" } });
+  const looped = planMix(song({ vocals: [[100, 195]] }), b, { ...STYLED, prefer: "stabs" });
+  assert.equal(looped.kind, "loop");
+  assert.equal(looped.style, "stabs");
+  const { from } = looped.plan.loop;
+  const hollow = song({ vocals: [[100, 195]], level: (t) => (t >= from ? -19 : -8) });
+  const result = planMix(hollow, b, { ...STYLED, prefer: "stabs" });
+  assert.ok(result.plan, "still a mix");
+  assert.equal(result.plan.gate, undefined, "the bar looped is quiet: no stabs over it");
+});
+
 test("a drop without the stabs brings the next song up to 0.8 under the current one, bass gone a bar before", () => {
   const a = song({ loudTo: 190 });
   const b = song({ attributes: { albumName: "Other" } });
