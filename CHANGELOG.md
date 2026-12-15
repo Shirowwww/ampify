@@ -1,5 +1,31 @@
 # Changelog
 
+## 1.7.1 (2026-12-15)
+
+Ampify works again with Apple Music 1.1795 and no longer waits for a release to load in a new Apple Music build, the
+playback speed now changes what you hear, and Ampify's own pages look and move like Apple's Settings.
+
+### Extensions
+
+- Playback speed 1.1.0: the speed you pick is the speed you hear. Before, Apple's player moved its clock at that
+  speed but the sound stayed normal. A new "Keep the pitch" switch, on by default, can be turned off to let the pitch
+  follow the speed, as a record played faster (#20). At a speed other than 1, a song in Dolby Atmos plays its stereo
+  version from the next song on, as with Sing.
+- For extension authors: `player.setRate(rate, { preservesPitch })` chooses whether the pitch follows the speed, and
+  `player.preservesPitch()` says which choice is in effect.
+
+### Other
+
+- Apple Music 1.1795 is supported: its player, lyrics, commands and favourites moved inside the app and left Ampify
+  off (#21).
+- A new Apple Music build no longer leaves Ampify off until a release adds it. Ampify loads in any build whose player
+  still has what it needs, says the build is not tested yet, and safe mode still turns it off after two crashes.
+- The Ampify settings page uses Windows' own tabs, search box and accent buttons. Ampify's pages open with Apple
+  Music's page transitions and take the header of Apple's Settings, so nothing jumps between the two (#23, #24, #25,
+  thanks to TetraXE).
+- `state.txt` stays whole when the launcher, the kernel and the command line write it at the same time: a Now
+  Playing panel you removed no longer comes back after a start of Apple Music (#22, thanks to TetraXE).
+
 ## 1.7.0 (2026-12-13)
 
 Sing runs faster on NVIDIA graphics cards, Fluent can keep Apple Music's own layout on the window's Mica, and after an
