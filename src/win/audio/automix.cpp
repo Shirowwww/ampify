@@ -233,7 +233,8 @@ void* OptionsLikeApples() {
 // player was asked for them through its multichannel strategy, changed under g_strategyLock.
 std::atomic<bool> g_singWantsStereo{false};
 std::atomic<bool> g_mixWantsStereo{false};
-std::atomic<bool> g_stereoWanted{false};  // either
+std::atomic<bool> g_speedWantsStereo{false};  // a speed other than normal: Ampify plays only the stereo stream at it
+std::atomic<bool> g_stereoWanted{false};      // any
 void HoldStereo();
 bool StrategyUsable();
 std::mutex g_strategyLock;
@@ -1017,7 +1018,10 @@ SetRate_t g_setRate = nullptr;
 void __cdecl SetRate_Hook(void* player, float rate) {
     Adopt(player, "AVCFPlayerSetRate");
     const bool apples = player == g_queue.load();
-    if (apples && rate != 0.0f) detail::SingPlays();
+    if (apples && rate != 0.0f) {
+        detail::SingPlays();
+        detail::SpeedPlayerPlays();
+    }
     g_setRate(player, detail::SpeedFor(rate));  // the speed asked for (player_rate.cpp), which this hook also serves
     if (apples && rate == 0.0f) {
         Instance().Interrupt("paused");
@@ -1082,8 +1086,12 @@ bool ApplyStereo(bool hold) {
     if (drop) A().release(drop);  // after the call: `apply` may be it
     ForgetAtmos();
     if (!apply) return false;
-    const bool sing = g_singWantsStereo.load();
-    const std::string who = sing && g_mixWantsStereo.load() ? "Sing and AutoMix" : sing ? "Sing" : "AutoMix";
+    std::string who;
+    for (const auto& [wants, name] : {std::pair{g_singWantsStereo.load(), "Sing"}, std::pair{g_mixWantsStereo.load(), "AutoMix"},
+                                      std::pair{g_speedWantsStereo.load(), "The speed"}}) {
+        if (wants) who += (who.empty() ? "" : " and ") + std::string(name);
+    }
+    if (who.empty()) who = "Ampify";
     Note(hold ? who + ": Apple's player asked for the songs' stereo versions"
               : std::string("Apple's player back on its own choice, Dolby Atmos included"));
     return true;
@@ -1122,7 +1130,7 @@ constexpr auto kQueueLookEvery = std::chrono::seconds(1);  // WaitsInAtmos, whil
 
 void HoldStereo() {
     std::lock_guard wish(g_wishLock);
-    const bool want = g_singWantsStereo.load() || g_mixWantsStereo.load();
+    const bool want = g_singWantsStereo.load() || g_mixWantsStereo.load() || g_speedWantsStereo.load();
     g_stereoWanted = want;
     if (!want) ForgetAtmos();  // nobody asks: the song is not kept alive for it
     {
@@ -1426,6 +1434,10 @@ const void* CurrentSong() {
 void WantStereo(bool want) {
     g_singWantsStereo = want;
     HoldStereo();
+}
+
+void SpeedWantsStereo(bool want) {
+    if (g_speedWantsStereo.exchange(want) != want) HoldStereo();
 }
 
 }  // namespace detail

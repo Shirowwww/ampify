@@ -13,6 +13,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/audio/live_loudness.cpp
     src/core/audio/object_pass.cpp
     src/core/audio/sample_path.cpp
+    src/core/audio/stream_speed.cpp
     src/core/color_extract.cpp
     src/core/prelude/audio_analysis.cpp
     src/core/prelude/audio_sing.cpp
@@ -25,4 +26,5 @@ list(APPEND AMPIFY_CORE_SOURCES
 
 list(APPEND AMPIFY_TESTS_SOURCES
     tests/audio_tests.cpp
-    tests/audio_module_tests.cpp)
+    tests/audio_module_tests.cpp
+    tests/stream_speed_tests.cpp)

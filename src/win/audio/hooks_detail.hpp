@@ -4,9 +4,14 @@
 // addresses. Not for code outside src/win/audio/.
 
 #include <cstring>
+#include <mutex>
 #include <string>
 
 #include "../../core/journal.hpp"
+
+namespace ampify::audio {
+class StreamSpeed;
+}
 
 namespace ampify::win::audio_hooks::detail {
 
@@ -36,6 +41,15 @@ Fn FromAddress(void* address) {
 bool ResolvePlayerApi();     // CFRetain and CFRelease, which following the player needs
 bool HookPlayerVolume();     // AVCFPlayerSetVolume in every module that imports it
 float SpeedFor(float rate);  // what AVCFPlayerSetRate's hook passes on for Apple's rate: the speed for a 1
+// Apple's stereo stream played at that speed by Ampify (player_rate.cpp): Apple's player sends its sound at the normal
+// speed whatever its rate. The hooks ask it for the frames the speed needs, give it StreamSpeedNow()'s staging buffer
+// to write them into, and play them into Windows' buffer, one audio thread at a time (StreamSpeedLock).
+void PrepareStreamSpeed(int sampleRate, unsigned bufferFrames);  // a new stream followed, from GetService: allocates
+audio::StreamSpeed* StreamSpeedNow();  // null at the normal speed or without one for the stream; audio thread
+bool StreamSpeedReady();               // the followed stream has one
+double StreamSpeedValue();
+bool PitchFollowsSpeed();
+std::mutex& StreamSpeedLock();
 float LastPlayerVolume();    // what Apple Music set on its player last; until then, the slider's stored value
 void PublishStoredVolume();  // the slider's value from Apple's preferences, until the player has one. Poll thread
 void FollowPlayerIfNone(void* player);  // Apple's player found after it was made, followed while no other is
@@ -80,6 +94,9 @@ const void* CurrentSong();           // the item Apple's queue plays, only to co
 // Sing on: Apple's player is to prefer the songs' stereo versions. Asked at once while the song there is known to be in
 // stereo or there is none, otherwise once one is or when Apple makes its next queue; Apple's choice comes back at once.
 void WantStereo(bool want);
+// A speed other than normal asks for the songs' stereo versions too: Ampify plays the stereo stream at that speed.
+void SpeedWantsStereo(bool want);
+void SpeedPlayerPlays();  // Apple's player was told to play: its clock is set going again (KeepClockMoving)
 // Sing (sing.cpp), called from the hooks: one block of Apple's stereo stream, in place, on its audio thread; and a
 // seek or a skip, after which what is held back belongs to another moment of the song.
 void StartSing();  // once the hooks are in: Sing's thread follows what the interface asks

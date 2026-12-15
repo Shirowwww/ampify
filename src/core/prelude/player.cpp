@@ -113,12 +113,18 @@ const char kPlayer[] = R"AMPIFYJS(
       return native.playerSetVolume(value);
     },
     // The speed of Apple's player, 0.5 to 2 (1: normal), kept across pauses and songs; rate() reads it back.
-    setRate(rate) {
+    // { preservesPitch: false } lets the pitch follow the speed, as a record played faster; true keeps it (Apple's
+    // way); left out, the choice made last stays. preservesPitch() reads it back.
+    setRate(rate, options) {
       const value = Number(rate);
       if (!Number.isFinite(value) || value < 0.5 || value > 2) throw new RangeError("setRate expects a speed from 0.5 to 2");
-      return native.playerSetRate(value);
+      if (options != null && typeof options !== "object") throw new TypeError("setRate's options must be an object");
+      const pitch = options && options.preservesPitch !== undefined
+        ? native.playerSetPreservesPitch(Boolean(options.preservesPitch)) : true;
+      return native.playerSetRate(value) && pitch;
     },
     rate: () => native.playerRate(),
+    preservesPitch: () => native.playerPreservesPitch(),
     skipForward: (ms) => skip(ms, 1),
     skipBack: (ms) => skip(ms, -1),
     // 0 to 1, how far the song has gone; 0 while its length is not known.

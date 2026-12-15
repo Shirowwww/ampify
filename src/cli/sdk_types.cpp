@@ -314,8 +314,10 @@ declare const Ampify: {
     setRepeat(mode: "off" | "all" | "one"): boolean;
     toggleRepeat(): boolean;  // off, all, one, off...
     setVolume(volume: number): boolean;  // Apple's player volume, 0 to 1, once a song has started; moves Apple's slider from "ui"
-    setRate(rate: number): boolean;  // Apple's player speed, 0.5 to 2, kept across pauses and songs
+    // Apple's player speed, 0.5 to 2, kept across pauses and songs; preservesPitch: false lets the pitch follow it
+    setRate(rate: number, options?: { preservesPitch?: boolean }): boolean;
     rate(): number;                  // the speed in effect, 1 until one is set
+    preservesPitch(): boolean;       // whether the pitch stays at that speed (true until asked otherwise)
     skipForward(ms?: number): boolean;  // 15 s by default, within the song
     skipBack(ms?: number): boolean;
     progress(): number;  // 0 to 1; 0 while the length is unknown

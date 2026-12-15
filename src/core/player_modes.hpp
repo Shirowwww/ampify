@@ -49,6 +49,14 @@ struct PlayerRateHost {
     virtual bool SetRate(double rate) = 0;
     // The speed in effect, 1 until one is applied.
     virtual double Rate() = 0;
+    // Whether the pitch stays as the speed changes (true, Apple's way) or follows it, as a record played faster does.
+    // False when it cannot be asked.
+    virtual bool SetPreservesPitch(bool preserves) {
+        (void)preserves;
+        return false;
+    }
+    // Whether the pitch stays at the speed in effect: true until asked otherwise.
+    virtual bool PreservesPitch() { return true; }
 };
 
 struct PlayerVolumeHost {

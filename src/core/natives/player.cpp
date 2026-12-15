@@ -127,6 +127,25 @@ struct PlayerNatives : ScriptBridge {
         return JS_NewFloat64(ctx, host ? host->Rate() : 1.0);
     }
 
+    // native.playerSetPreservesPitch(keep): whether the pitch stays as the speed changes or follows it.
+    // native.playerPreservesPitch(): the choice in effect, true until one is made.
+    AMPIFY_NATIVE(PlayerSetPreservesPitch) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.control", &failure)) return failure;
+        const bool preserves = argc > 0 && JS_ToBool(ctx, argv[0]) == 1;
+        ampify::PlayerRateHost* host = HostOf(ext).Capability<ampify::PlayerRateHost>();
+        return JS_NewBool(ctx, host && host->SetPreservesPitch(preserves));
+    }
+
+    AMPIFY_NATIVE(PlayerPreservesPitch) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        ampify::PlayerRateHost* host = HostOf(ext).Capability<ampify::PlayerRateHost>();
+        return JS_NewBool(ctx, !host || host->PreservesPitch());
+    }
+
     // native.playerLyrics(): the LyricsJson of src/core/lyrics.hpp, as text ("null" without lyrics or without the service).
     AMPIFY_NATIVE(PlayerLyrics) {
         ScriptExtension* ext = Owner(ctx);
@@ -208,6 +227,8 @@ void DefinePlayer(api::NativeScope& scope) {
     scope.Function("playerSetVolume", PlayerNatives::PlayerSetVolume, 1);
     scope.Function("playerSetRate", PlayerNatives::PlayerSetRate, 1);
     scope.Function("playerRate", PlayerNatives::PlayerRate, 0);
+    scope.Function("playerSetPreservesPitch", PlayerNatives::PlayerSetPreservesPitch, 1);
+    scope.Function("playerPreservesPitch", PlayerNatives::PlayerPreservesPitch, 0);
     scope.Function("playerLyrics", PlayerNatives::PlayerLyrics, 0);
     scope.Function("playerArtwork", PlayerNatives::PlayerArtwork, 0);
     scope.Function("queueList", PlayerNatives::QueueList, 0);

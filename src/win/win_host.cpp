@@ -204,6 +204,16 @@ bool WinHost::SetRate(double rate) {
 
 double WinHost::Rate() { return win::SharedPlaybackRate(); }
 
+bool WinHost::SetPreservesPitch(bool preserves) {
+    audio::SharedAudio* block = win::SharedAudioBlock();
+    if (!block) return false;
+    block->pitchRequest.store(preserves ? audio::SharedAudio::kPitchKept : audio::SharedAudio::kPitchFollows);
+    audio::DemandSound(*block, win::SharedAudioNowMs());
+    return true;
+}
+
+bool WinHost::PreservesPitch() { return !win::SharedPitchFollowsRate(); }
+
 // In the interface process the setter works on Apple's volume control, which only its own thread may touch; in the audio
 // process it hooks the player, from any thread.
 bool WinHost::SetVolume(double volume) {

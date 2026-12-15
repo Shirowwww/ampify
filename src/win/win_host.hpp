@@ -105,6 +105,8 @@ public:
     bool SetVolume(double volume) override;
     bool SetRate(double rate) override;
     double Rate() override;
+    bool SetPreservesPitch(bool preserves) override;
+    bool PreservesPitch() override;
 
     // AudioHost (src/core/audio/audio_host.hpp): in full in AMPLibraryAgent.exe, where the audio is rendered, read
     // only in the interface process. QueueHost (src/core/player_queue.hpp) in both processes.

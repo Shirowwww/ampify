@@ -39,8 +39,8 @@ The manifest's `processes` picks one or both. An element in both runs twice; onl
 5. On stop, the functions given to `Ampify.onStop` run in reverse order.
 6. `ampify` can start, stop and restart an element without restarting Apple Music (see [cli.md](../cli.md#files)).
 
-States: `Off`, `Running`, `Failed`, and `Blocked` (switched on, but Ampify is in safe mode or on an untested Apple
-Music version).
+States: `Off`, `Running`, `Failed`, and `Blocked` (switched on, but Ampify is in safe mode or on an Apple Music
+version whose player lacks what Ampify needs).
 
 An app and an extension may share an id; they are then linked (section 5.8). Inside the kernel, the app is `app:<id>`.
 
@@ -180,8 +180,9 @@ Ampify.player.setRepeat(mode)       // "off" | "all" | "one"
 Ampify.player.toggleShuffle()       // flips shuffle
 Ampify.player.toggleRepeat()        // off, all, one, off...
 Ampify.player.setVolume(volume)     // 0 to 1: Apple's player volume, interface or audio process, [preview]
-Ampify.player.setRate(rate)         // 0.5 to 2: Apple's player speed, kept across pauses and songs (1.6, player.control)
+Ampify.player.setRate(rate, options) // 0.5 to 2: Apple's player speed, kept across pauses and songs (1.6, player.control)
 Ampify.player.rate()                // the speed in effect, 1 until one is set (player.read)
+Ampify.player.preservesPitch()      // whether the pitch stays at that speed, true until asked otherwise (1.7.1)
 Ampify.player.skipForward(ms)       // seeks 15 s on (or ms), within the song; false without a track
 Ampify.player.skipBack(ms)
 Ampify.player.progress()            // 0 to 1, how far the song has gone; 0 while its length is unknown
@@ -266,6 +267,13 @@ Ampify.player.queue.move(itemId, beforeItemId)                     // [preview] 
   applies it to the player that plays at once, or at the next play, and keeps it across pauses, seeks and songs until
   `setRate(1)`. It answers `true` once asked; `rate()` says the speed in effect a moment later. Apple's own clock and
   lyrics follow the speed, and so does `state().positionMs` between Apple's readings, with the lyrics Ampify fills.
+  Apple's player only moves its clock: Ampify plays the sound at the speed itself (Ampify 1.7.1; before, the sound
+  stayed at the normal speed). At a speed other than 1 it asks for the songs' stereo versions, as Sing does: a song
+  in Dolby Atmos keeps its normal speed until the next one.
+  The pitch stays at any speed; `setRate(rate, { preservesPitch: false })` lets it follow the speed, as a record
+  played faster, and `{ preservesPitch: true }` keeps it again (Ampify 1.7.1). Left out, the choice made last stays.
+  `preservesPitch()` says the choice in effect a moment later; an older Ampify has no `preservesPitch` and ignores
+  the option.
 
 ### 5.4 Audio [preview]
 

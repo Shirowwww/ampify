@@ -24,12 +24,14 @@
 #include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "../../core/audio/audio_engine.hpp"
 #include "../../core/audio/gain_ramp.hpp"
 #include "../../core/audio/object_pass.hpp"
 #include "../../core/audio/sample_path.hpp"
+#include "../../core/audio/stream_speed.hpp"
 #include "../../core/automix/mix_session.hpp"
 #include "../../core/gain_board.hpp"
 #include "../hook.hpp"
@@ -50,6 +52,7 @@ using detail::Note;
 // Vtable positions in the Windows SDK interfaces.
 constexpr size_t kInitialize = 3;               // IAudioClient::Initialize
 constexpr size_t kInitializeSharedStream = 20;  // IAudioClient3::InitializeSharedAudioStream
+constexpr size_t kGetCurrentPadding = 6;        // IAudioClient::GetCurrentPadding
 constexpr size_t kGetService = 14;              // IAudioClient::GetService
 constexpr size_t kGetBuffer = 3;                // IAudioRenderClient::GetBuffer
 constexpr size_t kReleaseBuffer = 4;            // IAudioRenderClient::ReleaseBuffer
@@ -78,12 +81,16 @@ using Initialize_t = HRESULT(STDMETHODCALLTYPE*)(IAudioClient*, AUDCLNT_SHAREMOD
                                                  REFERENCE_TIME, const WAVEFORMATEX*, LPCGUID);
 using InitializeShared_t = HRESULT(STDMETHODCALLTYPE*)(IAudioClient*, DWORD, UINT32, const WAVEFORMATEX*, LPCGUID);
 using GetService_t = HRESULT(STDMETHODCALLTYPE*)(IAudioClient*, REFIID, void**);
+using GetPadding_t = HRESULT(STDMETHODCALLTYPE*)(IAudioClient*, UINT32*);
 using GetBuffer_t = HRESULT(STDMETHODCALLTYPE*)(IAudioRenderClient*, UINT32, BYTE**);
 using ReleaseBuffer_t = HRESULT(STDMETHODCALLTYPE*)(IAudioRenderClient*, UINT32, DWORD);
 
 Initialize_t g_initializeOriginal = nullptr;
 InitializeShared_t g_initializeSharedOriginal = nullptr;
 GetService_t g_getServiceOriginal = nullptr;
+// GetCurrentPadding's entries of IAudioClient and IAudioClient3 hold different methods: each its own original
+// (RealPadding), found by the entry the call came through.
+HRESULT RealPadding(IAudioClient* client, UINT32* padding);
 GetBuffer_t g_getBufferOriginal = nullptr;
 ReleaseBuffer_t g_releaseBufferOriginal = nullptr;
 
@@ -102,6 +109,11 @@ std::atomic<IAudioClient*> g_meteredClient{nullptr};  // the client g_meteredRen
 std::atomic<BYTE*> g_meteredBuffer{nullptr};
 std::atomic<UINT32> g_meteredBufferFrames{0};
 std::atomic<int> g_meteredChannels{0};
+std::atomic<UINT32> g_meteredCapacity{0};  // the frames Windows' buffer of that stream holds
+// The block Apple's player writes on this thread went to the speed's staging buffer (GetBuffer), not to Windows'.
+thread_local audio::StreamSpeed* t_speedBlock = nullptr;
+thread_local bool t_windowsAsks = false;          // inside Windows' own GetBuffer (WindowsGetBuffer)
+std::atomic<std::uint64_t> g_speedNoted{0};       // the stream whose speed playback was last written to the journal
 std::atomic<int> g_meteredRate{static_cast<int>(audio::kStartSampleRate)};
 // Each render client gets the next number: AutoMix tells streams apart by it, since a new client often lives at the
 // address of the one just released.
@@ -170,8 +182,8 @@ float g_tailGain = 1.0f;         // the gain when the old song was last unheard:
 // client is in use.
 UINT32 QueuedFrames(IAudioClient* client) {
     UINT32 queued = 0;
-    if (!client || FAILED(client->GetCurrentPadding(&queued))) return 0;
-    return queued;
+    if (!client) return 0;
+    return SUCCEEDED(RealPadding(client, &queued)) ? queued : 0;
 }
 
 // Spatial audio. The stream and the buffers of the pass in progress are used on the audio thread only,
@@ -218,6 +230,12 @@ private:
 };
 
 OriginalTable g_spatialOriginals;
+OriginalTable g_paddingOriginals;
+
+HRESULT RealPadding(IAudioClient* client, UINT32* padding) {
+    auto original = FromAddress<GetPadding_t>(g_paddingOriginals.Find(VtableEntry(client, kGetCurrentPadding)));
+    return original ? original(client, padding) : client->GetCurrentPadding(padding);
+}
 
 std::atomic<int> g_spatialRate{0};  // 0 until a float32 mono object stream is active
 std::mutex g_passLock;              // g_objectPass, replaced when a stream is activated
@@ -418,8 +436,27 @@ HRESULT STDMETHODCALLTYPE GetService_Hook(IAudioClient* self, REFIID riid, void*
     g_meteredChannels = it->second.channels;
     g_meteredRate = rate;
     g_meteredNumber = ++g_streamCount;
+    UINT32 capacity = 0;
+    if (FAILED(self->GetBufferSize(&capacity))) capacity = 0;
+    g_meteredCapacity = capacity;
+    detail::PrepareStreamSpeed(rate, capacity);
     g_meteredClient.store(self);
     g_meteredRender.store(*service);
+    return hr;
+}
+
+// At another speed than normal, Apple's player is told Windows' buffer has room for the frames that speed needs: it
+// then writes as many (GetBuffer_Hook), and Ampify plays them into the room there is (ReleaseAtSpeed). Windows' own
+// GetBuffer reads the padding through this same entry: it gets the true one (t_windowsAsks).
+HRESULT STDMETHODCALLTYPE GetCurrentPadding_Hook(IAudioClient* self, UINT32* padding) {
+    auto original = FromAddress<GetPadding_t>(g_paddingOriginals.Find(VtableEntry(self, kGetCurrentPadding)));
+    if (!original) return E_UNEXPECTED;
+    HRESULT hr = original(self, padding);
+    if (FAILED(hr) || !padding || t_windowsAsks || self != g_meteredClient.load(std::memory_order_relaxed)) return hr;
+    const double speed = detail::StreamSpeedValue();
+    const UINT32 capacity = g_meteredCapacity.load(std::memory_order_relaxed);
+    if (speed == 1.0 || capacity == 0 || *padding > capacity || !detail::StreamSpeedReady()) return hr;
+    *padding = capacity - audio::StreamSpeed::InputFor(capacity - *padding, speed, capacity);
     return hr;
 }
 
@@ -432,8 +469,25 @@ TailStream* TailStreamOf(void* render) {
     return nullptr;
 }
 
+// Windows' GetBuffer, which reads the stream's padding through the hooked entry: told the truth meanwhile.
+HRESULT WindowsGetBuffer(IAudioRenderClient* self, UINT32 frames, BYTE** data) {
+    t_windowsAsks = true;
+    const HRESULT hr = g_getBufferOriginal(self, frames, data);
+    t_windowsAsks = false;
+    return hr;
+}
+
 HRESULT STDMETHODCALLTYPE GetBuffer_Hook(IAudioRenderClient* self, UINT32 frames, BYTE** data) {
-    HRESULT hr = g_getBufferOriginal(self, frames, data);
+    t_speedBlock = nullptr;
+    if (data && self == g_meteredRender.load(std::memory_order_relaxed)) {
+        audio::StreamSpeed* speed = detail::StreamSpeedNow();
+        if (speed && frames <= speed->Capacity()) {
+            t_speedBlock = speed;
+            *data = reinterpret_cast<BYTE*>(speed->Staging());
+            return S_OK;
+        }
+    }
+    HRESULT hr = WindowsGetBuffer(self, frames, data);
     if (FAILED(hr) || !data) return hr;
     if (self == g_meteredRender.load(std::memory_order_relaxed)) {
         g_meteredBufferFrames.store(frames, std::memory_order_relaxed);
@@ -496,7 +550,39 @@ DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, UINT32 frame
     return flags & ~static_cast<DWORD>(AUDCLNT_BUFFERFLAGS_SILENT);
 }
 
+// The block Apple's player wrote into the speed's staging buffer, played at the speed into the room Windows' buffer
+// has, then through Ampify's steps like any block of the stream.
+HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT32 frames, DWORD flags) {
+    std::lock_guard lock(detail::StreamSpeedLock());
+    frames = std::min(frames, speed.Capacity());
+    if (flags & AUDCLNT_BUFFERFLAGS_SILENT) std::fill_n(speed.Staging(), static_cast<size_t>(frames) * 2, 0.0f);
+    const UINT32 capacity = g_meteredCapacity.load(std::memory_order_relaxed);
+    UINT32 padding = capacity;
+    IAudioClient* client = g_meteredClient.load(std::memory_order_relaxed);
+    if (!client || FAILED(RealPadding(client, &padding)) || padding > capacity) padding = capacity;
+    const double rate = detail::StreamSpeedValue();
+    const bool follows = detail::PitchFollowsSpeed();
+    const UINT32 room = speed.OutputFor(frames, rate, capacity - padding);
+    BYTE* data = nullptr;
+    if (room == 0 || FAILED(WindowsGetBuffer(self, room, &data)) || !data) {
+        speed.Render(frames, nullptr, 0, follows);  // taken in all the same: the song goes on at the speed
+        return S_OK;
+    }
+    const std::uint64_t stream = g_meteredNumber.load(std::memory_order_relaxed);
+    if (g_speedNoted.exchange(stream) != stream) {
+        Note("Player: Apple's stream played at " + Fixed(rate, 2) + "x by Ampify, the pitch " +
+             (follows ? "following the speed" : "kept"));
+    }
+    auto* samples = reinterpret_cast<float*>(data);
+    speed.Render(frames, samples, room, follows);
+    ProcessStream(self, samples, room);
+    return g_releaseBufferOriginal(self, room, 0);
+}
+
 HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 frames, DWORD flags) {
+    if (audio::StreamSpeed* speed = std::exchange(t_speedBlock, nullptr)) {
+        return ReleaseAtSpeed(self, *speed, frames, flags);
+    }
     if (frames && self == g_meteredRender.load(std::memory_order_relaxed)) {
         BYTE* data = g_meteredBuffer.exchange(nullptr, std::memory_order_relaxed);
         UINT32 count = std::min(frames, g_meteredBufferFrames.load(std::memory_order_relaxed));
@@ -657,6 +743,7 @@ HRESULT STDMETHODCALLTYPE ObjectSetVolume_Hook(ISpatialAudioObject* self, float 
 struct AudioEntries {
     std::vector<void**> initialize;
     std::vector<void**> getService;
+    std::vector<void**> getPadding;
     void** initializeShared = nullptr;
     void** getBuffer = nullptr;
     void** releaseBuffer = nullptr;
@@ -738,6 +825,7 @@ bool ReadAudioEntries(AudioEntries& out) {
     if (ok) {
         out.initialize.push_back(VtableEntry(client, kInitialize));
         out.getService.push_back(VtableEntry(client, kGetService));
+        out.getPadding.push_back(VtableEntry(client, kGetCurrentPadding));
         out.getBuffer = VtableEntry(render, kGetBuffer);
         out.releaseBuffer = VtableEntry(render, kReleaseBuffer);
 
@@ -745,6 +833,7 @@ bool ReadAudioEntries(AudioEntries& out) {
         if (SUCCEEDED(client->QueryInterface(iidClient3, reinterpret_cast<void**>(&client3)))) {
             out.initialize.push_back(VtableEntry(client3, kInitialize));
             out.getService.push_back(VtableEntry(client3, kGetService));
+            out.getPadding.push_back(VtableEntry(client3, kGetCurrentPadding));
             out.initializeShared = VtableEntry(client3, kInitializeSharedStream);
             client3->Release();
         }
@@ -774,6 +863,9 @@ int InstallStreamHooks(const AudioEntries& entries) {
     for (void** entry : entries.getService) {
         installed += HookEntry(entry, AddressOf(GetService_Hook), reinterpret_cast<void**>(&g_getServiceOriginal),
                                "IAudioClient::GetService");
+    }
+    for (void** entry : entries.getPadding) {
+        installed += g_paddingOriginals.Hook(entry, AddressOf(GetCurrentPadding_Hook), "IAudioClient::GetCurrentPadding");
     }
     installed += HookEntry(entries.getBuffer, AddressOf(GetBuffer_Hook), reinterpret_cast<void**>(&g_getBufferOriginal),
                            "IAudioRenderClient::GetBuffer");

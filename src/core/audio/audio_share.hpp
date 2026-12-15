@@ -24,7 +24,7 @@ struct SharedAudio {
     static constexpr uint32_t kMagic = 0x41414D50;  // "PMAA": the block is Ampify's
     // Raised when a field moves. It also names the mapping, so builds of two layouts never map the same block, and a
     // reader that finds another layout in it anyway reads nothing.
-    static constexpr uint32_t kLayout = 8;
+    static constexpr uint32_t kLayout = 9;
     static constexpr size_t kMaxBands = 32;
 
     std::atomic<uint32_t> magic;
@@ -67,6 +67,11 @@ struct SharedAudio {
     // The speed of Apple's player, in thousandths (1000: normal). The interface asks, the engine applies and says.
     std::atomic<uint32_t> rateRequestMilli;  // 0 until asked
     std::atomic<uint32_t> rateMilli;         // 0 until the engine applied one
+    // Whether the pitch follows that speed: kPitchKept or kPitchFollows, 0 until asked or applied.
+    std::atomic<uint32_t> pitchRequest;
+    std::atomic<uint32_t> pitchMode;
+    static constexpr uint32_t kPitchKept = 1;
+    static constexpr uint32_t kPitchFollows = 2;
 
     // AutoMix: when its mix began to be heard (GetTickCount64), 0 while none is. The engine writes it, and the
     // interface shows the mix on Apple's progress line meanwhile.

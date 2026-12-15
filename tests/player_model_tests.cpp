@@ -12,6 +12,7 @@
 #include "../src/core/amp_abi.hpp"
 #include "../src/core/manifest.hpp"
 #include "../src/core/player_model.hpp"
+#include "../src/core/player_modes.hpp"
 #include "../src/core/player_queue.hpp"
 #include "../src/core/player_watch.hpp"
 #include "../src/core/script_extension.hpp"
@@ -112,6 +113,36 @@ struct QueueFixture : Fixture {
     std::unique_ptr<ampify::ScriptExtension> MakeWithQueue(const std::string& id, const std::string& permissions,
                                                         const std::string& main) {
         return ElementFixture<>::Make({.id = id, .permissions = permissions}, main, queueHost);
+    }
+};
+
+// A host with Apple's player speed, as the Windows host offers it: it notes what it is asked, in order.
+struct RateFakeHost : ampify::test::FakeHost, ampify::PlayerRateHost {
+    std::vector<std::string> asked;
+    bool preserves = true;
+
+    bool SetRate(double rate) override {
+        asked.push_back("rate " + std::to_string(rate).substr(0, 4));
+        return true;
+    }
+    double Rate() override { return 1; }
+    bool SetPreservesPitch(bool keep) override {
+        asked.push_back(keep ? "keep" : "follow");
+        preserves = keep;
+        return true;
+    }
+    bool PreservesPitch() override { return preserves; }
+    void* QueryCapability(std::string_view name) override {
+        if (void* found = Offer<ampify::PlayerRateHost>(name, this)) return found;
+        return FakeHost::QueryCapability(name);
+    }
+};
+
+struct RateFixture : Fixture {
+    RateFakeHost rateHost;
+    std::unique_ptr<ampify::ScriptExtension> MakeWithRate(const std::string& id, const std::string& permissions,
+                                                       const std::string& main) {
+        return ElementFixture<>::Make({.id = id, .permissions = permissions}, main, rateHost);
     }
 };
 
@@ -613,6 +644,29 @@ TEST_CASE(Player_TheSpeedNeedsControlAndStaysBetweenHalfAndDouble) {
     CHECK(f.Logged("[speed] fast RangeError"));
     CHECK(f.Logged("[speed] text RangeError"));
     CHECK(f.Logged("[speed] set false"));  // a host without the speed says no
+}
+
+// { preservesPitch: false } lets the pitch follow the speed, asked before the speed; left out, the last choice stays.
+TEST_CASE(Player_ThePitchFollowsTheSpeedOnlyWhenAsked) {
+    RateFixture f;
+    auto element = f.MakeWithRate("pitch", R"("player.control", "player.read")", R"(
+        Ampify.log("keeps " + Ampify.player.preservesPitch());
+        Ampify.log("set " + Ampify.player.setRate(1.25, { preservesPitch: false }));
+        Ampify.log("keeps " + Ampify.player.preservesPitch());
+        Ampify.player.setRate(1.5);
+        try { Ampify.player.setRate(1.5, "fast"); } catch (e) { Ampify.log("options " + e.name); })");
+    CHECK(element->Start());
+    CHECK(f.Logged("[pitch] keeps true"));
+    CHECK(f.Logged("[pitch] set true"));
+    CHECK(f.Logged("[pitch] keeps false"));
+    CHECK(f.Logged("[pitch] options TypeError"));
+    CHECK(f.rateHost.asked == std::vector<std::string>({"follow", "rate 1.25", "rate 1.50"}));
+    auto reader = f.MakeWithRate("ears", R"("player.read")", R"(
+        Ampify.log("keeps " + Ampify.player.preservesPitch());
+        try { Ampify.player.setRate(1, { preservesPitch: true }); } catch (e) { Ampify.log("set " + e.name); })");
+    CHECK(reader->Start());
+    CHECK(f.Logged("[ears] keeps false"));
+    CHECK(f.Logged("[ears] set PermissionDenied"));
 }
 
 TEST_CASE(PlayerQueue_ARefusalIsFalseWithItsReasonInTheJournal) {

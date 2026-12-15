@@ -234,13 +234,29 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
 - `AVCFPlayerSetRate` other than 1 on the second player: its sound jumps back 80 to 280 ms at each change (seen in
   the recording). AutoMix stretches the samples itself (`src/core/automix/tempo_stretch.cpp`, Signalsmith Stretch).
 - `AVCFPlayerItemSetAudioMix(item, NULL)` crashes the agent (`AVFoundationCF.dll` + 0x5ebce): set an empty mix.
+- `AVCFPlayerSetRate` other than 1 on Apple's own player moves its clock only (2026-12-15, 1.1792 and 1.1795): the
+  sound written to WASAPI stays at the normal speed. Recorded at 0.5x, the bars repeat every 4.67 s as at 1x; the
+  position runs at half speed, then jumps to where the sound is once the rate goes back to 1 (issue #20).
 - The pitch following the speed: an audio mix whose input parameters ask for `AVCFAudioTimePitchAlgorithmVarispeed`
   (`AVCFAudioMixInputParametersSetAudioTimePitchAlgorithm`, the only time-pitch setter AVFoundationCF exports) is
-  taken and never heard either: the same passage recorded at 1.25x with it, set while playing or before a change of
-  speed, has the pitch of 1.25x without it (0.00 semitone apart; 2026-11-24, a stereo stream). Local files do not go
-  through AVFoundationCF at all. A pitch that follows the speed would be Ampify's own work on the song's stream:
-  Apple's player at the speed, keeping the pitch, then the samples shifted up by the same ratio (Signalsmith Stretch
-  does pitch too).
+  taken and never heard either (0.00 semitone apart at 1.25x; 2026-11-24, a stereo stream).
+
+## The speed, played by Ampify (1.7.1)
+
+Apple's player writes as many frames as `IAudioClient::GetCurrentPadding` says there is room for. At a speed other
+than 1, Ampify (`src/win/audio/audio_hooks.cpp`, `src/core/audio/stream_speed.cpp`):
+- reports room for `space x speed` frames; Apple writes them into a staging buffer Ampify hands out from
+  `GetBuffer`, and `ReleaseBuffer` plays them into Windows' real buffer at the speed: Signalsmith Stretch keeps the
+  pitch, a Catmull-Rom resampler lets it follow the speed as a record does;
+- keeps one original per vtable entry: `IAudioClient` and `IAudioClient3` hold different `GetCurrentPadding`s, and
+  calling the wrong one through a shared pointer made every write of Windows fail;
+- tells Windows' own `GetBuffer` the true padding: it reads it through the hooked entry, and with the padding at the
+  speed it refused the real room (`AUDCLNT_E_BUFFER_TOO_LARGE`, 0x88890006);
+- asks for the songs' stereo versions, as Sing does: Dolby Atmos objects are not on this path.
+Measured on 1.1795 (2026-12-15): at 0.5x Apple writes 48,000 frames a second of a 96 kHz stream, exactly half; the
+position follows without a jump; the pitch is the same as at 1x (pitch kept) or an octave down (pitch following).
+When a song starts, or Apple plays again, at another speed, Apple's clock stands nearly still until its rate changes;
+Ampify moves the rate 2% for 300 ms, 2.5 s after each start (`KeepClockMoving`, `player_rate.cpp`).
 - Loudness info: Apple only sets `{"adjust to album loudness": true}` on its items.
 
 ## Apple's analysis of a song

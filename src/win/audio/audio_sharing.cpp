@@ -52,6 +52,11 @@ double SharedPlaybackRate() {
     return milli ? milli / 1000.0 : 1.0;
 }
 
+bool SharedPitchFollowsRate() {
+    audio::SharedAudio* block = SharedAudioBlock();
+    return block && block->pitchMode.load() == audio::SharedAudio::kPitchFollows;
+}
+
 void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::function<void()> startSound) {
     audio::SharedAudio* block = SharedAudioBlock();
     if (!block) {
@@ -86,12 +91,21 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                     engine.Release(kShareUser);
                 }
                 subscribed = wanted;
-                // The speed the interface asked for, applied once the hooks are in place.
+                // Whether the pitch follows the speed, then the speed, as the interface asked once the hooks are in
+                // place, so the speed starts in the pitch's way.
+                const uint32_t pitch = block->pitchRequest.load();
+                if (pitch != 0 && pitch != block->pitchMode.load()) {
+                    audio_hooks::SetPitchFollowsRate(pitch == audio::SharedAudio::kPitchFollows);
+                    block->pitchMode.store(pitch);
+                    journal.Write(pitch == audio::SharedAudio::kPitchFollows ? "Player: the pitch follows the speed"
+                                                                              : "Player: the pitch stays at any speed");
+                }
                 uint32_t rate = block->rateRequestMilli.load();
                 if (rate != 0 && rate != block->rateMilli.load() && audio_hooks::SetPlaybackRate(rate / 1000.0)) {
                     block->rateMilli.store(rate);
                     journal.Write("Player: speed " + std::to_string(rate / 1000.0).substr(0, 4));
                 }
+                audio_hooks::KeepClockMoving();
             }
             std::this_thread::sleep_for(kStatusEvery);
         }
