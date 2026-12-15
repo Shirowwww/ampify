@@ -495,13 +495,10 @@ xaml::FrameworkElement ReportRow(UiService::Shared& shared) {
     return LabelledRow(shared, i18n::Text("mods.report"), i18n::Text("mods.reportHelp"), report);
 }
 
-// A button with Apple's look, or the accent's for the main action of a page.
+// A button with Apple's look, or WinUI's accent button for the main action of a page.
 controls::Button MakeButton(UiService::Shared& shared, const std::string& textKey, const std::string& name, bool primary) {
     controls::Button button;
-    if (shared.probe.button) button.Style(shared.probe.button);
-    if (primary) {
-        if (controls::ControlTemplate accent = PrimaryButtonTemplate()) button.Template(accent);
-    }
+    if ((!primary || !MakeAccentButton(button)) && shared.probe.button) button.Style(shared.probe.button);
     button.Content(winrt::box_value(Wide(i18n::Text(textKey))));
     button.VerticalAlignment(xaml::VerticalAlignment::Center);
     Name(button, name, i18n::Text(textKey));

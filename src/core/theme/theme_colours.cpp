@@ -125,6 +125,7 @@ void DefineAccentControls(Colours& colours, const std::set<std::string>& owned) 
         {"GridViewItemSelectedDisabledBorderBrush", kAccent, kDisabled},
         {"ListBoxItemSelectedBackgroundThemeBrush", kAccent, 1.0},
         {"ComboBoxItemPillFillBrush", kAccent, 1.0},
+        {"SelectorBarItemPillFill", kAccent, 1.0},  // the tabs of Ampify's settings page
         {"CalendarViewSelectedBorderBrush", kAccent, 1.0},
         {"CalendarViewSelectedDisabledBorderBrush", kAccent, kDisabled},
         {"PersonPictureEllipseBadgeFillThemeBrush", kAccent, 1.0},

@@ -138,7 +138,7 @@ struct XamlRenderer::Setters {
     struct Context {
         const StyleProbe& probe;
         bool building;
-        controls::ControlTemplate& primaryTemplate;  // the renderer's, shared by the primary buttons
+        xaml::Style& accentStyle;  // the renderer's, shared by the primary buttons
     };
     using Setter = void (*)(Mounted& mounted, const RenderNode& node, const Context& context);
 
@@ -233,15 +233,25 @@ void XamlRenderer::Setters::Text(Mounted& mounted, const RenderNode& node, const
     SetTextStyle(block, node, mounted.colored);
 }
 
-// Apple Music's own button style for every variant: its AccentButtonStyle draws text in a symbol font (the label came
-// out as icons on 1.1792). A primary button takes the accent colours on top instead.
+// Apple Music's own button style, and WinUI's accent button for a primary one, in WinUI's text font: inside Apple
+// Music the accent style alone draws its label in WebDings (it came out as icons on 1.1792).
 void XamlRenderer::Setters::ButtonLook(const controls::Button& button, const std::string& variant, const Context& context) {
-    if (context.probe.button && button.Style() != context.probe.button) button.Style(context.probe.button);
-    if (variant == "primary" && !context.primaryTemplate) context.primaryTemplate = PrimaryButtonTemplate();
-    if (variant == "primary" && context.primaryTemplate) {
-        if (button.Template() != context.primaryTemplate) button.Template(context.primaryTemplate);
-    } else {
-        button.ClearValue(controls::Control::TemplateProperty());  // a button that was primary before
+    const bool wasPrimary = context.accentStyle && button.Style() == context.accentStyle;
+    if (variant == "primary" && !context.accentStyle) context.accentStyle = AccentButtonStyle();
+    if (variant == "primary" && context.accentStyle) {
+        if (!wasPrimary) {
+            button.Style(context.accentStyle);
+            button.FontFamily(media::FontFamily::XamlAutoFontFamily());
+        }
+    } else if (context.probe.button) {
+        if (button.Style() != context.probe.button) {
+            button.Style(context.probe.button);
+            button.ClearValue(controls::Control::FontFamilyProperty());  // Apple's style brings its own font
+        }
+    } else if (wasPrimary) {
+        // Without Apple's style, a button that was primary draws its label in WebDings once its style is cleared, unlike
+        // one that never was (seen on a Tabs row before Settings > Playback was opened): it keeps WinUI's text font.
+        button.ClearValue(xaml::FrameworkElement::StyleProperty());
     }
     if (variant == "tertiary") {
         button.Background(media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));
@@ -405,7 +415,7 @@ void XamlRenderer::SetAttributes(Mounted& mounted, const RenderNode& node, const
     }
     if (type == "stack" || type == "row" || type == "layer" || type == "card") SetBox(mounted, node);
     if (type == "image") SetImage(mounted, node);
-    if (Setters::Setter setter = Setters::For(type)) setter(mounted, node, {probe, building, m_primaryTemplate});
+    if (Setters::Setter setter = Setters::For(type)) setter(mounted, node, {probe, building, m_accentStyle});
     Setters::Accessibility(control, node);
 }
 
