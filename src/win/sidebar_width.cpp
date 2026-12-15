@@ -39,6 +39,7 @@ using winrt::Windows::Foundation::IInspectable;
 
 constexpr wchar_t kPaneName[] = L"PaneRoot";
 constexpr wchar_t kGripName[] = L"AMPIFY_SidebarGrip";
+constexpr wchar_t kPagesName[] = L"ContentSplitView";  // the pages and the right pane (lyrics, Up Next, panels)
 constexpr double kGripWidth = 6;      // the band at the pane's right edge that takes the drag
 constexpr int kGripAbove = 100;       // over Apple's rows of the pane
 constexpr int kAllRows = 100;         // the band spans every row of Apple's grid
@@ -60,6 +61,10 @@ struct State {
     double startX = 0;
     double startWidth = 0;
     bool told = false;
+    // The page area, held at its width while the edge is dragged (HoldPages), and its own values to give back.
+    winrt::weak_ref<controls::SplitView> pages;
+    IInspectable pagesWidth{nullptr};
+    IInspectable pagesAlignment{nullptr};
 };
 
 // Never destroyed: XAML objects are released on the interface thread only, never by a static destructor.
@@ -96,14 +101,50 @@ void Store(int width) {
     }
 }
 
+// A page laid out again at each width of the drag cost Apple Music 0.4 to 1.2 s a step, and the edge lagged far behind
+// the pointer: while the edge is dragged, the page area keeps its width and only moves, and it takes the new width
+// once, when the edge is let go. The player bar is not in it, and follows the edge.
+void HoldPages(State& state, const controls::NavigationView& navigation) {
+    auto pages = FindFirst<controls::SplitView>(navigation, kPagesName, 0);
+    if (!pages || pages.ActualWidth() <= 0) return;
+    state.pages = winrt::make_weak(pages);
+    state.pagesWidth = pages.ReadLocalValue(xaml::FrameworkElement::WidthProperty());
+    state.pagesAlignment = pages.ReadLocalValue(xaml::FrameworkElement::HorizontalAlignmentProperty());
+    pages.Width(pages.ActualWidth());
+    pages.HorizontalAlignment(xaml::HorizontalAlignment::Left);
+}
+
+void GiveBackOne(const xaml::DependencyObject& element, const xaml::DependencyProperty& property, IInspectable& value) {
+    if (value == xaml::DependencyProperty::UnsetValue()) {
+        element.ClearValue(property);
+    } else {
+        element.SetValue(property, value);
+    }
+    value = nullptr;
+}
+
+void ReleasePages(State& state) {
+    auto pages = state.pages.get();
+    state.pages = nullptr;
+    if (!pages) return;
+    GiveBackOne(pages, xaml::FrameworkElement::WidthProperty(), state.pagesWidth);
+    GiveBackOne(pages, xaml::FrameworkElement::HorizontalAlignmentProperty(), state.pagesAlignment);
+}
+
 void EndDrag(const controls::Border& grip, const xaml::Input::PointerRoutedEventArgs& args) {
     State& state = TheState();
     if (!state.dragging) return;
     state.dragging = false;
+    ReleasePages(state);
     grip.ReleasePointerCapture(args.Pointer());
     grip.Background(media::SolidColorBrush(kClear));
     if (!state.moved) return;
-    if (auto navigation = state.navigation.get()) Store(static_cast<int>(std::lround(navigation.OpenPaneLength())));
+    auto navigation = state.navigation.get();
+    if (!navigation) return;
+    // The steps Apple Music was too busy to take come together here: the edge lands where the pointer was let go.
+    const double x = args.GetCurrentPoint(nullptr).Position().X;
+    navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX));
+    Store(static_cast<int>(std::lround(navigation.OpenPaneLength())));
 }
 
 void Handle(const xaml::Input::PointerRoutedEventArgs& args, void (*act)(const xaml::Input::PointerRoutedEventArgs&)) {
@@ -163,6 +204,7 @@ controls::Border MakeGrip() {
             if (!state.dragging || !navigation) return;
             if (!state.changed) state.appleWidth = navigation.OpenPaneLength();
             state.changed = true;
+            if (!state.moved) HoldPages(state, navigation);  // the first step: a click alone holds nothing
             state.moved = true;
             const double x = moved.GetCurrentPoint(nullptr).Position().X;
             navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX));
