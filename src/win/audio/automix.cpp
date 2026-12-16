@@ -477,6 +477,10 @@ struct Feed {
 };
 Feed g_feed;
 
+// The second player's speed once quiet in Dolby Atmos (QuietGhost): slow enough that A's end stays far.
+constexpr float kGhostCrawl = 0.25f;
+bool SetGhostRate(void* player, float rate);
+
 // The default output's id, as Windows names it: a player sent there by name gets a stream of its own.
 std::wstring DefaultEndpoint() {
     std::wstring id;
@@ -639,15 +643,18 @@ public:
 
     void QuietGhost() override {
         if (!m_ghost) return;
+        g_feed.quietFrames = 0;
+        g_feed.quiet = true;
         // A paused player's spatial stream stops passing (16/12/2026), and the old song leaves through it: in Dolby
-        // Atmos the second player plays on, a little ahead of what the deck gives.
+        // Atmos the second player plays on, at a crawl, so that it does not reach the end of A and take its stream away
+        // first (seen on 16/12: the mix failed with "the second player stopped").
         if (m_channels != 2) {
-            Note("AutoMix: second player kept playing, its Dolby Atmos stream carries the old song");
+            Note(SetGhostRate(m_ghost, kGhostCrawl)
+                     ? "AutoMix: second player slowed down, its Dolby Atmos stream carries the old song"
+                     : "AutoMix: second player left at its speed, Apple's AVCFPlayerSetRate is not hooked");
             return;
         }
         A().pause(m_ghost);
-        g_feed.quietFrames = 0;
-        g_feed.quiet = true;
         Note("AutoMix: second player paused, its stream kept for what is left to play (Studio holds " +
              detail::Fixed(SoundHeldBack(), 2) + " s)");
     }
@@ -1052,6 +1059,14 @@ void Adopt(void* player, const char* by, bool onlyFirst = false) {
 }
 
 SetRate_t g_setRate = nullptr;
+
+// Through the original: the hook would take the second player for Apple's.
+bool SetGhostRate(void* player, float rate) {
+    if (!g_setRate) return false;
+    g_setRate(player, rate);
+    return true;
+}
+
 void __cdecl SetRate_Hook(void* player, float rate) {
     Adopt(player, "AVCFPlayerSetRate");
     const bool apples = player == g_queue.load();
@@ -1515,8 +1530,12 @@ bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::ui
     }
     const double now = SteadySeconds();
     g_feed.rate.store(rate, std::memory_order_relaxed);
-    if (g_feed.quiet.load(std::memory_order_relaxed)) g_feed.quietFrames += frames;
-    const bool heard = g_deck.ProcessTail(samples, frames, rate, silent, {stream, queued, now}, channels);
+    const bool quiet = g_feed.quiet.load(std::memory_order_relaxed);
+    if (quiet) g_feed.quietFrames += frames;
+    // Quiet in Dolby Atmos, the second player crawls on (QuietGhost): what it plays is no longer the song as the deck
+    // needs it, and what the deck holds plays out. Paused in stereo, its last blocks still are.
+    const bool crawling = quiet && channels != 2;
+    const bool heard = g_deck.ProcessTail(samples, frames, rate, silent || crawling, {stream, queued, now}, channels);
     if (!heard) {
         g_feed.live = false;
         return false;

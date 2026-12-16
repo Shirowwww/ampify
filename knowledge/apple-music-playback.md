@@ -220,9 +220,16 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
   in one frame, as at a song that ends by itself; the lyrics panes show "Loading" for about 0.4 s, then the line of
   the point the next song starts from. Apple's time display runs late at every song start, mix or not: it shows
   0:01 about 2 s in.
-- A mix into an Atmos song, as recorded: the song comes in 0.1 to 0.7 s late (a spatial stream is activated for it)
-  and at full volume. The `automix` extension therefore reads `audioTraits` in the catalog (`"atmos"` when the song
-  has an Atmos version) and remembers whether such songs play in Atmos on this PC.
+- A mix into an Atmos song, as recorded before the deck took objects: the song came in 0.1 to 0.7 s late (a spatial
+  stream is activated for it) and at full volume. The `automix` extension reads `audioTraits` in the catalog
+  (`"atmos"` when the song has an Atmos version) and remembers whether such songs play in Atmos on this PC: a kernel
+  without the `atmos` feature still gets no mix there.
+- Stereo into Atmos, or Atmos into stereo (2026-12-16): Apple's stream for the next song has other channels and
+  another rate (16 objects at 48 kHz against a stereo stream at 96 kHz). The deck still puts the plan's gains on it,
+  counting its frames at its own rate; once the old song's sound ends, the next one was recorded identical to the
+  song played alone, to 0.0 dB.
+- Paused, a player's spatial stream stops passing. To keep the old song's stream once nothing more is needed of
+  its sound, the second player is slowed to a quarter speed instead: its stream went on passing for 5 s and more.
 - A spatial stream's update passes do not stay on one thread (2026-12-16, Dolby Atmos for Headphones): the second
   player's ran on six of the audio engine's threads within 1.5 s, more once Apple opened another stream. Never
   keep a stream's state per thread. The deck once did: each move began its gain again with the -12 dB fade-in, and
