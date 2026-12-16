@@ -219,6 +219,8 @@ private:
     std::optional<theme::Value> Recognize(theme::NodeId id, std::string_view property,
                                           const winrt::Windows::Foundation::IInspectable& object) const;
     void Forget(theme::NodeId id, std::string_view property);
+    // Whether the `collapsed` this element has of its own is Ampify's, not Apple's.
+    bool CollapsedHere(theme::NodeId id, const winrt::Microsoft::UI::Xaml::UIElement& element) const;
 
     winrt::Microsoft::UI::Xaml::Media::Brush ArtworkBrush(const std::string& text);
     winrt::Microsoft::UI::Xaml::Controls::Border ArtworkDecor(const std::string& text, const wchar_t* name);

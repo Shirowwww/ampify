@@ -390,10 +390,17 @@ std::optional<bool> XamlTreeBackend::WriteShown(theme::NodeId id, const xaml::De
             std::optional<bool> visible = th::DecodeVisible(value.text);
             if (!visible) return false;
             if (*visible) {
+                // Collapsed by Ampify: that local value goes first, or the end of the hold shows it again (GaveBack),
+                // and the element stays hidden once the theme is gone.
+                if (CollapsedHere(id, element)) {
+                    element.Visibility(xaml::Visibility::Visible);
+                    Forget(id, property);
+                }
                 // Even shown: a state of Apple's may have faded it out, which its Visibility does not say.
                 HoldVisible(id, element, false);
             } else if (!ReleaseVisible(id, element)) {
                 element.Visibility(xaml::Visibility::Collapsed);
+                Remember(id, property, value, nullptr);
             }
             return true;
         }

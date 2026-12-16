@@ -70,13 +70,32 @@ Register-Case -Id 'ui-theme-palettes' -Title 'UI: the palettes theme applies, th
         Save-Screenshot -Ctx $Ctx -Name 'glass-applied' | Out-Null
     }
 
-    # Removal: back to none in settings.txt, without restarting Apple Music.
+    # Removal: back to none in settings.txt, without restarting Apple Music. Each change of theme removes the one before
+    # and logs it, so this removal is one more line than there are now.
+    $countRemovals = { ([regex]::Matches([string](Read-Journal 'AppleMusic.log'), [regex]::Escape($script:LogPhrase.ThemeRemoved))).Count }
+    $removals = & $countRemovals
     Set-Settings -Values @{ 'theme.active' = 'none' }
 
-    $restored = Wait-Journal -FileName 'AppleMusic.log' -Text $script:LogPhrase.ThemeRemoved -TimeoutSeconds 60
+    $restored = Wait-Until -TimeoutSeconds 60 -Condition { (& $countRemovals) -gt $removals }
     Add-Check -Ctx $Ctx -Name 'removal without a restart: "Theme removed" in the log' -Passed $restored
 
     Save-Screenshot -Ctx $Ctx -Name 'palettes-removed' | Out-Null
+
+    # Glass hides Apple's strip behind the window's buttons, which Apple shows with a value of its own: it stayed hidden
+    # after the theme, and the volume, lyrics and queue buttons moved under Minimize and Close.
+    if (Test-Path -LiteralPath (Join-Path $themes 'glass')) {
+        Set-Settings -Values @{ 'theme.inspect' = '1' }
+        $dumped = Wait-Journal -FileName 'AppleMusic.log' -Text 'Inspector: tree written' -TimeoutSeconds 60
+        $jsonPath = Join-Path $script:JournalDir 'inspector.json'
+        $strip = @()
+        if ($dumped -and (Test-Path -LiteralPath $jsonPath)) {
+            $tree = Get-Content -LiteralPath $jsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
+            $strip = @($tree.nodes | Where-Object { $_.name -eq 'CaptionButtonsOcclusionBorder' } |
+                ForEach-Object { $_.properties.Visibility })
+        }
+        Add-Check -Ctx $Ctx -Name 'removal: the strip behind the window buttons shows again' `
+            -Passed ($strip.Count -gt 0 -and $strip -notcontains 'Collapsed') -Detail "visibility: $($strip -join ', ')"
+    }
 
     $closed = Close-AppleMusic
     $exited = $launcherProcess.WaitForExit(15000)

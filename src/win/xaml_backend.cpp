@@ -348,6 +348,12 @@ void XamlTreeBackend::Forget(theme::NodeId id, std::string_view property) {
     m_written.erase(std::make_pair(id, std::string(property)));
 }
 
+// An id is an address: the value must have been written to this very element.
+bool XamlTreeBackend::CollapsedHere(theme::NodeId id, const xaml::UIElement& element) const {
+    auto it = m_written.find(std::make_pair(id, std::string("Visibility")));
+    return it != m_written.end() && it->second.element.get() == element;
+}
+
 IInspectable XamlTreeBackend::Restore(const theme::Value& token) const {
     std::optional<std::uint64_t> number = theme::DecodeHandle(token.text);
     auto it = number ? m_kept.find(*number) : m_kept.end();
