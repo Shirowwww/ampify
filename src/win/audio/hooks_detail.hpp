@@ -11,6 +11,7 @@
 
 namespace ampify::audio {
 class StreamSpeed;
+struct ObjectBuffer;
 }
 
 namespace ampify::win::audio_hooks::detail {
@@ -58,10 +59,13 @@ void FollowPlayerIfNone(void* player);  // Apple's player found after it was mad
 void StartAutoMixWatch();
 bool AutoMixOpen();  // a mix is being prepared or played: the two calls below have work to do
 // One block of a stream, on its audio thread, in place. `stream` is the stream's number (each new one gets the
-// next), `queued` is how many frames Windows had not taken from it yet (mix_deck.hpp).
-void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued);  // Apple's
+// next), `queued` is how many frames Windows had not taken from it yet (mix_deck.hpp), `channels` interleaved: 2, or
+// one per Dolby Atmos object.
+void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued,
+                 int channels = 2);  // Apple's
 // The second player's: its sound comes in (`silent`: none), the old song goes out. False when that is silence.
-bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued);
+bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
+                 int channels = 2);
 
 // The second player's streams (audio_hooks.cpp). While they are expected, every new render client is the second
 // player's: what it writes goes to AutoMixTail, what AutoMixTail leaves is what Windows gets, and it does not
@@ -83,6 +87,38 @@ void ForgetTailStreams();               // the mix is over
 void FadeAppleOut(double from, double to);
 bool TailStreamsClaimed();              // one or more seen, and none that could not be taken
 int MainStreamRate();                   // the rate of Apple's stereo stream, 0 when there is none to mix into
+// What the deck mixes into: Apple's Dolby Atmos objects while its spatial stream plays (one channel per object),
+// otherwise its stereo stream. Rate 0 when there is neither.
+struct StreamLayout {
+    int rate = 0;
+    int channels = 2;
+};
+StreamLayout MainLayout();
+
+// Spatial streams (spatial_probe.cpp), numbered as they open. One that opens while the second player's streams are
+// expected (`claimed`, as for stereo streams), or while a second player is tried beside a playing stream
+// (ExpectGhostSpatial), is the second player's. With the probe on, what they do is written to the journal.
+void SpatialProbe(bool on);
+bool SpatialProbeOn();
+void ExpectGhostSpatial(bool expected);
+bool SpatialStreamOpened(const void* stream, bool claimed);  // true: the second player's
+void SpatialObjectOpened(const void* stream, bool items, int type, long result);
+struct SpatialRole {
+    std::uint64_t number = 0;  // 0: a stream opened before the hooks
+    bool ghost = false;
+};
+// One update pass of a spatial stream, before Ampify's steps: its number and whose it is.
+SpatialRole SpatialPassProbed(const void* stream, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
+                              unsigned available);
+int AppleSpatialObjects();  // objects in the last pass of Apple's spatial stream, 0 when none passed just now
+void StereoBlockProbed(std::uint64_t stream, bool audible);  // Apple's stereo stream
+
+// Dolby Atmos through the deck (spatial_mix.cpp), on each stream's own thread, in place. Apple's pass: its objects
+// before the leveler. The second player's: what the deck gives back, gained like Apple's, or silence; false then.
+void SpatialMainPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
+                     int rate);
+bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
+                     int rate, double gain);
 
 // Sing's studio mode holds the sound back (sing.cpp): Apple's player is told that much earlier a time
 // (AVCFPlayerItemGetCurrentTime), so that its lyrics and position follow what is heard. It reads its time when it

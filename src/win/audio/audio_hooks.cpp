@@ -137,6 +137,7 @@ std::array<TailStream, detail::kTailStreamSlots> g_tailStreams;
 std::atomic<int> g_tailCount{0};        // slots in use: none outside a mix, so the hooks look no further
 std::atomic<bool> g_tailExpected{false};
 std::atomic<bool> g_tailMissed{false};  // a stream came that could not be taken: the second player must stay silent
+std::atomic<bool> g_spatialTail{false};  // a spatial stream of the second player's was taken (Dolby Atmos)
 std::atomic<bool> g_appleNext{false};   // a switch is armed: one new stream is Apple's...
 std::atomic<double> g_appleFrom{0};     // ...from this time of the steady clock on
 
@@ -238,12 +239,14 @@ HRESULT RealPadding(IAudioClient* client, UINT32* padding) {
 }
 
 std::atomic<int> g_spatialRate{0};  // 0 until a float32 mono object stream is active
+std::atomic<int> g_ghostSpatialRate{0};  // the second player's spatial stream's, apart from Apple's
 std::mutex g_passLock;              // g_objectPass, replaced when a stream is activated
 std::unique_ptr<audio::ObjectPass> g_objectPass;
 
 struct SpatialPass {
     const void* stream = nullptr;
     UINT32 frames = 0;
+    UINT32 available = 0;  // dynamic objects still free, as BeginUpdatingAudioObjects said
     std::vector<audio::ObjectBuffer> objects;
 };
 // One per thread: a pass begins, gathers and ends on its stream's thread, and Apple starts a new spatial stream at
@@ -512,7 +515,9 @@ void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count) {
     }
     // Sing before the meters and the gain: they then measure the song as it is heard, voice turned down.
     detail::SingMain(samples, count, g_meteredRate.load());
-    if (std::any_of(samples, samples + count * 2, [](float s) { return std::fabs(s) > 1e-4f; })) {
+    const bool audible = std::any_of(samples, samples + count * 2, [](float s) { return std::fabs(s) > 1e-4f; });
+    detail::StereoBlockProbed(g_meteredNumber.load(std::memory_order_relaxed), audible);
+    if (audible) {
         g_lastSoundTicks.store(std::chrono::steady_clock::now().time_since_epoch().count(), std::memory_order_relaxed);
     }
     const float volume = detail::LastPlayerVolume();
@@ -619,6 +624,7 @@ HRESULT STDMETHODCALLTYPE BeginUpdating_Hook(void* self, UINT32* available, UINT
     bool active = SUCCEEDED(hr) && frames && g_spatialRate.load() != 0;
     g_pass.stream = active ? self : nullptr;
     g_pass.frames = active ? *frames : 0;
+    g_pass.available = active && available ? *available : 0;
     g_pass.objects.clear();
     return hr;
 }
@@ -637,11 +643,23 @@ HRESULT STDMETHODCALLTYPE ObjectGetBuffer_Hook(void* self, BYTE** buffer, UINT32
 
 // Meters the objects and applies the gain, once per update pass.
 void ProcessSpatialPass() {
+    const detail::SpatialRole role = detail::SpatialPassProbed(g_pass.stream, g_pass.objects.data(),
+                                                               g_pass.objects.size(), g_pass.frames, g_pass.available);
+    if (role.ghost) {
+        // The second player's: the deck's copy of the old song, or silence. Never measured by the leveler. Apple's
+        // player puts the user's volume on its objects after this pass, the second player (at full volume) none: here
+        // it is given (16/12/2026: 7.4 dB too loud at a volume of 0.422).
+        detail::SpatialTailPass(role, g_pass.objects.data(), g_pass.objects.size(), g_pass.frames,
+                                g_ghostSpatialRate.load(), AppliedGain() * detail::LastPlayerVolume());
+        return;
+    }
+    // AutoMix first, as on the stereo stream: the leveler and the analysis see the objects as they are heard.
+    const int rate = g_spatialRate.load();
+    detail::SpatialMainPass(role, g_pass.objects.data(), g_pass.objects.size(), g_pass.frames, rate);
     std::lock_guard<std::mutex> passGuard(g_passLock);
     if (!g_objectPass || g_pass.frames == 0) return;
 
     // Ampify.audio: the equalizer runs on each object between the gain and the knee; loudness and analysis after.
-    const int rate = g_spatialRate.load();
     const audio::PassLevels& levels =
         g_objectPass->Process(g_pass.objects, g_pass.frames, AppliedGain(), g_samplePath.ObjectStage(rate));
     g_samplePath.AfterObjects(g_pass.objects, g_pass.frames, rate, levels);
@@ -665,6 +683,7 @@ HRESULT ActivateObject(void* self, size_t slot, AudioObjectType type, void** obj
     if (!original) return E_UNEXPECTED;
 
     HRESULT hr = original(self, type, object);
+    detail::SpatialObjectOpened(self, slot == kActivateForItems, static_cast<int>(type), hr);
     if (SUCCEEDED(hr) && object && *object) {
         g_spatialOriginals.Hook(VtableEntry(*object, kObjectGetBuffer), AddressOf(ObjectGetBuffer_Hook), name);
     }
@@ -691,6 +710,25 @@ void HookMetadataStream(void* stream) {
                             "ISpatialAudioObjectRenderStreamForMetadata::ActivateSpatialAudioObjectForMetadataItems");
 }
 
+// What a spatial stream asks Windows for: its bed of static objects, how many dynamic ones, and for a metadata stream
+// its metadata format, which a mix that delays the objects would have to delay too.
+void NoteSpatialActivation(const PROPVARIANT* params, bool metadata) {
+    const auto* plain = reinterpret_cast<const SpatialAudioObjectRenderStreamActivationParams*>(params->blob.pBlobData);
+    char mask[16];
+    std::snprintf(mask, sizeof(mask), "0x%X", static_cast<unsigned>(plain->StaticObjectTypeMask));
+    std::string line = "spatial stream: static objects " + std::string(mask) + ", dynamic " +
+                       std::to_string(plain->MinDynamicObjectCount) + " to " +
+                       std::to_string(plain->MaxDynamicObjectCount) + ", category " +
+                       std::to_string(static_cast<int>(plain->Category));
+    if (metadata && params->blob.cbSize >= sizeof(SpatialAudioObjectRenderStreamForMetadataActivationParamsLite)) {
+        const auto* full =
+            reinterpret_cast<const SpatialAudioObjectRenderStreamForMetadataActivationParamsLite*>(params->blob.pBlobData);
+        line += ", metadata format " + GuidText(full->MetadataFormatId) + ", up to " +
+                std::to_string(full->MaxMetadataItemCount) + " item(s) a pass";
+    }
+    Note(line);
+}
+
 // What ActivateSpatialAudioStream returned: checks the object format, sets the objects' rate, and hooks a
 // metadata stream. The plain stream's methods were hooked at start.
 void OnSpatialStreamActivated(const PROPVARIANT* params, REFIID riid, void* stream) {
@@ -707,12 +745,26 @@ void OnSpatialStreamActivated(const PROPVARIANT* params, REFIID riid, void* stre
     Note(std::string("spatial stream activated: ") +
          (metadata ? "ISpatialAudioObjectRenderStreamForMetadata" : "ISpatialAudioObjectRenderStream") + " (IID " +
          GuidText(riid) + (metadata && riid != kIidRenderStreamForMetadata ? ", different from the SDK one" : "") + ")");
+    if (detail::SpatialProbeOn()) NoteSpatialActivation(params, metadata);
     if (!IsFloat32(format) || format->nChannels != 1) {
         Note("spatial stream in an unsupported format: no leveling on this stream");
         return;
     }
-
     int rate = static_cast<int>(format->nSamplesPerSec);
+    // The second player's, as its stereo streams are (GetService_Hook): its objects go to the deck, Apple's pass and
+    // the leveler's rate stay.
+    bool claimed = false;
+    {
+        std::lock_guard<std::mutex> guard(g_streamLock);
+        claimed = g_tailExpected.load() && !TakeApplesNext();
+        if (claimed) g_spatialTail = true;
+    }
+    if (detail::SpatialStreamOpened(stream, claimed)) {
+        g_ghostSpatialRate = rate;
+        if (metadata && stream) HookMetadataStream(stream);
+        return;
+    }
+
     GainPolicy* policy = g_policy.load();
     {
         std::lock_guard<std::mutex> guard(g_passLock);
@@ -726,6 +778,14 @@ void OnSpatialStreamActivated(const PROPVARIANT* params, REFIID riid, void* stre
 HRESULT STDMETHODCALLTYPE ActivateSpatial_Hook(ISpatialAudioClient* self, const PROPVARIANT* params, REFIID riid,
                                                void** stream) {
     HRESULT hr = g_activateSpatialOriginal(self, params, riid, stream);
+    if (detail::SpatialProbeOn()) {
+        UINT32 most = 0;
+        if (FAILED(self->GetMaxDynamicObjectCount(&most))) most = 0;
+        char code[16];
+        std::snprintf(code, sizeof(code), "0x%08lX", static_cast<unsigned long>(hr));
+        Note("spatial stream asked for: " + std::string(code) + ", the device allows " + std::to_string(most) +
+             " dynamic object(s)");
+    }
     if (SUCCEEDED(hr) && stream) OnSpatialStreamActivated(params, riid, *stream);
     return hr;
 }
@@ -982,6 +1042,7 @@ void ForgetTailStreams() {
     std::lock_guard<std::mutex> guard(g_streamLock);
     g_tailExpected = false;
     g_tailMissed = false;
+    g_spatialTail = false;
     g_appleNext = false;
     g_tailCount = 0;  // a render client's address may serve again: none is remembered past its mix
     for (TailStream& stream : g_tailStreams) {
@@ -990,7 +1051,7 @@ void ForgetTailStreams() {
     }
 }
 
-bool TailStreamsClaimed() { return g_tailCount.load() > 0 && !g_tailMissed.load(); }
+bool TailStreamsClaimed() { return (g_tailCount.load() > 0 || g_spatialTail.load()) && !g_tailMissed.load(); }
 
 void FadeAppleOut(double from, double to) {
     g_fadeStream = 0;
@@ -1005,6 +1066,13 @@ void FadeAppleOut(double from, double to) {
 
 int MainStreamRate() {
     return g_meteredRender.load() != nullptr && g_meteredChannels.load() == 2 ? g_meteredRate.load() : 0;
+}
+
+StreamLayout MainLayout() {
+    const int objects = AppleSpatialObjects();
+    const int rate = g_spatialRate.load();
+    if (objects > 0 && rate > 0) return {rate, objects};
+    return {MainStreamRate(), 2};
 }
 
 }  // namespace detail

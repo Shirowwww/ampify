@@ -151,8 +151,14 @@ public:
         armed = true;
         armEnd = aEnd;
         armAt = bAt;
+        armedClock = t;
+        mainAtArm = gains.empty() ? 1 : gains.back().main;
         return true;
     }
+    bool silencesA = false;  // armed, Apple's player falls silent (a Dolby Atmos song)
+    double armedClock = -1;  // the test's clock at the last ArmSwitch
+    double mainAtArm = -1;   // Apple's gain then
+    bool ArmingSilencesA() override { return silencesA; }
     void Disarm(bool rewindNext) override {
         armed = false;
         disarms++;
@@ -604,6 +610,37 @@ TEST_CASE(AutoMix_ASessionCarriesTheEndOfTheSongWhileApplesPlayerMovesOn) {
         if (std::abs(set.main - set.tail) < 0.02 && set.main > 0.6 && set.main < 0.8) sawMiddle = true;
     }
     CHECK(sawMiddle);
+}
+
+// A Dolby Atmos song falls silent on Apple's player as soon as its end is set (16/12/2026): the deck's proven copy
+// takes A over first, and the switch is armed only once Apple's A is no longer heard.
+TEST_CASE(AutoMix_WhereArmingSilencesTheSongTheDeckCarriesItFirst) {
+    FakeDecks decks;
+    decks.silencesA = true;
+    MixSession session(decks);
+    REQUIRE(session.Start(Plan(), 200, 200).empty());
+    Run(session, decks, 60);
+    const Status status = session.GetStatus();
+    CHECK(status.phase == Phase::Done);
+    CHECK(status.reason.empty());
+    CHECK(decks.mainAtArm == 0);
+    CHECK(decks.armedClock + decks.aOrigin < SwitchTime(Plan()) - 1);  // armed long before the switch
+    CHECK(decks.armEnd == 100);
+    CHECK(decks.switched);
+    CHECK(decks.ApplesAlone());
+    CHECK(NoJump(decks.gains, 0.15));
+}
+
+TEST_CASE(AutoMix_ACutIsNotArmedWhereArmingSilencesTheSong) {
+    FakeDecks decks;
+    decks.silencesA = true;
+    MixSession session(decks);
+    REQUIRE(session.Start(CutPlan(), 110.3, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Failed);
+    CHECK(decks.armedClock < 0);
+    CHECK(!decks.switched);
+    CHECK(decks.NothingHeard());
 }
 
 TEST_CASE(AutoMix_TheDeckTakesTheSongBeforeItsSpeedMoves) {

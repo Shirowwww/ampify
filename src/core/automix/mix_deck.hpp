@@ -77,7 +77,9 @@ public:
     // ---- the mix's thread
 
     // Starts listening to both streams, at Apple's stream's rate, keeping `holdSeconds` of the second player's sound.
-    void Open(int sampleRate, double holdSeconds);
+    // `channels` interleaved in each block: 2 for stereo streams, one per object for Dolby Atmos (kMaxChannels at most).
+    void Open(int sampleRate, double holdSeconds, int channels = 2);
+    static constexpr int kMaxChannels = 64;
     void Close();  // both streams pass untouched again
 
     // Finds Apple's last quarter of a second in the second player's sound, around `leadHint` seconds behind its
@@ -129,19 +131,21 @@ public:
 
     // ---- the audio threads
 
-    // Apple's stream, in place.
-    void ProcessMain(float* stereo, size_t frames, int sampleRate, const DeckBlock& block);
+    // Apple's stream, in place. A block of another rate or another number of channels than Open's is left alone.
+    void ProcessMain(float* samples, size_t frames, int sampleRate, const DeckBlock& block, int channels = 2);
     // The second player's stream, in place: its sound comes in (silence when `silent`), the deck's copy of A goes
     // out. False when what goes out is silence.
-    bool ProcessTail(float* stereo, size_t frames, int sampleRate, bool silent, const DeckBlock& block);
+    bool ProcessTail(float* samples, size_t frames, int sampleRate, bool silent, const DeckBlock& block,
+                     int channels = 2);
 
 private:
     enum class Stretch { Off, Warming, On };
+    using ChannelState = std::array<double, kMaxChannels>;  // a filter's state, one value per channel
 
     struct LowShelf {
-        double z1[2] = {0, 0};
-        double z2[2] = {0, 0};
-        void Run(float* stereo, size_t frames, double low, int sampleRate);
+        ChannelState z1{};
+        ChannelState z2{};
+        void Run(float* samples, size_t frames, int channels, double low, int sampleRate);
         void Clear();
     };
 
@@ -155,25 +159,25 @@ private:
         double open = 20000;
         double shut = 400;
         double q = 0.7071;
-        double ic1[2] = {0, 0};
-        double ic2[2] = {0, 0};
-        void Run(float* stereo, size_t frames, double from, double to, int sampleRate);
+        ChannelState ic1{};
+        ChannelState ic2{};
+        void Run(float* samples, size_t frames, int channels, double from, double to, int sampleRate);
         void Clear();
     };
 
     // A delay line fed with the deck's A, and with its own repeats: a high-pass and a low-pass in the loop thin each
     // repeat out a little more, so that they leave B's bass alone and fade like a tape echo's.
     struct Echo {
-        std::vector<float> line;  // stereo, exactly the delay long
+        std::vector<float> line;  // interleaved, exactly the delay long
         size_t at = 0;
         double feedback = 0;
         double level = kEchoLevel;
-        double low[2] = {0, 0};   // the low-pass's state
-        double base[2] = {0, 0};  // what the high-pass takes away
+        ChannelState low{};   // the low-pass's state
+        ChannelState base{};  // what the high-pass takes away
         // Adds the echo to `out` (times `scale`), feeding it `in`; send and return move in a line over the chunk.
         // True when what it added is not silence.
-        bool Run(const float* in, float* out, size_t frames, const DeckGains& from, const DeckGains& to, double scale,
-                 int sampleRate);
+        bool Run(const float* in, float* out, size_t frames, int channels, const DeckGains& from, const DeckGains& to,
+                 double scale, int sampleRate);
     };
 
     // How Windows takes one stream: for its last blocks, the frames taken so far (counted from the stream's first
@@ -208,12 +212,14 @@ private:
     size_t UntilEvent(size_t frames);
     double TakeNudge(size_t frames);
     bool NextTail(size_t frames);
-    void Measure(const float* stereo, std::uint64_t mainFrame, size_t frames, double scale);
+    float Mono(const float* frame) const;  // one frame's channels, averaged
+    void Measure(const float* samples, std::uint64_t mainFrame, size_t frames, double scale);
     void RestartMeasure();
     int Follow();
 
     mutable std::mutex m_lock;
     int m_rate = 0;
+    int m_channels = 2;
     bool m_open = false;
     std::vector<float> m_tail;  // the second player's sound, a ring of m_hold frames
     size_t m_hold = 0;

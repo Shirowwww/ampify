@@ -218,6 +218,7 @@ void MixSession::TickCutWaiting(double now, double aTime) {
     const double at = m_plan.keys.front().at;
     if (aTime > at - kCutArmSafety) return Fail("too late for this mix", now);
     if (aTime < at - kCutArmLead) return;
+    if (m_decks.ArmingSilencesA()) return Fail("armed, Apple's player would fall silent before the cut", now);
     m_armedDelay = m_switchDelay;
     if (!m_decks.ArmSwitch(at, m_plan.bStart + m_armedDelay)) return Fail("Apple's player refused the switch", now);
     m_armed = true;
@@ -361,12 +362,13 @@ void MixSession::TickProving(double now, double aTime) {
     const double copy = m_decks.CopyErrorDb();
     if (!std::isnan(copy)) m_status.copyErrorDb = copy;
     if (copy <= kMaxCopyErrorDb) {
-        m_armedDelay = m_switchDelay;
-        if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay)) {
-            return Fail("Apple's player refused the switch", now);
+        // Where arming silences Apple's A, the proven copy goes on air at once, and the switch is armed after.
+        if (m_decks.ArmingSilencesA()) {
+            m_found = false;
+            return Enter(Phase::TakingOver, now);
         }
+        if (!Arm(now)) return;
         m_found = false;
-        m_armed = true;
         m_lastCheck = now;
         return Enter(Phase::Ready, now);
     }
@@ -374,6 +376,16 @@ void MixSession::TickProving(double now, double aTime) {
     if (aTime > TakeAt() - kAlignSafety) return Fail(off ? kDriftedCopy : kUncheckedCopy, now);
     // Measured off, or nothing measured for a while (a block dropped, a new stream): the deck looks again.
     if (off || now - m_lastAlign >= kRelook) m_found = false;
+}
+
+bool MixSession::Arm(double now) {
+    m_armedDelay = m_switchDelay;
+    if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay)) {
+        Fail("Apple's player refused the switch", now);
+        return false;
+    }
+    m_armed = true;
+    return true;
 }
 
 void MixSession::TickReady(double now, double aTime) {
@@ -515,6 +527,7 @@ void MixSession::TickLocked(double now) {
             double p = std::clamp((now - m_phaseSince) / kTakeOverSeconds, 0.0, 1.0);
             Gain({1 - p, p, 1, 1});
             if (p < 1) return;
+            if (!m_armed && !Arm(now)) return;  // taken over before arming (ArmingSilencesA)
             if (m_decks.MainOnNext()) return Enter(Phase::Mixing, now);
             // Apple's own A past its end tells that it did not switch. The deck's copy plays on through a stall of
             // Apple's player right at the switch (0.52 s on 20/11/2026), while Apple's A is held at its end.

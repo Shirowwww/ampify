@@ -18,6 +18,8 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
 #include <iterator>
 #include <mutex>
 #include <string>
@@ -28,6 +30,7 @@
 #include "../../core/audio/audio_share.hpp"
 #include "../../core/automix/mix_deck.hpp"
 #include "../hook.hpp"
+#include "../win_common.hpp"
 #include "audio_hooks.hpp"
 #include "audio_sharing.hpp"
 #include "hooks_detail.hpp"
@@ -456,6 +459,7 @@ double SteadySeconds() {
 // only while g_deckOpen says there is a mix: the rest of the time Apple's stream costs one load.
 automix::MixDeck g_deck;
 std::atomic<bool> g_deckOpen{false};
+std::atomic<int> g_deckChannels{2};  // what the deck was opened on: a stream of another width is none of its own
 
 // How evenly the second player's stream is fed during a mix. The old song leaves in its blocks: a block that comes
 // late is a hole in the old song, which no recording of the stream itself would show.
@@ -551,11 +555,16 @@ public:
 
     bool StartGhost(const automix::MixPlan& plan) override {
         StopGhost();
-        const int rate = detail::MainStreamRate();
+        // Apple's Dolby Atmos objects while they play, one channel each; its stereo stream otherwise. The second
+        // player, made fresh with no strategy, plays the same version: objects of its own, or stereo.
+        const detail::StreamLayout layout = detail::MainLayout();
         void* asset = m_source ? A().itemAsset(m_source) : nullptr;
         const std::wstring endpoint = DefaultEndpoint();
         void* notify = NotifyQueue();
-        if (!asset || rate == 0 || endpoint.empty() || !notify) return false;
+        if (!asset || layout.rate == 0 || layout.channels > automix::MixDeck::kMaxChannels || endpoint.empty() ||
+            !notify) {
+            return false;
+        }
         m_ghostItem = A().createItem(nullptr, asset, notify);
         if (!m_ghostItem) return false;
         // The version of the song Apple's player plays, lossless when it does: left to itself the item plays the
@@ -575,7 +584,13 @@ public:
         if (StereoHeld() && A().setStrategy && A().preferStereo) A().setStrategy(m_ghost, A().preferStereo);
         A().setVolume(m_ghost, 0.0f);
         m_versions.clear();
-        g_deck.Open(rate, automix::HoldFor(plan));
+        m_channels = layout.channels;
+        g_deckChannels = layout.channels;
+        g_deck.Open(layout.rate, automix::HoldFor(plan), layout.channels);
+        if (layout.channels != 2) {
+            Note("AutoMix: mixing out of Dolby Atmos, " + std::to_string(layout.channels) + " objects at " +
+                 std::to_string(layout.rate) + " Hz");
+        }
         if (automix::Stretches(plan)) g_deck.SetStretch(automix::CarryFrom(plan), plan.keys.front().at, plan.rate);
         if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level);
         if (automix::Loops(plan)) g_deck.SetLoop(plan.loop.from, plan.loop.length, plan.loop.rolls);
@@ -616,12 +631,20 @@ public:
         m_ghost = m_ghostItem = nullptr;
         g_deckOpen = false;
         g_deck.Close();
+        m_channels = 2;
+        g_deckChannels = 2;
         detail::ForgetTailStreams();
         detail::SingTailNewMix();
     }
 
     void QuietGhost() override {
         if (!m_ghost) return;
+        // A paused player's spatial stream stops passing (16/12/2026), and the old song leaves through it: in Dolby
+        // Atmos the second player plays on, a little ahead of what the deck gives.
+        if (m_channels != 2) {
+            Note("AutoMix: second player kept playing, its Dolby Atmos stream carries the old song");
+            return;
+        }
         A().pause(m_ghost);
         g_feed.quietFrames = 0;
         g_feed.quiet = true;
@@ -633,12 +656,16 @@ public:
 
     void DropHeldBack() override { detail::SingTailDrop(); }
 
+    // The user's volume as the deck must follow it. Stereo, Apple's stream comes after it and the second player's
+    // before. Dolby Atmos, both players' objects come before it, and SpatialTailPass gives the second player's theirs.
+    double DeckVolume() const { return m_channels == 2 ? detail::LastPlayerVolume() : 1.0; }
+
     std::optional<automix::DeckStep> Align() override {
         std::optional<double> ghost = GhostTime();
         std::optional<double> main = MainTime();
         if (!ghost || !main) return std::nullopt;
         m_versions = Versions(m_source, m_ghostItem);
-        return g_deck.Align(*ghost - *main, *main, detail::LastPlayerVolume());
+        return g_deck.Align(*ghost - *main, *main, DeckVolume());
     }
 
     // Which versions of the song the two players decoded at the last search, for the journal: the copy is Apple's
@@ -650,12 +677,21 @@ public:
 
     double CopyErrorDb() override { return g_deck.ResidualDb(); }
 
-    std::optional<double> SwitchGap() override { return g_deck.SwitchGap(); }
+    // In Dolby Atmos, B comes on a stream of its own and A's went quiet when armed: no gap to count in samples.
+    std::optional<double> SwitchGap() override {
+        if (m_channels != 2) return std::nullopt;
+        return g_deck.SwitchGap();
+    }
 
-    void SetGains(const automix::DeckGains& gains) override { g_deck.SetGains(gains, detail::LastPlayerVolume()); }
+    // Seen on 16/12/2026: an end set on a Dolby Atmos song, or a Dolby Atmos B sought in the queue, stops A's objects
+    // within a tenth of a second and opens a stream of 10 near-silent objects. B sought only as A leaves the queue
+    // starts cold, and the second player's sound then broke up for 2 s: the deck carries A before arming instead.
+    bool ArmingSilencesA() override { return detail::MainLayout().channels != 2; }
+
+    void SetGains(const automix::DeckGains& gains) override { g_deck.SetGains(gains, DeckVolume()); }
 
     void SetGainsAhead(const std::vector<std::pair<double, automix::DeckGains>>& points) override {
-        g_deck.SetGainsAhead(points, detail::LastPlayerVolume());
+        g_deck.SetGainsAhead(points, DeckVolume());
     }
 
     bool Nudge(double seconds) override {
@@ -743,6 +779,7 @@ private:
     }
 
     std::string m_versions;
+    int m_channels = 2;  // of the deck's streams: 2, or one per Dolby Atmos object
 
     void* m_source = nullptr;
     void* m_target = nullptr;
@@ -798,8 +835,8 @@ public:
         // A song outside the catalog (id 0) leaves the queue player when its turn comes, for the player of local files:
         // Apple changes its queue at the switch and the mix ends on a cut, seconds before the song's end (20/11/2026).
         if (IdentityOf(next).catalogId == "0") return "the next song is not from Apple Music's catalog";
-        // Dolby Atmos goes out as objects, not as a stereo stream the deck could mix into.
-        if (detail::MainStreamRate() == 0) return "the sound does not go out as a stereo stream";
+        // The deck mixes into Apple's stereo stream, or its Dolby Atmos objects.
+        if (detail::MainLayout().rate == 0) return "the sound goes out neither as a stereo stream nor as objects";
         // At another speed (Ampify.player.setRate), Apple's song no longer keeps the time the plan counts in.
         if (PlaybackRate() != 1.0) return "Apple's player plays at another speed";
         std::string refused;
@@ -1330,6 +1367,92 @@ void* __cdecl RemoveAll_Hook(void* a, void* b, void* c, void* d, void* e, void* 
     return result;
 }
 
+// ---- Spatial probe (hooks_detail.hpp): atmos-probe.txt in the kit asks for it. "edges" writes when each stream starts
+// to sound and goes quiet; "ghost default", "ghost match" or "ghost stereo" plays the current song on a second player for
+// a few seconds, with that multichannel strategy, its sound silenced, to see what stream it makes beside Apple's.
+
+constexpr double kProbeLeadSeconds = 3.0;   // the second player that far ahead of Apple's, as in a mix
+constexpr double kProbeSeconds = 12.0;
+constexpr double kProbeRoomSeconds = 30.0;  // left in the song: Apple's next stream must not come meanwhile
+
+void ProbeGhost(const std::string& strategy) {
+    void* queue = g_queue.load();
+    if (!A().ready || !queue || detail::AutoMixOpen()) {
+        Note("probe: no second player now (no queue, or a mix under way)");
+        return;
+    }
+    Ref current(A().copyCurrentItem(queue));
+    const std::optional<double> at = current ? ToSeconds(A().itemTime(current.item())) : std::nullopt;
+    const double length = current ? DurationOf(current.item()) : 0.0;
+    void* asset = current ? A().itemAsset(current.item()) : nullptr;
+    const std::wstring endpoint = DefaultEndpoint();
+    void* notify = NotifyQueue();
+    if (!asset || !at || length - *at < kProbeRoomSeconds || endpoint.empty() || !notify) {
+        Note("probe: no second player now (no song, or too near its end)");
+        return;
+    }
+    const std::optional<bool> atmos = InAtmos(current.item());
+    Note("probe: second player, strategy " + strategy + ", on " + NameOf(current.item()) + " (" +
+         (atmos ? (*atmos ? "Dolby Atmos" : "stereo") : "format unknown") + " for Apple)");
+    void* item = A().createItem(nullptr, asset, notify);
+    if (!item) return;
+    if (A().variantPrefs && A().setVariantPrefs) A().setVariantPrefs(item, A().variantPrefs(current.item()));
+    void* player = A().createPlayer(nullptr, item, OptionsLikeApples(), notify);
+    if (!player) {
+        A().release(item);
+        return;
+    }
+    Ref uid(A().makeString(nullptr, endpoint.c_str(), static_cast<long long>(endpoint.size())));
+    A().setDevice(player, uid.get());
+    if (A().setStrategy && strategy == "match" && A().matchDevice) A().setStrategy(player, A().matchDevice);
+    if (A().setStrategy && strategy == "stereo" && A().preferStereo) A().setStrategy(player, A().preferStereo);
+    A().setVolume(player, 0.0f);
+    detail::SpatialProbe(true);
+    detail::ExpectGhostSpatial(true);
+    detail::ExpectTailStreams(true);  // a stereo stream of its own goes to the deck, which is closed: silent
+    A().play(player);
+    SeekItemExactly(item, *at + kProbeLeadSeconds);
+    std::this_thread::sleep_for(std::chrono::duration<double>(kProbeSeconds));
+    const std::optional<bool> ghostAtmos = InAtmos(item);
+    Note("probe: the second player plays " +
+         std::string(ghostAtmos ? (*ghostAtmos ? "Dolby Atmos" : "stereo") : "an unknown format") + ", at " +
+         detail::Fixed(ToSeconds(A().itemTime(item)).value_or(-1), 2) + " s");
+    A().pause(player);
+    A().release(player);
+    A().release(item);
+    std::this_thread::sleep_for(std::chrono::seconds(1));
+    if (detail::AutoMixOpen()) return;  // a mix began meanwhile: the second player's streams are its own now
+    detail::ExpectTailStreams(false);
+    detail::ForgetTailStreams();
+    detail::ExpectGhostSpatial(false);
+    Note("probe: second player gone");
+}
+
+void StartProbeWatch() {
+    std::thread([] {
+        const std::filesystem::path file = KitDirectory() / "atmos-probe.txt";
+        std::filesystem::file_time_type handled{};
+        while (true) {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            std::error_code error;
+            if (!std::filesystem::exists(file, error)) {
+                detail::SpatialProbe(false);
+                continue;
+            }
+            std::ifstream in(file);
+            const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            detail::SpatialProbe(text.find("edges") != std::string::npos);
+            const auto written = std::filesystem::last_write_time(file, error);
+            const size_t ghost = text.find("ghost ");
+            if (error || ghost == std::string::npos || written == handled) continue;
+            handled = written;
+            std::string strategy = text.substr(ghost + 6);
+            strategy = strategy.substr(0, strategy.find_first_of(" \r\n"));
+            ProbeGhost(strategy);
+        }
+    }).detach();
+}
+
 template <typename Fn>
 size_t Hook(const char* function, Fn replacement, Fn& original) {
     return HookImportFromNowOn("AVFoundationCF.dll", function, AddressOf(replacement),
@@ -1372,19 +1495,28 @@ void StartAutoMixWatch() {
                    Hook("AVCFQueuePlayerInsertItem", &Insert_Hook, g_insert);
     Note("AutoMix: queue player followed (" + std::to_string(queue) + " import), " + std::to_string(watched) +
          " import(s) of Apple's controls watched, " + std::to_string(reads) + " of its reads");
+    StartProbeWatch();
 }
 
 bool AutoMixOpen() { return g_deckOpen.load(std::memory_order_relaxed); }
 
-void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued) {
-    g_deck.ProcessMain(samples, frames, rate, {stream, queued, SteadySeconds()});
+void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued, int channels) {
+    g_deck.ProcessMain(samples, frames, rate, {stream, queued, SteadySeconds()}, channels);
 }
 
-bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued) {
+bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
+                 int channels) {
+    // Another of the second player's streams (seen in Dolby Atmos: one of 10 objects beside its 16): silent, and
+    // kept out of what the feed counts.
+    if (channels != g_deckChannels.load(std::memory_order_relaxed)) {
+        const size_t width = static_cast<size_t>(std::max(channels, 0));
+        if (samples) std::fill_n(samples, static_cast<size_t>(frames) * width, 0.0f);
+        return false;
+    }
     const double now = SteadySeconds();
     g_feed.rate.store(rate, std::memory_order_relaxed);
     if (g_feed.quiet.load(std::memory_order_relaxed)) g_feed.quietFrames += frames;
-    const bool heard = g_deck.ProcessTail(samples, frames, rate, silent, {stream, queued, now});
+    const bool heard = g_deck.ProcessTail(samples, frames, rate, silent, {stream, queued, now}, channels);
     if (!heard) {
         g_feed.live = false;
         return false;

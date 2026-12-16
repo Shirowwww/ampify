@@ -144,10 +144,12 @@ struct Rig {
     std::vector<float> mainOut;  // what the deck left there
     std::vector<float> tailOut;  // what the deck put in the second player's stream
     std::vector<float> out;      // what is heard
+    size_t width = 2;  // channels in every block: 2, or one per Dolby Atmos object
     static constexpr std::uint64_t kTailStream = 1, kStreamA = 2, kStreamB = 3;
 
-    explicit Rig(std::vector<float> songA, std::vector<float> songB = {}) : a(std::move(songA)), b(std::move(songB)) {
-        deck.Open(kRate, 6.0);
+    explicit Rig(std::vector<float> songA, std::vector<float> songB = {}, int channels = 2)
+        : a(std::move(songA)), b(std::move(songB)), width(static_cast<size_t>(channels)) {
+        deck.Open(kRate, 6.0, channels);
     }
 
     double ATime() const { return static_cast<double>(at) / kRate; }
@@ -156,15 +158,16 @@ struct Rig {
     }
 
     void TailBlock(size_t pass) {
-        std::vector<float> block(kBlock * 2, 0.0f);
+        std::vector<float> block(kBlock * width, 0.0f);
         const std::vector<float>& given = ghost.empty() ? a : ghost;
-        const bool has = tailFlows && (tailSong + kBlock) * 2 <= given.size();
+        const bool has = tailFlows && (tailSong + kBlock) * width <= given.size();
         if (has) {
-            std::copy_n(given.begin() + static_cast<std::ptrdiff_t>(tailSong * 2), kBlock * 2, block.begin());
+            std::copy_n(given.begin() + static_cast<std::ptrdiff_t>(tailSong * width), kBlock * width, block.begin());
             tailSong += kBlock;
         }
         // written a little after Windows took its block, never at quite the same moment
-        deck.ProcessTail(block.data(), kBlock, kRate, !has, {kTailStream, tailQueued, now + 0.0003 + (pass % 5) * 0.0004});
+        deck.ProcessTail(block.data(), kBlock, kRate, !has, {kTailStream, tailQueued, now + 0.0003 + (pass % 5) * 0.0004},
+                         static_cast<int>(width));
         tailOut.insert(tailOut.end(), block.begin(), block.end());
     }
 
@@ -177,29 +180,30 @@ struct Rig {
             }
         }
         const size_t blocks = static_cast<size_t>(std::llround(seconds * kRate / kBlock));
-        std::vector<float> block(kBlock * 2);
+        std::vector<float> block(kBlock * width);
         for (size_t n = 0; n < blocks; n++) {
             now += 0.01;
             TailBlock(n);
             const std::vector<float>& song = onB ? b : a;
             const size_t from = onB ? bAt : at;
-            for (size_t i = 0; i < kBlock * 2; i++) {
-                const bool there = from * 2 + i < song.size() && (onB || from + i / 2 < aEnd);
-                block[i] = there ? static_cast<float>(song[from * 2 + i] * volume) : 0.0f;
+            for (size_t i = 0; i < kBlock * width; i++) {
+                const bool there = from * width + i < song.size() && (onB || from + i / width < aEnd);
+                block[i] = there ? static_cast<float>(song[from * width + i] * volume) : 0.0f;
             }
             sent.insert(sent.end(), block.begin(), block.end());
             deck.ProcessMain(block.data(), kBlock, kRate,
-                             {onB ? kStreamB : kStreamA, mainQueued, now + 0.0005 + (n % 3) * 0.001});
+                             {onB ? kStreamB : kStreamA, mainQueued, now + 0.0005 + (n % 3) * 0.001},
+                             static_cast<int>(width));
             mainOut.insert(mainOut.end(), block.begin(), block.end());
             at += kBlock;
             if (onB) bAt += kBlock;
         }
         const std::ptrdiff_t apart = Apart();
-        for (size_t frame = out.size() / 2; frame < mainOut.size() / 2; frame++) {
+        for (size_t frame = out.size() / width; frame < mainOut.size() / width; frame++) {
             const std::ptrdiff_t tail = static_cast<std::ptrdiff_t>(frame) + apart;
-            REQUIRE(tail >= 0 && static_cast<size_t>(tail) < tailOut.size() / 2);
-            for (size_t c = 0; c < 2; c++) {
-                out.push_back(mainOut[frame * 2 + c] + tailOut[static_cast<size_t>(tail) * 2 + c]);
+            REQUIRE(tail >= 0 && static_cast<size_t>(tail) < tailOut.size() / width);
+            for (size_t c = 0; c < width; c++) {
+                out.push_back(mainOut[frame * width + c] + tailOut[static_cast<size_t>(tail) * width + c]);
             }
         }
     }
@@ -208,12 +212,12 @@ struct Rig {
     // begins with `leading` frames of nothing.
     void SwitchToB(size_t silentBlocks, size_t leading = 0) {
         onB = true;
-        b.insert(b.begin(), leading * 2, 0.0f);
+        b.insert(b.begin(), leading * width, 0.0f);
         for (size_t n = 0; n < silentBlocks; n++) {
             now += 0.01;
             TailBlock(n);
-            sent.insert(sent.end(), kBlock * 2, 0.0f);
-            mainOut.insert(mainOut.end(), kBlock * 2, 0.0f);
+            sent.insert(sent.end(), kBlock * width, 0.0f);
+            mainOut.insert(mainOut.end(), kBlock * width, 0.0f);
         }
     }
 
@@ -426,6 +430,84 @@ TEST_CASE(AutoMixDeck_TakingOverLeavesTheSoundUnchanged) {
     // from then on Apple's stream is silent and the old song is the second player's stream alone
     CHECK(Rms(rig.mainOut, rig.at - kRate / 2, rig.at) == 0);
     CHECK(Rms(rig.tailOut, rig.at - kRate / 2, rig.at) > 0.01);
+}
+
+// A stereo song spread over `count` Dolby Atmos objects: each its own blend of the two sides, the first one (the LFE)
+// quiet, so that no two objects carry the same sound.
+std::vector<float> Objects(const std::vector<float>& stereo, size_t count) {
+    const size_t frames = stereo.size() / 2;
+    std::vector<float> objects(frames * count);
+    for (size_t i = 0; i < frames; i++) {
+        for (size_t c = 0; c < count; c++) {
+            const float w = static_cast<float>(c) / static_cast<float>(count - 1);
+            const float level = c == 0 ? 0.1f : 1.0f;
+            objects[i * count + c] = level * (stereo[i * 2] * (1 - w) + stereo[i * 2 + 1] * w);
+        }
+    }
+    return objects;
+}
+
+TEST_CASE(AutoMixDeck_TakingOverDolbyAtmosObjectsLeavesEachUnchanged) {
+    constexpr int kObjects = 6;
+    Rig rig(Objects(Song(12, 2), kObjects), {}, kObjects);
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    rig.Run(0.5);
+    CHECK(!std::isnan(rig.deck.ResidualDb()));
+    CHECK(rig.deck.ResidualDb() < -40);
+    const size_t from = rig.at;
+    for (int step = 1; step <= 10; step++) {
+        rig.deck.SetGains({1 - step / 10.0, step / 10.0, 1, 1}, rig.volume);
+        rig.Run(0.01);
+    }
+    rig.Run(1.0);
+    double worst = 0;
+    for (size_t i = from * kObjects; i < rig.at * kObjects; i++) {
+        worst = std::max<double>(worst, std::abs(rig.out[i] - rig.sent[i]));
+    }
+    CHECK(worst < 1e-5);
+    double tail = 0;
+    for (size_t i = (rig.at - kRate / 2) * kObjects; i < rig.at * kObjects; i++) tail += std::abs(rig.tailOut[i]);
+    CHECK(tail > 0);
+}
+
+TEST_CASE(AutoMixDeck_LeavesABlockOfAnotherWidthAlone) {
+    // Apple's player moves from a song in Dolby Atmos to one in stereo: the deck opened on objects keeps out of it.
+    MixDeck deck;
+    deck.Open(kRate, 6.0, 6);
+    const std::vector<float> song = Song(1, 3);
+    std::vector<float> main(song.begin(), song.begin() + kBlock * 2);
+    deck.ProcessMain(main.data(), kBlock, kRate, {2, kBlock, 100}, 2);
+    CHECK(std::equal(main.begin(), main.end(), song.begin()));
+    std::vector<float> tail(song.begin(), song.begin() + kBlock * 2);
+    CHECK(!deck.ProcessTail(tail.data(), kBlock, kRate, false, {1, kBlock, 100}, 2));
+    CHECK(std::all_of(tail.begin(), tail.end(), [](float s) { return s == 0; }));
+    CHECK(deck.TailSeconds() == 0);
+}
+
+TEST_CASE(AutoMixDeck_StretchesDolbyAtmosObjectsAtTheirPitch) {
+    constexpr size_t kObjects = 4;
+    Rig rig(Objects(Tone(30, 440, 0.5), kObjects), {}, static_cast<int>(kObjects));
+    rig.lead = static_cast<size_t>(3.0 * kRate);
+    MixPlan plan;
+    plan.keys = {{14, 1, 0}, {24, 0, 1}};
+    plan.rate = 1.05;
+    plan.rateFrom = 8;
+    rig.Run(4.0);
+    REQUIRE(rig.Align().has_value());
+    rig.deck.SetStretch(plan.rateFrom, plan.keys.front().at, plan.rate);
+    rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+    rig.Run(SwitchTime(plan) - rig.ATime());
+    const size_t from = rig.at;
+    rig.Run(4.0);
+    CHECK_NEAR(*rig.deck.Time(), 18.2, 0.012);
+    for (size_t c = 1; c < kObjects; c++) {
+        int crossings = 0;
+        for (size_t i = from + 1; i < rig.at; i++) {
+            if (rig.out[(i - 1) * kObjects + c] < 0 && rig.out[i * kObjects + c] >= 0) crossings++;
+        }
+        CHECK_NEAR(crossings * static_cast<double>(kRate) / static_cast<double>(rig.at - from), 440, 2);
+    }
 }
 
 TEST_CASE(AutoMixDeck_StaysInStepWhateverTheStreamsHaveWaiting) {

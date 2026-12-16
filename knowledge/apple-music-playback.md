@@ -223,6 +223,18 @@ by recording the default output (WASAPI loopback) while a song was mixed into it
 - A mix into an Atmos song, as recorded: the song comes in 0.1 to 0.7 s late (a spatial stream is activated for it)
   and at full volume. The `automix` extension therefore reads `audioTraits` in the catalog (`"atmos"` when the song
   has an Atmos version) and remembers whether such songs play in Atmos on this PC.
+- A spatial stream's update passes do not stay on one thread (2026-12-16, Dolby Atmos for Headphones): the second
+  player's ran on six of the audio engine's threads within 1.5 s, more once Apple opened another stream. Never
+  keep a stream's state per thread. The deck once did: each move began its gain again with the -12 dB fade-in, and
+  for two seconds after a take-over the old song was up to 10 dB too low.
+- Apple's player volume is put on its objects after the update pass (no `ISpatialAudioObject::SetVolume` call is
+  seen). The pass reads them as decoded. A second player at full volume is heard that much louder (7.4 dB at a
+  volume of 0.422), so the deck gives its objects the volume itself.
+- Setting an end on the playing Atmos song (`forwardPlaybackEndTime`), or seeking the next song in the queue,
+  stops the song's objects within 0.1 s. Apple then opens a stream of 10 near-silent objects (the next song made
+  ready). So the deck takes the song over before the switch is armed. Seeking the next song only once the
+  current one is taken out of the queue avoids that, but the next song then starts cold, and the second player's
+  sound broke up for 2 s.
 
 ## Does not work on Apple Music's streams
 

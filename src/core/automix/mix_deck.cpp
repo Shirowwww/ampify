@@ -166,11 +166,12 @@ std::optional<Match> Find(const std::vector<float>& ref, const std::vector<float
 double Lerp(double from, double to, double t) { return from + (to - from) * t; }
 
 // How many frames of nothing a block starts with, or ends with.
-size_t EmptyFrames(const float* stereo, size_t frames, bool fromEnd) {
+size_t EmptyFrames(const float* samples, size_t frames, int channels, bool fromEnd) {
     size_t count = 0;
     while (count < frames) {
         const size_t at = fromEnd ? frames - 1 - count : count;
-        if (stereo[at * 2] != 0 || stereo[at * 2 + 1] != 0) break;
+        const float* frame = samples + at * static_cast<size_t>(channels);
+        if (std::any_of(frame, frame + channels, [](float s) { return s != 0; })) break;
         count++;
     }
     return count;
@@ -210,31 +211,38 @@ MixDeck::MixDeck() {
 }
 MixDeck::~MixDeck() = default;
 
-void MixDeck::LowShelf::Clear() { z1[0] = z1[1] = z2[0] = z2[1] = 0; }
+void MixDeck::LowShelf::Clear() {
+    z1.fill(0);
+    z2.fill(0);
+}
 
 // At 0 dB the shelf's output is its input and its state stays zero, so it comes in and goes out without a step.
-void MixDeck::LowShelf::Run(float* stereo, size_t frames, double low, int sampleRate) {
+void MixDeck::LowShelf::Run(float* samples, size_t frames, int channels, double low, int sampleRate) {
     const double gainDb = 20 * std::log10(std::max(low, kLowFloor));
     const audio::BiquadCoefficients c =
         audio::BiquadCoefficients::Design(audio::FilterKind::LowShelf, kLowHz, 1.0, gainDb, sampleRate);
-    for (int channel = 0; channel < 2; channel++) {
+    const auto stride = static_cast<size_t>(channels);
+    for (int channel = 0; channel < channels; channel++) {
         double s1 = z1[channel], s2 = z2[channel];
         for (size_t i = 0; i < frames; i++) {
-            const double x = stereo[i * 2 + channel];
+            const double x = samples[i * stride + channel];
             const double y = c.b0 * x + s1;
             s1 = c.b1 * x - c.a1 * y + s2;
             s2 = c.b2 * x - c.a2 * y;
-            stereo[i * 2 + channel] = static_cast<float>(y);
+            samples[i * stride + channel] = static_cast<float>(y);
         }
         z1[channel] = s1;
         z2[channel] = s2;
     }
 }
 
-void MixDeck::Sweep::Clear() { ic1[0] = ic1[1] = ic2[0] = ic2[1] = 0; }
+void MixDeck::Sweep::Clear() {
+    ic1.fill(0);
+    ic2.fill(0);
+}
 
 // One cutoff per chunk (a few ms), taken halfway through the chunk's move: a sweep lasts seconds, so no step is heard.
-void MixDeck::Sweep::Run(float* stereo, size_t frames, double from, double to, int sampleRate) {
+void MixDeck::Sweep::Run(float* samples, size_t frames, int channels, double from, double to, int sampleRate) {
     const double wetFrom = from > 0 ? 1 : 0;
     const double wetTo = to > 0 ? 1 : 0;
     const bool used = wetFrom + wetTo > 0;
@@ -243,10 +251,11 @@ void MixDeck::Sweep::Run(float* stereo, size_t frames, double from, double to, i
     const double a1 = 1 / (1 + g * (g + k));
     const double a2 = g * a1;
     const double a3 = g * a2;
-    for (int channel = 0; channel < 2; channel++) {
+    const auto stride = static_cast<size_t>(channels);
+    for (int channel = 0; channel < channels; channel++) {
         double s1 = ic1[channel], s2 = ic2[channel];
         for (size_t i = 0; i < frames; i++) {
-            const double v0 = stereo[i * 2 + channel];
+            const double v0 = samples[i * stride + channel];
             const double v3 = v0 - s2;
             const double v1 = a1 * s1 + a2 * v3;
             const double v2 = s2 + a2 * s1 + a3 * v3;
@@ -255,33 +264,34 @@ void MixDeck::Sweep::Run(float* stereo, size_t frames, double from, double to, i
             if (!used) continue;
             const double wet = Lerp(wetFrom, wetTo, static_cast<double>(i + 1) / static_cast<double>(frames));
             const double filtered = highPass ? v0 - k * v1 - v2 : v2;
-            stereo[i * 2 + channel] = static_cast<float>(v0 + (filtered - v0) * wet);
+            samples[i * stride + channel] = static_cast<float>(v0 + (filtered - v0) * wet);
         }
         ic1[channel] = s1;
         ic2[channel] = s2;
     }
 }
 
-bool MixDeck::Echo::Run(const float* in, float* out, size_t frames, const DeckGains& from, const DeckGains& to,
-                        double scale, int sampleRate) {
+bool MixDeck::Echo::Run(const float* in, float* out, size_t frames, int channels, const DeckGains& from,
+                        const DeckGains& to, double scale, int sampleRate) {
     if (line.empty()) return false;
     const double lowCoef = 1 - std::exp(-2 * std::numbers::pi * kEchoLowPassHz / sampleRate);
     const double baseCoef = 1 - std::exp(-2 * std::numbers::pi * kEchoHighPassHz / sampleRate);
-    const size_t length = line.size() / 2;
+    const auto stride = static_cast<size_t>(channels);
+    const size_t length = line.size() / stride;
     bool sounding = false;
     for (size_t i = 0; i < frames; i++) {
         const double t = static_cast<double>(i) / static_cast<double>(frames);
         const double send = Lerp(from.echoSend, to.echoSend, t);
         const double back = Lerp(from.echoReturn, to.echoReturn, t) * level * scale;
-        for (int c = 0; c < 2; c++) {
-            float& slot = line[at * 2 + c];
+        for (int c = 0; c < channels; c++) {
+            float& slot = line[at * stride + c];
             const double repeat = slot;  // written a delay ago
-            const double fed = in[i * 2 + c] * send + repeat * feedback;
+            const double fed = in[i * stride + c] * send + repeat * feedback;
             low[c] = Settled(low[c] + lowCoef * (fed - low[c]));
             base[c] = Settled(base[c] + baseCoef * (low[c] - base[c]));
             slot = static_cast<float>(Settled(low[c] - base[c]));
             const double heard = repeat * back;
-            out[i * 2 + c] += static_cast<float>(heard);
+            out[i * stride + c] += static_cast<float>(heard);
             sounding = sounding || std::abs(heard) > kSilent;
         }
         at = at + 1 == length ? 0 : at + 1;
@@ -289,14 +299,16 @@ bool MixDeck::Echo::Run(const float* in, float* out, size_t frames, const DeckGa
     return sounding;
 }
 
-void MixDeck::Open(int sampleRate, double holdSeconds) {
-    if (sampleRate <= 0 || !(holdSeconds > 0)) return;
+void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
+    if (sampleRate <= 0 || !(holdSeconds > 0) || channels < 1 || channels > kMaxChannels) return;
     // Made before the lock: the audio threads never wait for memory.
+    const auto width = static_cast<size_t>(channels);
     const size_t hold = static_cast<size_t>(holdSeconds * sampleRate);
-    std::vector<float> tail(hold * 2);
+    std::vector<float> tail(hold * width);
     std::vector<float> history(static_cast<size_t>(kHistorySeconds * sampleRate));
-    std::vector<float> dry(kChunk * 2), wet(kChunk * 2), in(static_cast<size_t>(kChunk * kMaxSpeed + 2) * 2);
-    std::vector<float> check((kChunk + 2) * 2);  // a frame more on each side (Measure)
+    std::vector<float> dry(kChunk * width), wet(kChunk * width);
+    std::vector<float> in(static_cast<size_t>(kChunk * kMaxSpeed + 2) * width);
+    std::vector<float> check((kChunk + 2) * width);  // a frame more on each side (Measure)
     std::vector<Point> curve;
     curve.reserve(kCurvePoints * 2);
     curve.push_back({0, DeckGains{}});
@@ -318,6 +330,7 @@ void MixDeck::Open(int sampleRate, double holdSeconds) {
         m_heardTime = 0;
         m_heardStep = sampleRate > 0 ? 1.0 / static_cast<double>(sampleRate) : 0;
         m_rate = sampleRate;
+        m_channels = channels;
         m_hold = hold;
         m_tail.swap(tail);
         m_history.swap(history);
@@ -478,8 +491,8 @@ std::optional<DeckStep> MixDeck::Align(double leadHint, double aTime, double vol
         }
         area.resize(static_cast<size_t>(high - low) + window);
         for (size_t i = 0; i < area.size(); i++) {
-            const size_t at = static_cast<size_t>((static_cast<std::uint64_t>(low) + i) % m_hold) * 2;
-            area[i] = (m_tail[at] + m_tail[at + 1]) * 0.5f;
+            const size_t at = static_cast<size_t>((static_cast<std::uint64_t>(low) + i) % m_hold);
+            area[i] = Mono(m_tail.data() + at * static_cast<size_t>(m_channels));
         }
         refEnd = m_mainFrames;
         areaStart = low;
@@ -523,14 +536,16 @@ std::optional<DeckStep> MixDeck::Align(double leadHint, double aTime, double vol
 
 void MixDeck::SetStretch(double from, double first, double rate) {
     int sampleRate = 0;
+    int channels = 0;
     {
         std::lock_guard<std::mutex> guard(m_lock);
         sampleRate = m_rate;
+        channels = m_channels;
     }
     const bool wanted = rate != 1 && first > from && sampleRate > 0;
-    std::unique_ptr<TempoStretch> stretch = wanted ? std::make_unique<TempoStretch>(sampleRate) : nullptr;
+    std::unique_ptr<TempoStretch> stretch = wanted ? std::make_unique<TempoStretch>(sampleRate, channels) : nullptr;
     std::lock_guard<std::mutex> guard(m_lock);
-    if (!m_open || m_rate != sampleRate || m_state != Stretch::Off) return;
+    if (!m_open || m_rate != sampleRate || m_channels != channels || m_state != Stretch::Off) return;
     m_stretch.swap(stretch);  // the old one, if any, goes after the lock
     m_from = from;
     m_rateTo = wanted ? rate : 1;
@@ -549,30 +564,35 @@ bool MixDeck::Nudge(double seconds) {
 
 void MixDeck::SetEcho(double delay, double feedback, double level) {
     int sampleRate = 0;
+    int channels = 0;
     {
         std::lock_guard<std::mutex> guard(m_lock);
         sampleRate = m_rate;
+        channels = m_channels;
     }
     const size_t frames = sampleRate > 0 && delay > 0 ? static_cast<size_t>(std::llround(delay * sampleRate)) : 0;
-    std::vector<float> line(frames * 2);
+    std::vector<float> line(frames * static_cast<size_t>(channels));
     std::lock_guard<std::mutex> guard(m_lock);  // released before `line`, now the old one, is freed
-    if (!m_open || m_rate != sampleRate) return;
+    if (!m_open || m_rate != sampleRate || m_channels != channels) return;
     m_echo.line.swap(line);
     m_echo.at = 0;
     m_echo.feedback = std::clamp(feedback, 0.0, 0.95);
     m_echo.level = std::clamp(level, 0.0, kMaxEchoLevel);
-    m_echo.low[0] = m_echo.low[1] = m_echo.base[0] = m_echo.base[1] = 0;
+    m_echo.low.fill(0);
+    m_echo.base.fill(0);
 }
 
 void MixDeck::SetLoop(double from, double length, const std::vector<LoopRoll>& rolls) {
     int sampleRate = 0;
+    int channels = 0;
     {
         std::lock_guard<std::mutex> guard(m_lock);
         sampleRate = m_rate;
+        channels = m_channels;
     }
     const size_t frames = sampleRate > 0 && length > 0 ? static_cast<size_t>(std::llround(length * sampleRate)) : 0;
     const size_t seam = std::min(frames / 2, static_cast<size_t>(kLoopSeamSeconds * sampleRate));
-    std::vector<float> loop((frames + seam) * 2);
+    std::vector<float> loop((frames + seam) * static_cast<size_t>(channels));
     // Each roll on a whole turn of the one before, to the frame: rounding the times apart would leave a frame out.
     std::vector<Roll> kept;
     std::uint64_t at = 0;
@@ -588,7 +608,7 @@ void MixDeck::SetLoop(double from, double length, const std::vector<LoopRoll>& r
         turn = rollFrames;
     }
     std::lock_guard<std::mutex> guard(m_lock);
-    if (!m_open || m_rate != sampleRate) return;
+    if (!m_open || m_rate != sampleRate || m_channels != channels) return;
     m_loop.swap(loop);
     m_rolls.swap(kept);
     m_loopFrom = from;
@@ -702,19 +722,27 @@ void MixDeck::RestartMeasure() {
 // False when the ring does not hold all of [from, from + frames): not received yet, or already written over.
 bool MixDeck::ReadTail(std::uint64_t from, size_t frames, float* out) const {
     if (from + frames > m_tailFrames || from + m_hold < m_tailFrames) return false;
+    const auto width = static_cast<size_t>(m_channels);
     for (size_t done = 0; done < frames;) {
         const size_t at = static_cast<size_t>((from + done) % m_hold);
         const size_t count = std::min(frames - done, m_hold - at);
-        std::copy_n(m_tail.begin() + at * 2, count * 2, out + done * 2);
+        std::copy_n(m_tail.begin() + static_cast<std::ptrdiff_t>(at * width), count * width, out + done * width);
         done += count;
     }
     return true;
+}
+
+float MixDeck::Mono(const float* frame) const {
+    float sum = 0;
+    for (int c = 0; c < m_channels; c++) sum += frame[c];
+    return m_channels == 2 ? sum * 0.5f : sum / static_cast<float>(m_channels);
 }
 
 // The deck's A from the second player's frame `from` on: what it gave, and past the loop's start the loop it kept.
 bool MixDeck::ReadSong(std::uint64_t from, size_t frames, float* out) const {
     if (!m_loopHeld) return ReadTail(from, frames, out);
     const auto start = static_cast<std::uint64_t>(m_loopAt);
+    const auto width = static_cast<size_t>(m_channels);
     size_t done = 0;
     if (from < start) {
         done = static_cast<size_t>(std::min<std::uint64_t>(frames, start - from));
@@ -722,12 +750,11 @@ bool MixDeck::ReadSong(std::uint64_t from, size_t frames, float* out) const {
     }
     for (; done < frames; done++) {
         if (!m_rolls.empty()) {
-            LoopFrame(from + done - start, out + done * 2);
+            LoopFrame(from + done - start, out + done * width);
             continue;
         }
         const size_t k = m_loopSeam + static_cast<size_t>((from + done - start) % m_loopFrames);
-        out[done * 2] = m_loop[k * 2];
-        out[done * 2 + 1] = m_loop[k * 2 + 1];
+        std::copy_n(m_loop.data() + k * width, width, out + done * width);
     }
     return true;
 }
@@ -743,15 +770,14 @@ void MixDeck::LoopFrame(std::uint64_t offset, float* out) const {
         length = roll.frames;
     }
     const auto p = static_cast<size_t>((offset - base) % length);
-    const float* at = m_loop.data() + (m_loopSeam + p) * 2;
-    out[0] = at[0];
-    out[1] = at[1];
+    const auto width = static_cast<size_t>(m_channels);
+    const float* at = m_loop.data() + (m_loopSeam + p) * width;
+    std::copy_n(at, width, out);
     const size_t seam = std::min(m_loopSeam, length / 2);
     if (length == m_loopFrames || seam == 0 || p + seam < length) return;
     const float w = static_cast<float>(p + seam - length + 1) / static_cast<float>(seam);  // 1 on the last
-    const float* before = m_loop.data() + (m_loopSeam + p - length) * 2;
-    out[0] += (before[0] - out[0]) * w;
-    out[1] += (before[1] - out[1]) * w;
+    const float* before = m_loop.data() + (m_loopSeam + p - length) * width;
+    for (size_t c = 0; c < width; c++) out[c] += (before[c] - out[c]) * w;
 }
 
 // A's time heard at the second player's stream frame `tailFrame`, from where the deck's copy last went out.
@@ -764,13 +790,14 @@ double MixDeck::HeardAt(std::int64_t tailFrame) const {
 void MixDeck::KeepLoop() {
     const std::int64_t start = m_loopAt - static_cast<std::int64_t>(m_loopSeam);
     const size_t total = m_loopFrames + m_loopSeam;
+    const auto width = static_cast<size_t>(m_channels);
     while (m_loopKept < total) {
         const std::int64_t from = start + static_cast<std::int64_t>(m_loopKept);
         const std::int64_t given = static_cast<std::int64_t>(m_tailFrames) - from;
         if (given <= 0) return;  // not given yet
         const size_t count = static_cast<size_t>(std::min<std::int64_t>(static_cast<std::int64_t>(total - m_loopKept), given));
         // Before the second player's first frame, or already written over: no loop, A plays on as it is.
-        if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), count, m_loop.data() + m_loopKept * 2)) {
+        if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), count, m_loop.data() + m_loopKept * width)) {
             m_loopAt = -1;
             return;
         }
@@ -778,10 +805,9 @@ void MixDeck::KeepLoop() {
     }
     for (size_t j = 0; j < m_loopSeam; j++) {
         const float w = static_cast<float>(j + 1) / static_cast<float>(m_loopSeam);  // 1 on the last: A before the start
-        float* end = m_loop.data() + (m_loopFrames + j) * 2;
-        const float* before = m_loop.data() + j * 2;
-        end[0] += (before[0] - end[0]) * w;
-        end[1] += (before[1] - end[1]) * w;
+        float* end = m_loop.data() + (m_loopFrames + j) * width;
+        const float* before = m_loop.data() + j * width;
+        for (size_t c = 0; c < width; c++) end[c] += (before[c] - end[c]) * w;
     }
     m_loopHeld = true;
 }
@@ -822,8 +848,9 @@ double MixDeck::TakeNudge(size_t frames) {
 }
 
 bool MixDeck::NextTail(size_t frames) {
+    const auto width = static_cast<size_t>(m_channels);
     auto starved = [&] {
-        std::fill_n(m_dry.begin(), frames * 2, 0.0f);
+        std::fill_n(m_dry.begin(), frames * width, 0.0f);
         return false;
     };
     if (m_state == Stretch::Off) {
@@ -841,7 +868,7 @@ bool MixDeck::NextTail(size_t frames) {
     }
     const double owed = frames * speed + m_feedDebt - TakeNudge(frames);
     const size_t take = static_cast<size_t>(owed);
-    if (take * 2 > m_in.size() || !ReadSong(m_feed, take, m_in.data())) return starved();
+    if (take * width > m_in.size() || !ReadSong(m_feed, take, m_in.data())) return starved();
     // Read before the stretch is fed: starved, it must not be given the same sound twice.
     const bool warming = m_state == Stretch::Warming;
     if (warming && !ReadSong(static_cast<std::uint64_t>(m_cursor), frames, m_dry.data())) return starved();
@@ -853,11 +880,10 @@ bool MixDeck::NextTail(size_t frames) {
         for (size_t i = 0; i < frames; i++) {
             const double at = m_pos + static_cast<double>(i) / m_rate;
             const float wet = static_cast<float>(std::clamp((at - blendFrom) / kBlendSeconds, 0.0, 1.0));
-            m_dry[i * 2] += (m_wet[i * 2] - m_dry[i * 2]) * wet;
-            m_dry[i * 2 + 1] += (m_wet[i * 2 + 1] - m_dry[i * 2 + 1]) * wet;
+            for (size_t c = i * width; c < (i + 1) * width; c++) m_dry[c] += (m_wet[c] - m_dry[c]) * wet;
         }
     } else {
-        std::copy_n(m_wet.begin(), frames * 2, m_dry.begin());
+        std::copy_n(m_wet.begin(), frames * width, m_dry.begin());
         m_rampDone += frames;
     }
     m_feedDebt = owed - static_cast<double>(take);
@@ -888,7 +914,7 @@ int MixDeck::Follow() {
 // up half a frame is far (bright music at 96 kHz, 20/11/2026: -8 dB over the whole band, -22 dB under kMeasureHz; the
 // band follows the stream's rate, kMeasureRate), while a lost
 // block or a wrong place is over 0 dB in any band and a wrong level the same in all.
-void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frames, double scale) {
+void MixDeck::Measure(const float* samples, std::uint64_t mainFrame, size_t frames, double scale) {
     // The copy a frame earlier and a frame later as well (Follow).
     const std::int64_t from = static_cast<std::int64_t>(mainFrame) + m_delay - 1;
     if (from < 0 || !ReadTail(static_cast<std::uint64_t>(from), frames + 2, m_check.data())) {
@@ -905,14 +931,14 @@ void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frame
     const double coef = 1 - std::exp(-2 * std::numbers::pi * kMeasureHz / kMeasureRate);
     double main1 = 0, main2 = 0;
     std::array<double, 3> error1{}, error2{};
+    const auto width = static_cast<size_t>(m_channels);
     for (size_t i = 0; i < frames; i++) {
-        const double main = (stereo[i * 2] + stereo[i * 2 + 1]) * 0.5;
+        const double main = Mono(samples + i * width);
         main1 += coef * (main - main1);
         main2 += coef * (main1 - main2);
         m_residualPower += main2 * main2;
         for (size_t lag = 0; lag < error1.size(); lag++) {
-            const float* copy = m_check.data() + (i + lag) * 2;
-            const double tail = (copy[0] + copy[1]) * 0.5 * scale;
+            const double tail = Mono(m_check.data() + (i + lag) * width) * scale;
             error1[lag] += coef * (main - tail - error1[lag]);
             error2[lag] += coef * (error1[lag] - error2[lag]);
             m_residualErrors[lag] += error2[lag] * error2[lag];
@@ -930,9 +956,10 @@ void MixDeck::Measure(const float* stereo, std::uint64_t mainFrame, size_t frame
     RestartMeasure();
 }
 
-void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const DeckBlock& block) {
+void MixDeck::ProcessMain(float* samples, size_t frames, int sampleRate, const DeckBlock& block, int channels) {
     std::lock_guard<std::mutex> guard(m_lock);
-    if (!m_open || frames == 0 || sampleRate != m_rate) return;
+    if (!m_open || frames == 0 || sampleRate != m_rate || channels != m_channels) return;
+    const auto width = static_cast<size_t>(channels);
     const bool known = m_mainFeed.stream != 0;
     if (m_mainFeed.Note(block, m_mainFrames, m_rate) && known) {
         // Apple's player moved on to another stream (the next song): both players write at the same pace, so what
@@ -953,14 +980,14 @@ void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const De
     }
     // Apple's player pads the end of a stream and the start of the next with empty frames: the songs are further
     // apart than the streams.
-    const size_t head = EmptyFrames(stereo, frames, false);
+    const size_t head = EmptyFrames(samples, frames, channels, false);
     if (m_oldEnd && !m_headCounted) {
         m_emptyHead += head;
         m_headCounted = head < frames;
     }
-    m_emptyEnd = head == frames ? m_emptyEnd + frames : EmptyFrames(stereo, frames, true);
+    m_emptyEnd = head == frames ? m_emptyEnd + frames : EmptyFrames(samples, frames, channels, true);
     for (size_t i = 0; i < frames; i++) {
-        m_history[(m_mainFrames + i) % m_history.size()] = (stereo[i * 2] + stereo[i * 2 + 1]) * 0.5f;
+        m_history[(m_mainFrames + i) % m_history.size()] = Mono(samples + i * width);
     }
     const std::uint64_t first = m_mainFrames;
     m_mainFrames += frames;
@@ -975,15 +1002,15 @@ void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const De
         const size_t count = UntilPoint(at, std::min(kChunk, frames - done));
         const DeckGains from = GainsAt(at);
         const DeckGains to = GainsAt(at + static_cast<std::int64_t>(count));
-        float* chunk = stereo + done * 2;
+        float* chunk = samples + done * width;
         if (from.mainLow != 1 || to.mainLow != 1) {
-            m_mainShelf.Run(chunk, count, (from.mainLow + to.mainLow) * 0.5, m_rate);
+            m_mainShelf.Run(chunk, count, channels, (from.mainLow + to.mainLow) * 0.5, m_rate);
         } else {
             m_mainShelf.Clear();
         }
         const bool filtered = from.mainFilter > 0 || to.mainFilter > 0 || from.mainThin > 0 || to.mainThin > 0;
-        m_mainSweep.Run(chunk, count, from.mainFilter, to.mainFilter, m_rate);
-        for (Sweep& stage : m_mainThin) stage.Run(chunk, count, from.mainThin, to.mainThin, m_rate);
+        m_mainSweep.Run(chunk, count, channels, from.mainFilter, to.mainFilter, m_rate);
+        for (Sweep& stage : m_mainThin) stage.Run(chunk, count, channels, from.mainThin, to.mainThin, m_rate);
         const bool gated = (from.gate > 0 || to.gate > 0) && !m_gate.beats.empty();
         if (from.main != 1 || to.main != 1 || gated) {
             for (size_t i = 0; i < count; i++) {
@@ -994,8 +1021,7 @@ void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const De
                     const double stab = StabAt(m_gate, HeardAt(at + static_cast<std::int64_t>(i)));
                     gain *= 1 - Lerp(from.gate, to.gate, t) * (1 - stab);
                 }
-                chunk[i * 2] *= static_cast<float>(gain);
-                chunk[i * 2 + 1] *= static_cast<float>(gain);
+                for (size_t c = i * width; c < (i + 1) * width; c++) chunk[c] *= static_cast<float>(gain);
             }
         } else if (m_exact && m_state == Stretch::Off && from.tail == 0 && to.tail == 0 && from.mainLow == 1 &&
                    to.mainLow == 1 && !filtered) {
@@ -1005,23 +1031,25 @@ void MixDeck::ProcessMain(float* stereo, size_t frames, int sampleRate, const De
     }
 }
 
-bool MixDeck::ProcessTail(float* stereo, size_t frames, int sampleRate, bool silent, const DeckBlock& block) {
+bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool silent, const DeckBlock& block,
+                          int channels) {
     std::lock_guard<std::mutex> guard(m_lock);
+    const auto width = static_cast<size_t>(std::max(channels, 0));
     auto nothing = [&] {
-        if (stereo) std::fill_n(stereo, frames * 2, 0.0f);
+        if (samples) std::fill_n(samples, frames * width, 0.0f);
         return false;
     };
-    if (!m_open || frames == 0 || sampleRate != m_rate || m_hold == 0) return nothing();
+    if (!m_open || frames == 0 || sampleRate != m_rate || channels != m_channels || m_hold == 0) return nothing();
     // A new stream (the second player sought) or a block that cannot be had: what was found no longer holds.
-    if (m_tailFeed.Note(block, m_tailSent, m_rate) || !stereo) m_aligned = false;
+    if (m_tailFeed.Note(block, m_tailSent, m_rate) || !samples) m_aligned = false;
     const std::uint64_t first = m_tailSent;
     m_tailSent += frames;
     // A block the second player has nothing for is not sound of the song: what waits here covers for it, and the
     // deck stays in step for as long as some is left.
-    for (size_t done = 0; stereo && !silent && done < frames;) {
+    for (size_t done = 0; samples && !silent && done < frames;) {
         const size_t at = static_cast<size_t>(m_tailFrames % m_hold);
         const size_t count = std::min(frames - done, m_hold - at);
-        std::copy_n(stereo + done * 2, count * 2, m_tail.begin() + at * 2);
+        std::copy_n(samples + done * width, count * width, m_tail.begin() + static_cast<std::ptrdiff_t>(at * width));
         m_tailFrames += count;
         done += count;
     }
@@ -1041,16 +1069,18 @@ bool MixDeck::ProcessTail(float* stereo, size_t frames, int sampleRate, bool sil
         // A short chunk of a stretched song reads a rounded number of frames, and a starved one none: the step of
         // the last full chunk stands.
         if (there && count >= kChunk / 2) m_heardStep = (m_pos - heardFrom) / static_cast<double>(count);
-        float* chunk = stereo + done * 2;
+        float* chunk = samples + done * width;
         const bool audible = there && (from.tail > 0 || to.tail > 0);
         const bool sent = there && (from.echoSend > 0 || to.echoSend > 0);
         if ((audible || sent) && (from.tailLow != 1 || to.tailLow != 1)) {
-            m_tailShelf.Run(m_dry.data(), count, (from.tailLow + to.tailLow) * 0.5, m_rate);
+            m_tailShelf.Run(m_dry.data(), count, channels, (from.tailLow + to.tailLow) * 0.5, m_rate);
         } else {
             m_tailShelf.Clear();
         }
-        m_tailSweep.Run(m_dry.data(), count, from.tailFilter, to.tailFilter, m_rate);
-        for (Sweep& stage : m_tailMuffle) stage.Run(m_dry.data(), count, from.tailMuffle, to.tailMuffle, m_rate);
+        m_tailSweep.Run(m_dry.data(), count, channels, from.tailFilter, to.tailFilter, m_rate);
+        for (Sweep& stage : m_tailMuffle) {
+            stage.Run(m_dry.data(), count, channels, from.tailMuffle, to.tailMuffle, m_rate);
+        }
         if (audible) {
             const bool ducked = (from.gate > 0 || to.gate > 0) && m_gate.duck > 0 && !m_gate.beats.empty();
             for (size_t i = 0; i < count; i++) {
@@ -1061,15 +1091,14 @@ bool MixDeck::ProcessTail(float* stereo, size_t frames, int sampleRate, bool sil
                     const double stab = StabAt(m_gate, HeardAt(at + static_cast<std::int64_t>(i)));
                     gain *= 1 - Lerp(from.gate, to.gate, t) * m_gate.duck * stab;
                 }
-                chunk[i * 2] = m_dry[i * 2] * static_cast<float>(gain);
-                chunk[i * 2 + 1] = m_dry[i * 2 + 1] * static_cast<float>(gain);
+                for (size_t c = i * width; c < (i + 1) * width; c++) chunk[c] = m_dry[c] * static_cast<float>(gain);
             }
             heard = true;
         } else {
-            std::fill_n(chunk, count * 2, 0.0f);
+            std::fill_n(chunk, count * width, 0.0f);
         }
         // A's echo rings on whatever A does: after its volume, its sound gone, its second player out of sound.
-        if (m_echo.Run(m_dry.data(), chunk, count, from, to, scale, m_rate)) heard = true;
+        if (m_echo.Run(m_dry.data(), chunk, count, channels, from, to, scale, m_rate)) heard = true;
         done += count;
     }
     return heard;

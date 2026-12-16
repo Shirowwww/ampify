@@ -47,6 +47,9 @@ public:
     // The gains along the next moments, each at its seconds from now (MixDeck::SetGainsAhead).
     virtual void SetGainsAhead(const std::vector<std::pair<double, DeckGains>>& points) = 0;
     virtual bool ArmSwitch(double aEnd, double bAt) = 0;  // A stops at aEnd and B takes over at bAt, gaplessly
+    // Armed, Apple's player falls silent at once (a Dolby Atmos A, as B is made ready, 16/12/2026): the deck must
+    // carry A before the switch is armed, and a cut cannot be made.
+    virtual bool ArmingSilencesA() { return false; }
     // Undoes ArmSwitch: A gets its own end back. With rewindNext, B goes back to its start, even if it already plays
     // (the user skipped to it before the switch).
     virtual void Disarm(bool rewindNext) = 0;
@@ -160,6 +163,7 @@ private:
     bool LeadFits(double lead) const;
     void TickAligning(double now, double aTime);
     void TickProving(double now, double aTime);
+    bool Arm(double now);
     void TickReady(double now, double aTime);
     void TickCutWaiting(double now, double aTime);
     void TickCutReady(double now, double aTime);
