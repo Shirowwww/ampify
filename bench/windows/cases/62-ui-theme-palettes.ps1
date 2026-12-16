@@ -85,7 +85,7 @@ Register-Case -Id 'ui-theme-palettes' -Title 'UI: the palettes theme applies, th
     # after the theme, and the volume, lyrics and queue buttons moved under Minimize and Close.
     if (Test-Path -LiteralPath (Join-Path $themes 'glass')) {
         Set-Settings -Values @{ 'theme.inspect' = '1' }
-        $dumped = Wait-Journal -FileName 'AppleMusic.log' -Text 'Inspector: tree written' -TimeoutSeconds 60
+        $dumped = Wait-Journal -FileName 'AppleMusic.log' -Text 'inspector.txt and inspector.json' -TimeoutSeconds 60
         $jsonPath = Join-Path $script:JournalDir 'inspector.json'
         $strip = @()
         if ($dumped -and (Test-Path -LiteralPath $jsonPath)) {

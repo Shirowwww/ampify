@@ -398,7 +398,9 @@ std::optional<bool> XamlTreeBackend::WriteShown(theme::NodeId id, const xaml::De
                 }
                 // Even shown: a state of Apple's may have faded it out, which its Visibility does not say.
                 HoldVisible(id, element, false);
-            } else if (!ReleaseVisible(id, element)) {
+            } else if (!ReleaseVisible(id, element) || element.Visibility() == xaml::Visibility::Visible) {
+                // Still shown once the hold stops: under it lay the `Visible` Ampify wrote over its own
+                // `collapsed`, or Apple's.
                 element.Visibility(xaml::Visibility::Collapsed);
                 Remember(id, property, value, nullptr);
             }
