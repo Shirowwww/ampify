@@ -472,7 +472,7 @@ TEST_CASE(AutoMixDeck_TakingOverDolbyAtmosObjectsLeavesEachUnchanged) {
 }
 
 TEST_CASE(AutoMixDeck_LeavesABlockOfAnotherWidthAlone) {
-    // Apple's player moves from a song in Dolby Atmos to one in stereo: the deck opened on objects keeps out of it.
+    // A stereo block before any of Apple's own stream: the deck opened on objects keeps out of it.
     MixDeck deck;
     deck.Open(kRate, 6.0, 6);
     const std::vector<float> song = Song(1, 3);
@@ -548,6 +548,36 @@ TEST_CASE(AutoMixDeck_AShortStopOfTheSecondPlayerIsNotHeard) {
     auto apples = [&](size_t frame, size_t channel) { return static_cast<double>(rig.sent[frame * 2 + channel]); };
     CHECK(WorstError(rig.out, from, rig.at, apples) < 1e-5);
     CHECK_NEAR(*rig.deck.Time(), rig.ATime(), 1e-9);
+}
+
+// B in Dolby Atmos after a stereo A (or the reverse): Apple's new stream has other channels and another rate, and
+// still gets the plan's gains. Apple's old stream, should it pass again, is left alone.
+TEST_CASE(AutoMixDeck_GainsTheNextSongOnAStreamOfAnotherKind) {
+    Rig rig(Song(12, 3));
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+    rig.Run(0.5);
+    rig.deck.SetGains({0.5, 1, 1, 1}, rig.volume);
+    constexpr int kObjects = 6, kObjectRate = 2 * kRate;
+    constexpr size_t kObjectBlock = 2 * kBlock;
+    const std::vector<float> sound(kObjectBlock * kObjects, 0.25f);
+    std::vector<float> block;
+    for (size_t n = 0; n < 30; n++) {
+        rig.now += 0.01;
+        rig.TailBlock(n);
+        block = sound;
+        rig.deck.ProcessMain(block.data(), kObjectBlock, kObjectRate, {9, kObjectBlock, rig.now}, kObjects);
+    }
+    CHECK(std::all_of(block.begin(), block.end(), [](float s) { return std::fabs(s - 0.125f) < 1e-6f; }));
+    std::vector<float> old(kBlock * 2, 0.25f);
+    rig.deck.ProcessMain(old.data(), kBlock, kRate, {Rig::kStreamA, kBlock, rig.now}, 2);
+    CHECK(std::all_of(old.begin(), old.end(), [](float s) { return s == 0.25f; }));
+    rig.now += 0.01;
+    rig.TailBlock(0);
+    block = sound;
+    rig.deck.ProcessMain(block.data(), kObjectBlock, kObjectRate, {9, kObjectBlock, rig.now}, kObjects);
+    CHECK(std::all_of(block.begin(), block.end(), [](float s) { return std::fabs(s - 0.125f) < 1e-6f; }));
 }
 
 TEST_CASE(AutoMixDeck_CountsTheSilenceApplesPlayerLeavesBetweenTwoSongs) {

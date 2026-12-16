@@ -131,7 +131,9 @@ public:
 
     // ---- the audio threads
 
-    // Apple's stream, in place. A block of another rate or another number of channels than Open's is left alone.
+    // Apple's stream, in place. A block of another rate or another number of channels than Open's is left alone, but
+    // on the stream Apple's player moves on to (B in Dolby Atmos after a stereo A, or the reverse): that one gets the
+    // gains, its place near enough for the curves.
     void ProcessMain(float* samples, size_t frames, int sampleRate, const DeckBlock& block, int channels = 2);
     // The second player's stream, in place: its sound comes in (silence when `silent`), the deck's copy of A goes
     // out. False when what goes out is silence.
@@ -213,6 +215,9 @@ private:
     double TakeNudge(size_t frames);
     bool NextTail(size_t frames);
     float Mono(const float* frame) const;  // one frame's channels, averaged
+    bool TakeMainBlock(const DeckBlock& block, int sampleRate, int channels);
+    void LeaveMainStream();
+    void GainMain(float* samples, size_t frames, int sampleRate, int channels, std::uint64_t first);
     void Measure(const float* samples, std::uint64_t mainFrame, size_t frames, double scale);
     void RestartMeasure();
     int Follow();
@@ -229,6 +234,11 @@ private:
     std::uint64_t m_mainFrames = 0;  // frames of Apple's stream since Open
     Feed m_mainFeed;
     Feed m_tailFeed;
+    // Apple's stream for B when it is of another kind than A's: its rate (0 while Apple's streams are the deck's
+    // kind), its frames counted in the deck's at that rate, and the stream it left, never taken back.
+    int m_otherRate = 0;
+    double m_otherCarry = 0;
+    std::uint64_t m_leftStream = 0;
 
     bool m_aligned = false;
     // Apple's frame n and the second player's frame n + m_apart leave the speakers together: exactly so for the

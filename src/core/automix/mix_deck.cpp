@@ -341,6 +341,9 @@ void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
         m_curve.swap(curve);
         m_tailFrames = m_tailSent = m_mainFrames = 0;
         m_mainFeed = m_tailFeed = Feed{};
+        m_otherRate = 0;
+        m_otherCarry = 0;
+        m_leftStream = 0;
         m_aligned = m_exact = m_apartKnown = false;
         m_apart = m_delay = 0;
         m_oldEnd.reset();
@@ -956,61 +959,107 @@ void MixDeck::Measure(const float* samples, std::uint64_t mainFrame, size_t fram
     RestartMeasure();
 }
 
+// Whether a block is Apple's stream as the deck follows it. A block of another kind than the deck's is taken only on
+// the stream Apple's player moves on to, and a stream it left is never taken back.
+bool MixDeck::TakeMainBlock(const DeckBlock& block, int sampleRate, int channels) {
+    if (block.stream != 0 && block.stream == m_leftStream) return false;
+    const bool own = sampleRate == m_rate && channels == m_channels;
+    const bool known = m_mainFeed.stream != 0;
+    const bool fresh = known && block.stream != m_mainFeed.stream;
+    if (!own && !fresh && (!known || m_otherRate != sampleRate)) return false;
+    if (fresh) {
+        LeaveMainStream();
+        m_otherRate = own ? 0 : sampleRate;
+        m_otherCarry = 0;
+    }
+    if (m_otherRate == 0) {
+        m_mainFeed.Note(block, m_mainFrames, m_rate);
+    } else if (fresh) {
+        // Its blocks are not counted at the deck's rate: its place stays the one its first block gives.
+        m_mainFeed = Feed{};
+        m_mainFeed.stream = block.stream;
+        m_mainFeed.origin = m_mainFrames;
+    }
+    return true;
+}
+
+// Apple's player moved on to another stream (the next song): both players write at the same pace, so what each is
+// handed now is heard about together. Near enough for the curves; nothing is compared any more.
+void MixDeck::LeaveMainStream() {
+    m_leftStream = m_mainFeed.stream;
+    m_oldEnd.reset();
+    if (m_exact) m_oldEnd = static_cast<std::int64_t>(m_mainFrames - m_emptyEnd) + m_apart;
+    m_emptyHead = 0;
+    m_headCounted = false;
+    m_apart = static_cast<std::int64_t>(m_tailSent) - static_cast<std::int64_t>(m_mainFrames);
+    m_exact = m_apartKnown = false;
+}
+
 void MixDeck::ProcessMain(float* samples, size_t frames, int sampleRate, const DeckBlock& block, int channels) {
     std::lock_guard<std::mutex> guard(m_lock);
-    if (!m_open || frames == 0 || sampleRate != m_rate || channels != m_channels) return;
-    const auto width = static_cast<size_t>(channels);
-    const bool known = m_mainFeed.stream != 0;
-    if (m_mainFeed.Note(block, m_mainFrames, m_rate) && known) {
-        // Apple's player moved on to another stream (the next song): both players write at the same pace, so what
-        // each is handed now is heard about together. Near enough for the curves; nothing is compared any more.
-        m_oldEnd.reset();
-        if (m_exact) m_oldEnd = static_cast<std::int64_t>(m_mainFrames - m_emptyEnd) + m_apart;
-        m_emptyHead = 0;
-        m_headCounted = false;
-        m_apart = static_cast<std::int64_t>(m_tailSent) - static_cast<std::int64_t>(m_mainFrames);
-        m_exact = m_apartKnown = false;
-    }
+    if (!m_open || frames == 0 || sampleRate <= 0 || channels < 1 || channels > kMaxChannels) return;
+    if (!TakeMainBlock(block, sampleRate, channels)) return;
     // Then exactly, once Windows has taken enough of the new stream to tell (a period or so off until then).
-    if (m_aligned && !m_apartKnown) {
+    if (m_aligned && !m_apartKnown && m_otherRate == 0) {
         if (const std::optional<std::int64_t> apart = Apart()) {
             m_apart = *apart;
             m_apartKnown = true;
         }
     }
+    // Counted in the deck's frames: those of a stream at another rate for as long as they last.
+    const double ratio = m_otherRate == 0 ? 1.0 : static_cast<double>(m_rate) / sampleRate;
+    auto counted = [ratio](size_t n) { return static_cast<std::uint64_t>(std::llround(static_cast<double>(n) * ratio)); };
     // Apple's player pads the end of a stream and the start of the next with empty frames: the songs are further
     // apart than the streams.
     const size_t head = EmptyFrames(samples, frames, channels, false);
     if (m_oldEnd && !m_headCounted) {
-        m_emptyHead += head;
+        m_emptyHead += counted(head);
         m_headCounted = head < frames;
     }
-    m_emptyEnd = head == frames ? m_emptyEnd + frames : EmptyFrames(samples, frames, channels, true);
-    for (size_t i = 0; i < frames; i++) {
-        m_history[(m_mainFrames + i) % m_history.size()] = Mono(samples + i * width);
-    }
+    m_emptyEnd = head == frames ? m_emptyEnd + counted(frames) : counted(EmptyFrames(samples, frames, channels, true));
     const std::uint64_t first = m_mainFrames;
-    m_mainFrames += frames;
+    if (m_otherRate == 0) {
+        const auto width = static_cast<size_t>(channels);
+        for (size_t i = 0; i < frames; i++) m_history[(m_mainFrames + i) % m_history.size()] = Mono(samples + i * width);
+        m_mainFrames += frames;
+    } else {
+        m_otherCarry += static_cast<double>(frames) * ratio;
+        const double whole = std::floor(m_otherCarry);
+        m_mainFrames += static_cast<std::uint64_t>(whole);
+        m_otherCarry -= whole;
+    }
     if (!m_aligned) {
         m_unmeasured = "its place in the second player's sound was lost";
         return;
     }
     if (!m_exact) m_unmeasured = "Apple's player moved to another stream";
+    GainMain(samples, frames, sampleRate, channels, first);
+}
+
+// The plan's gains and filters on Apple's stream, whose first frame here is the deck's frame `first`.
+void MixDeck::GainMain(float* samples, size_t frames, int sampleRate, int channels, std::uint64_t first) {
+    const auto width = static_cast<size_t>(channels);
+    const double ratio = static_cast<double>(m_rate) / sampleRate;
     const double scale = m_scale * (m_alignVolume > 0 ? m_volume / m_alignVolume : 1);
+    auto place = [&](size_t frame) {
+        return static_cast<std::int64_t>(first) + m_apart + std::llround(static_cast<double>(frame) * ratio);
+    };
     for (size_t done = 0; done < frames;) {
-        const std::int64_t at = static_cast<std::int64_t>(first + done) + m_apart;
-        const size_t count = UntilPoint(at, std::min(kChunk, frames - done));
+        const std::int64_t at = place(done);
+        const size_t span = UntilPoint(at, std::min(kChunk, frames - done));
+        const size_t count =
+            std::min(frames - done, std::max<size_t>(1, static_cast<size_t>(std::ceil(static_cast<double>(span) / ratio))));
         const DeckGains from = GainsAt(at);
-        const DeckGains to = GainsAt(at + static_cast<std::int64_t>(count));
+        const DeckGains to = GainsAt(place(done + count));
         float* chunk = samples + done * width;
         if (from.mainLow != 1 || to.mainLow != 1) {
-            m_mainShelf.Run(chunk, count, channels, (from.mainLow + to.mainLow) * 0.5, m_rate);
+            m_mainShelf.Run(chunk, count, channels, (from.mainLow + to.mainLow) * 0.5, sampleRate);
         } else {
             m_mainShelf.Clear();
         }
         const bool filtered = from.mainFilter > 0 || to.mainFilter > 0 || from.mainThin > 0 || to.mainThin > 0;
-        m_mainSweep.Run(chunk, count, channels, from.mainFilter, to.mainFilter, m_rate);
-        for (Sweep& stage : m_mainThin) stage.Run(chunk, count, channels, from.mainThin, to.mainThin, m_rate);
+        m_mainSweep.Run(chunk, count, channels, from.mainFilter, to.mainFilter, sampleRate);
+        for (Sweep& stage : m_mainThin) stage.Run(chunk, count, channels, from.mainThin, to.mainThin, sampleRate);
         const bool gated = (from.gate > 0 || to.gate > 0) && !m_gate.beats.empty();
         if (from.main != 1 || to.main != 1 || gated) {
             for (size_t i = 0; i < count; i++) {
@@ -1018,7 +1067,7 @@ void MixDeck::ProcessMain(float* samples, size_t frames, int sampleRate, const D
                 double gain = Lerp(from.main, to.main, t);
                 // Between its stabs B is held out, as far as the gate is up.
                 if (gated) {
-                    const double stab = StabAt(m_gate, HeardAt(at + static_cast<std::int64_t>(i)));
+                    const double stab = StabAt(m_gate, HeardAt(place(done + i)));
                     gain *= 1 - Lerp(from.gate, to.gate, t) * (1 - stab);
                 }
                 for (size_t c = i * width; c < (i + 1) * width; c++) chunk[c] *= static_cast<float>(gain);
