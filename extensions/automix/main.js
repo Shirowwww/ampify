@@ -1102,9 +1102,9 @@ function barSwap(a, b, spanA, spanB, options) {
 
 // The mix from song `a` into song `b`, or why there is none. A song: { duration, analysis, structure, attributes },
 // where all but the duration may be missing. options: { style, maxSeconds, albums, earliest (A's earliest start) }.
-// Dolby Atmos goes out as spatial objects, which no mix can take. Apple's player says what a song plays in only once
-// it has started (`atmos`); before that the catalog says whether it has an Atmos version, and `atmosPlays` whether
-// such songs were seen to play in it here (unknown counts as yes: a mix into Atmos comes in late and at full volume).
+// Dolby Atmos goes out as spatial objects, which only a kernel with the "atmos" feature mixes. Apple's player says
+// what a song plays in only once it has started (`atmos`); before that the catalog says whether it has an Atmos
+// version, and `atmosPlays` whether such songs were seen to play in it here (unknown counts as yes).
 function inAtmos(song, atmosPlays) {
   if (typeof song.atmos === "boolean") return song.atmos;
   return atmosPlays !== false && (song.attributes?.audioTraits ?? []).includes("atmos");
@@ -1115,8 +1115,14 @@ function inAtmos(song, atmosPlays) {
 function planMix(a, b, given) {
   const options = { ...given, can: given.can ?? new Set() };
   if (options.style === "Off") return { kind: "none", why: "off" };
-  if (inAtmos(a, options.atmosPlays)) return { kind: "none", why: "this song plays in Dolby Atmos" };
-  if (inAtmos(b, options.atmosPlays)) return { kind: "none", why: "it plays in Dolby Atmos" };
+  const atmosA = inAtmos(a, options.atmosPlays);
+  if (!options.can.has("atmos")) {
+    if (atmosA) return { kind: "none", why: "this song plays in Dolby Atmos" };
+    if (inAtmos(b, options.atmosPlays)) return { kind: "none", why: "it plays in Dolby Atmos" };
+  }
+  // Armed for the next song, Apple's player stops a song in Dolby Atmos at once: the kernel carries it before, and
+  // cannot cut on the plan's beat.
+  if (atmosA) options.can = new Set([...options.can].filter((feature) => feature !== "cut"));
   if (options.albums && sameAlbumInOrder(a, b)) return { kind: "none", why: "the next song of the same album" };
   if (noMixGenre(a) || noMixGenre(b)) return { kind: "none", why: "classical music or speech" };
   const spanA = musicalSpan(a);

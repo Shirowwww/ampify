@@ -725,6 +725,25 @@ test("a next song with a Dolby Atmos version is mixed into only where such songs
   assert.notEqual(planMix(a, b, { ...OPTIONS, atmosPlays: false }).kind, "none");
 });
 
+test("a kernel that mixes Dolby Atmos takes songs in it, out of and into", () => {
+  const atmos = { ...OPTIONS, can: new Set(["atmos"]) };
+  const b = song({ attributes: { albumName: "Other", audioTraits: ["atmos"] } });
+  assert.notEqual(planMix({ ...song(), atmos: true }, b, atmos).kind, "none");
+  assert.notEqual(planMix({ ...song(), atmos: false }, b, atmos).kind, "none");
+  assert.notEqual(planMix({ ...song(), atmos: true }, song({ attributes: { albumName: "Other" } }), atmos).kind, "none");
+});
+
+test("a song in Dolby Atmos is never cut: armed, Apple's player falls silent at once", () => {
+  const b = song({ bpm: 138, loudFrom: 1, attributes: { albumName: "Other" } });
+  const can = { ...CAN, can: new Set([...CAN.can, "atmos"]) };
+  assert.equal(planMix({ ...song({ loudTo: 195 }), atmos: false }, b, can).kind, "natural", "a cut in stereo");
+  const result = planMix({ ...song({ loudTo: 195 }), atmos: true }, b, can);
+  assert.notEqual(result.kind, "none");
+  const keys = result.plan.keys;
+  assert.ok(!(keys.length === 2 && keys[0][0] === keys[1][0]), "two keys at one time are a cut");
+  assert.ok(can.can.has("cut"), "the options given are left as they were");
+});
+
 test("what a song with a Dolby Atmos version plays in is remembered for the next ones", async () => {
   const stored = {};
   const sent = [];

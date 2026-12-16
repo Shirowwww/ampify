@@ -152,7 +152,7 @@ type AutoMixState = {
   next: AutoMixSong | null;
   mix: { phase: AutoMixPhase; next: string | null; reason: string | null; stepErrorDb: number | null; seeks: number };
   // what a plan may ask for beyond volumes, bass and speed; none before Ampify 1.5.5
-  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll")[];
+  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll" | "atmos")[];
 };
 // keys: [time in the current song, its volume, the next song's volume], from [t, 1, 0] to [t2, 0, 1], or the same
 // with the bass of each song (1 kept, 0 taken away), then how far each is filtered (0 not at all), then the current

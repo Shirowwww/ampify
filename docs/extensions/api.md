@@ -430,7 +430,8 @@ Ampify.automix.preferStereo(want) // -> true once the wish reached Apple's playe
   the beat's attack is whole, and closes over 8 ms, before the next one opens.
 - `state().features` lists what the kernel takes beyond volumes, bass and speed: `cut`, `filter`, `echo`, `loop`
   (added after Ampify 1.5.4), `crossover` (the keys of nine numbers, after Ampify 1.5.7), `gate` and `roll` (after
-  Ampify 1.5.9). An older one has no `features`, refuses the longer keys and the cuts, and ignores `echo`, `loop`,
+  Ampify 1.5.9), `atmos` (after Ampify 1.7.3: songs that play in Dolby Atmos are mixed out of and into, and one
+  in Dolby Atmos is not cut, as arming the switch silences it at once). An older one has no `features`, refuses the longer keys and the cuts, and ignores `echo`, `loop`,
   `rolls` and `gate`: test the list first.
 - `rate` (0.9 to 1.1, optional) is the speed the current song has during the mix, at its own pitch; it gets there
   evenly from `rateFrom` (seconds into the song, at most 30 s before the first key). Key times stay those of the song
@@ -439,9 +440,11 @@ Ampify.automix.preferStereo(want) // -> true once the wish reached Apple's playe
   a stretched song: hand a plan over at least 14 s ahead. A plan whose mix has not begun is replaced by the next one.
   Pausing, seeking, skipping or changing the queue cancels the mix: Apple's player plays on alone, without a jump.
   Stopping the element cancels its plan.
-- Dolby Atmos goes out as spatial objects, which a mix cannot take: a plan is refused while the current song plays
-  in it, and a next song that turns out to play in it comes in late and at full volume. Read `audioTraits` in the
-  catalog and leave such songs alone, as the `automix` extension does.
+- Dolby Atmos goes out as spatial objects. A kernel with the `atmos` feature mixes them: the current song stays in
+  Dolby Atmos to its end, and so does a next song in it; a cut is refused while the current song plays in it. An
+  older kernel refuses a plan while the current song plays in it, and a next song that turns out to play in it comes
+  in late and at full volume: there, read `audioTraits` in the catalog and leave such songs alone, as the `automix`
+  extension does.
 - `preferStereo(true)` asks Apple's player for the songs' stereo versions, as Sing does, so that songs with a Dolby
   Atmos version can be mixed: at once while a stereo song plays or none does, otherwise from the next time Apple
   Music starts playing (a song already in Dolby Atmos is never switched under way). `preferStereo(false)` gives
