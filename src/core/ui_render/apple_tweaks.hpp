@@ -49,6 +49,9 @@ struct AppleTweaks {
     bool sharpArtwork = true;
     // A text cut with an ellipsis scrolls under the pointer (win/text_marquee.cpp).
     bool textMarquee = true;
+    // The sidebar's selection bar goes over the entries between, as WinUI means it (win/selection_pill.cpp). On by
+    // default; apple.sidebarSelection = apple leaves Apple's, cut at each entry.
+    bool sidebarSelectionCrosses = true;
     // The sidebar folded to its icons, opening over the pages under the pointer (win/sidebar_hover.cpp).
     bool sidebarOnHover = false;
     // The open sidebar's width, 0 for Apple's (win/sidebar_width.cpp).

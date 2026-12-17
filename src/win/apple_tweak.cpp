@@ -42,7 +42,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepDisplayLinks},
     {nullptr, KeepMixGlow},
     {nullptr, KeepScrollStop},
-    {nullptr, KeepSidebarPill},
+    {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarPill(t.sidebarSelectionCrosses); }, KeepSidebarPill},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarOnHover(t.sidebarOnHover); }, KeepSidebarOnHover},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarWidth(t.sidebarWidth); }, KeepSidebarWidth},

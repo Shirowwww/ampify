@@ -910,6 +910,7 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK(none.sharpArtwork);                   // a sharper cover where Apple's is stretched
     CHECK(none.textMarquee);                    // cut texts scroll under the pointer
     CHECK(!none.sidebarOnHover);                // the sidebar as Apple Music shows it
+    CHECK(none.sidebarSelectionCrosses);        // its selection bar crosses the entries between
     CHECK(!none.topbarSearch);                  // the search field stays in the sidebar unless asked
     CHECK(none.lyricsFill);                     // word-by-word lyrics lit smoothly (issue #5)
     CHECK(none.lyricsSoftEdge);                 // with the iPhone app's soft edge
@@ -931,6 +932,7 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     settings.Set("apple.artwork", "Apple");
     settings.Set("apple.marquee", "off");
     settings.Set("apple.sidebar", "Hover");
+    settings.Set("apple.sidebarSelection", "Apple");
     settings.Set("apple.topbar", "Search");
     settings.Set("apple.lyricsFill", "Apple");
     settings.Set("apple.albumClick", "Expand");
@@ -944,6 +946,7 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK(!set.sharpArtwork);
     CHECK(!set.textMarquee);
     CHECK(set.sidebarOnHover);
+    CHECK(!set.sidebarSelectionCrosses);
     CHECK(set.notifications == NotificationRule::Background);
     CHECK(set.player == PlayerMode::Replace);
     CHECK(set.closeToTray);
@@ -1039,7 +1042,8 @@ TEST_CASE(UiRender_AmpifysEntryGoesInTheHeaderOnlyWhenChosen) {
 TEST_CASE(UiRender_TheCardListsTheValuesOfEveryKeyItKnows) {
     for (const char* key : {"apple.notifications", "apple.fullscreen", "apple.playerControls", "apple.close",
                             "apple.network", "apple.artwork", "apple.marquee", "apple.sidebar", "theme.glass", "ampify.entry",
-                            "kit_update", "apple.watchdog", "apple.orphanAgent", "apple.topbar"}) {
+                            "kit_update", "apple.watchdog", "apple.orphanAgent", "apple.topbar",
+                            "apple.sidebarSelection"}) {
         CHECK(!AppleTweakValues(key).empty());
         CHECK(!IsAppleTweakValue(key, "not-a-value"));
     }
@@ -1048,6 +1052,7 @@ TEST_CASE(UiRender_TheCardListsTheValuesOfEveryKeyItKnows) {
     CHECK(AppleTweakValues("apple.orphanAgent") == "on, off");
     CHECK(AppleTweakValues("theme.glass") == "full, balanced, eco");
     CHECK(AppleTweakValues("ampify.entry") == "sidebar, header");
+    CHECK(AppleTweakValues("apple.sidebarSelection") == "cross, apple");
     CHECK(AppleTweakValues("theme.active").empty());  // not a key of the card
 }
 
@@ -1123,7 +1128,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
         return keys;
     };
     CHECK((keysOf(TweakGroup::Window) == std::vector<std::string>{"apple.topbar",
-                                                                  "ampify.entry",
+                                                                  "ampify.entry", "apple.sidebarSelection",
                                                                   "apple.marquee", "apple.close",
                                                                   "apple.notifications", "apple.albumClick", "apple.libraryStatus"}));
     CHECK((keysOf(TweakGroup::Player) ==

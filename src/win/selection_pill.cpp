@@ -3,6 +3,7 @@
 #include "selection_pill.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <chrono>
 #include <cmath>
 #include <string_view>
@@ -360,6 +361,12 @@ void SelectionPill::Unplaced(const xaml::FrameworkElement& moved) noexcept {
     }
 }
 
+std::atomic<bool> g_sidebarPill{true};  // apple.sidebarSelection, set from the settings' thread
+
+void SetSidebarPill(bool crosses) noexcept {
+    g_sidebarPill.store(crosses);
+}
+
 void KeepSidebarPill(Journal&) noexcept {
     // Never released: a static destructor would run after XAML shut down.
     struct State {
@@ -368,6 +375,11 @@ void KeepSidebarPill(Journal&) noexcept {
     };
     static auto* state = new State{};
     try {
+        if (!g_sidebarPill.load()) {
+            if (auto pill = std::exchange(state->pill, nullptr)) pill->Leave();
+            state->navigation = {};
+            return;
+        }
         auto navigation = state->navigation.get();
         if (navigation && navigation.IsLoaded()) return;
         xaml::Window window = AppWindowOf(WindowRole::Main);
