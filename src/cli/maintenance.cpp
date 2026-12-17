@@ -14,6 +14,7 @@
 #include "../core/build_signature.hpp"
 #include "../core/i18n.hpp"
 #include "../core/settings_catalog.hpp"
+#include "../core/shared_file.hpp"
 #include "../core/ui_render/apple_tweaks.hpp"
 #include "../core/version_gate.hpp"
 #include "../core/version_list.hpp"
@@ -250,13 +251,14 @@ int CmdVersions(Context& ctx) {
 
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Downloads(), ec);
-    std::filesystem::path part = ctx.kit.Downloads() / "versions.json.part";
+    std::filesystem::path part = TemporaryBeside(ctx.kit.Downloads() / "versions.json");  // this process's alone
     std::string error;
     ctx.out << "Downloading the list of tested versions...\n" << std::flush;
     std::string text;
     bool fetched = FetchTo(catalog.versionsUrl, part, error) && ReadWholeFile(part, text);
     std::optional<std::string> digest = fetched ? Sha256File(part) : std::nullopt;
     std::filesystem::remove(part, ec);
+    RemoveLeftovers(ctx.kit.Downloads() / "versions.json");
     if (!fetched) return Failure(ctx, error.empty() ? "unreadable list of versions" : error);
     if (!digest || *digest != catalog.versionsSha256) {
         return Failure(ctx, "SHA-256 differs from the catalog's: list refused");
