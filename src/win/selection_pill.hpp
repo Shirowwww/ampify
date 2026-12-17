@@ -14,6 +14,10 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 
+namespace ampify {
+class Journal;
+}
+
 namespace ampify::win {
 
 // Follows one NavigationView until Leave, or until it is let go. Interface thread only.
@@ -53,6 +57,9 @@ private:
     winrt::Microsoft::UI::Xaml::FrameworkElement m_unplaced{nullptr};
     winrt::event_token m_laidOut{};
 };
+
+// The same for Apple Music's sidebar, or a check that it is still followed. Interface thread only; cheap once in place.
+void KeepSidebarPill(Journal& journal) noexcept;
 
 }  // namespace ampify::win
 

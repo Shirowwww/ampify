@@ -360,6 +360,28 @@ void SelectionPill::Unplaced(const xaml::FrameworkElement& moved) noexcept {
     }
 }
 
+void KeepSidebarPill(Journal&) noexcept {
+    // Never released: a static destructor would run after XAML shut down.
+    struct State {
+        winrt::weak_ref<controls::NavigationView> navigation;
+        std::shared_ptr<SelectionPill> pill;
+    };
+    static auto* state = new State{};
+    try {
+        auto navigation = state->navigation.get();
+        if (navigation && navigation.IsLoaded()) return;
+        xaml::Window window = AppWindowOf(WindowRole::Main);
+        xaml::UIElement content = window ? window.Content() : nullptr;
+        navigation = content ? FindFirst<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
+        if (!navigation) return;
+        if (state->pill) state->pill->Leave();
+        state->navigation = winrt::make_weak(navigation);
+        state->pill = SelectionPill::Follow(navigation);
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
 }  // namespace ampify::win
 
 #endif  // AMPIFY_WITH_XAML
