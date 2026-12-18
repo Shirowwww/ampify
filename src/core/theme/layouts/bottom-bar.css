@@ -167,6 +167,12 @@ HoverGrid#ThumbnailHoverGrid > Grid {
     visibility: collapsed;
 }
 
+/* Nothing playing: Apple centres its logo in the display, which with the title at the left floated alone in the middle
+   of the bar. Apple collapses it itself once a song plays. */
+NowPlayingControl#LCD Image#Apple {
+    visibility: collapsed;
+}
+
 /* The window's buttons are square, drawn by the system: astride a panel's rounded corner, their hover spilled over it.
    The panels start below them, leaving the buttons a strip of the window's background, as in Spotify. A theme whose
    sidebar starts elsewhere sets --sidebar-top: the back arrow and the folded menu button follow it. */
