@@ -360,7 +360,7 @@ std::string ProblemContaining(const th::Theme& theme, std::string_view fragment)
 
 TEST_CASE(Color_ReadableOnLiftsAColourTooCloseToItsBackground) {
     const th::Argb darkPlayer{0xFF, 0x1F, 0x1F, 0x1F};
-    const th::Argb ink{0xFF, 0x2F, 0x6B, 0x4F};  // Paper light's accent, on Apple's dark full-screen player
+    const th::Argb ink{0xFF, 0x2F, 0x6B, 0x4F};  // a light theme's accent, on Apple's dark full-screen player
     th::Argb lifted = th::ReadableOn(ink, darkPlayer, 3.0);
     CHECK(th::ContrastRatio(lifted, darkPlayer) >= 3.0);
     CHECK(lifted.g > lifted.r);  // still a green, lighter
@@ -1936,7 +1936,7 @@ TEST_CASE(Theme_TheDisplaysLinesReadOnTheThemesBar) {
     CHECK(Assigned(theme, ".track-title TextBlock", "Foreground") == "#FF1F1E1B");
     CHECK(Assigned(theme, ".track-artist TextBlock", "Foreground") == "#FF5C5A52");
 
-    // A theme that colours a line keeps its colour (Console), and one without colours leaves Apple's.
+    // A theme that colours a line keeps its colour, and one without colours leaves Apple's.
     MemoryFiles own;
     own.files["colors.ini"] = "[Base]\nTextFillColorPrimaryBrush = 1F1E1B\nTextFillColorSecondaryBrush = 5C5A52\n";
     own.files["user.css"] = ".track-artist TextBlock { color: #FF112233; }\n.track-title { color: #FF445566; }\n";
@@ -2962,7 +2962,7 @@ TEST_CASE(Snippets_TheEqualizerTakesItsShapeHeightAndOpacity) {
             CHECK(snippet.usable && snippet.problems.empty());
         }
     }
-    // White turns to dark ink on a light scheme, where it vanished (Paper light).
+    // White turns to dark ink on a light scheme, where it vanished.
     options.settings = {{"colour", "White"}};
     th::Theme white = th::LoadSnippet("display-equalizer", folder.generic_string(), files, nullptr, options);
     bool ink = false;
@@ -3351,8 +3351,7 @@ TEST_CASE(Inspector_ShowsTheColourOfAnAppBrushKeptAsAnObject) {
 }
 
 TEST_CASE(Examples_LoadWithoutProblems) {
-    for (const char* name : {"glass", "artwork", "palettes", "console", "mirror", "cinema", "paper-light", "greenroom",
-                             "fluent", "cosy", "cupertino"}) {
+    for (const char* name : {"glass", "artwork", "palettes", "cinema", "greenroom", "fluent", "cosy", "cupertino"}) {
         std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
         th::FolderFiles files(folder);
         th::Theme theme = th::LoadTheme(name, folder.generic_string(), files);
@@ -3416,21 +3415,6 @@ TEST_CASE(Examples_TopBarKeepsApplesHeightAtTheDefaultHeight) {
     }
 }
 
-// Mirror's sidebar on the right: the lyrics pane starts level with the pages, below the strip of the window's buttons
-// (its edge started in that strip, seen on screen).
-TEST_CASE(Examples_MirrorLyricsPaneStartsLevelWithThePages) {
-    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "mirror";
-    th::FolderFiles files(folder);
-    th::Theme theme = th::LoadTheme("mirror", folder.generic_string(), files);
-    auto top = [](const std::string& margin) {  // written left,top,right,bottom
-        const size_t from = margin.find(',') + 1;
-        return margin.substr(from, margin.find(',', from) - from);
-    };
-    const std::string pages = Assigned(theme, ".content", "Margin");
-    CHECK(pages != "ABSENT");
-    CHECK(top(Assigned(theme, ".lyrics-panel", "Margin")) == top(pages));
-}
-
 namespace {
 
 // What a selector's property gets in a window `width` wide, the sidebar folded or not: the last declaration that holds
@@ -3458,10 +3442,8 @@ TEST_CASE(Examples_SidebarHeaderIsTheSamePinnedAndOpenUnderThePointer) {
         {"ContentControl#PaneHeaderContentBorder > ContentPresenter > Grid > Image", "Margin"},
         {"ContentControl#PaneHeaderContentBorder MenuButton#MoreButton", "Margin"},
         {"ContentControl#PaneHeaderContentBorder MenuButton#MoreButton > Grid#LayoutRoot", "Margin"},
-        {"ContentControl#PaneHeaderContentBorder", "Margin"},  // Mirror's, with the sidebar on the right
-        {"ContentControl#PaneHeaderContentBorder", "Grid.Column"},
     };
-    for (const char* name : {"glass", "mirror"}) {
+    for (const char* name : {"glass"}) {
         std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
         th::FolderFiles files(folder);
         th::Theme theme = th::LoadTheme(name, folder.generic_string(), files);
@@ -3495,8 +3477,7 @@ TEST_CASE(Examples_EveryCosySchemeLoadsWithoutProblems) {
 
 // Each shipped theme with settings, every setting moved off its default: still no problem, and more or fewer rules.
 TEST_CASE(Examples_LoadWithEverySettingChanged) {
-    for (const char* name : {"greenroom", "glass", "palettes", "artwork", "cinema", "console", "mirror", "fluent",
-                             "paper-light", "cosy", "cupertino"}) {
+    for (const char* name : {"greenroom", "glass", "palettes", "artwork", "cinema", "fluent", "cosy", "cupertino"}) {
         std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
         th::FolderFiles files(folder);
         std::optional<std::string> manifest = files.Read("manifest.json");
@@ -4489,7 +4470,7 @@ TEST_CASE(Snippets_BeatTheThemeInIdOrder) {
     CHECK(log.str().find("(snippets/b/user.css line 1)") != std::string::npos);
 }
 
-// Console's equalizer in the display and the equalizer snippet on: the theme's stays as the theme draws it, and the
+// A theme's own equalizer in the display and the equalizer snippet on: the theme's stays as the theme draws it, and the
 // snippet's bars still go where the theme has none.
 TEST_CASE(Snippets_LeaveAThemesOwnDecorInPlace) {
     DecorPage page;
