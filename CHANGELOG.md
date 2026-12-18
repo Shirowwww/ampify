@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+A pass over the themes: three go, the others are rebuilt on Fluent's layout, and the song panel and the Marketplace
+cards behave in every one of them.
+
+### Themes
+
+- Paper light, Console and Mirror are retired. A copy already installed keeps working; they leave the catalog.
+- Cinema 1.4.0: the playback capsule is as tall as Fluent's bar, so Play sits in the middle of it. The sidebar is no
+  longer dimmed (it greyed the playlists), and stays black instead of taking the album's colour. The full-screen
+  player's cover takes the theme's corners.
+- Cosy 1.2.0: the playback bar is a card as wide as it needs, not a strip across the window; the sidebar takes the
+  sheet's colour and the album page the theme's own wash.
+- Cupertino 1.1.0: the sidebar starts level with the pages, the player is a taller capsule with a bigger cover and
+  stays above nothing it should not hide, the search field is rounded all the way (the white line under it is gone),
+  Centred has its own layout, and the lyrics pane is a rounded card. A new "Colour of the page" setting fades an
+  album's page from its cover's colour, as on the Mac. The player's width goes up to 1800.
+- Glass 1.6.0: a calmer rim, the cover blurred and brightened behind the panes, one tint for the sidebar, the pages
+  and the bar, and a capsule as tall as Fluent's bar.
+- Artwork 1.4.0: a "Blur of the artwork behind the panels" setting, the song on the bar without a box of its own,
+  and a tall bar in Centred.
+- Greenroom 1.4.0 and Palettes 1.3.2: the bar at the bottom is a rounded panel like the other two, and Apple's tint no longer
+  colours the sidebar.
+- Artwork colours 1.2.5: with nothing playing, the display no longer shows a pale slab.
+- Animated cover 1.0.1: a new picture for the Marketplace card, which showed a spinning record.
+
+### Fixed
+
+- The song panel docked beside the pages has rounded corners at the bottom too, a hairline edge that sets it apart from
+  the page, and runs the whole height of the pages in a narrow window.
+- A card of the Marketplace flashed bright white under the pointer in themes whose cards are opaque (Cinema, Cosy):
+  the light is now laid over the card's own colour.
+- With nothing playing, Apple's logo no longer floats in the middle of a playback bar that has the song at its left.
+
 ## 1.7.3 (2026-12-15)
 
 Dragging the sidebar's edge now keeps up with the pointer, and the player bar at the bottom stays where it is while

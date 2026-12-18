@@ -16,7 +16,7 @@ lossless, Dolby Atmos, lyrics, your library and its sync keep working, and what 
 
 ### [Download](https://github.com/Shirowwww/ampify/releases/latest) &nbsp;·&nbsp; [Website](https://shirowwww.github.io/ampify/) &nbsp;·&nbsp; [Themes](https://shirowwww.github.io/ampify/themes.html) &nbsp;·&nbsp; [Docs](https://shirowwww.github.io/ampify/documentation.html)
 
-<img src="docs/assets/banner.webp" width="100%" alt="Apple Music with the Glass theme, in front of Palettes and Paper">
+<img src="docs/assets/banner.webp" width="100%" alt="Apple Music with the Glass theme, in front of Cosy and Palettes">
 
 </div>
 
