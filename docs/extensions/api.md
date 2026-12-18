@@ -430,7 +430,7 @@ Ampify.automix.preferStereo(want) // -> true once the wish reached Apple's playe
   the beat's attack is whole, and closes over 8 ms, before the next one opens.
 - `state().features` lists what the kernel takes beyond volumes, bass and speed: `cut`, `filter`, `echo`, `loop`
   (added after Ampify 1.5.4), `crossover` (the keys of nine numbers, after Ampify 1.5.7), `gate` and `roll` (after
-  Ampify 1.5.9), `atmos` (after Ampify 1.7.3: songs that play in Dolby Atmos are mixed out of and into, and one
+  Ampify 1.5.9), `atmos` (Ampify 1.8.0 and later: songs that play in Dolby Atmos are mixed out of and into, and one
   in Dolby Atmos is not cut, as arming the switch silences it at once). An older one has no `features`, refuses the longer keys and the cuts, and ignores `echo`, `loop`,
   `rolls` and `gate`: test the list first.
 - `rate` (0.9 to 1.1, optional) is the speed the current song has during the mix, at its own pitch; it gets there

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 (2026-12-19)
 
 A pass over the themes and the settings page: three themes go, the others are rebuilt on Fluent's layout, the settings
 page puts each setting in one clear place, and the song panel and the Marketplace
@@ -39,6 +39,17 @@ cards behave in every one of them.
 - Artwork colours 1.2.5: with nothing playing, the display no longer shows a pale slab.
 - Animated cover 1.0.1: a new picture for the Marketplace card, which showed a spinning record.
 
+### AutoMix
+
+- AutoMix 1.5.0 mixes out of and into songs that play in Dolby Atmos and stays in Atmos, instead of skipping the mix.
+  The second player keeps its Atmos stream to the end, and the next song gets its gain when it plays in another format.
+- Short stabs between two songs no longer land on slow beats or rap, where they sounded like the sound cutting out.
+
+### Sidebar and settings tabs
+
+- The accent pill of the sidebar slides across the entries between, as on the Mac, and the settings tabs get the same
+  sliding pill. Look > Sidebar selection brings back Apple's own if you prefer it. Thanks to TetraXE.
+
 ### Fixed
 
 - The song panel docked beside the pages has rounded corners at the bottom too, a hairline edge that sets it apart from
@@ -46,6 +57,11 @@ cards behave in every one of them.
 - A card of the Marketplace flashed bright white under the pointer in themes whose cards are opaque (Cinema, Cosy):
   the light is now laid over the card's own colour.
 - With nothing playing, Apple's logo no longer floats in the middle of a playback bar that has the song at its left.
+- In full screen, the sung line of the lyrics stays sharp: it sat one line below Apple's sharp band since Apple
+  Music 1.1795.
+- Taking a theme off shows again what it had hidden: the volume, lyrics and queue buttons no longer stay under the
+  window's buttons until Apple Music restarts after a theme with the bar at the bottom. Thanks to TetraXE.
+- Two Ampify commands run at once no longer share one file while downloading the catalog. Thanks to TetraXE.
 
 ## 1.7.3 (2026-12-15)
 
