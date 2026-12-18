@@ -8,11 +8,29 @@
 
 #include "../core/sidebar_fold.hpp"
 
+#include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Xaml.Hosting.h>
+
 namespace ampify::win::ui_service_detail {
 
 namespace {
 
 constexpr double kPanelWidth = 380;
+constexpr double kFrameRadius = 8;  // a floating panel's corners while the theme gives its panels none
+
+// The host cuts what it holds to rounded corners: the card inside runs to its bottom edge, and a square cut of the
+// lyrics or of the cover over a rounded corner read as a panel with square bottom corners. Redone when the size or the
+// corners change; a radius of 0 leaves a plain rectangle.
+void RoundHostClip(const controls::Grid& host, double width, double height, double radius) {
+    namespace comp = winrt::Microsoft::UI::Composition;
+    if (!host || !(width > 0) || !(height > 0)) return;
+    comp::Visual visual = xaml::Hosting::ElementCompositionPreview::GetElementVisual(host);
+    const float r = static_cast<float>(std::min({radius, width / 2, height / 2}));
+    const winrt::Windows::Foundation::Numerics::float2 corner{r, r};
+    visual.Clip(visual.Compositor().CreateRectangleClip(0, 0, static_cast<float>(width), static_cast<float>(height),
+                                                       corner, corner, corner, corner));
+}
 
 constexpr std::size_t kScrollBarSearchLimit = 96;  // the bar and its arrows sit a few levels into the template
 
@@ -286,11 +304,25 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
     double left = start + gap;
     if (context.panelPopup.HorizontalOffset() != left) context.panelPopup.HorizontalOffset(left);
     if (context.panelPopup.VerticalOffset() != bounds.Y) context.panelPopup.VerticalOffset(bounds.Y);
+    // The column reads as a panel of its own: the pages' fill, or the card colour when the theme leaves them bare (the
+    // pages on the window itself), and a hairline edge, so it never melts into the page beside it.
     media::Brush background = pages.Background();
+    if (!background) background = ThemeResource(L"CardBackgroundFillColorDefaultBrush").try_as<media::Brush>();
     if (context.panelHost.Background() != background) context.panelHost.Background(background);
+    if (!context.panelHost.BorderBrush()) {
+        context.panelHost.BorderBrush(ThemeResource(L"CardStrokeColorDefaultBrush").try_as<media::Brush>());
+        context.panelHost.BorderThickness(xaml::Thickness{1, 1, 1, 1});
+    }
+    // The pages' corners, or the theme's panel radius when the pages are square on the window.
     xaml::CornerRadius corners = pages.CornerRadius();
+    if (corners.TopLeft <= 0 && corners.BottomRight <= 0) {
+        if (std::optional<double> radius = PublishedPanelRadius(); radius && *radius > 0) {
+            corners = xaml::CornerRadius{*radius, *radius, *radius, *radius};
+        }
+    }
     xaml::CornerRadius held = context.panelHost.CornerRadius();
     if (held.TopLeft != corners.TopLeft || held.BottomRight != corners.BottomRight) context.panelHost.CornerRadius(corners);
+    RoundHostClip(context.panelHost, width, bounds.Height, corners.TopLeft);
     if (!context.panelDocked) context.panelHost.Padding(xaml::Thickness{});
     context.panelDocked = true;
     DressPanelFrames(context, true);
@@ -453,16 +485,22 @@ void PlacePanelPopup(WindowContext& context, const xaml::XamlRoot& root) {
         context.panelHost.Background(nullptr);
         context.panelHost.CornerRadius(xaml::CornerRadius{});
         context.panelHost.Padding(xaml::Thickness{});
+        context.panelHost.BorderBrush(nullptr);
+        context.panelHost.BorderThickness(xaml::Thickness{});
         DressPanelFrames(context, false);
     }
     ContentArea area = FindContentArea(context, size.Height);
     double bottom = area.height > 0 ? area.top + area.height : static_cast<double>(size.Height);
     double right = area.width > 0 ? area.left + area.width : static_cast<double>(size.Width);
     // With the play bar moved down by a theme, the pages reach the window's top, where the window's buttons are.
-    double top = std::max(area.top, TitlebarBottom(context)) + 8;
-    double height = std::max(200.0, bottom - top - 16.0);
-    double left = std::max(area.left, right - kPanelWidth - 16.0);
+    // Over the pages' right side, the panel runs the pages' whole height, down to their bottom edge (a narrow window
+    // used to leave it short of it), its corners the theme's panel radius.
+    double top = std::max(area.top, TitlebarBottom(context));
+    double height = std::max(200.0, bottom - top);
+    double left = std::max(area.left, right - kPanelWidth);
     if (context.panelHost.Height() != height) context.panelHost.Height(height);
+    const double radius = PublishedPanelRadius().value_or(kFrameRadius);
+    RoundHostClip(context.panelHost, kPanelWidth, height, radius);
     if (context.panelPopup.HorizontalOffset() != left) context.panelPopup.HorizontalOffset(left);
     if (context.panelPopup.VerticalOffset() != top) context.panelPopup.VerticalOffset(top);
     OpenOverlay(context, context.panelPopup);
@@ -618,8 +656,6 @@ void SlidePanelOut(WindowContext& context, const xaml::FrameworkElement& frame) 
 }
 
 namespace {
-
-constexpr double kFrameRadius = 8;  // a floating panel's corners while the theme gives its panels none
 
 // The theme's --panel-radius (panel_radius.hpp): a floating frame takes it, and what the element draws inside keeps
 // within it, so square corners reach the panels too. A docked column already takes the pages' corners.
