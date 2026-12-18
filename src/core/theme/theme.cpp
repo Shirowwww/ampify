@@ -451,6 +451,8 @@ std::string PlaybarPlace(std::string_view chosen, const std::optional<std::strin
     return "Top";
 }
 
+std::string_view PlaybarLayoutCss() { return kPlaybarLayout; }
+
 std::optional<Theme> LoadPlaybarLayout(const Theme* base, const LoadOptions& options) {
     if (base && base->placesPlaybar) return std::nullopt;
     auto known = base ? base->settings.find(kPlaybarSetting) : std::map<std::string, std::string>::const_iterator{};

@@ -161,6 +161,9 @@ std::string PlaybarPlace(std::string_view chosen, const std::optional<std::strin
 // (Theme::placesPlaybar). Nothing otherwise.
 std::optional<Theme> LoadPlaybarLayout(const Theme* base, const LoadOptions& options);
 
+// The stylesheet LoadPlaybarLayout loads, for the settings page to see what it reads.
+std::string_view PlaybarLayoutCss();
+
 // With no theme active, the accent of theme.accent alone (options.accent) on Apple Music's look, with what Ampify
 // derives from it: the controls, links, selected rows and progress line take it.
 Theme LoadAccentOnly(const LoadOptions& options);

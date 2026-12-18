@@ -30,6 +30,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/presence_tests.cpp
     tests/tick_pace_tests.cpp
     tests/playbar_place_tests.cpp
+    tests/setting_reach_tests.cpp
     tests/progress_mark_tests.cpp
     tests/hover_readout_tests.cpp
     tests/merged_snippets_tests.cpp
