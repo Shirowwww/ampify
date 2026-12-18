@@ -105,6 +105,27 @@ void XamlRenderer::Makers::ClickOnKeys(const Callback& callbacks, const xaml::UI
 
 // A card that answers a click lights up under the pointer, as the rows of Apple's lists do, and while it has the
 // keyboard's focus, which a Border shows no other way.
+// The light laid over the card's own colour. A theme's card is often opaque (Cinema's, Cosy's) and the light a
+// translucent white: swapping one for the other, the fade ran through a bright mid-grey and ended on a faint white over
+// the page, darker than the card it replaced. Laid over a plain colour, the card keeps its opacity and only lightens.
+// Anything else (a gradient, an acrylic) takes the light itself, as before.
+static xaml::Media::Brush LitBrush(const xaml::Media::Brush& rest, const xaml::Media::Brush& light) {
+    auto under = rest.try_as<xaml::Media::SolidColorBrush>();
+    auto over = light.try_as<xaml::Media::SolidColorBrush>();
+    if (!under || !over) return light;
+    const winrt::Windows::UI::Color d = under.Color();
+    const winrt::Windows::UI::Color s = over.Color();
+    const double sa = s.A / 255.0 * over.Opacity();
+    const double da = d.A / 255.0 * under.Opacity();
+    const double outA = sa + da * (1.0 - sa);
+    if (outA <= 0) return light;
+    auto mix = [&](uint8_t top, uint8_t below) {
+        return static_cast<uint8_t>(std::lround((top * sa + below * da * (1.0 - sa)) / outA));
+    };
+    winrt::Windows::UI::Color lit{static_cast<uint8_t>(std::lround(outA * 255.0)), mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B)};
+    return xaml::Media::SolidColorBrush(lit);
+}
+
 void XamlRenderer::Makers::LightUp(const Callback& callbacks, const controls::Border& card) {
     // The light comes and goes in a short fade, as every change of Ampify's interface does (none with Windows'
     // animation effects off). A brush other than a plain colour still changes at once.
@@ -121,7 +142,7 @@ void XamlRenderer::Makers::LightUp(const Callback& callbacks, const controls::Bo
             auto hover = ThemeResource(L"SubtleFillColorSecondaryBrush").try_as<xaml::Media::Brush>();
             if (callbacks->onClick <= 0 || !hover || *resting) return;
             *resting = border.Background();
-            border.Background(hover);
+            border.Background(*resting ? LitBrush(*resting, hover) : hover);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
