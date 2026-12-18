@@ -176,6 +176,11 @@ explain them in one line; the page also resets them, and exports or imports them
   another `@setting`: its rules then apply only while every condition around them holds (`@setting bar-position = Top {
   @setting bar-height != 72 { ... } }`). No `@keyframes` inside it.
 - The defaults should give the theme's normal look.
+- Ampify's settings page greys out a setting that changes nothing with the others as they are, and says which one is
+  in the way: one whose `@setting` blocks and `var(--setting-<key>)` all sit inside blocks of another setting that do
+  not hold, the place of the bar (`bar-position`) included. A variable counts once a rule that holds reads it, directly
+  or through other variables, or Ampify reads it itself (`--panel-radius`, `--window-material`, the font roles). A
+  theme with a `main.js` may read its settings itself: none of them is greyed out.
 
 ### Properties
 

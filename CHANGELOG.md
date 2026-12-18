@@ -2,8 +2,21 @@
 
 ## Unreleased
 
-A pass over the themes: three go, the others are rebuilt on Fluent's layout, and the song panel and the Marketplace
+A pass over the themes and the settings page: three themes go, the others are rebuilt on Fluent's layout, the settings
+page puts each setting in one clear place, and the song panel and the Marketplace
 cards behave in every one of them.
+
+### Settings page
+
+- The theme's own settings now sit right under the theme on the Look tab, where people look for them, instead of
+  folded under Order. The playback bar, the sidebar (and its selection), the accent and the glass follow, then the
+  settings of the snippets switched on, and Order comes last.
+- The Window tab is now Behaviour, and Player is now Full screen. Behaviour has a row that leads to the sidebar's
+  folding, which lives on the Look tab.
+- A setting that does nothing with the others as they are is greyed out, with a line that says why: Cosy's artwork
+  size or Cupertino's player width while the playback bar is at the top, the song's room on the bar too. Ampify works
+  it out from the theme's own stylesheet, so themes from anyone get it without a new manifest field.
+- Fluent's accent setting leads to the accent row, which sets it for every theme, instead of being a second control.
 
 ### Themes
 

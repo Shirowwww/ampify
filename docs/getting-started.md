@@ -83,10 +83,14 @@ buttons" (the line runs under the buttons, between the elapsed time and the song
 ## Extensions
 
 Open Apple Music's Settings and click **Ampify**, or click **Settings** in the Marketplace. Ampify's settings page has
-five tabs: **Look** (theme, accent colour, glass, and the settings of the active theme and snippets), **Window**,
-**Player**, **Sound and extensions** (one switch per extension) and **Advanced** (network, reliability, updates and
-help). The settings of a theme, a snippet or an extension stay folded under its name until you open them. The search
-box above the tabs looks through every tab at once, those folded settings included. Changes take effect at once.
+five tabs: **Look**, **Behaviour**, **Full screen**, **Sound and extensions** (one switch per extension) and
+**Advanced** (network, reliability, updates and help). Look starts with the theme, and right under it the theme's own
+settings; then what changes the look every theme draws (the playback bar, the sidebar, the accent colour, the glass),
+the settings of the snippets switched on, and the order of the sidebar and the bar. The settings of a snippet or an
+extension stay folded under its name until you open them. A setting that does nothing with the others as they are is
+greyed out, with a line that says why (Cosy's artwork size while the bar is at the top). A setting shown in two places
+is set in one, and a **Go there** button leads to it from the other. The search box above the tabs looks through every
+tab at once, folded settings included. Changes take effect at once.
 
 Extensions you install start switched off, and you see the permissions an extension asks for before you switch it on.
 Two ship with Ampify: the playback guard (restarts a song Apple Music leaves stuck, on from the start) and the Atmos
