@@ -14,6 +14,7 @@
 #include "apple_facts.hpp"
 #include "../core/settings.hpp"
 #include "../core/settings_catalog.hpp"
+#include "../core/shared_file.hpp"
 #include "../core/theme/files.hpp"
 #include "../core/theme/retired.hpp"
 #include "../core/theme/scheme_choice.hpp"
@@ -87,9 +88,12 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
 
     if (source.starts_with("https://")) {
         local = false;
-        std::filesystem::path part = ctx.kit.Downloads() / "catalog.json.part";
+        // A file of this process alone: the Marketplace runs `market --json`, `market readme` and `install` at once,
+        // and with one name for all, one emptied the catalog another had just downloaded ("invalid JSON at byte 0").
+        std::filesystem::path part = TemporaryBeside(ctx.kit.Downloads() / "catalog.json");
         std::error_code ec;
         std::filesystem::create_directories(ctx.kit.Downloads(), ec);
+        RemoveLeftovers(ctx.kit.Downloads() / "catalog.json");
         std::string error;
         if (!platform::DownloadHttps(source, part, error) || !ReadWholeFile(part, text)) {
             RemoveQuietly(part);
@@ -709,13 +713,13 @@ bool FetchReadme(Context& ctx, const CatalogEntry& entry, bool localCatalog, std
     if (!localCatalog && ReadWholeFile(cached, text)) return true;
     std::error_code ec;
     std::filesystem::create_directories(cached.parent_path(), ec);
-    std::filesystem::path part = cached;
-    part += ".part";
+    std::filesystem::path part = TemporaryBeside(cached);  // two pages may read the same README at once
     std::string error;
     bool fetched = FetchTo(*url, part, error, kReadmeSeconds) && std::filesystem::file_size(part, ec) <= kMaxReadmeBytes &&
                    !ec && ReadWholeFile(part, text);
-    if (fetched) std::filesystem::rename(part, cached, ec);
+    if (fetched) MoveOver(part, cached);
     RemoveQuietly(part);
+    RemoveLeftovers(cached);
     return fetched;
 }
 

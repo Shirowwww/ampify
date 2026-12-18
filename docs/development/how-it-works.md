@@ -75,7 +75,9 @@ a row that got to neither, the launcher starts Apple Music without the kernel (`
 The launcher, the kernel in both of Apple's processes and the command line write `state.txt` and `settings.txt` within
 seconds of each other at a start. They change them through `Settings::UpdateFile` only: one process at a time reads the
 file, changes its keys and puts the new content in place in one step (`src/core/shared_file.*`), and a file that cannot
-be read is left alone, never taken for an empty one.
+be read is left alone, never taken for an empty one. The command line downloads the catalog, its READMEs and the list
+of tested versions each into a file of its own process (`TemporaryBeside`): the Marketplace runs several commands at
+once, and with one name for all, one emptied the file another was about to read.
 
 ## The kernel
 
