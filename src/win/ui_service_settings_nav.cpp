@@ -7,6 +7,8 @@
 
 #include "ui_motion.hpp"
 
+#include <winrt/Windows.UI.Xaml.Interop.h>
+
 namespace ampify::win::ui_service_detail {
 
 namespace {
@@ -90,32 +92,49 @@ void SelectTab(UiService::Shared& shared, SettingsNav& nav, std::size_t tab) {
     ShowSettingsState(shared, nav, true);
 }
 
-// WinUI's own tab row (SelectorBar): the accent pill under the tab shown, Left, Right, Home and End, and selectable
-// items for screen readers come with it. Inside Apple Music its items draw their text in WebDings (boxes for Korean),
-// as WinUI's accent and dialog buttons do: each tab takes WinUI's own text font, as a TextBlock has.
-controls::SelectorBar TabBar(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
-    controls::SelectorBar bar;
+// WinUI's NavigationView with its items at the top, the control of Apple Music's sidebar: the accent pill slides from
+// one tab to the next as it does there, and the arrow keys and tabs for screen readers come with it. Only its row of
+// items is used: the panes are below, in their own Frame.
+// Inside Apple Music its items draw their text in WebDings (boxes for Korean), as WinUI's accent and dialog buttons do:
+// each tab takes WinUI's own text font, as a TextBlock has.
+controls::NavigationView TabBar(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
+    controls::NavigationView bar;
     Name(bar, "AMPIFY_SettingsTabs");
+    bar.PaneDisplayMode(controls::NavigationViewPaneDisplayMode::Top);
+    bar.IsSettingsVisible(false);
+    bar.IsBackButtonVisible(controls::NavigationViewBackButtonVisible::Collapsed);
+    bar.IsPaneToggleButtonVisible(false);
+    bar.IsTitleBarAutoPaddingEnabled(false);
+    bar.AlwaysShowHeader(false);
+    bar.SelectionFollowsFocus(controls::NavigationViewSelectionFollowsFocus::Enabled);
+    auto resources = bar.Resources();
+    for (const wchar_t* key : {L"NavigationViewTopPaneBackground", L"NavigationViewContentBackground",
+                               L"NavigationViewContentGridBorderBrush"}) {
+        resources.Insert(winrt::box_value(key), Clear());  // the row lies on the page, and its empty content is no card
+    }
+    // The first tab starts where the page's content does: an item has a margin of 4 of its own.
+    resources.Insert(winrt::box_value(L"TopNavigationViewTopNavGridMargin"),
+                     winrt::box_value(xaml::Thickness{-4, 0, 0, 0}));
     for (std::size_t index = 0; index < nav->panes.size(); index++) {
         SettingsNav::Pane& pane = nav->panes[index];
         std::string title = Utf8(pane.heading.as<controls::TextBlock>().Text());
-        controls::SelectorBarItem tab;
+        controls::NavigationViewItem tab;
         tab.FontFamily(media::FontFamily::XamlAutoFontFamily());
-        tab.Text(Wide(title));
+        tab.Content(winrt::box_value(Wide(title)));
         Name(tab, "AMPIFY_SettingsTab_" + std::to_string(index), title);
-        bar.Items().Append(tab);
+        bar.MenuItems().Append(tab);
         pane.tab = tab;
     }
     if (shared.settingsTab < nav->panes.size()) bar.SelectedItem(nav->panes[shared.settingsTab].tab);
+    nav->pill = SelectionPill::Follow(bar);
     UiService::Shared* owner = &shared;
     std::weak_ptr<SettingsNav> weak = nav;
-    bar.SelectionChanged([owner, weak](controls::SelectorBar const& sender,
-                                       controls::SelectorBarSelectionChangedEventArgs const&) noexcept {
+    bar.SelectionChanged([owner, weak](controls::NavigationView const& sender,
+                                       controls::NavigationViewSelectionChangedEventArgs const& args) noexcept {
         try {
             auto live = weak.lock();
-            controls::SelectorBarItem chosen = sender.SelectedItem();
             std::uint32_t index = 0;
-            if (live && chosen && sender.Items().IndexOf(chosen, index)) SelectTab(*owner, *live, index);
+            if (live && sender.MenuItems().IndexOf(args.SelectedItem(), index)) SelectTab(*owner, *live, index);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
@@ -283,14 +302,43 @@ xaml::FrameworkElement SettingsNavBar(UiService::Shared& shared, const std::shar
 
 xaml::FrameworkElement SettingsPanes(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
     nav->host = controls::StackPanel();
-    nav->host.Spacing(kPaneSpacing);
-    for (const SettingsNav::Pane& pane : nav->panes) nav->host.Children().Append(pane.panel);
+    nav->frame = controls::Frame();
+    nav->frame.IsNavigationStackEnabled(false);
+    nav->host.Children().Append(nav->frame);
+    nav->found = controls::StackPanel();
+    nav->found.Spacing(kPaneSpacing);
+    nav->host.Children().Append(nav->found);
     nav->none = MakeText(Wide(i18n::Text("settings.noMatch")).c_str(), "body", true, &shared.probe);
     nav->host.Children().Append(nav->none);
     if (shared.settingsTab >= nav->panes.size()) shared.settingsTab = 0;
     ShowSettingsState(shared, *nav, false);
     return nav->host;
 }
+
+namespace {
+
+enum class PaneMove { None, FromLeft, FromRight };
+
+// The Frame goes to a new Page that holds the pane. From another tab, with the transition of Apple's Settings subpages,
+// from the side the new tab is on, as WinUI's own samples change the page under their tabs.
+void ShowPane(SettingsNav& nav, const controls::StackPanel& pane, PaneMove move) {
+    namespace animation = media::Animation;
+    animation::NavigationTransitionInfo info = animation::SuppressNavigationTransitionInfo();
+    if (move != PaneMove::None) {
+        animation::SlideNavigationTransitionInfo slide;
+        slide.Effect(move == PaneMove::FromRight ? animation::SlideNavigationTransitionEffect::FromRight
+                                                 : animation::SlideNavigationTransitionEffect::FromLeft);
+        info = slide;
+    }
+    RemoveFromParent(pane);  // the search's list, or an earlier Page of this pane
+    nav.frame.Navigate(winrt::xaml_typename<controls::Page>(), nullptr, info);
+    auto page = nav.frame.Content().try_as<controls::Page>();
+    if (!page) return;
+    page.Background(nullptr);  // see-through, whatever an app-wide style gives it
+    page.Content(pane);
+}
+
+}  // namespace
 
 // Browsing: the chosen tab's pane, its rows and folds as left. Searching: every pane with a match, under its name, and
 // in it the groups and rows that match, the first line of each card hidden so no card starts with a line.
@@ -315,6 +363,15 @@ void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate
     }
     nav.searching = false;
 
+    const bool listed = nav.found && nav.found.Children().Size() > 0;
+    if (searching && nav.found && !listed) {
+        for (const SettingsNav::Pane& pane : nav.panes) {
+            RemoveFromParent(pane.panel);
+            nav.found.Children().Append(pane.panel);
+        }
+    } else if (!searching && listed) {
+        nav.found.Children().Clear();
+    }
     for (std::size_t index = 0; index < nav.panes.size(); index++) {
         SettingsNav::Pane& pane = nav.panes[index];
         bool shown = searching ? paneShown[index] : index == shared.settingsTab;
@@ -333,10 +390,18 @@ void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate
 
     // Only a change of what is shown moves in: a new tab, the search starting or ending. Typing on does not.
     std::size_t shownPane = searching ? nav.panes.size() : shared.settingsTab;
-    bool changed = shownPane != nav.shownPane || searching != nav.wasSearching;
+    if (!nav.host) return;  // the page is still being built: nothing is shown yet
+    const std::size_t before = nav.shownPane;
+    const bool changed = shownPane != before || searching != nav.wasSearching;
     nav.shownPane = shownPane;
     nav.wasSearching = searching;
-    if (animate && changed && nav.host) motion::Enter(nav.host);
+    if (!changed) return;
+    const bool fromTab = animate && !searching && before < nav.panes.size();
+    if (!searching) {
+        ShowPane(nav, nav.panes[shownPane].panel,
+                 !fromTab ? PaneMove::None : shownPane > before ? PaneMove::FromRight : PaneMove::FromLeft);
+    }
+    if (animate && !fromTab) motion::Enter(nav.host);
 }
 
 }  // namespace ampify::win::ui_service_detail

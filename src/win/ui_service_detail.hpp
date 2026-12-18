@@ -71,6 +71,7 @@
 #include "kit_command.hpp"
 #include "artwork_motion.hpp"
 #include "mini_player_window.hpp"
+#include "selection_pill.hpp"
 #include "ui_motion.hpp"
 #include "xaml_host.hpp"
 
@@ -472,15 +473,18 @@ struct SettingsNav {
     struct Pane {
         controls::StackPanel panel{nullptr};
         xaml::FrameworkElement heading{nullptr};  // shown while searching only: the tab says it otherwise
-        controls::SelectorBarItem tab{nullptr};
+        controls::NavigationViewItem tab{nullptr};
     };
     std::vector<Row> rows;
     std::vector<Group> groups;
     std::vector<Pane> panes;
     controls::AutoSuggestBox search{nullptr};
-    controls::SelectorBar tabs{nullptr};
+    controls::NavigationView tabs{nullptr};
+    std::shared_ptr<SelectionPill> pill;  // crosses the tabs between the old one and the new one
     controls::TextBlock none{nullptr};
     controls::StackPanel host{nullptr};
+    controls::Frame frame{nullptr};       // the chosen tab's pane, in a Page of its own
+    controls::StackPanel found{nullptr};  // every pane, one under the other, while searching
     std::size_t shownPane = std::numeric_limits<std::size_t>::max();  // the pane on screen, to animate a change only
     bool wasSearching = false;
     bool searching = false;  // the search is opening folds: their state is not remembered

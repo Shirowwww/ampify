@@ -116,7 +116,7 @@ void DefineAccentControls(Colours& colours, const std::set<std::string>& owned) 
         {"ListViewItemSelectionIndicatorPointerOverBrush", kHover, 1.0},
         {"ListViewItemSelectionIndicatorPressedBrush", kPressed, 1.0},
         {"ListViewItemSelectionIndicatorDisabledBrush", kAccent, kDisabled},
-        {"NavigationViewSelectionIndicatorForeground", kAccent, 1.0},
+        {"NavigationViewSelectionIndicatorForeground", kAccent, 1.0},  // the sidebar's, and Ampify's settings tabs
         {"ListViewItemCheckBoxSelectedBrush", kAccent, 1.0},
         {"ListViewItemCheckBoxSelectedDisabledBrush", kAccent, kDisabled},
         {"GridViewItemCheckBoxSelectedBrush", kAccent, 1.0},
@@ -125,7 +125,6 @@ void DefineAccentControls(Colours& colours, const std::set<std::string>& owned) 
         {"GridViewItemSelectedDisabledBorderBrush", kAccent, kDisabled},
         {"ListBoxItemSelectedBackgroundThemeBrush", kAccent, 1.0},
         {"ComboBoxItemPillFillBrush", kAccent, 1.0},
-        {"SelectorBarItemPillFill", kAccent, 1.0},  // the tabs of Ampify's settings page
         {"CalendarViewSelectedBorderBrush", kAccent, 1.0},
         {"CalendarViewSelectedDisabledBorderBrush", kAccent, kDisabled},
         {"PersonPictureEllipseBadgeFillThemeBrush", kAccent, 1.0},

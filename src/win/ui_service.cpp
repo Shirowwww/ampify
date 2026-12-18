@@ -125,6 +125,8 @@ void RemoveFromParent(const xaml::FrameworkElement& element) {
             if (panel.Children().IndexOf(element, index)) panel.Children().RemoveAt(index);
         } else if (auto border = parent.try_as<controls::Border>()) {
             border.Child(nullptr);
+        } else if (auto page = parent.try_as<controls::UserControl>()) {
+            page.Content(nullptr);
         } else if (auto popup = parent.try_as<primitives::Popup>()) {
             popup.IsOpen(false);
             popup.Child(nullptr);
