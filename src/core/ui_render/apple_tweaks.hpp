@@ -97,8 +97,8 @@ struct TweakChoice {
     std::vector<std::pair<std::string, std::string>> options;
     std::string value;
 };
-// The sections of Ampify's settings page that hold Apple Music's own behaviour: the window (sidebar, top bar, Ampify's
-// entry, long texts, closing, notifications), the full-screen player, and the network and reliability fixes.
+// The sections of Ampify's settings page that hold Apple Music's own behaviour: the window (top bar, Ampify's entry,
+// long texts, closing, notifications, the library), the full-screen player, and the network and reliability fixes.
 enum class TweakGroup { Window, Player, Reliability };
 std::vector<TweakChoice> AppleTweakChoices(const std::filesystem::path& kit, TweakGroup group);
 
@@ -125,6 +125,9 @@ TweakChoice SongRoomChoice(const std::filesystem::path& kit);
 
 // Whether the sidebar stays open or opens under the pointer (apple.sidebar), for every theme.
 TweakChoice SidebarChoice(const std::filesystem::path& kit);
+
+// How the sidebar's selection bar goes to the entry chosen (apple.sidebarSelection), for every theme.
+TweakChoice SidebarSelectionChoice(const std::filesystem::path& kit);
 
 // True when the card offers `value` for `key` (stored values, such as "auto" for kit_update).
 bool IsAppleTweakValue(const std::string& key, const std::string& value);

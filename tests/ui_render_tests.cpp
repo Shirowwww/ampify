@@ -17,6 +17,7 @@
 #include "../src/core/theme/accent.hpp"
 #include "../src/core/ui_model.hpp"
 #include "../src/core/ui_render/apple_tweaks.hpp"
+#include "../src/core/ui_render/setting_homes.hpp"
 #include "../src/core/ui_render/mods.hpp"
 #include "../src/core/ui_render/probe.hpp"
 #include "../src/core/ui_render/render_tree.hpp"
@@ -1020,6 +1021,16 @@ TEST_CASE(UiRender_TheGlassLevelIsChosenFromThreeValues) {
     CHECK(SetAppleTweak(kit, "apple.playbar", "centred", error));
     CHECK(PlaybarChoice(kit).value == "centred");
     CHECK(SidebarChoice(kit).key == "apple.sidebar" && SidebarChoice(kit).options.size() == 2);
+    // The sidebar's selection beside it, on the Look tab: crossing the entries between by default.
+    CHECK(SidebarSelectionChoice(kit).key == "apple.sidebarSelection" && SidebarSelectionChoice(kit).value == "cross");
+}
+
+// One home per setting: Fluent's accent leads to Ampify's accent row, which holds for every theme; the rest stays.
+TEST_CASE(UiRender_ARepeatedSettingLeadsToItsHome) {
+    const ampify::uirender::SettingHome* accent = ampify::uirender::HomeOf("theme", "fluent", "accent");
+    CHECK(accent && accent->home == "theme.accent" && accent->noteKey == "home.accent");
+    CHECK(!ampify::uirender::HomeOf("theme", "fluent", "material"));
+    CHECK(!ampify::uirender::HomeOf("snippet", "fluent", "accent"));
 }
 
 TEST_CASE(UiRender_AmpifysEntryGoesInTheHeaderOnlyWhenChosen) {
@@ -1119,16 +1130,16 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK(!SetAppleTweak(kit, "apple.notifications", "loud", error));
     CHECK(!SetAppleTweak(kit, "theme.active", "screen", error));
 
-    // Three sections: the window (top bar, Ampify's entry, long texts, closing, then the notifications, where
+    // Three sections: the behaviour (top bar, Ampify's entry, long texts, closing, then the notifications, where
     // "never" only shows for someone who chose it before: Apple's own switch does it), the full-screen player, and the
-    // network and reliability fixes.
+    // network and reliability fixes. The sidebar's selection went to the look, with the sidebar.
     auto keysOf = [&kit](TweakGroup group) {
         std::vector<std::string> keys;
         for (const TweakChoice& choice : AppleTweakChoices(kit, group)) keys.push_back(choice.key);
         return keys;
     };
     CHECK((keysOf(TweakGroup::Window) == std::vector<std::string>{"apple.topbar",
-                                                                  "ampify.entry", "apple.sidebarSelection",
+                                                                  "ampify.entry",
                                                                   "apple.marquee", "apple.close",
                                                                   "apple.notifications", "apple.albumClick", "apple.libraryStatus"}));
     CHECK((keysOf(TweakGroup::Player) ==

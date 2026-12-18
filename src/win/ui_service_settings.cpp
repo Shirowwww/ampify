@@ -44,9 +44,11 @@ void CollectPage(const xaml::DependencyObject& page, std::vector<ProbeNode>& nod
     }
 }
 
-// Label and help on the left, the control on the right; `mark` (the "New" mark), when given, after the label.
+// Label and help on the left, the control on the right; `mark` (the "New" mark), when given, after the label. With
+// `reach`, a line under the help says why the setting has no effect, when it has none (RefreshReach).
 controls::Grid LabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
-                           const xaml::FrameworkElement& control, const xaml::FrameworkElement& mark = nullptr) {
+                           const xaml::FrameworkElement& control, const xaml::FrameworkElement& mark = nullptr,
+                           ReachParts* reach = nullptr) {
     controls::Grid row;
     row.ColumnSpacing(16);
     controls::ColumnDefinition text;
@@ -70,33 +72,60 @@ controls::Grid LabelledRow(UiService::Shared& shared, const std::string& label, 
         titles.Children().Append(title);
     }
     titles.Children().Append(MakeText(Wide(help).c_str(), "caption", true, &shared.probe));
-    row.Children().Append(titles);
+    if (reach) {
+        controls::StackPanel texts;
+        texts.VerticalAlignment(xaml::VerticalAlignment::Center);
+        texts.Children().Append(titles);
+        *reach = {titles, control, ReachLine(shared)};
+        texts.Children().Append(reach->reason);
+        row.Children().Append(texts);
+    } else {
+        row.Children().Append(titles);
+    }
     control.VerticalAlignment(xaml::VerticalAlignment::Center);
     controls::Grid::SetColumn(control, 1);
     row.Children().Append(control);
     return row;
 }
 
-// Where the settings of the active theme and snippets go: a row of the page's navigation that holds their folds.
-struct ThemeFolds {
-    controls::StackPanel host;
-    std::size_t row = 0;
+// Where the settings of the active theme and of the snippets switched on go: the theme's open, in the row under the
+// theme's choice; the snippets' each folded under its name, in a group of their own.
+struct ElementHosts {
+    controls::StackPanel theme;
+    std::size_t themeRow = 0;
+    controls::StackPanel snippets;
+    std::size_t snippetRow = 0;
 };
 
-// Folds the settings of the theme active now, then those of the snippets switched on, each under its name; the row
-// stays hidden when none declares any. A search under way looks through the new folds at once.
-void FillThemeFolds(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, const ThemeFolds& folds) {
-    if (!nav || folds.row >= nav->rows.size()) return;
-    folds.host.Children().Clear();
-    nav->rows[folds.row].folds.clear();
-    std::vector<uirender::ModEntry> elements;
-    if (std::optional<uirender::ModEntry> theme = uirender::ActiveThemeSettings(shared.kit)) elements.push_back(*theme);
-    for (uirender::ModEntry& snippet : uirender::EnabledSnippetSettings(shared.kit)) elements.push_back(std::move(snippet));
-    for (const uirender::ModEntry& element : elements) {
-        if (folds.host.Children().Size() > 0) folds.host.Children().Append(MakeDivider());
-        folds.host.Children().Append(AddSettingsFold(shared, nav, folds.row, element, true));
+// The theme's settings under a heading with its name, their labels for the search; an empty row, hidden, when it
+// declares none.
+void FillThemeSettings(UiService::Shared& shared, SettingsNav& nav, const ElementHosts& hosts) {
+    hosts.theme.Children().Clear();
+    nav.rows[hosts.themeRow].text = {};
+    std::optional<uirender::ModEntry> theme = uirender::ActiveThemeSettings(shared.kit);
+    if (!theme) return;
+    const std::string name = theme->NameIn(i18n::Language());
+    const std::string heading = i18n::Text("look.themeSettings", {{"theme", name}});
+    hosts.theme.Children().Append(MakeText(Wide(heading).c_str(), "bodyStrong", false, &shared.probe));
+    hosts.theme.Children().Append(ModSettings(shared, *theme));
+    std::string labels;
+    for (const settings_panel::SettingText& text : ElementSettingTexts(*theme)) labels += text.label + " " + text.description + " ";
+    nav.rows[hosts.themeRow].text = {heading, labels};
+}
+
+// Fills both hosts for the theme active now and the snippets switched on. A search under way looks through them at
+// once, and the settings with no effect are greyed out.
+void FillElementSettings(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, const ElementHosts& hosts) {
+    if (!nav || hosts.themeRow >= nav->rows.size() || hosts.snippetRow >= nav->rows.size()) return;
+    FillThemeSettings(shared, *nav, hosts);
+    hosts.snippets.Children().Clear();
+    nav->rows[hosts.snippetRow].folds.clear();
+    for (const uirender::ModEntry& snippet : uirender::EnabledSnippetSettings(shared.kit)) {
+        if (hosts.snippets.Children().Size() > 0) hosts.snippets.Children().Append(MakeDivider());
+        hosts.snippets.Children().Append(AddSettingsFold(shared, nav, hosts.snippetRow, snippet, true));
     }
     ShowSettingsState(shared, *nav, false);
+    RefreshReach(shared);
 }
 
 // Writes theme.accent ("" for the theme's own), which the theme engine follows like theme.scheme.
@@ -380,6 +409,7 @@ xaml::FrameworkElement TweakRow(UiService::Shared& shared, const uirender::Tweak
             std::string error;
             if (uirender::SetAppleTweak(owner->kit, key, (*values)[index], error)) {
                 owner->journal.Write("Settings: " + key + " = " + (*values)[index] + " from the Ampify page");
+                RefreshReach(*owner);  // the bar's place decides what the theme's settings and the song's room do
             } else {
                 owner->journal.Write("Settings: could not change " + key + ": " + error);
             }
@@ -389,13 +419,16 @@ xaml::FrameworkElement TweakRow(UiService::Shared& shared, const uirender::Tweak
     });
     controls::Border mark = NewMark(shared, choice.key);
     ClearMarkWhenSeen(shared, combo, mark, choice.key);
-    return LabelledRow(shared, i18n::Text(choice.labelKey), i18n::Text(choice.helpKey), combo, mark);
+    ReachParts reach;
+    controls::Grid row = LabelledRow(shared, i18n::Text(choice.labelKey), i18n::Text(choice.helpKey), combo, mark, &reach);
+    shared.tweakReach[choice.key] = reach;
+    return row;
 }
 
 // The theme in use, chosen from the installed ones. A choice is written to settings.txt, which the theme service
-// watches: the theme changes at once, and its settings replace the last one's in `folds`.
+// watches: the theme changes at once, and its settings replace the last one's in `hosts`.
 xaml::FrameworkElement ThemeChoice(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav,
-                                   const std::shared_ptr<ThemeFolds>& folds) {
+                                   const std::shared_ptr<ElementHosts>& hosts) {
     std::vector<uirender::ModEntry> themes = uirender::ListThemes(shared.kit);
     std::string active = uirender::ActiveThemeId(shared.kit);
     {
@@ -416,7 +449,7 @@ xaml::FrameworkElement ThemeChoice(UiService::Shared& shared, const std::shared_
     combo.SelectedIndex(chosen == ids->end() ? 0 : static_cast<int32_t>(chosen - ids->begin()));
     UiService::Shared* owner = &shared;
     std::weak_ptr<SettingsNav> weak = nav;
-    combo.SelectionChanged([owner, ids, weak, folds](IInspectable const& sender,
+    combo.SelectionChanged([owner, ids, weak, hosts](IInspectable const& sender,
                                                      controls::SelectionChangedEventArgs const&) noexcept {
         try {
             int32_t index = sender.as<controls::ComboBox>().SelectedIndex();
@@ -434,7 +467,7 @@ xaml::FrameworkElement ThemeChoice(UiService::Shared& shared, const std::shared_
             }
             owner->journal.Write("Settings: theme \"" + (id.empty() ? std::string("none") : id) +
                                  "\" chosen from the Ampify page");
-            FillThemeFolds(*owner, weak.lock(), *folds);
+            FillElementSettings(*owner, weak.lock(), *hosts);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
@@ -448,7 +481,15 @@ settings_panel::SettingText TextOf(const std::string& labelKey, const std::strin
 
 void AddTweakRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows,
                  const uirender::TweakChoice& choice) {
-    AddSettingsRow(nav, rows, TweakRow(shared, choice), TextOf(choice.labelKey, choice.helpKey));
+    nav.rowOfKey[choice.key] = AddSettingsRow(nav, rows, TweakRow(shared, choice), TextOf(choice.labelKey, choice.helpKey));
+}
+
+// A row that leads to a setting whose one home is on another tab, for those who look for it here.
+void AddLinkRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows, const std::string& label,
+                const std::string& help, const std::string& key) {
+    controls::Button go = GoToSetting(shared, key);
+    Name(go, "AMPIFY_GoTo_" + key, i18n::Text("home.go") + " " + label);
+    AddSettingsRow(nav, rows, LabelledRow(shared, label, help, go), {label, help});
 }
 
 // What Ampify changes in one part of Apple Music's own behaviour (uirender::AppleTweakChoices): one choice per row.
@@ -532,26 +573,35 @@ void AddSoundRows(UiService::Shared& shared, SettingsNav& nav, const controls::S
     AddSettingsRow(nav, rows, ModRow(shared, leveler), {leveler.name, leveler.description});
 }
 
-// The look: theme, accent and glass, then the folded settings of the theme and the snippets switched on.
+// The look, in the order people set it: the theme and its own settings right under it; what changes the look every
+// theme draws (the bar, the sidebar, the accent, the glass); the settings of the snippets switched on; the order last.
+// Before, the theme's settings sat folded under Order, and nobody found them.
 void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav) {
     AddSettingsPane(shared, *nav, "mods.look");
-    controls::StackPanel rows = AddSettingsGroup(shared, *nav, "Look", "", "");
-    auto folds = std::make_shared<ThemeFolds>();
-    folds->host = controls::StackPanel();
-    folds->host.Spacing(4);
-    AddSettingsRow(*nav, rows, ThemeChoice(shared, nav, folds), TextOf("mods.theme", "mods.themeHelp"));
-    // Right under the theme they override: people looked for the bar's place and the sidebar that opens under the
-    // pointer among the look, not the window.
-    AddTweakRow(shared, *nav, rows, uirender::PlaybarChoice(shared.kit));
-    AddTweakRow(shared, *nav, rows, uirender::SongRoomChoice(shared.kit));
-    AddTweakRow(shared, *nav, rows, uirender::SidebarChoice(shared.kit));
-    AddSettingsRow(*nav, rows, AccentChoice(shared), TextOf("accent.title", "accent.help"));
+    auto hosts = std::make_shared<ElementHosts>();
+    hosts->theme = controls::StackPanel();
+    hosts->theme.Spacing(8);
+    hosts->snippets = controls::StackPanel();
+    hosts->snippets.Spacing(4);
+    controls::StackPanel theme = AddSettingsGroup(shared, *nav, "Look", "", "");
+    AddSettingsRow(*nav, theme, ThemeChoice(shared, nav, hosts), TextOf("mods.theme", "mods.themeHelp"));
+    hosts->themeRow = AddSettingsRow(*nav, theme, hosts->theme, {});
+
+    controls::StackPanel layout = AddSettingsGroup(shared, *nav, "Layout", "look.layout", "look.layoutHelp");
+    AddTweakRow(shared, *nav, layout, uirender::PlaybarChoice(shared.kit));
+    AddTweakRow(shared, *nav, layout, uirender::SongRoomChoice(shared.kit));
+    AddTweakRow(shared, *nav, layout, uirender::SidebarChoice(shared.kit));
+    AddTweakRow(shared, *nav, layout, uirender::SidebarSelectionChoice(shared.kit));
+
     // Like the accent, the glass level holds for every theme and snippet, and the engine follows it within a tick.
-    AddTweakRow(shared, *nav, rows, uirender::GlassChoice(shared.kit));
+    controls::StackPanel colour = AddSettingsGroup(shared, *nav, "Colour", "look.colour", "");
+    nav->rowOfKey[kThemeAccentKey] = AddSettingsRow(*nav, colour, AccentChoice(shared), TextOf("accent.title", "accent.help"));
+    AddTweakRow(shared, *nav, colour, uirender::GlassChoice(shared.kit));
+
+    controls::StackPanel snippets = AddSettingsGroup(shared, *nav, "Snippets", "look.snippets", "look.snippetsHelp");
+    hosts->snippetRow = AddSettingsRow(*nav, snippets, hosts->snippets, {});
     AddOrderRows(shared, *nav, AddSettingsGroup(shared, *nav, "Order", "order.title", ""));
-    controls::StackPanel elements = AddSettingsGroup(shared, *nav, "Elements", "section.elementSettings", "");
-    folds->row = AddSettingsRow(*nav, elements, folds->host, {});
-    FillThemeFolds(shared, nav, *folds);
+    FillElementSettings(shared, nav, *hosts);
 }
 
 xaml::FrameworkElement FolderRow(UiService::Shared& shared) {
@@ -598,6 +648,7 @@ controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string&
 // Ampify's settings page: a line on what Ampify is and the way to the Marketplace, then one section per subject.
 controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     shared.settingsCards.clear();  // the page shown until now is replaced, its cards with it
+    shared.tweakReach.clear();
     controls::StackPanel page;
     page.Spacing(20);
     page.MaxWidth(kAmpifyPageWidth);
@@ -635,14 +686,19 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     intro.Children().Append(market);
     page.Children().Append(intro);
 
-    // One tab per subject, what people change most first: the look, the window, the player, the sound and the
-    // extensions, then what works in the background and Ampify's own upkeep. The search looks through all of them.
+    // One tab per subject, what people change most first: the look, how Apple Music behaves, the full-screen player,
+    // the sound and the extensions, then what works in the background and Ampify's own upkeep. The search looks
+    // through all of them.
     auto nav = std::make_shared<SettingsNav>();
     shared.settingsNav = nav;
     AddLookPane(shared, nav);
-    AddSettingsPane(shared, *nav, "section.window");
-    AddAppleTweakRows(shared, *nav, AddSettingsGroup(shared, *nav, "Window", "", ""), uirender::TweakGroup::Window);
-    AddSettingsPane(shared, *nav, "section.playerTab");
+    AddSettingsPane(shared, *nav, "section.behaviour");
+    controls::StackPanel behaviour = AddSettingsGroup(shared, *nav, "Window", "", "");
+    // Folding the sidebar is set with the look; people looked for it here too.
+    AddLinkRow(shared, *nav, behaviour, i18n::Text("tweaks.sidebar"),
+               i18n::Text("home.sidebar", {{"look", i18n::Text("mods.look")}}), kSidebarKey);
+    AddAppleTweakRows(shared, *nav, behaviour, uirender::TweakGroup::Window);
+    AddSettingsPane(shared, *nav, "section.fullScreen");
     AddAppleTweakRows(shared, *nav, AddSettingsGroup(shared, *nav, "Player", "", ""), uirender::TweakGroup::Player);
     AddSettingsPane(shared, *nav, "section.soundExtensions");
     AddSoundRows(shared, *nav, AddSettingsGroup(shared, *nav, "Sound", "sound.title", ""));
@@ -659,6 +715,7 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
 
     page.Children().Append(SettingsNavBar(shared, nav));
     page.Children().Append(SettingsPanes(shared, nav));
+    RefreshReach(shared);
     return page;
 }
 

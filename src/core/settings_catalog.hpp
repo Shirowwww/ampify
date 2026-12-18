@@ -37,6 +37,7 @@ struct KitSetting {
 };
 
 inline constexpr char kThemeActiveKey[] = "theme.active";
+inline constexpr char kThemeAccentKey[] = "theme.accent";
 inline constexpr char kThemeScriptKey[] = "theme.parts.script";
 inline constexpr char kThemeColorsKey[] = "theme.parts.colors";
 inline constexpr char kThemeResourcesKey[] = "theme.parts.resources";

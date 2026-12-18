@@ -9,6 +9,7 @@
 #include <shellapi.h>
 
 #include "../core/text_util.hpp"
+#include "../core/ui_render/setting_homes.hpp"
 
 namespace ampify::win::ui_service_detail {
 
@@ -133,6 +134,8 @@ void CommitSetting(UiService::Shared& shared, const SettingOwner& owner, const s
     const std::string& id = owner.element.id;
     if (uirender::SetElementSetting(shared.kit, owner.element, key, value, error)) {
         FollowValues(shared, owner.card);
+        // One setting may have made another act or stop acting (the capsule's corners with the capsule).
+        RefreshReach(shared);
         shared.journal.Write("Settings: \"" + id + "\" " + key + " = " + value + " from the Ampify page" +
                              AfterWrite(owner.element));
     } else {
@@ -411,12 +414,23 @@ controls::Button ResetButton(UiService::Shared& shared, SettingsCard& card, cons
     return button;
 }
 
-// One setting: its label and description on the left, its control and Reset on the right.
+// The line that says where a setting with a home elsewhere on the page is set (uirender::HomeOf).
+std::string HomeNote(const uirender::SettingHome& home) {
+    return i18n::Text(home.noteKey, {{"accent", i18n::Text("accent.title")},
+                                     {"artwork", i18n::Text("accent.artwork")},
+                                     {"look", i18n::Text("mods.look")}});
+}
+
+// One setting: its label and description on the left, its control and Reset on the right. A setting set elsewhere on
+// the page for every theme (uirender::HomeOf) has a button that leads there instead of a control of its own; its Reset
+// stays, for a value stored before.
 xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared_ptr<SettingsCard>& card, size_t index,
                                     bool changed, const SettingsRefresh& refresh) {
     const uirender::ModEntry& mod = card->mod;
     const SettingSpec& spec = mod.settings[index];
     settings_panel::SettingText shown = ShownText(mod, spec);
+    const uirender::SettingHome* home = uirender::HomeOf(ToString(mod.kind), mod.id, spec.key);
+    if (home) shown.description = HomeNote(*home);
     SettingOwner target{mod.Ref(), card};
     controls::Grid row;
     row.ColumnSpacing(16);
@@ -428,17 +442,25 @@ xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared
     row.ColumnDefinitions().Append(control);
 
     controls::StackPanel labels;
-    labels.VerticalAlignment(xaml::VerticalAlignment::Center);
     labels.Children().Append(MakeText(Wide(shown.label).c_str(), "body", false, &shared.probe));
     if (!shown.description.empty()) {
         labels.Children().Append(MakeText(Wide(shown.description).c_str(), "caption", true, &shared.probe));
     }
-    row.Children().Append(labels);
+    // The reason a setting has no effect now sits under its texts, which dim, and stays readable itself.
+    controls::StackPanel texts;
+    texts.VerticalAlignment(xaml::VerticalAlignment::Center);
+    texts.Children().Append(labels);
+    controls::TextBlock reason = ReachLine(shared);
+    texts.Children().Append(reason);
+    row.Children().Append(texts);
 
-    xaml::FrameworkElement input = SettingControl(shared, target, spec, mod.values[index], LocalTextOf(mod));
+    xaml::FrameworkElement input = home ? xaml::FrameworkElement(GoToSetting(shared, std::string(home->home)))
+                                        : SettingControl(shared, target, spec, mod.values[index], LocalTextOf(mod));
     input.VerticalAlignment(xaml::VerticalAlignment::Center);
     input.HorizontalAlignment(xaml::HorizontalAlignment::Right);
-    Name(input, std::string(SettingNamePrefix(mod.kind)) + mod.id + "_" + spec.key, shown.label);
+    Name(input, std::string(SettingNamePrefix(mod.kind)) + mod.id + "_" + spec.key,
+         home ? i18n::Text("home.go") + " " + shown.label : shown.label);
+    if (!home) card->reach[spec.key] = {labels, input, reason};
 
     controls::StackPanel inputRow;
     inputRow.Orientation(controls::Orientation::Horizontal);
@@ -447,6 +469,7 @@ xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared
     inputRow.Children().Append(ResetButton(shared, *card, spec, shown.label, changed, refresh));
     controls::Grid::SetColumn(inputRow, 1);
     row.Children().Append(inputRow);
+    card->rows.insert_or_assign(spec.key, row);
     return row;
 }
 
@@ -582,6 +605,8 @@ void FillSettings(UiService::Shared& shared, const std::shared_ptr<SettingsCard>
     card->panel.Children().Clear();
     card->status = nullptr;
     card->resets.clear();
+    card->reach.clear();
+    card->rows.clear();
     card->mod = std::move(mod);
     SettingsRefresh refresh = [owner = &shared, weak = std::weak_ptr<SettingsCard>(card),
                                kind = std::string(ToString(card->mod.kind)), id = card->mod.id, query](const std::string& notice) {
@@ -592,6 +617,7 @@ void FillSettings(UiService::Shared& shared, const std::shared_ptr<SettingsCard>
                 std::optional<uirender::ModEntry> fresh = uirender::ElementSettings(owner->kit, kind, id);
                 if (!live || !fresh) return;
                 FillSettings(*owner, live, std::move(*fresh), query);
+                RefreshReach(*owner);
                 if (!notice.empty()) SayUnder(*live, notice);
             } catch (...) {
                 // The card left the tree meanwhile: the rows are not rebuilt.
@@ -607,6 +633,14 @@ void FillSettings(UiService::Shared& shared, const std::shared_ptr<SettingsCard>
 }
 
 }  // namespace
+
+settings_panel::SettingText ShownSettingText(const uirender::ModEntry& mod, const SettingSpec& spec) {
+    return ShownText(mod, spec);
+}
+
+std::string ShownOptionText(const uirender::ModEntry& mod, const std::string& option) {
+    return Localized(LocalTextOf(mod), &ManifestText::options, option, option);
+}
 
 std::vector<settings_panel::SettingText> ElementSettingTexts(const uirender::ModEntry& mod) {
     std::vector<settings_panel::SettingText> texts;

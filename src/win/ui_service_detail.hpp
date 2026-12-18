@@ -440,11 +440,21 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
 
 // One element's settings card, held strongly: a weak reference to an element Ampify made never resolves. Its controls
 // reach it through a std::weak_ptr, so they hold no cycle (UiService::Shared::settingsCards).
+// The parts of a setting's row that change while it has no effect with the other settings as they are: its texts
+// dimmed, its control off, and the line that says why (ui_service_settings_reach.cpp).
+struct ReachParts {
+    xaml::FrameworkElement texts{nullptr};
+    xaml::FrameworkElement control{nullptr};
+    controls::TextBlock reason{nullptr};
+};
+
 struct SettingsCard {
     controls::StackPanel panel{nullptr};
     controls::TextBlock status{nullptr};
     uirender::ModEntry mod;                          // the element as settings.txt held it at the last change
     std::map<std::string, controls::Button> resets;  // each setting's Reset, by key
+    std::map<std::string, ReachParts> reach;         // each setting's row, by key
+    std::map<std::string, xaml::FrameworkElement> rows;  // the same rows whole, for a button that leads to one
 };
 
 // One element's settings folded under its name on the Ampify page (a theme, a snippet, an extension): closed until
@@ -478,6 +488,7 @@ struct SettingsNav {
     std::vector<Row> rows;
     std::vector<Group> groups;
     std::vector<Pane> panes;
+    std::map<std::string, std::size_t> rowOfKey;  // the row of each of Ampify's own settings, by settings.txt key
     controls::AutoSuggestBox search{nullptr};
     controls::NavigationView tabs{nullptr};
     std::shared_ptr<SelectionPill> pill;  // crosses the tabs between the old one and the new one
@@ -545,6 +556,7 @@ struct UiService::Shared : std::enable_shared_from_this<UiService::Shared> {
     std::size_t settingsTab = 0;      // the tab shown, kept when the page is built again
     std::string settingsQuery;        // what the search holds, kept the same way
     std::set<std::string> openFolds;  // the folds left open (SettingsFold::key)
+    std::map<std::string, ui_service_detail::ReachParts> tweakReach;  // Ampify's own rows that may have no effect
 
     std::mutex onceMutex;
     std::set<std::string> logged;
@@ -585,6 +597,15 @@ xaml::FrameworkElement ModRow(UiService::Shared& shared, const uirender::ModEntr
 xaml::FrameworkElement ModSettings(UiService::Shared& shared, const uirender::ModEntry& mod);
 // The label and description of each of an element's settings, in the language the page shows.
 std::vector<settings_panel::SettingText> ElementSettingTexts(const uirender::ModEntry& mod);
+settings_panel::SettingText ShownSettingText(const uirender::ModEntry& mod, const SettingSpec& spec);
+// A choice's option as the page shows it, in the element's translation when it has one.
+std::string ShownOptionText(const uirender::ModEntry& mod, const std::string& option);
+
+// ui_service_settings_reach.cpp: the settings that have no effect with the others as they are, greyed out with the
+// reason (theme::ReadSettingReach), and the buttons that lead to a setting's one home on the page.
+void RefreshReach(UiService::Shared& shared);
+controls::Button GoToSetting(UiService::Shared& shared, const std::string& key);
+void RevealSetting(UiService::Shared& shared, const std::string& key);
 
 // ui_service_settings_nav.cpp: the tabs, the search and the folds of the Ampify page (SettingsNav).
 controls::StackPanel AddSettingsPane(UiService::Shared& shared, SettingsNav& nav, const std::string& tabKey);
@@ -600,6 +621,8 @@ xaml::FrameworkElement SettingsPanes(UiService::Shared& shared, const std::share
 // ui_service_settings.cpp: a row of the Ampify page, label and help on the left, the control on the right.
 controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
                                    const xaml::FrameworkElement& control);
+// The caption under a row's help that says why it has no effect now; collapsed until then.
+controls::TextBlock ReachLine(UiService::Shared& shared);
 // ui_service_order.cpp: the order of the sidebar's entries and of the playback bar's right buttons (user_order.cpp).
 void AddOrderRows(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows);
 void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate);

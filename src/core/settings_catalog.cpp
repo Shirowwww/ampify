@@ -49,7 +49,7 @@ const std::vector<KitSetting>& Fixed() {
         Text(kThemeActiveKey, "no theme"),
         Text("theme.scheme", "the theme's default scheme"),
         Text("theme.schedule", "no schedule"),
-        Text("theme.accent", "the theme's own accent"),
+        Text(kThemeAccentKey, "the theme's own accent"),
         Choice(kGlassChoiceKey, "glass.title", "glass.help",
                     {{"full", "glass.full"}, {"balanced", "glass.balanced"}, {"eco", "glass.eco"}}),
         Toggle(kLiveReloadKey, "1"),

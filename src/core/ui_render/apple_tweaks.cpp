@@ -14,10 +14,10 @@ namespace fs = std::filesystem;
 namespace {
 
 // The rows of each section of the page, in the order it shows them.
-// The playback bar's place and the sidebar's opening sit on the Look tab instead, under the theme they change
-// (PlaybarChoice, SongRoomChoice, SidebarChoice).
-constexpr const char* kWindowKeys[] = {kTopbarKey,     kEntryKey,      kSidebarSelectionKey, kMarqueeKey,
-                                       kCloseKey,      kNotificationsKey, kAlbumClickKey,     kLibraryStatusKey};
+// The playback bar's place and the sidebar's opening and selection sit on the Look tab instead, under the theme they
+// change (PlaybarChoice, SongRoomChoice, SidebarChoice, SidebarSelectionChoice).
+constexpr const char* kWindowKeys[] = {kTopbarKey, kEntryKey,         kMarqueeKey,    kCloseKey,
+                                       kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
@@ -116,6 +116,8 @@ TweakChoice PlaybarChoice(const fs::path& kit) { return ChoiceIn(kit, kPlaybarKe
 TweakChoice SongRoomChoice(const fs::path& kit) { return ChoiceIn(kit, kSongRoomKey); }
 
 TweakChoice SidebarChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarKey); }
+
+TweakChoice SidebarSelectionChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarSelectionKey); }
 
 bool IsAppleTweakValue(const std::string& key, const std::string& value) { return IsOfferedValue(key, value); }
 
