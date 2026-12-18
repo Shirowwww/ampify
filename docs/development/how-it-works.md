@@ -164,10 +164,11 @@ Music, a C++ app, so the rows are WinUI layout panels in a card. Everything that
 `src/win/ui_motion.hpp` (`Enter`, `FadeTo`): the same durations and easing, and the final state at once when Windows'
 animation effects are off. The tabs are WinUI's own: their `NavigationView` is the control of Apple's sidebar, with its
 items at the top, and the panes change in a `Frame` with the slide of Apple's Settings subpages, from the side the new
-tab is on. The accent pill crosses the tabs between the old one and the new one (`src/win/selection_pill.cpp`): WinUI
-animates it so, but each entry cut it at its rounded corners, and a click during the move ran two pills side by side.
-The new entry's own pill makes WinUI's move alone, outside those corners. The page takes its colours from theme
-resources (`AccentFillColorDefaultBrush`, the `Expander*` and `NavigationView*` keys), so every theme recolours it.
+tab is on. In both, the accent pill crosses the entries between the old one and the new one
+(`src/win/selection_pill.cpp`): WinUI animates it so, but each entry cut it at its rounded corners, and a click during
+the move ran two pills side by side. The new entry's own pill makes WinUI's move alone, outside those corners. The page
+takes its colours from theme resources (`AccentFillColorDefaultBrush`, the `Expander*` and `NavigationView*` keys), so
+every theme recolours it.
 
 The page holds the extensions, the themes and their settings, and three choices for Apple Music itself, stored
 in `settings.txt` and read within a second:

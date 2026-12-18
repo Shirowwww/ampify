@@ -96,6 +96,8 @@ const std::vector<KitSetting>& Fixed() {
                     {{"sharp", "tweaks.artwork.sharp"}, {"apple", "tweaks.artwork.apple"}}),
         Choice(kMarqueeKey, "tweaks.marquee", "tweaks.marqueeHelp",
                     {{"hover", "tweaks.marquee.hover"}, {"off", "tweaks.marquee.off"}}),
+        Choice(kSidebarSelectionKey, "tweaks.sidebarSelection", "tweaks.sidebarSelectionHelp",
+                    {{"cross", "tweaks.sidebarSelection.cross"}, {"apple", "tweaks.sidebarSelection.apple"}}),
         Choice(kSidebarKey, "tweaks.sidebar", "tweaks.sidebarHelp",
                     {{"open", "tweaks.sidebar.open"}, {"hover", "tweaks.sidebar.hover"}}),
         Choice(kFreezeLogKey, "tweaks.watchdog", "tweaks.watchdogHelp", {{"on", "ui.on"}, {"off", "ui.off"}}),

@@ -65,6 +65,9 @@ inline constexpr char kProxyKey[] = "apple.proxy";
 inline constexpr char kArtworkKey[] = "apple.artwork";
 inline constexpr char kMarqueeKey[] = "apple.marquee";
 inline constexpr char kSidebarKey[] = "apple.sidebar";
+// The sidebar's selection bar: over the entries between, to the one chosen, or as Apple moves it
+// (win/selection_pill.cpp).
+inline constexpr char kSidebarSelectionKey[] = "apple.sidebarSelection";
 // The open sidebar's width, as dragged at its right edge; empty or 0 for Apple's (core/sidebar_width.hpp,
 // win/sidebar_width.cpp).
 inline constexpr char kSidebarWidthKey[] = "apple.sidebarWidth";

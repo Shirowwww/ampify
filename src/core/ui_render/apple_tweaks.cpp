@@ -16,8 +16,8 @@ namespace {
 // The rows of each section of the page, in the order it shows them.
 // The playback bar's place and the sidebar's opening sit on the Look tab instead, under the theme they change
 // (PlaybarChoice, SongRoomChoice, SidebarChoice).
-constexpr const char* kWindowKeys[] = {kTopbarKey,  kEntryKey,         kMarqueeKey,
-                                       kCloseKey,   kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
+constexpr const char* kWindowKeys[] = {kTopbarKey,     kEntryKey,      kSidebarSelectionKey, kMarqueeKey,
+                                       kCloseKey,      kNotificationsKey, kAlbumClickKey,     kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
@@ -64,6 +64,7 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
     tweaks.sharpArtwork = ChoiceOf(settings, kArtworkKey) == "sharp";
     tweaks.textMarquee = ChoiceOf(settings, kMarqueeKey) == "hover";
     tweaks.sidebarOnHover = ChoiceOf(settings, kSidebarKey) == "hover";
+    tweaks.sidebarSelectionCrosses = ChoiceOf(settings, kSidebarSelectionKey) != "apple";
     tweaks.sidebarWidth = SidebarWidthOf(IntegerOf(kSidebarWidthKey, settings.Get(kSidebarWidthKey)));
     tweaks.freezeLog = ChoiceOf(settings, kFreezeLogKey) == "on";
     tweaks.topbarSearch = ChoiceOf(settings, kTopbarKey) == "search";
