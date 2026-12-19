@@ -115,8 +115,10 @@
     corner-radius: 6px;
 }
 
-.track-row:hover {
-    background: $mac-hover;
+@setting wash != Apple {
+    .track-row:hover {
+        background: $mac-hover;
+    }
 }
 
 .list-item {
@@ -125,23 +127,49 @@
 }
 
 /* The Mac's album and playlist pages sit on the plain window. Apple Music for Windows tints them with the cover's
-   colour and picks its words light or dark for that tint, which left a dark title on a dark tint in light mode. */
-.list-page > .page-background,
+   colour and picks its words light or dark for that tint, which left a dark title on a dark tint in light mode. With
+   the page's colour on Apple, the page stays as Apple draws it, its words, buttons and row light: what stands under
+   "wash != Apple" is the Mac's page. The sidebar keeps the scheme's colour either way. */
 #SidebarTintPanel {
     opacity: 0;
 }
 
-/* The words Apple picked for the tint stayed without it: white songs on the light page under a dark cover, dark ones on
-   the dark page under a light cover. The page keeps the scheme's mode. */
-@media (prefers-color-scheme: dark) {
-    .list-page {
-        color-scheme: dark;
+@setting wash = Apple {
+    /* The tint starts at the page's top: the layout lifts it 64 for pages under a bar, which here put it under the
+       window's buttons, drawn for the scheme. */
+    .list-page > .page-background {
+        margin: 0;
+    }
+
+    /* The band of the shelves under the songs and a selected song: a grey that shows on Apple's page in either mode,
+       where the scheme's shades vanished on a page of the other one. */
+    :root {
+        --band-background: #14808080;
+    }
+
+    .list-page .list-item {
+        selected-background: #26808080;
+        selected-hover-background: #33808080;
     }
 }
 
-@media (prefers-color-scheme: light) {
-    .list-page {
-        color-scheme: light;
+@setting wash != Apple {
+    .list-page > .page-background {
+        opacity: 0;
+    }
+
+    /* The words Apple picked for the tint stayed without it: white songs on the light page under a dark cover, dark
+       ones on the dark page under a light cover. The page keeps the scheme's mode. */
+    @media (prefers-color-scheme: dark) {
+        .list-page {
+            color-scheme: dark;
+        }
+    }
+
+    @media (prefers-color-scheme: light) {
+        .list-page {
+            color-scheme: light;
+        }
     }
 }
 
@@ -162,45 +190,48 @@
     }
 }
 
-.album-header TextBlock,
-.track-row TextBlock,
-#AlbumTrackLockupContent StackPanel > Grid > TextBlock {
-    color: $TextFillColorPrimaryBrush;
-}
+@setting wash != Apple {
+    .album-header TextBlock,
+    .track-row TextBlock,
+    #AlbumTrackLockupContent StackPanel > Grid > TextBlock {
+        color: $TextFillColorPrimaryBrush;
+    }
 
-#AlbumTrackLockupContent > TextBlock,
-#AlbumTrackLockupContent > Grid > TextBlock,
-#AlbumTrackLockupContent FontIcon {
-    color: $TextFillColorSecondaryBrush;
-}
+    #AlbumTrackLockupContent > TextBlock,
+    #AlbumTrackLockupContent > Grid > TextBlock,
+    #AlbumTrackLockupContent FontIcon {
+        color: $TextFillColorSecondaryBrush;
+    }
 
-.album-description,
-.album-header StackPanel > StackPanel > TextBlock,
-.audio-formats,
-.audio-formats TextBlock {
-    color: $TextFillColorSecondaryBrush;
-}
+    .album-description,
+    .album-header StackPanel > StackPanel > TextBlock,
+    .audio-formats,
+    .audio-formats TextBlock {
+        color: $TextFillColorSecondaryBrush;
+    }
 
-.album-artist {
-    color: $AccentFillColorDefaultBrush;
-}
+    .album-artist {
+        color: $AccentFillColorDefaultBrush;
+    }
 
-/* An album's Play and Shuffle: the Mac's soft grey pills, their glyph and word in the accent. Apple Music 1.1795 draws
-   Play as a CutoutButton, which .album-play-button reaches only after Ampify 1.7.1: its name finds it under both types. */
-#PlayButtonElement,
-.album-shuffle-button {
-    background: $mac-pill;
-    border-width: 0;
-    corner-radius: 18;
-    color: $AccentFillColorDefaultBrush;
-}
+    /* An album's Play and Shuffle: the Mac's soft grey pills, their glyph and word in the accent. Apple Music 1.1795
+       draws Play as a CutoutButton, which .album-play-button reaches only after Ampify 1.7.1: its name finds it under
+       both types. */
+    #PlayButtonElement,
+    .album-shuffle-button {
+        background: $mac-pill;
+        border-width: 0;
+        corner-radius: 18;
+        color: $AccentFillColorDefaultBrush;
+    }
 
-.album-header #PlayButtonElement TextBlock,
-.album-header #PlayButtonElement FontIcon,
-.album-header .album-shuffle-button FontIcon,
-.album-header .album-shuffle-button TextBlock {
-    color: $AccentFillColorDefaultBrush;
-    font-weight: 600;
+    .album-header #PlayButtonElement TextBlock,
+    .album-header #PlayButtonElement FontIcon,
+    .album-header .album-shuffle-button FontIcon,
+    .album-header .album-shuffle-button TextBlock {
+        color: $AccentFillColorDefaultBrush;
+        font-weight: 600;
+    }
 }
 
 /* The Mac's album cover: larger corners than the tiles. */
@@ -367,8 +398,10 @@
 
     /* Apple paints the Lossless mark white whatever the scheme, and a theme cannot recolour its drawing: on the
        light page it would be a blank gap before the word. */
-    .lossless-badge {
-        visibility: collapsed;
+    @setting wash != Apple {
+        .lossless-badge {
+            visibility: collapsed;
+        }
     }
 }
 
