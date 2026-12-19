@@ -5,6 +5,7 @@
 #include <set>
 #include <sstream>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../src/core/theme/builtins.hpp"
@@ -34,6 +35,43 @@ std::vector<th::NodeInfo> PathNodes(const std::string& path) {
     return nodes;
 }
 
+// A tree from its elements, each with its depth, listed as the snapshot lists them: every subtree right after its
+// element.
+std::vector<th::NodeInfo> TreeNodes(const std::vector<std::pair<int, std::string>>& elements) {
+    std::vector<th::NodeInfo> nodes;
+    for (const auto& [depth, word] : elements) {
+        th::NodeInfo node;
+        size_t hash = word.find('#');
+        node.type = word.substr(0, hash);
+        if (hash != std::string::npos) node.name = word.substr(hash + 1);
+        node.id = nodes.size() + 1;
+        node.depth = depth;
+        node.parent = -1;
+        for (int k = static_cast<int>(nodes.size()) - 1; k >= 0 && depth > 0; k--) {
+            if (nodes[k].depth == depth - 1) {
+                node.parent = k;
+                break;
+            }
+        }
+        node.position = 0;
+        node.siblings = 1;
+        nodes.push_back(std::move(node));
+    }
+    return nodes;
+}
+
+// Whether a selector, its classes written out, finds nodes[index].
+bool SelectorFinds(const std::string& text, const std::vector<th::NodeInfo>& nodes, int index) {
+    std::optional<std::vector<std::string>> forms = th::ExpandClasses(text);
+    CHECK(forms.has_value());
+    if (!forms) return false;
+    for (const std::string& form : *forms) {
+        std::optional<th::Selector> selector = th::ParseSelector(form);
+        if (selector && th::Matches(*selector, nodes, index)) return true;
+    }
+    return false;
+}
+
 bool ClassFindsLast(const std::string& name, const std::string& path) {
     std::optional<std::vector<std::string>> forms = th::ClassSelectors(name);
     CHECK(forms.has_value());
@@ -49,8 +87,9 @@ bool ClassFindsLast(const std::string& name, const std::string& path) {
 const std::string kDialog = "Popup GDPRWelcomeDialog Border#Container Grid#LayoutRoot Border#BackgroundElement";
 const std::string kDialogSpace = kDialog + " Grid#DialogSpace";
 const std::string kMainWindow = "MainPage Grid#PageRoot Sidebar#MainSidebar Grid NavigationView#NavView Grid#RootGrid";
-const std::string kSidebar = kMainWindow + " SplitView#RootSplitView Grid Grid#PaneRoot";
-const std::string kContent = kMainWindow + " SplitView#RootSplitView Grid Grid#ContentRoot Border Grid#ContentGrid";
+const std::string kSidebar = kMainWindow + " Grid SplitView#RootSplitView Grid Grid#PaneRoot";
+const std::string kContent =
+    kMainWindow + " Grid SplitView#RootSplitView Grid Grid#ContentRoot Border Grid#ContentGrid";
 const std::string kPlaybar = kContent + " Grid#TransportBar";
 const std::string kInfoBar = kContent + " InfoBar#topInfoBar Border#ContentRoot Grid";
 const std::string kStackedPage = kContent + " Frame#ContentFrame ContentPage Grid#MainContent Grid#StackedPageContent";
@@ -133,6 +172,53 @@ TEST_CASE(Names_TheSidebarEdgeAndThePanelEdgeAreTold) {
     CHECK(ClassFindsLast("lyrics-panel-border", lyricsPane));
     CHECK(!ClassFindsLast("sidebar-border", lyricsPane));
     CHECK(!ClassFindsLast("lyrics-panel-border", kSidebar + " Rectangle#HCPaneBorder"));
+}
+
+// Apple's settings page holds a NavigationView of its own, its pane empty: the window's sidebar and page column took it
+// for theirs, and every theme drew its sidebar panel over the settings.
+TEST_CASE(Names_TheSettingsPagesNavigationViewIsNotTheWindowsSidebar) {
+    const std::string settings = kContent + " Frame#ContentFrame ContentPresenter SettingsPage Grid " +
+                                 "NavigationView#SettingsNavView Grid#RootGrid Grid SplitView#RootSplitView Grid";
+    CHECK(!ClassFindsLast("sidebar", settings + " Grid#PaneRoot"));
+    CHECK(!ClassFindsLast("sidebar-column", settings + " Grid#PaneRoot Border Grid#PaneContentGrid"));
+    CHECK(!ClassFindsLast("sidebar-border", settings + " Grid#PaneRoot Rectangle#HCPaneBorder"));
+    CHECK(!ClassFindsLast("main-column", settings + " Grid#ContentRoot Border"));
+    CHECK(!ClassFindsLast("main-column", settings + " Grid#ContentRoot Border Grid#ContentGrid"));
+
+    CHECK(ClassFindsLast("sidebar", kSidebar));
+    CHECK(ClassFindsLast("sidebar-column", kSidebar + " Border Grid#PaneContentGrid"));
+    CHECK(ClassFindsLast("main-column", kContent));
+}
+
+// An album of several discs is a stacked page, as Home is: the cover's tint behind it tells it apart, as an artist's
+// picture does an artist's page. Themes hide that tint on `.list-page > .page-background`.
+TEST_CASE(Names_AnAlbumOfSeveralDiscsIsAListPage) {
+    auto page = [](const std::string& layout, const std::string& background) {
+        std::vector<std::pair<int, std::string>> elements{{0, "ContentPage"}, {1, "Grid#MainContent"}, {2, layout}};
+        if (!background.empty()) {
+            elements.push_back({3, "ContentPresenter#PageBackground"});
+            elements.push_back({4, background});
+        }
+        elements.push_back({3, "ListView"});
+        elements.push_back({3, "Border"});
+        return TreeNodes(elements);
+    };
+    const std::vector<th::NodeInfo> album = page("Grid#StackedPageContent", "Grid");
+    CHECK(SelectorFinds(".list-page", album, 2));
+    CHECK(SelectorFinds(".stacked-page", album, 2));
+    CHECK(SelectorFinds(".list-page > .page-background", album, 3));
+
+    const std::vector<th::NodeInfo> artist = page("Grid#StackedPageContent", "ArtistPageBackgroundView");
+    CHECK(!SelectorFinds(".list-page", artist, 2));
+    CHECK(!SelectorFinds(".list-page > .page-background", artist, 3));
+
+    const std::vector<th::NodeInfo> home = page("Grid#StackedPageContent", "");
+    CHECK(!SelectorFinds(".list-page", home, 2));
+    CHECK(SelectorFinds(".stacked-page", home, 2));
+
+    const std::vector<th::NodeInfo> playlist = page("Grid#FixedListPageContent", "Grid");
+    CHECK(SelectorFinds(".list-page", playlist, 2));
+    CHECK(SelectorFinds(".list-page > .page-background", playlist, 3));
 }
 
 TEST_CASE(Names_MoreButtonIsTheSidebarsAndKeepsItsOldName) {

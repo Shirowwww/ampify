@@ -1,7 +1,8 @@
 # Element names
 
 Apple Music names few of its elements, and the paths to them are long: the sidebar is
-`SplitView#RootSplitView > Grid > Grid#PaneRoot`. Write a stable name instead, as a CSS class:
+`NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#PaneRoot`. Write a stable name
+instead, as a CSS class:
 
 ```css
 .sidebar { corner-radius: 10px; }
@@ -45,7 +46,7 @@ that takes no input). `.list-item:selected` and `.next-button:disabled` work as 
 
 | Class | Zone |
 |---|---|
-| `.sidebar` | The sidebar panel |
+| `.sidebar` | The sidebar panel of the window (not the empty pane of the NavigationView inside Apple's settings page) |
 | `.navigation` | The navigation view that holds the sidebar and the pages |
 | `.sidebar-header` | The top of the sidebar, with the app name |
 | `.sidebar-toggle` | The button that folds the sidebar |
@@ -98,7 +99,7 @@ that takes no input). `.list-item:selected` and `.next-button:disabled` work as 
 | `.page-background` | What Apple lays behind a page's list: an artist's video, a coloured backdrop |
 | `.page` | A page (the Songs list and the settings pages, which are pages of their own types, included) |
 | `.stacked-page` | A page made of stacked shelves, such as Home |
-| `.list-page` | A page with a header and a track list: an album, a playlist |
+| `.list-page` | A page with a header and a track list: an album, a playlist. An album of several discs too, which Apple lays out as a stacked page: there its shelves stay `.section-shelf`, and its songs have no `.track-list-item` |
 | `.grid-page` | A page made of a grid of cards, such as Albums |
 | `.side-by-side-page` | A page in two columns, a list on the left and its content on the right: Artists |
 | `.table-page` | A page made of a table |

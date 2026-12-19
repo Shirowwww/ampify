@@ -131,6 +131,20 @@
     opacity: 0;
 }
 
+/* The words Apple picked for the tint stayed without it: white songs on the light page under a dark cover, dark ones on
+   the dark page under a light cover. The page keeps the scheme's mode. */
+@media (prefers-color-scheme: dark) {
+    .list-page {
+        color-scheme: dark;
+    }
+}
+
+@media (prefers-color-scheme: light) {
+    .list-page {
+        color-scheme: light;
+    }
+}
+
 /* What the Mac keeps of that tint: the cover's colour, fading out down an album's or a playlist's page. */
 @media (prefers-color-scheme: dark) {
     @setting wash = Cover {

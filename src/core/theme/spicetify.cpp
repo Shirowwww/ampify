@@ -37,7 +37,9 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 14> kAliases
 
 // One rule of the translation: the first key of `keys` the theme defines paints `property` of `selectors`. The
 // names come from the inspector on Apple Music 1.1792 (knowledge/apple-music-xaml-tree.md). Text in the pages is left
-// to TextFillColorPrimaryBrush (see SpicetifyResources): a rule there would also paint the captions on artwork.
+// to TextFillColorPrimaryBrush (see SpicetifyResources): a rule there would also paint the captions on artwork. The
+// sidebar colour goes to the window's sidebar and the lyrics pane, not to every Grid#PaneRoot: the settings page's own
+// NavigationView has an empty one, which took it as a block over the settings.
 struct Rule {
     std::string_view selectors;
     std::string_view property;
@@ -49,10 +51,10 @@ constexpr std::array<Rule, 9> kRules = {{
      "RestrictionsSettingsPage,\nFilesSettingsPage,\nAdvancedSettingsPage,\nImportSettingsPage,\nGrid#HeaderStack,\nSplitView#ContentSplitView > Grid > Grid#ContentRoot,\n"
      "Grid#PageRoot,\nNavigationView#NavView",
      "background", {"main", ""}},
-    {"Grid#PaneRoot", "background", {"sidebar", ""}},
+    {".sidebar,\n.lyrics-panel", "background", {"sidebar", ""}},
     {"BackDrop", "background", {"player", "sidebar"}},
     {"NowPlayingControl#LCD > Grid#LCD", "background", {"card", "main-elevated"}},
-    {"Grid#PaneRoot TextBlock,\nTickerTapeControl#TrackTitleTickerTape", "color", {"text", ""}},
+    {".sidebar TextBlock,\n.lyrics-panel TextBlock,\nTickerTapeControl#TrackTitleTickerTape", "color", {"text", ""}},
     // A shelf title without a link ("For You"): Apple sets its white in code, so a light scheme alone leaves it white.
     {"Grid#DefaultSectionHeaderContent TextBlock#JustTextBlock", "color", {"text", ""}},
     // Apple paints this in code too: the grey band under an album's tracks. Its artist takes the accent like any theme's

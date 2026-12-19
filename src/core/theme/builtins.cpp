@@ -58,13 +58,16 @@ const std::vector<ClassEntry> kClasses{
     {"dialog-close", {"Border#BackgroundElement Grid#CommandSpace > Button#CloseButton"}},
     {"dialog-checkbox", {"Border#BackgroundElement CheckBox"}},
 
-    // Sidebar
-    {"sidebar", {"SplitView#RootSplitView > Grid > Grid#PaneRoot"}},
+    // Sidebar. The window's NavigationView only: Apple's settings page holds one of its own (SettingsNavView, its pane
+    // empty), which took the sidebar's panel, rim and shadow. The path under NavView is WinUI's own template.
+    {"sidebar", {"NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#PaneRoot"}},
     {"navigation", {"NavigationView#NavView"}},
     {"sidebar-header", {"Grid#PaneHeaderGrid"}},
     {"sidebar-toggle", {"Button#TogglePaneButton"}},
     {"sidebar-toggle-area", {"Grid#PaneToggleButtonGrid"}},
-    {"sidebar-column", {"SplitView#RootSplitView > Grid > Grid#PaneRoot > Border > Grid#PaneContentGrid"}},
+    {"sidebar-column",
+     {"NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#PaneRoot > Border > "
+      "Grid#PaneContentGrid"}},
     // apple.sidebar = hover: Ampify's pin button, beside "···" in the open sidebar's header.
     {"sidebar-pin", {"Button#AMPIFY_SidebarPin"}},
     {"back-button", {"Button#NavigationViewBackButton"}},
@@ -93,7 +96,8 @@ const std::vector<ClassEntry> kClasses{
     {"sidebar-subitems", {"ItemsRepeater#NavigationViewItemMenuItemsHost"}},
     {"sidebar-chevron", {"NavigationViewItem AnimatedIcon#ExpandCollapseChevronIcon"}},
     {"sidebar-border",
-     {"SplitView#RootSplitView > Grid > Grid#PaneRoot > Rectangle#HCPaneBorder"}},  // the high contrast edge
+     {"NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#PaneRoot > "
+      "Rectangle#HCPaneBorder"}},  // the high contrast edge
     {"sidebar-selection", {"NavigationViewItem Rectangle#SelectionIndicator"}},
     {"sidebar-count", {"ContentPresenter#InfoBadgePresenter TextBlock#BadgeNumberTextBlock"}},
     {"sidebar-drag-indicator", {"Grid#DragTopIndicator", "Grid#DragBottomIndicator"}},
@@ -110,8 +114,9 @@ const std::vector<ClassEntry> kClasses{
 
     // Content and pages
     {"main-column",
-     {"SplitView#RootSplitView > Grid > Grid#ContentRoot > Border",
-      "SplitView#RootSplitView > Grid > Grid#ContentRoot > Border > Grid#ContentGrid"}},
+     {"NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#ContentRoot > Border",
+      "NavigationView#NavView > Grid#RootGrid > Grid > SplitView#RootSplitView > Grid > Grid#ContentRoot > Border > "
+      "Grid#ContentGrid"}},
     {"content", {"SplitView#ContentSplitView > Grid > Grid#ContentRoot"}},
     {"content-background", {"SplitView#ContentSplitView > Grid > Grid#ContentRoot > Border > Grid"}},
     {"content-frame", {"Frame#ContentFrame"}},
@@ -125,7 +130,11 @@ const std::vector<ClassEntry> kClasses{
     // One name per page layout, to give a kind of page its own look: Home is a stacked page, an album or a playlist a
     // list page, Albums a grid page, Artists a side-by-side page.
     {"stacked-page", {"Grid#StackedPageContent"}},
-    {"list-page", {"Grid#FixedListPageContent"}},
+    // An album of several discs is a stacked page, told from Home and the artists' pages by the cover's tint that Apple
+    // lays behind it (an artist's page has its picture there, Home nothing). Not by its header: the list drops it from
+    // the tree once scrolled far enough.
+    {"list-page",
+     {"Grid#FixedListPageContent", "Grid#StackedPageContent:has(> ContentPresenter#PageBackground > Grid)"}},
     {"grid-page", {"Grid#FixedGridPageContent", "Grid#FixedGridWithoutHeaderBarPageContent"}},
     {"side-by-side-page", {"Grid#SideBySidePageContent"}},
     {"table-page", {"Grid#DataGridPageContent"}},
