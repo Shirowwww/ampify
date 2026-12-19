@@ -26,13 +26,13 @@ constexpr const char* kLineEnd = "\n";
 bool FitsOnOneLine(std::string_view text) { return text.find_first_of("\r\n") == std::string_view::npos; }
 
 // True only when the system says the file is not there: one it refuses to show for now is not missing.
-bool IsMissing(const std::string& path) {
+bool IsMissing(const std::filesystem::path& path) {
     std::error_code ignored;
     return std::filesystem::status(path, ignored).type() == std::filesystem::file_type::not_found;
 }
 
 // The file opened for reading. Windows refuses for a moment while another process puts a new content in place.
-std::ifstream OpenToRead(const std::string& path) {
+std::ifstream OpenToRead(const std::filesystem::path& path) {
     constexpr int kTries = 10;
     constexpr std::chrono::milliseconds kPause{5};
     std::ifstream in(path);
@@ -57,7 +57,7 @@ bool KeepsItsValue(std::string_view text) {
     return FitsOnOneLine(text) && (text.empty() || (!space(text.front()) && !space(text.back())));
 }
 
-bool Settings::Load(const std::string& path) {
+bool Settings::Load(const std::filesystem::path& path) {
     m_values.clear();
     m_changes.clear();
 
@@ -85,10 +85,10 @@ bool Settings::Load(const std::string& path) {
     return !in.bad();
 }
 
-bool Settings::Save(const std::string& path) const {
+bool Settings::Save(const std::filesystem::path& path) const {
     std::string text = std::string("# Ampify settings. Edit by hand if you like.") + kLineEnd;
     for (const auto& [key, value] : m_values) text += key + " = " + value + kLineEnd;
-    return WriteFileAtomically(std::filesystem::path(path), text) == WriteResult::Written;
+    return WriteFileAtomically(path, text) == WriteResult::Written;
 }
 
 std::optional<std::string> Settings::Get(const std::string& key) const {
@@ -151,28 +151,29 @@ void Settings::Remove(const std::string& key) {
     m_changes[key] = std::nullopt;
 }
 
-bool Settings::UpdateFile(const std::string& path, const std::function<void(Settings&)>& change, std::string& error) {
+bool Settings::UpdateFile(const std::filesystem::path& path, const std::function<void(Settings&)>& change,
+                          std::string& error) {
     static std::mutex turns;
     std::lock_guard<std::mutex> lock(turns);
-    FileTurn turn{std::filesystem::path(path)};
+    FileTurn turn{path};
     if (!turn.Taken()) {
-        error = "in use by another program: " + path;
+        error = "in use by another program: " + PathToUtf8(path);
         return false;
     }
     Settings current;
     if (!current.Load(path)) {
-        error = "cannot read: " + path;
+        error = "cannot read: " + PathToUtf8(path);
         return false;
     }
     change(current);
     if (!current.Save(path)) {
-        error = "cannot write: " + path;
+        error = "cannot write: " + PathToUtf8(path);
         return false;
     }
     return true;
 }
 
-bool Settings::UpdateFile(const std::string& path, const std::string& key, const std::string& value,
+bool Settings::UpdateFile(const std::filesystem::path& path, const std::string& key, const std::string& value,
                           std::string& error) {
     if (!FitsOnOneLine(key) || !FitsOnOneLine(value)) {
         error = "value must fit on one line: " + key;
@@ -181,7 +182,7 @@ bool Settings::UpdateFile(const std::string& path, const std::string& key, const
     return UpdateFile(path, [&](Settings& settings) { settings.Set(key, value); }, error);
 }
 
-bool Settings::SaveChanges(const std::string& path, std::string& error) const {
+bool Settings::SaveChanges(const std::filesystem::path& path, std::string& error) const {
     return UpdateFile(path, [this](Settings& current) {
         for (const auto& [key, value] : m_changes) {
             if (value) {

@@ -150,6 +150,7 @@ struct Theme {
 
 // Reads and checks a theme. `folder` is the absolute path, used to resolve image paths. Each of the three loaders below
 // lightens its result for options.glass (ApplyGlassLevel), which the result keeps in `glass`.
+// `folder`: the theme's folder in UTF-8 with '/' separators (GenericPathToUtf8), written into image and font addresses.
 Theme LoadTheme(const std::string& id, const std::string& folder, FileSource& files, const LoadOptions& options = {});
 
 // The place of the playback bar, as the @setting bar-position blocks name it: Top, Bottom or Centred. apple.playbar

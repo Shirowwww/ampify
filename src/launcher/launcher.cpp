@@ -41,6 +41,7 @@
 #include "../core/safe_mode.hpp"
 #include "../core/settings.hpp"
 #include "../core/settings_catalog.hpp"
+#include "../core/text_util.hpp"
 #include "../core/version_gate.hpp"
 #include "../core/version_list.hpp"
 #include "../win/background.hpp"
@@ -216,7 +217,7 @@ bool EndOrphanAgent(ampify::Journal& journal, DWORD processId, const std::filesy
 
 bool OrphanAgentSettingOn(const std::filesystem::path& kit) {
     ampify::Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     return ampify::ChoiceOf(settings, ampify::kOrphanAgentKey) == "on";
 }
 
@@ -362,7 +363,7 @@ std::optional<Session> OpenSession(ampify::Journal& journal, const std::filesyst
     std::string fullName = ToNarrow(package->fullName);
     session.version = ampify::AppleMusicVersion(fullName);
     session.kit = kit;
-    journal.Write("Package found: " + fullName + " (folder " + package->directory.string() + ")");
+    journal.Write("Package found: " + fullName + " (folder " + ampify::PathToUtf8(package->directory) + ")");
 
     std::error_code timeError;
     session.playerWritten = std::filesystem::last_write_time(session.PlayerDll(), timeError);
@@ -423,7 +424,7 @@ void FollowNewApp(ampify::Journal& journal, const Session& session, ampify::Safe
 // app_launch_flags: extra arguments for Apple Music. An invalid value is written to the log and not passed.
 std::wstring LaunchArguments(ampify::Journal& journal, const std::filesystem::path& kit) {
     ampify::Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     std::string flagsError;
     std::string flags = ampify::AppLaunchArguments(settings.GetString(std::string(ampify::kLaunchFlagsKey), ""), &flagsError);
     if (!flagsError.empty()) journal.Write(flagsError + ": no argument passed to Apple Music");
@@ -451,7 +452,7 @@ int Run(ampify::Journal& journal, const std::filesystem::path& kit) {
         Alert(L"Apple Music for Windows is not installed on this PC.");
         return 1;
     }
-    ampify::SafeMode safeMode((kit / "state.txt").string());
+    ampify::SafeMode safeMode(kit / "state.txt");
     std::vector<DWORD> running = ampify::launcher::FindPackageProcesses(ampify::kAppleMusicImageW, session->package.directory);
     if (!running.empty()) {
         FollowOpenApp(journal, *session, safeMode, running.front(), nullptr);
@@ -599,7 +600,7 @@ int RunBackground(ampify::Journal& journal, const std::filesystem::path& kit, HA
             wait = kBackgroundRetryMs;  // an AppleMusic.exe from somewhere else, or Apple Music not installed
             continue;
         }
-        ampify::SafeMode safeMode((kit / "state.txt").string());
+        ampify::SafeMode safeMode(kit / "state.txt");
         if (firstLook) {
             FollowOpenApp(journal, *session, safeMode, running.front(), stop);
         } else {
@@ -671,7 +672,7 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
     bool appOpen = isApp &&
                    ampify::launcher::FindPackageProcesses(ampify::kAppleMusicImageW, session->package.directory).size() > 1;
     bool counted = isApp && !appOpen;
-    ampify::SafeMode safeMode((kit / "state.txt").string());
+    ampify::SafeMode safeMode(kit / "state.txt");
     // Not counted (the library agent, a second AppleMusic.exe): safe when the app's own launch was, whose count is
     // already cleared for the next one.
     ampify::PolicyVerdict verdict = session->Decide(counted ? safeMode.BeginLaunch()

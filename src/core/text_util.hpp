@@ -25,8 +25,22 @@ enum class WriteResult { Written, CannotWrite, CannotReplace };
 // content or the new one, never a missing file. The temporary file is gone after a failure. The folder must exist.
 WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes);
 
-// A path from UTF-8 text. A plain std::string would be read as the ANSI code page on Windows.
+// True for well-formed UTF-8: no overlong form, surrogate, stray continuation byte or value above U+10FFFF.
+bool IsUtf8(std::string_view text);
+
+// A path from UTF-8 text. A plain std::string would be read as the ANSI code page on Windows. There a byte outside
+// well-formed UTF-8 becomes U+FFFD: text from a file may be anything, and the conversion to UTF-16 throws on it, which
+// in Apple Music's process ends the app. The path then names no file, which the caller reports. Elsewhere a file name
+// is bytes and keeps them all.
 std::filesystem::path Utf8ToPath(std::string_view text);
+
+// A path as UTF-8 text, for a message, JSON or another program's arguments. On Windows path::string() gives the ANSI
+// code page instead: mangled once read as UTF-8, and an exception for a letter that page lacks (é under a Korean
+// Windows, Hangul under a Western one), both of which a profile folder may hold.
+std::string PathToUtf8(const std::filesystem::path& path);
+
+// The same with '/' separators, as a theme passes its folder to the image and font addresses it writes (file:///...).
+std::string GenericPathToUtf8(const std::filesystem::path& path);
 
 // Appends `code` as UTF-8, 1 to 4 bytes. The caller has already refused surrogates and values above U+10FFFF.
 void AppendUtf8(std::string& out, uint32_t code);

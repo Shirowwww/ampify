@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "../core/settings.hpp"
+#include "../core/text_util.hpp"
 #include "element.hpp"
 
 namespace ampify {
@@ -29,7 +30,7 @@ public:
     std::filesystem::path Settings() const { return m_root / "settings.txt"; }
     std::filesystem::path Folder(std::string_view kind) const { return m_root / FolderOfKind(kind); }
     std::filesystem::path Element(std::string_view kind, std::string_view id) const {
-        return Folder(kind) / std::string(id);
+        return Folder(kind) / Utf8ToPath(id);
     }
     std::filesystem::path Active() const { return m_root / "active.txt"; }
     std::filesystem::path Reload() const { return m_root / "reload.txt"; }

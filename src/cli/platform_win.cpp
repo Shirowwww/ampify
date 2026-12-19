@@ -70,7 +70,8 @@ std::filesystem::path ExecutableDirectory() {
     return std::filesystem::path(std::wstring(buffer, length)).parent_path();
 }
 
-int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile) {
+int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile,
+        const std::filesystem::path& folder, const std::filesystem::path& stdinFile) {
     if (command.empty()) return -1;
 
     STARTUPINFOW startup{};
@@ -80,12 +81,23 @@ int Run(const std::vector<std::string>& command, const std::filesystem::path& st
     startup.hStdOutput = GetStdHandle(STD_OUTPUT_HANDLE);
     startup.hStdError = GetStdHandle(STD_ERROR_HANDLE);
 
+    SECURITY_ATTRIBUTES inheritable{sizeof(inheritable), nullptr, TRUE};
+    HANDLE input = nullptr;
+    if (!stdinFile.empty()) {
+        // Shared as tar shared it when it opened the file itself: a browser or a sync client may still hold it.
+        input = CreateFileW(stdinFile.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
+                            &inheritable, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
+        if (input == INVALID_HANDLE_VALUE) return -1;
+        startup.hStdInput = input;
+    }
     HANDLE output = nullptr;
     if (!stdoutFile.empty()) {
-        SECURITY_ATTRIBUTES inheritable{sizeof(inheritable), nullptr, TRUE};
         output = CreateFileW(stdoutFile.c_str(), GENERIC_WRITE, FILE_SHARE_READ, &inheritable, CREATE_ALWAYS,
                              FILE_ATTRIBUTE_NORMAL, nullptr);
-        if (output == INVALID_HANDLE_VALUE) return -1;
+        if (output == INVALID_HANDLE_VALUE) {
+            if (input) CloseHandle(input);
+            return -1;
+        }
         startup.hStdOutput = output;
     }
 
@@ -95,7 +107,8 @@ int Run(const std::vector<std::string>& command, const std::filesystem::path& st
 
     PROCESS_INFORMATION process{};
     BOOL created = CreateProcessW(nullptr, buffer.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
-                                  nullptr, &startup, &process);
+                                  folder.empty() ? nullptr : folder.c_str(), &startup, &process);
+    if (input) CloseHandle(input);
     if (output) CloseHandle(output);
     if (!created) return -1;
 

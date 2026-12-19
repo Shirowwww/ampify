@@ -129,7 +129,7 @@ void Save(OrderList& order, bool reset) {
         written = WriteSidebar(shared.kit, keys, !reset || !AppleSidebarOrder().empty());
         if (!written) error = "(sidebar.json could not be replaced)";
     } else {
-        written = Settings::UpdateFile((shared.kit / "settings.txt").string(), order.kind->setting,
+        written = Settings::UpdateFile(shared.kit / "settings.txt", order.kind->setting,
                                        reset ? std::string() : JoinOrder(keys), error);
     }
     shared.journal.Write(std::string("Settings: order of the ") + order.kind->journal +

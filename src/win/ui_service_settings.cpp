@@ -341,7 +341,7 @@ xaml::FrameworkElement AccentChoice(UiService::Shared& shared) {
 controls::Border NewMark(UiService::Shared& shared, const std::string& key) {
     constexpr double kMarkTextSize = 11;
     Settings state;
-    state.Load((shared.kit / "state.txt").string());
+    state.Load(shared.kit / "state.txt");
     if (!IsNewSetting(state, key, kKitVersion)) return nullptr;
     controls::Border mark;
     mark.CornerRadius(xaml::CornerRadius{4, 4, 4, 4});
@@ -367,7 +367,7 @@ void ClearMarkWhenSeen(UiService::Shared& shared, const controls::ComboBox& comb
         mark.Visibility(xaml::Visibility::Collapsed);
         std::string error;
         auto record = [&key](Settings& state) { MarkSettingSeen(state, key); };
-        if (!Settings::UpdateFile((owner->kit / "state.txt").string(), record, error)) {
+        if (!Settings::UpdateFile(owner->kit / "state.txt", record, error)) {
             owner->journal.Write("Settings: state.txt not written, " + error);
         }
     };

@@ -60,7 +60,7 @@ std::optional<std::set<std::string>> ParseAllowedKeys(const std::optional<std::s
 ThemeWorker::ThemeWorker(std::filesystem::path kit) : m_kit(std::move(kit)) {}
 
 LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings& wanted, int minute) {
-    const std::filesystem::path themeFolder = m_kit / "themes" / wanted.active;
+    const std::filesystem::path themeFolder = m_kit / "themes" / Utf8ToPath(wanted.active);
     std::vector<std::string> schemes;
     std::string defaultScheme;
     bool themeArtworkAccent = false;
@@ -88,7 +88,7 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
     bool usesArtwork = !wanted.active.empty() && NamesArtwork(themeFolder);
     for (const std::string& id : EnabledSnippets(settings, ListSnippetFolders(snippetRoot))) {
         inputs.snippets.push_back({id, ReadSnippetValues(settings, id)});
-        usesArtwork = usesArtwork || NamesArtwork(snippetRoot / id);
+        usesArtwork = usesArtwork || NamesArtwork(snippetRoot / Utf8ToPath(id));
     }
     if (usesArtwork) inputs.artwork = m_artwork;
     inputs.sidebar = ReadWholeFile(m_kit / LayoutFileName(LayoutKind::Sidebar));
@@ -97,7 +97,7 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
     if (wanted.liveReload) {
         if (!wanted.active.empty()) inputs.signatures.push_back(FolderSignature(themeFolder));
         for (const LoadInputs::Snippet& snippet : inputs.snippets) {
-            inputs.signatures.push_back(FolderSignature(snippetRoot / snippet.id));
+            inputs.signatures.push_back(FolderSignature(snippetRoot / Utf8ToPath(snippet.id)));
         }
     }
     return inputs;
@@ -122,9 +122,9 @@ SessionRequest ThemeWorker::Load(const LoadInputs& inputs) const {
     options.songRoom = inputs.songRoom;
 
     if (!inputs.active.empty()) {
-        const std::filesystem::path folder = m_kit / "themes" / inputs.active;
+        const std::filesystem::path folder = m_kit / "themes" / Utf8ToPath(inputs.active);
         FolderFiles files(folder);
-        Theme theme = LoadTheme(inputs.active, folder.generic_string(), files, options);
+        Theme theme = LoadTheme(inputs.active, GenericPathToUtf8(folder), files, options);
         for (const std::string& problem : m_scheme.problems) theme.problems.push_back(problem);
         request.theme = std::make_shared<const Theme>(std::move(theme));
     } else if (inputs.accent) {
@@ -138,11 +138,11 @@ SessionRequest ThemeWorker::Load(const LoadInputs& inputs) const {
         request.snippets.push_back(std::make_shared<const Theme>(std::move(*layout)));
     }
     for (const LoadInputs::Snippet& snippet : inputs.snippets) {
-        const std::filesystem::path folder = m_kit / "snippets" / snippet.id;
+        const std::filesystem::path folder = m_kit / "snippets" / Utf8ToPath(snippet.id);
         FolderFiles files(folder);
         LoadOptions snippetOptions = options;
         snippetOptions.settings = snippet.values;
-        Theme loaded = LoadSnippet(snippet.id, folder.generic_string(), files, base, snippetOptions);
+        Theme loaded = LoadSnippet(snippet.id, GenericPathToUtf8(folder), files, base, snippetOptions);
         request.snippets.push_back(std::make_shared<const Theme>(std::move(loaded)));
     }
     request.layout = LoadLayout(inputs.sidebar, inputs.home);

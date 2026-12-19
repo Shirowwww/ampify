@@ -77,7 +77,7 @@ std::string WithSecretsOf(std::string text, const Settings& current) {
 
 std::string WithSecretsOf(std::string text, const std::filesystem::path& settingsFile) {
     Settings current;
-    current.Load(settingsFile.string());
+    current.Load(settingsFile);
     return WithSecretsOf(std::move(text), current);
 }
 
@@ -246,7 +246,7 @@ int CmdImport(Context& ctx) {
     const bool hasSettings = std::filesystem::is_regular_file(staging / "settings.txt", ec);
     if (hasSettings) {
         Settings probe;
-        if (!probe.Load((staging / "settings.txt").string())) problems.push_back("unreadable settings.txt");
+        if (!probe.Load(staging / "settings.txt")) problems.push_back("unreadable settings.txt");
     }
     if (!problems.empty()) {
         std::filesystem::remove_all(staging, ec);

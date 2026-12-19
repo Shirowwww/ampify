@@ -13,7 +13,7 @@ constexpr const char* kSafeLaunchKey = "safe_launch";
 
 }  // namespace
 
-SafeMode::SafeMode(std::string statePath, int maxUnhealthyLaunches)
+SafeMode::SafeMode(std::filesystem::path statePath, int maxUnhealthyLaunches)
     : m_statePath(std::move(statePath)), m_maxUnhealthyLaunches(maxUnhealthyLaunches) {}
 
 bool SafeMode::BeginLaunch() {

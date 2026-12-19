@@ -4,6 +4,8 @@
 #include <filesystem>
 #include <system_error>
 
+#include "../core/text_util.hpp"
+
 namespace ampify {
 
 namespace {
@@ -20,7 +22,7 @@ void Mix(std::uint64_t& hash, std::string_view text) {
 
 void MixFile(std::uint64_t& hash, const std::filesystem::path& file, const std::filesystem::path& base) {
     std::error_code ec;
-    std::string relative = std::filesystem::relative(file, base, ec).generic_string();
+    std::string relative = GenericPathToUtf8(std::filesystem::relative(file, base, ec));
     Mix(hash, relative);
     Mix(hash, std::to_string(std::filesystem::file_size(file, ec)));
     auto stamp = std::filesystem::last_write_time(file, ec).time_since_epoch().count();

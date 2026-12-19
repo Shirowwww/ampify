@@ -25,6 +25,7 @@
 #include "../core/reload.hpp"
 #include "../core/safe_mode.hpp"
 #include "../core/settings.hpp"
+#include "../core/text_util.hpp"
 #include "../core/ui_model.hpp"
 #include "../core/ui_render/apple_tweaks.hpp"
 #include "../core/version_gate.hpp"
@@ -79,7 +80,7 @@ void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
     std::vector<ampify::ReloadRequest> requests = watcher.Requests(text);
     if (requests.empty()) return;
 
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     loader.Apply(requests, settings);
 }
 
@@ -91,7 +92,7 @@ HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
     std::string error;
-    bool written = ampify::Settings::UpdateFile((kit / "state.txt").string(), [&due](ampify::Settings& state) {
+    bool written = ampify::Settings::UpdateFile(kit / "state.txt", [&due](ampify::Settings& state) {
         ampify::NoteReleaseStart(state, ampify::kKitVersion);
         due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
         if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
@@ -145,7 +146,7 @@ void StartInterface(ampify::Journal& journal, [[maybe_unused]] const std::filesy
 // Log, extension host and safe-mode state stay alive until the process exits, so nothing is torn down while the app
 // still runs.
 DWORD WINAPI KernelMain(LPVOID) {
-    ampify::ProcessRole role = ampify::RoleOfImageName(ampify::win::ExecutablePath().string());
+    ampify::ProcessRole role = ampify::RoleOfImageName(ampify::PathToUtf8(ampify::win::ExecutablePath()));
     if (role == ampify::ProcessRole::Unknown) return 0;
     bool apple = role == ampify::ProcessRole::AppleMusic;
     std::filesystem::path logPath = ampify::win::JournalFile(apple ? "AppleMusic.log" : "AMPLibraryAgent.log");
@@ -170,7 +171,7 @@ DWORD WINAPI KernelMain(LPVOID) {
     static std::ofstream file(logPath, std::ios::app);
     static ampify::Journal journal(file);
 
-    journal.Write("Kernel loaded in " + ampify::win::ExecutablePath().filename().string() + " (process " +
+    journal.Write("Kernel loaded in " + ampify::PathToUtf8(ampify::win::ExecutablePath().filename()) + " (process " +
                   std::to_string(GetCurrentProcessId()) + ")");
 #if defined(AMPIFY_WITH_XAML)
     // Apple Music started again while its window hides in the notification area: Apple would leave it hidden.
@@ -198,7 +199,7 @@ DWORD WINAPI KernelMain(LPVOID) {
 
     std::filesystem::path kit = ampify::win::KitDirectory();
     static ampify::Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     // Before anything connects: the songs stuck at 0:00 where a server's IPv6 does not answer, the proxy detection
     // that waits for the network, and the timing of both for the freeze log.
     ampify::uirender::AppleTweaks tweaks = ampify::uirender::ReadAppleTweaks(settings);
@@ -266,7 +267,7 @@ DWORD WINAPI KernelMain(LPVOID) {
         // hang never ends the interface thread. Two quick closes in a row used to leave the next start without Ampify.
         ampify::win::OnXamlEnding([]() noexcept {
             try {
-                ampify::SafeMode safeMode((ampify::win::KitDirectory() / "state.txt").string());
+                ampify::SafeMode safeMode(ampify::win::KitDirectory() / "state.txt");
                 if (safeMode.UnhealthyLaunches() == 0) return;
                 journal.Write(std::string("Apple Music closed normally: ") +
                               (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
@@ -278,7 +279,9 @@ DWORD WINAPI KernelMain(LPVOID) {
 #endif
     if (role == ampify::ProcessRole::AppleMusic) StartInterface(journal, kit, winHost.Ui(), loader);
     if (role == ampify::ProcessRole::AppleMusic && tweaks.freezeLog) ampify::win::StartUiWatchdog(journal);
-    if (tweaks.freezeLog && !laterProcess) ampify::win::StartMemoryWatch(journal, ampify::win::ExecutablePath().filename().string());
+    if (tweaks.freezeLog && !laterProcess) {
+        ampify::win::StartMemoryWatch(journal, ampify::PathToUtf8(ampify::win::ExecutablePath().filename()));
+    }
     // Once per start of Apple Music: the short process that passes a link on would only repeat it.
     if (role == ampify::ProcessRole::AppleMusic && !laterProcess) ampify::win::LogKnownConflicts(journal);
 
@@ -292,7 +295,7 @@ DWORD WINAPI KernelMain(LPVOID) {
             std::this_thread::sleep_for(kHealthyRetry);
         }
 
-        ampify::SafeMode safeMode((kit / "state.txt").string());
+        ampify::SafeMode safeMode(kit / "state.txt");
         journal.Write(std::string("Healthy after 8 s: ") +
                       (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
     }

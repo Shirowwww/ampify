@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 namespace ampify {
@@ -12,7 +13,7 @@ namespace ampify {
 // locks the mods out, and neither do quick closes.
 class SafeMode {
 public:
-    explicit SafeMode(std::string statePath, int maxUnhealthyLaunches = 2);
+    explicit SafeMode(std::filesystem::path statePath, int maxUnhealthyLaunches = 2);
 
     // Call once when the kernel starts. True when extensions must stay off for this launch. A state that cannot be read
     // or written is left as it is, since others keep their keys in it: that launch is not counted, and not safe.
@@ -32,7 +33,7 @@ public:
     bool ThisLaunchSafe() const;
 
 private:
-    std::string m_statePath;
+    std::filesystem::path m_statePath;
     int m_maxUnhealthyLaunches;
 };
 

@@ -84,7 +84,7 @@ void WriteSidebarIfMissing(const std::filesystem::path& kit, theme::TreeBackend&
 void UpdateThemeSettings(const std::filesystem::path& kit, Journal& journal,
                          const std::function<void(theme::ThemeSettings&)>& change) {
     std::string error;
-    bool written = Settings::UpdateFile((kit / "settings.txt").string(), [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
         theme::ThemeSettings value = theme::ReadThemeSettings(settings);
         change(value);
         theme::WriteThemeSettings(settings, value);
@@ -95,7 +95,7 @@ void UpdateThemeSettings(const std::filesystem::path& kit, Journal& journal,
 theme::InstalledCheck InstalledIn(const std::filesystem::path& kit) {
     return [kit](const ElementRef& element) {
         std::error_code error;
-        return std::filesystem::exists(kit / element.Folder() / element.id / "manifest.json", error);
+        return std::filesystem::exists(kit / element.Folder() / Utf8ToPath(element.id) / "manifest.json", error);
     };
 }
 
@@ -104,7 +104,7 @@ theme::InstalledCheck InstalledIn(const std::filesystem::path& kit) {
 // folder someone else wrote under the same name stays. A merged element in use waits for its replacement, which the
 // catalog gives (InstallFromCatalog): returns those to install.
 std::vector<ElementRef> MoveRetiredElements(const std::filesystem::path& kit, Journal& journal) {
-    const std::string path = (kit / "settings.txt").string();
+    const std::filesystem::path path = kit / "settings.txt";
     Settings settings;
     settings.Load(path);
     const theme::InstalledCheck installed = InstalledIn(kit);
@@ -133,7 +133,7 @@ std::vector<ElementRef> MoveRetiredElements(const std::filesystem::path& kit, Jo
         std::filesystem::create_directories(aside.parent_path(), error);
         if (!error) std::filesystem::rename(folder, aside, error);
         journal.Write("Themes: retired " + std::string(retired) +
-                      (error ? ", not moved: " + error.message() : ", set aside in " + aside.generic_string()));
+                      (error ? ", not moved: " + error.message() : ", set aside in " + GenericPathToUtf8(aside)));
     }
     for (const theme::RetiredElement* element : waiting) {
         journal.Write("Themes: " + std::string(element->id) + " stays in use until " + std::string(element->into) +
@@ -173,7 +173,7 @@ constexpr const char* kStartersKey = "catalog_starters";  // state.txt: "install
 // state.txt cannot be read: taken for empty, it put removed elements back. The next start looks again.
 std::vector<ElementRef> MissingCatalogStarters(const std::filesystem::path& kit) {
     Settings state;
-    if (!state.Load((kit / "state.txt").string())) return {};
+    if (!state.Load(kit / "state.txt")) return {};
     if (state.GetString(kStartersKey, "") == "installed") return {};
     const theme::InstalledCheck installed = InstalledIn(kit);
     std::vector<ElementRef> missing;
@@ -185,7 +185,7 @@ std::vector<ElementRef> MissingCatalogStarters(const std::filesystem::path& kit)
 
 void MarkStartersInstalled(const std::filesystem::path& kit, Journal& journal) {
     std::string error;
-    if (!Settings::UpdateFile((kit / "state.txt").string(), kStartersKey, "installed", error)) {
+    if (!Settings::UpdateFile(kit / "state.txt", kStartersKey, "installed", error)) {
         journal.Write("Themes: state.txt not written, " + error);
     }
 }
@@ -194,7 +194,7 @@ void MarkStartersInstalled(const std::filesystem::path& kit, Journal& journal) {
 // its version there, so that one taking in a retired element has what it took in, and active.txt is written again
 // (ampify update --elements). Offline, the next start tries again.
 void UpdateElementsForRelease(const std::filesystem::path& kit, Journal& journal) {
-    const std::string state = (kit / "state.txt").string();
+    const std::filesystem::path state = kit / "state.txt";
     Settings current;
     if (!current.Load(state)) return;
     if (current.GetString(kElementsUpdatedKey, "") == kKitVersion) return;
@@ -286,7 +286,7 @@ void ThemeService::Run(HINSTANCE module) {
     m_journal.Write("Themes: interface thread ready (DispatcherQueue of the main window)");
     {
         Settings settings;
-        settings.Load((m_kit / "settings.txt").string());
+        settings.Load(m_kit / "settings.txt");
         if (ToggleOf(settings, kXamlWatcherKey)) StartXamlWatcher(m_journal, module);
     }
     // Once the replacements are in, the elements that waited for them move, in the same session.
@@ -355,7 +355,7 @@ void ThemeService::Run(HINSTANCE module) {
         }
         if (kitMoved || artworkMoved || dark != lastDark || minute != lastMinute) {
             Settings settings;
-            settings.Load((m_kit / "settings.txt").string());
+            settings.Load(m_kit / "settings.txt");
             worker.SetSystemDark(dark);
             request = worker.Tick(settings, minute);
             kitMoved = false;

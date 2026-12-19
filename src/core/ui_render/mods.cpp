@@ -31,7 +31,7 @@ bool AppendReload(const fs::path& kit, const std::string& line, std::string& err
     out << line << "\n";
     out.flush();
     if (!out) {
-        error = "cannot write: " + reload.string();
+        error = "cannot write: " + PathToUtf8(reload);
         return false;
     }
     return true;
@@ -60,7 +60,7 @@ std::vector<Manifest> ReadManifests(const fs::path& root, ElementKind kind) {
     std::vector<Manifest> manifests;
     std::error_code ec;
     for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
-        std::string folder = entry.path().filename().string();
+        std::string folder = PathToUtf8(entry.path().filename());
         if (folder.empty() || folder[0] == '.' || !entry.is_directory(ec)) continue;
         std::optional<std::string> text = ReadWholeFile(entry.path() / "manifest.json");
         if (!text) continue;
@@ -104,7 +104,7 @@ const std::string& ModEntry::DescriptionIn(const std::string& language) const {
 std::vector<ModEntry> ListMods(const fs::path& kit) {
     std::vector<ModEntry> mods;
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
 
     for (const Manifest& manifest : ReadManifests(kit / "extensions", ElementKind::Extension)) {
         ModEntry mod = EntryOf(manifest);
@@ -121,7 +121,7 @@ std::vector<ModEntry> ListMods(const fs::path& kit) {
 
 bool IsModOn(const fs::path& kit, const std::string& id) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     return IsElementOn(settings, {ElementKind::Extension, id});
 }
 
@@ -134,7 +134,7 @@ std::vector<ModEntry> ListThemes(const fs::path& kit) {
 
 bool ChooseTheme(const fs::path& kit, const std::string& id, std::string& error) {
     if (!id.empty() && !IsIdOf(ElementKind::Theme, id, error)) return false;
-    return Settings::UpdateFile((kit / "settings.txt").string(), [&id](Settings& settings) {
+    return Settings::UpdateFile(kit / "settings.txt", [&id](Settings& settings) {
         std::string scheme = settings.GetString("theme.scheme", "");
         bool keep = scheme == "auto" || (!id.empty() && ActiveThemeId(settings) == id);
         settings.Set(kThemeActiveKey, id.empty() ? "none" : id);
@@ -162,7 +162,7 @@ std::optional<std::string> NormalizeAccent(std::string_view text) {
 
 std::string ChosenAccent(const fs::path& kit) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     std::string value = settings.GetString(kAccentKey, "");
     if (value == kArtworkAccent) return value;
     return NormalizeAccent(value).value_or("");
@@ -176,7 +176,7 @@ bool ChooseAccent(const fs::path& kit, const std::string& accent, std::string& e
         error = "accent expects RRGGBB or #RRGGBB: " + accent;
         return false;
     }
-    return Settings::UpdateFile((kit / "settings.txt").string(), [&digits](Settings& settings) {
+    return Settings::UpdateFile(kit / "settings.txt", [&digits](Settings& settings) {
         if (digits->empty()) {
             settings.Remove(kAccentKey);
         } else {
@@ -194,12 +194,12 @@ const std::vector<AccentPreset>& AccentPresets() {
 }
 
 bool WriteSetting(const fs::path& kit, const std::string& key, const std::string& value, std::string& error) {
-    return Settings::UpdateFile((kit / "settings.txt").string(), key, value, error);
+    return Settings::UpdateFile(kit / "settings.txt", key, value, error);
 }
 
 bool SwitchMod(const fs::path& kit, const std::string& id, bool enabled, std::string& error) {
     if (!IsIdOf(ElementKind::Extension, id, error)) return false;
-    bool written = Settings::UpdateFile((kit / "settings.txt").string(), [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
         settings.Set(ElementRef{ElementKind::Extension, id}.EnabledKey(), enabled ? "1" : "0");
         if (!enabled) return;
         // The user switched on an element whose permissions ask for a service: the service goes on with it, so
@@ -231,13 +231,13 @@ bool SetModSetting(const fs::path& kit, const std::string& id, const std::string
 
 std::string ActiveThemeId(const fs::path& kit) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     return ampify::ActiveThemeId(settings);
 }
 
 std::optional<ModEntry> ActiveThemeSettings(const fs::path& kit) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     std::string id = ActiveThemeId(kit);
     if (id.empty() || !IsElementId(id)) return std::nullopt;
     std::optional<std::string> text = ReadWholeFile(kit / "themes" / id / "manifest.json");
@@ -259,7 +259,7 @@ std::optional<ModEntry> ActiveThemeSettings(const fs::path& kit) {
 
 std::vector<ModEntry> EnabledSnippetSettings(const fs::path& kit) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     std::vector<ModEntry> snippets;
     for (const Manifest& manifest : ReadManifests(kit / "snippets", ElementKind::Snippet)) {
         if (manifest.settings.empty() || !IsElementOn(settings, manifest.Ref())) continue;
@@ -313,7 +313,7 @@ std::optional<ModEntry> ElementSettings(const fs::path& kit, std::string_view ki
     for (const Manifest& manifest : ReadManifests(kit / TraitsOf(*element).folder, *element)) {
         if (manifest.id != id || manifest.settings.empty()) continue;
         Settings settings;
-        settings.Load((kit / "settings.txt").string());
+        settings.Load(kit / "settings.txt");
         ModEntry entry = EntryOf(manifest);
         entry.settings = manifest.settings;
         std::string prefix = entry.Ref().SettingsPrefix();
@@ -372,7 +372,7 @@ bool ChangeElementValues(const fs::path& kit, std::string_view kind, const std::
     }
     // One write for all of them, so an extension restarts once and a theme applies once.
     std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile((kit / "settings.txt").string(), [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
         for (const auto& [key, value] : accepted) settings.Set(prefix + key, OneLine(value));
     }, error);
     if (!written || element->kind != ElementKind::Extension) return written;
@@ -399,7 +399,7 @@ bool ResetElementValues(const fs::path& kit, std::string_view kind, const std::s
         }
     }
     std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile((kit / "settings.txt").string(), [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
         for (const std::string& key : removed) settings.Remove(prefix + key);
     }, error);
     if (!written || element->kind != ElementKind::Extension) return written;

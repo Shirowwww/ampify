@@ -107,12 +107,12 @@ std::vector<std::string> RecentAppleCrashDumps(const std::filesystem::path& fold
     // Incrementing with an error_code: a file that vanishes mid-listing must not throw.
     for (fs::directory_iterator it(folder, ec); !ec && it != end; it.increment(ec)) {
         const fs::path& path = it->path();
-        std::string name = ToLowerAscii(path.filename().string());
+        std::string name = ToLowerAscii(PathToUtf8(path.filename()));
         bool apple = name.rfind("applemusic.exe.", 0) == 0 || name.rfind("amplibraryagent.exe.", 0) == 0;
-        if (!apple || ToLowerAscii(path.extension().string()) != ".dmp") continue;
+        if (!apple || ToLowerAscii(PathToUtf8(path.extension())) != ".dmp") continue;
         std::error_code timeError;
         fs::file_time_type written = it->last_write_time(timeError);
-        if (!timeError && written >= since) found.emplace_back(written, path.filename().string());
+        if (!timeError && written >= since) found.emplace_back(written, PathToUtf8(path.filename()));
     }
     std::sort(found.begin(), found.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
     std::vector<std::string> names;

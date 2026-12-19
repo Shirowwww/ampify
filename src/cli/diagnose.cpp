@@ -182,7 +182,7 @@ int CmdDoctor(Context& ctx) {
         ok("active.txt up to date");
     }
 
-    ampify::SafeMode safeMode(ctx.kit.SafeModeState().string());
+    ampify::SafeMode safeMode(ctx.kit.SafeModeState());
     if (safeMode.IsActive()) {
         warn("safe mode on: the kernel is turned off after two starts without an answer");
     } else if (safeMode.ThisLaunchSafe()) {

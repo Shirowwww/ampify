@@ -10,6 +10,8 @@
 #include <thread>
 #include <vector>
 
+#include "text_util.hpp"
+
 #ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
@@ -107,11 +109,11 @@ std::filesystem::path TemporaryBeside(const std::filesystem::path& file) {
 }
 
 void RemoveLeftovers(const std::filesystem::path& file) {
-    const std::string prefix = file.filename().string() + ".";
+    const std::string prefix = PathToUtf8(file.filename()) + ".";
     std::error_code ec;
     const auto oldest = std::filesystem::file_time_type::clock::now() - kLeftoverAge;
     for (const auto& entry : std::filesystem::directory_iterator(file.parent_path().empty() ? "." : file.parent_path(), ec)) {
-        const std::string name = entry.path().filename().string();
+        const std::string name = PathToUtf8(entry.path().filename());
         std::error_code ignored;
         if (name.size() <= prefix.size() + 4 || name.compare(0, prefix.size(), prefix) != 0 ||
             entry.path().extension() != ".tmp" || entry.last_write_time(ignored) > oldest || ignored) {

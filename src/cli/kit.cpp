@@ -44,14 +44,14 @@ std::vector<InstalledElement> ListInstalled(const KitLayout& kit) {
         std::vector<std::string> ids;
         for (const auto& entry : std::filesystem::directory_iterator(folder, error)) {
             if (!entry.is_directory(error)) continue;
-            std::string name = entry.path().filename().string();
+            std::string name = PathToUtf8(entry.path().filename());
             if (name.empty() || name[0] == '.') continue;
             ids.push_back(name);
         }
         std::sort(ids.begin(), ids.end());
 
         for (const std::string& id : ids) {
-            FolderValidation validation = ValidateElementFolder(folder / id);
+            FolderValidation validation = ValidateElementFolder(kit.Element(kind, id));
             InstalledElement element;
             element.kind = std::string(kind);
             element.id = id;
@@ -99,7 +99,7 @@ bool AppendReloadRequests(const KitLayout& kit, const std::vector<std::string>& 
     out << text;
     out.flush();
     if (!out) {
-        error = "cannot write: " + kit.Reload().string();
+        error = "cannot write: " + PathToUtf8(kit.Reload());
         return false;
     }
     return true;
@@ -162,13 +162,13 @@ bool WriteTextFile(const std::filesystem::path& file, const std::string& text, s
     std::error_code ec;
     std::filesystem::create_directories(file.parent_path(), ec);
     if (ec) {
-        error = "cannot create folder: " + file.parent_path().string();
+        error = "cannot create folder: " + PathToUtf8(file.parent_path());
         return false;
     }
 
     switch (WriteFileAtomically(file, text)) {
-        case WriteResult::CannotWrite: error = "cannot write: " + file.string(); return false;
-        case WriteResult::CannotReplace: error = "cannot replace: " + file.string(); return false;
+        case WriteResult::CannotWrite: error = "cannot write: " + PathToUtf8(file); return false;
+        case WriteResult::CannotReplace: error = "cannot replace: " + PathToUtf8(file); return false;
         case WriteResult::Written: break;
     }
     return true;
