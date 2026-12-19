@@ -339,6 +339,23 @@ names inside it. Example: the [`album-colors`](../../themes/snippets/album-color
 .list-page { background: linear-gradient(to bottom, #FFvar(--page-art-3-hex, 000000), #00var(--page-art-3-hex, 000000) 75%); }
 ```
 
+Apple tints that page with its cover's colour (`.list-page > .page-background`) and draws it in the mode the tint
+wants: light words over a dark cover's tint, dark ones over a light cover's, whatever the window's mode. A theme that
+hides the tint keeps the page in its own mode, or those words stay unreadable on its page; Play's word is written in
+the tint's colour, as if cut through the pill, so it takes the page's colour instead. Give that colour from the theme
+(a key of its `colors.ini`, here `ApplicationPageBackgroundThemeBrush`): a key the theme does not set is Apple's colour
+for Windows' mode, which may not be the theme's.
+
+```css
+.list-page > .page-background { opacity: 0; }
+
+@media (prefers-color-scheme: dark) { .list-page { color-scheme: dark; } }
+@media (prefers-color-scheme: light) { .list-page { color-scheme: light; } }
+
+.list-page .album-play-button TextBlock,
+.list-page .album-play-button FontIcon { color: $ApplicationPageBackgroundThemeBrush; }
+```
+
 ### The window's material
 
 `--window-material` in `:root` gives Apple Music's window one of Windows 11's materials: `mica` (the desktop's
