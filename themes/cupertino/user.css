@@ -134,6 +134,25 @@
     opacity: 0;
 }
 
+@setting wash = Apple {
+    /* The tint starts at the page's top: the layout lifts it 64 for pages under a bar, which here put it under the
+       window's buttons, drawn for the scheme. */
+    .list-page > .page-background {
+        margin: 0;
+    }
+
+    /* The band of the shelves under the songs and a selected song: a grey that shows on Apple's page in either mode,
+       where the scheme's shades vanished on a page of the other one. */
+    :root {
+        --band-background: #14808080;
+    }
+
+    .list-page .list-item {
+        selected-background: #26808080;
+        selected-hover-background: #33808080;
+    }
+}
+
 @setting wash != Apple {
     .list-page > .page-background {
         opacity: 0;

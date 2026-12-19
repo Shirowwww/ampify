@@ -3528,6 +3528,32 @@ TEST_CASE(Examples_LoadWithEverySettingChanged) {
     }
 }
 
+// Cupertino's Apple choice for the page's colour leaves an album's page to Apple: its tint, its mode, its row light (#30).
+TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    auto load = [&](const char* wash) {
+        th::LoadOptions options;
+        options.scheme = "Light";
+        options.settings["wash"] = wash;
+        return th::LoadTheme("cupertino", folder.generic_string(), files, options);
+    };
+    th::Theme mac = load("Cover");
+    CHECK(AssignmentFor(mac, ".list-page > .page-background", "Opacity") != nullptr);
+    CHECK(AssignmentFor(mac, ".list-page", "RequestedTheme") != nullptr);
+    CHECK(AssignmentFor(mac, ".track-row:hover", "Background") != nullptr);
+    CHECK(AssignmentFor(mac, ".list-page > .page-background", "Margin") == nullptr);
+
+    th::Theme apple = load("Apple");
+    CHECK(apple.usable);
+    CHECK(AssignmentFor(apple, ".list-page > .page-background", "Opacity") == nullptr);
+    CHECK(AssignmentFor(apple, ".list-page", "RequestedTheme") == nullptr);
+    CHECK(AssignmentFor(apple, ".track-row:hover", "Background") == nullptr);
+    CHECK(AssignmentFor(apple, ".track-list-item", "PointerOverBackground") == nullptr);  // Apple's own row light
+    const th::Assignment* top = AssignmentFor(apple, ".list-page > .page-background", "Margin");
+    CHECK(top && top->value.text == "0,0,0,0");  // the tint starts at the page's top, not under the window's buttons
+}
+
 TEST_CASE(Session_RestoresOnANewGenerationAndStylesNewElements) {
     MemoryFiles files;
     files.files["user.css"] = kPageRules;

@@ -15,7 +15,7 @@
         "wash": "Couleur de la page"
       },
       "options": {"Cover": "Pochette", "Apple": "Apple", "None": "Aucune"},
-      "settingDescriptions": {"wash": "La page d'un album ou d'une playlist se fond dans la couleur de la pochette en haut, comme sur le Mac. Apple la colore comme Apple Music. Aucun la garde unie."},
+      "settingDescriptions": {"wash": "La page d'un album ou d'une playlist se fond dans la couleur de la pochette en haut, comme sur le Mac. Apple la colore comme Apple Music. Aucune la garde unie."},
       "groups": {
         "Layout": "Disposition",
         "Colours": "Couleurs"
