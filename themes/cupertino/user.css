@@ -128,7 +128,7 @@
 
 /* The Mac's album and playlist pages sit on the plain window. Apple Music for Windows tints them with the cover's
    colour and picks its words light or dark for that tint, which left a dark title on a dark tint in light mode. With
-   the page's colour on Apple, the page stays as Apple draws it, its words, buttons and rows too: what stands under
+   the page's colour on Apple, the page stays as Apple draws it, its words, buttons and row light: what stands under
    "wash != Apple" is the Mac's page. The sidebar keeps the scheme's colour either way. */
 #SidebarTintPanel {
     opacity: 0;

@@ -3542,16 +3542,23 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     CHECK(AssignmentFor(mac, ".list-page > .page-background", "Opacity") != nullptr);
     CHECK(AssignmentFor(mac, ".list-page", "RequestedTheme") != nullptr);
     CHECK(AssignmentFor(mac, ".track-row:hover", "Background") != nullptr);
+    CHECK(AssignmentFor(mac, ".track-list-item", "PointerOverBackground") != nullptr);
     CHECK(AssignmentFor(mac, ".list-page > .page-background", "Margin") == nullptr);
+    CHECK(AssignmentFor(mac, ".list-page .list-item", "SelectedBackground") == nullptr);
 
     th::Theme apple = load("Apple");
     CHECK(apple.usable);
+    for (const std::string& problem : apple.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
     CHECK(AssignmentFor(apple, ".list-page > .page-background", "Opacity") == nullptr);
     CHECK(AssignmentFor(apple, ".list-page", "RequestedTheme") == nullptr);
     CHECK(AssignmentFor(apple, ".track-row:hover", "Background") == nullptr);
     CHECK(AssignmentFor(apple, ".track-list-item", "PointerOverBackground") == nullptr);  // Apple's own row light
     const th::Assignment* top = AssignmentFor(apple, ".list-page > .page-background", "Margin");
     CHECK(top && top->value.text == "0,0,0,0");  // the tint starts at the page's top, not under the window's buttons
+    // A band and a selected song that show on a page of either mode.
+    CHECK(apple.variables.count("band-background") && apple.variables.at("band-background") == "#14808080");
+    const th::Assignment* selected = AssignmentFor(apple, ".list-page .list-item", "SelectedBackground");
+    CHECK(selected && selected->value.text == "#26808080");
 }
 
 TEST_CASE(Session_RestoresOnANewGenerationAndStylesNewElements) {
