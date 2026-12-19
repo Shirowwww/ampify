@@ -505,8 +505,8 @@ TEST_CASE(Css_ClassesStandForThePathsToApplesZones) {
 
     const th::Selector& sidebar = sheet.rules[0].selectors.at(0);
     CHECK(sidebar.text == ".sidebar");
-    CHECK(sidebar.parts.size() == 3);
-    CHECK(sidebar.parts.front().name == "RootSplitView");
+    CHECK(sidebar.parts.size() == 6);
+    CHECK(sidebar.parts.front().name == "NavView");
     CHECK(sidebar.parts.back().name == "PaneRoot");
 
     CHECK(sheet.rules[1].selectors.size() == 2);
@@ -1499,8 +1499,10 @@ TEST_CASE(Spicetify_ColorIniPaintsAppleMusicAsIs) {
     CHECK(ResourceValue(theme, "accent") == "ABSENT");
 
     // Apple Music's own elements, on the layer under user.css.
-    const th::Assignment* sidebar = AssignmentFor(theme, "Grid#PaneRoot", "Background");
+    const th::Assignment* sidebar = AssignmentFor(theme, ".sidebar", "Background");
     CHECK(sidebar && sidebar->value.text == "#FF3B4252" && sidebar->layer == -1);
+    const th::Assignment* lyrics = AssignmentFor(theme, ".lyrics-panel", "Background");
+    CHECK(lyrics && lyrics->value.text == "#FF3B4252" && lyrics->layer == -1);
     const th::Assignment* player = AssignmentFor(theme, "BackDrop", "Background");
     CHECK(player && player->value.text == "#FF434C5E");
     const th::Assignment* own = AssignmentFor(theme, "Grid#Bar", "Background");
@@ -1508,7 +1510,7 @@ TEST_CASE(Spicetify_ColorIniPaintsAppleMusicAsIs) {
 
     th::Theme snow = Load(files, {"Snow", nullptr, {}});
     CHECK(snow.dark.has_value() && !*snow.dark);
-    CHECK(AssignmentFor(snow, "Grid#PaneRoot", "Background") == nullptr);  // no sidebar key: Apple Music's own
+    CHECK(AssignmentFor(snow, ".sidebar", "Background") == nullptr);  // no sidebar key: Apple Music's own
 }
 
 TEST_CASE(Theme_TextOnALightAccentTurnsDark) {
@@ -1724,11 +1726,14 @@ TEST_CASE(Engine_KeepsTheSidebarPaneOpaqueWhileItStandsOverThePages) {
 
     FakeTree tree;
     th::Value opaque{th::ValueKind::Number, "1"};
-    tree.Add(-1, "SplitView", "RootSplitView");
-    tree.Add(0, "Grid", "");
-    th::NodeId pane = tree.Add(1, "Grid", "PaneRoot", {{"Opacity", opaque}});
-    tree.Add(2, "Border", "");
-    th::NodeId column = tree.Add(3, "Grid", "PaneContentGrid", {{"Opacity", opaque}});
+    tree.Add(-1, "NavigationView", "NavView");
+    tree.Add(0, "Grid", "RootGrid");
+    tree.Add(1, "Grid", "");
+    tree.Add(2, "SplitView", "RootSplitView");
+    tree.Add(3, "Grid", "");
+    th::NodeId pane = tree.Add(4, "Grid", "PaneRoot", {{"Opacity", opaque}});
+    tree.Add(5, "Border", "");
+    th::NodeId column = tree.Add(6, "Grid", "PaneContentGrid", {{"Opacity", opaque}});
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
     th::ThemeEngine engine(journal);
@@ -2235,18 +2240,25 @@ TEST_CASE(Theme_AnImageOnTheProgressLineGetsRoomToShow) {
 }
 
 TEST_CASE(Spicetify_ThemeRulesWinOverTheTranslatedOnes) {
+    auto sidebar = [](const th::Theme& theme) {
+        FakeTree tree;  // the window's sidebar, which the translation's .sidebar finds
+        tree.Add(-1, "NavigationView", "NavView");
+        tree.Add(0, "Grid", "RootGrid");
+        tree.Add(1, "Grid", "");
+        tree.Add(2, "SplitView", "RootSplitView");
+        tree.Add(3, "Grid", "");
+        th::NodeId pane = tree.Add(4, "Grid", "PaneRoot", {{"Background", Brush("#FF000000")}});
+        std::ostringstream log;
+        ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+        th::ThemeEngine engine(journal);
+        engine.Apply(theme, tree);
+        return tree.Shown(pane, "Background").text;
+    };
     MemoryFiles files;
     files.files["color.ini"] = "[Base]\nsidebar = 112233\n";
-    files.files["user.css"] = "Grid { background: #FF445566; }\n";  // less precise than Grid#PaneRoot, but the theme's
-    th::Theme theme = Load(files);
-
-    FakeTree tree;
-    th::NodeId pane = tree.Add(-1, "Grid", "PaneRoot", {{"Background", Brush("#FF000000")}});
-    std::ostringstream log;
-    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
-    th::ThemeEngine engine(journal);
-    engine.Apply(theme, tree);
-    CHECK(tree.Shown(pane, "Background").text == "#FF445566");
+    CHECK(sidebar(Load(files)) == "#FF112233");  // the translation alone
+    files.files["user.css"] = "Grid { background: #FF445566; }\n";  // less precise than .sidebar, but the theme's
+    CHECK(sidebar(Load(files)) == "#FF445566");
 }
 
 TEST_CASE(Theme_ArtworkIsTheSongPlayingAsABackground) {

@@ -29,7 +29,7 @@ never run, an almost empty `user.css` for your own rules, a `manifest.json` with
 | `color.ini` key | Apple Music elements | Fluent resource replaced |
 |---|---|---|
 | `main` | The page area, `Grid#PageRoot`, `NavigationView#NavView` | `SolidBackgroundFillColorBaseBrush`, `ApplicationPageBackgroundThemeBrush` |
-| `sidebar` | `Grid#PaneRoot` (the sidebar) | |
+| `sidebar` | `.sidebar` and `.lyrics-panel` (the sidebar, the lyrics and queue pane) | |
 | `player` (or `sidebar`) | `BackDrop`, behind the playback bar | |
 | `card` (or `main-elevated`) | The display of the song playing | `CardBackgroundFillColorDefaultBrush` |
 | `text` | Sidebar text, song title | `TextFillColorPrimaryBrush` |
