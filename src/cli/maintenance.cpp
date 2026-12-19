@@ -289,7 +289,7 @@ int CmdVersions(Context& ctx) {
 
 void NotifyKitUpdate(Context& ctx) {
     Settings settings;
-    if (!settings.Load(ctx.kit.Settings().string()) || !ToggleOf(settings, kCheckKitUpdateKey)) return;
+    if (!settings.Load(ctx.kit.Settings()) || !ToggleOf(settings, kCheckKitUpdateKey)) return;
 
     std::filesystem::path file = ctx.kit.Cache() / "kit-update.txt";
     UpdateCache cache = ReadUpdateCache(file);
@@ -440,7 +440,7 @@ bool OfferTaken(Context& ctx, const std::string& version) {
 
 int CmdAutoUpdate(Context& ctx) {
     Settings settings;
-    settings.Load(ctx.kit.Settings().string());
+    settings.Load(ctx.kit.Settings());
     UpdateElementsOfTheDay(ctx);
     uirender::KitUpdate mode = uirender::ReadKitUpdate(settings);
     std::filesystem::path file = ctx.kit.Cache() / "auto-update.txt";
@@ -506,7 +506,7 @@ int CmdNotice(Context& ctx) {
     }
 
     Settings settings;
-    settings.Load(ctx.kit.Settings().string());
+    settings.Load(ctx.kit.Settings());
     UseUserLanguage(settings);
     std::string key = "off.safe";
     // A dry run asks nothing of the network: it shows the text of an untested version.

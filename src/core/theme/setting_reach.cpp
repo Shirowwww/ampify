@@ -220,7 +220,7 @@ bool VariableReaches(const Stylesheet& sheet, std::string_view variable,
 
 KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     ThemeSettings wanted = ReadThemeSettings(settings);
     LoadOptions options;
     options.playbar = ChoiceOf(settings, kPlaybarKey);
@@ -229,21 +229,22 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
     std::vector<Layer> layers;  // the theme first when there is one, then the snippets
     std::optional<Theme> theme;
     if (std::string active = ActiveThemeId(settings); !active.empty()) {
-        std::filesystem::path folder = kit / "themes" / active;
+        std::filesystem::path folder = kit / "themes" / Utf8ToPath(active);
         options.settings = ReadThemeValues(settings, active);
         FolderFiles files(folder);
-        theme = LoadTheme(active, folder.generic_string(), files, options);
+        theme = LoadTheme(active, GenericPathToUtf8(folder), files, options);
         if (std::optional<Layer> layer = ReadLayer(folder, *theme)) layers.push_back(std::move(*layer));
     }
     const bool hasThemeLayer = !layers.empty();
     const Theme* base = theme && theme->usable ? &*theme : nullptr;
     const std::filesystem::path snippetRoot = kit / "snippets";
     for (const std::string& id : EnabledSnippets(settings, ListSnippetFolders(snippetRoot))) {
-        FolderFiles files(snippetRoot / id);
+        const std::filesystem::path folder = snippetRoot / Utf8ToPath(id);
+        FolderFiles files(folder);
         LoadOptions own = options;
         own.settings = ReadSnippetValues(settings, id);
-        Theme loaded = LoadSnippet(id, (snippetRoot / id).generic_string(), files, base, own);
-        if (std::optional<Layer> layer = ReadLayer(snippetRoot / id, loaded)) layers.push_back(std::move(*layer));
+        Theme loaded = LoadSnippet(id, GenericPathToUtf8(folder), files, base, own);
+        if (std::optional<Layer> layer = ReadLayer(folder, loaded)) layers.push_back(std::move(*layer));
     }
     // Ampify's own bar, under a theme that leaves the bar to it: it declares nothing, but what it reads counts.
     const std::optional<Theme> ampifyBar = LoadPlaybarLayout(base, options);

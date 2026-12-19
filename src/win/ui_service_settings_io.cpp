@@ -5,6 +5,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_service_detail.hpp"
+#include "../core/text_util.hpp"
 
 #include <algorithm>
 #include <cstring>
@@ -83,11 +84,11 @@ void ExportElementSettings(UiService::Shared& shared, const uirender::ModEntry& 
     std::string text = settings_panel::ExportSettings(kind, mod.id, current.settings, ValuesOf(current));
     std::filesystem::path file = shared.kit / "exports" / (kind + "-" + mod.id + ".json");
     if (!SaveText(file, text)) {
-        shared.journal.Write("Settings: could not write " + file.string());
+        shared.journal.Write("Settings: could not write " + PathToUtf8(file));
         return;
     }
     if (!CopyText(text)) shared.journal.Write("Settings: the clipboard refused the copy of \"" + mod.id + "\"");
-    std::string done = i18n::Text("settings.exported", {{"id", mod.id}, {"path", file.string()}});
+    std::string done = i18n::Text("settings.exported", {{"id", mod.id}, {"path", PathToUtf8(file)}});
     shared.journal.Write(done);
     say(done);
 }

@@ -34,6 +34,7 @@
 #include "../../core/audio/stream_speed.hpp"
 #include "../../core/automix/mix_session.hpp"
 #include "../../core/gain_board.hpp"
+#include "../../core/text_util.hpp"
 #include "../hook.hpp"
 #include "../win_common.hpp"
 #include "hooks_detail.hpp"
@@ -258,7 +259,7 @@ thread_local SpatialPass g_pass;
 audio::SamplePath g_samplePath(audio::ProcessAudio());
 
 std::string FileNameOf(const std::string& path) {
-    return std::filesystem::path(path).filename().string();
+    return PathToUtf8(Utf8ToPath(path).filename());  // ModuleOf gives UTF-8
 }
 
 std::string GuidText(const GUID& guid) {

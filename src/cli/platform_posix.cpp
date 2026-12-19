@@ -11,6 +11,7 @@
 
 #include "platform.hpp"
 #include "release_facts.hpp"
+#include "../core/text_util.hpp"
 
 namespace ampify::platform {
 
@@ -44,7 +45,8 @@ std::filesystem::path ExecutableDirectory() {
     return ec ? std::filesystem::current_path() : exe.parent_path();
 }
 
-int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile) {
+int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile,
+        const std::filesystem::path& folder, const std::filesystem::path& stdinFile) {
     if (command.empty()) return -1;
     std::fflush(stdout);
     std::fflush(stderr);
@@ -52,12 +54,19 @@ int Run(const std::vector<std::string>& command, const std::filesystem::path& st
     pid_t pid = fork();
     if (pid < 0) return -1;
     if (pid == 0) {
+        if (!stdinFile.empty()) {
+            int fd = open(stdinFile.c_str(), O_RDONLY);
+            if (fd < 0) _exit(127);
+            dup2(fd, STDIN_FILENO);
+            close(fd);
+        }
         if (!stdoutFile.empty()) {
             int fd = open(stdoutFile.c_str(), O_WRONLY | O_CREAT | O_TRUNC, 0600);
             if (fd < 0) _exit(127);
             dup2(fd, STDOUT_FILENO);
             close(fd);
         }
+        if (!folder.empty() && chdir(folder.c_str()) != 0) _exit(127);
         std::vector<std::string> storage;
         std::vector<char*> argv = ArgvOf(command, storage);
         execvp(argv[0], argv.data());
@@ -96,7 +105,7 @@ std::optional<std::filesystem::path> AppPreferencesFile() {
 }
 
 std::vector<std::string> OpenFolderCommand(const std::filesystem::path& folder) {
-    return {"xdg-open", folder.string()};
+    return {"xdg-open", PathToUtf8(folder)};
 }
 
 bool IsProcessRunning(const std::string& imageName) {

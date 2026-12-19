@@ -154,7 +154,7 @@ Settings StateSettings(Settings settings, const std::string& theme, const std::v
 Settings ReplaySettings(const ReplayRequest& request, std::string* problem, bool& ok) {
     Settings settings;
     ok = true;
-    if (request.settings && !settings.Load(request.settings->string())) {
+    if (request.settings && !settings.Load(*request.settings)) {
         if (problem) *problem = "cannot read " + Utf8(*request.settings);
         ok = false;
     }

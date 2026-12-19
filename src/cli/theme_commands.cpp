@@ -9,6 +9,7 @@
 #include "../core/theme/inspector.hpp"
 #include "../core/theme/library.hpp"
 #include "../core/theme/selector.hpp"
+#include "../core/text_util.hpp"
 
 namespace ampify::theme {
 
@@ -84,7 +85,7 @@ int RunNames(const std::vector<std::filesystem::path>& files, std::ostream& out,
         std::string problem;
         std::optional<std::vector<NodeInfo>> tree = ReadInspectorTree(text.str(), &problem);
         if (!tree) {
-            err << file.string() << ": " << problem << '\n';
+            err << PathToUtf8(file) << ": " << problem << '\n';
             return kWrongUse;
         }
         trees.push_back(std::move(*tree));
@@ -139,7 +140,7 @@ int RunWatch(const std::vector<std::string>& args, std::ostream& out, std::ostre
     std::filesystem::path folder = std::filesystem::absolute(parsed.positional[0]);
     std::error_code error;
     if (!std::filesystem::is_directory(folder, error)) {
-        err << "folder not found: " << folder.string() << '\n';
+        err << "folder not found: " << PathToUtf8(folder) << '\n';
         return kWrongUse;
     }
 
@@ -147,7 +148,7 @@ int RunWatch(const std::vector<std::string>& args, std::ostream& out, std::ostre
         FolderFiles files(folder);
         LoadOptions options;
         options.scheme = parsed.scheme.empty() ? ReadDefaultScheme(files) : parsed.scheme;
-        Theme theme = LoadTheme(folder.filename().string(), folder.generic_string(), files, options);
+        Theme theme = LoadTheme(PathToUtf8(folder.filename()), GenericPathToUtf8(folder), files, options);
         out << "--- " << (theme.usable ? "checked" : "refused") << ": " << theme.problems.size() << " problem(s)\n";
         return PrintThemeReport(theme, out);
     };
@@ -159,7 +160,7 @@ int RunWatch(const std::vector<std::string>& args, std::ostream& out, std::ostre
     for (int poll = 1; parsed.polls == 0 || poll <= parsed.polls; poll++) {
         pause();
         if (watcher.Poll()) {
-            out << "Change detected in " << folder.filename().string() << '\n';
+            out << "Change detected in " << PathToUtf8(folder.filename()) << '\n';
             status = check();
         }
     }

@@ -36,6 +36,7 @@
 #include "messages.hpp"
 #include "platform.hpp"
 #include "release_facts.hpp"
+#include "../core/text_util.hpp"
 
 namespace ampify::cli {
 
@@ -294,13 +295,13 @@ int CmdThemeSet(Context& ctx) {
                 (stored == "auto" || ActiveThemeId(settings) == id);
 
     // The manifest is valid; now the theme engine reads the theme as the kernel will, and refuses what it would refuse.
-    std::filesystem::path folder = ctx.kit.Root() / "themes" / id;
+    std::filesystem::path folder = ctx.kit.Element("theme", id);
     theme::FolderFiles files(folder);
     theme::LoadOptions load;
     load.scheme = ctx.options.scheme ? *ctx.options.scheme
                   : keep && stored != "auto" ? stored
                                              : theme::ReadDefaultScheme(files);
-    theme::Theme loaded = theme::LoadTheme(id, folder.generic_string(), files, load);
+    theme::Theme loaded = theme::LoadTheme(id, GenericPathToUtf8(folder), files, load);
     if (!loaded.usable) {
         return Failure(ctx, "theme refused by the theme engine: " +
                                 (loaded.problems.empty() ? std::string("unknown reason") : loaded.problems.front()));
@@ -533,7 +534,7 @@ std::string Utf8(const std::filesystem::path& path) {
 }
 
 bool LoadSettings(const Context& ctx, Settings& settings, std::string& error) {
-    if (!settings.Load(ctx.kit.Settings().string())) {
+    if (!settings.Load(ctx.kit.Settings())) {
         error = "cannot read: " + Utf8(ctx.kit.Settings()) + ". Close any program that has it open, then try again.";
         return false;
     }
@@ -544,7 +545,7 @@ bool SaveSettings(const Context& ctx, const Settings& settings, std::string& err
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Root(), ec);
     std::string detail;  // the message below names the file in UTF-8, as every other message does
-    if (!settings.SaveChanges(ctx.kit.Settings().string(), detail)) {
+    if (!settings.SaveChanges(ctx.kit.Settings(), detail)) {
         error = "cannot write: " + Utf8(ctx.kit.Settings());
         return false;
     }
@@ -763,8 +764,8 @@ int CmdTheme(Context& ctx) {
             theme::FolderFiles files(folder);
             theme::LoadOptions load;
             if (ctx.options.scheme) load.scheme = *ctx.options.scheme;
-            return theme::PrintThemeReport(theme::LoadTheme(Utf8(folder.filename()), folder.generic_string(), files, load),
-                                           ctx.out);
+            theme::Theme loaded = theme::LoadTheme(Utf8(folder.filename()), GenericPathToUtf8(folder), files, load);
+            return theme::PrintThemeReport(loaded, ctx.out);
         }
         std::chrono::milliseconds interval(std::max(ctx.options.intervalMs, 200));
         return theme::RunWatch(watchArgs, ctx.out, ctx.err, [interval] { std::this_thread::sleep_for(interval); });

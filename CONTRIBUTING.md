@@ -47,6 +47,9 @@ Details: [docs/development/building.md](docs/development/building.md).
 - Validate input at the edges: manifests, archives, paths, URLs, settings. Name constants. Leave no debug output.
 - In Apple Music's process, hold every XAML object you create with a strong reference and release it on the UI thread.
   Read [docs/development/xaml-lessons.md](docs/development/xaml-lessons.md) before changing `src/win/`.
+- A `std::string` holds UTF-8. A path goes from text through `Utf8ToPath` and back through `PathToUtf8`, never
+  `path::string()`: on Windows that is the ANSI code page, which a profile folder's letters may lack (é under a Korean
+  Windows) and the kernel cannot change. File APIs such as `Settings::Load` take the path itself.
 - Text files keep their line endings. The repository index uses LF.
 
 ## Commits and pull requests

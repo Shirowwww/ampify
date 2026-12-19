@@ -584,7 +584,7 @@ void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::f
     if (error || (stamp && *stamp == written)) return;
     stamp = written;
     Settings settings;
-    settings.Load((shared.kit / "settings.txt").string());
+    settings.Load(shared.kit / "settings.txt");
     uirender::AppleTweaks tweaks = uirender::ReadAppleTweaks(settings);
     bool closeChanged = false;
     {

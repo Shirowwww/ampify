@@ -12,6 +12,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../src/core/element_ref.hpp"
 #include "../src/core/element_settings.hpp"
 #include "../src/core/journal.hpp"
 #include "../src/core/json.hpp"
@@ -46,6 +47,7 @@
 #include "../src/core/theme/accent.hpp"
 #include "../src/core/theme/theme_settings.hpp"
 #include "../src/core/theme/worker.hpp"
+#include "../src/core/theme/value_codec.hpp"
 #include "../src/core/color_extract.hpp"
 #include "../src/core/text_util.hpp"
 #include "support.hpp"
@@ -1253,6 +1255,37 @@ TEST_CASE(Properties_ConvertBrushesAndImages) {
     CHECK(Converted("background", "url(images/missing.png)", palette, files).find("not found") != std::string::npos);
     CHECK(Converted("background", "url(../secret.png)", palette, files).find("not allowed") != std::string::npos);
     CHECK(Converted("background", "nonsense", palette, files).rfind("PROBLEM", 0) == 0);
+}
+
+// A theme names its files in UTF-8 and lies under the profile folder, which may hold any letter: the kernel opens the
+// address it gets (file:///...) as UTF-8.
+TEST_CASE(Properties_ImagesKeepFileAndFolderNamesBeyondAscii) {
+    th::Palette palette;
+    MemoryFiles files;
+    files.files["images/배경.png"] = "PNG";
+    CHECK(Converted("background", "url(images/배경.png)", palette, files) == "C:/themes/test/images/배경.png");
+
+    ampify::test::ScratchDir scratch("theme-profile");
+    const std::filesystem::path folder = scratch / ampify::Utf8ToPath("José 한글") / "themes" / "t";
+    ampify::test::WriteFile(folder / ampify::Utf8ToPath("배경.png"), "PNG");
+    th::FolderFiles onDisk(folder);
+    CHECK(onDisk.Exists("배경.png"));
+    CHECK(onDisk.Read("배경.png").value_or("") == "PNG");
+    CHECK(std::filesystem::is_regular_file(ampify::Utf8ToPath(ampify::GenericPathToUtf8(folder) + "/배경.png")));
+}
+
+// A stylesheet saved in another encoding than UTF-8 (배 in code page 949): its file names name nothing on disk, and the
+// theme thread, which nothing catches, must not throw on them.
+TEST_CASE(Properties_AFileNameBeyondUtf8IsRefusedNotThrown) {
+    th::Palette palette;
+    MemoryFiles files;
+    files.files["\xB9\xE8.png"] = "PNG";
+    CHECK(Converted("background", "url(\xB9\xE8.png)", palette, files).find("not allowed") != std::string::npos);
+
+    ampify::test::ScratchDir scratch("theme-encoding");
+    th::FolderFiles onDisk(scratch.path());
+    CHECK(!onDisk.Exists("\xB9\xE8.png"));
+    CHECK(!onDisk.Read("caf\xE9.png"));
 }
 
 TEST_CASE(Properties_ContentIsAnImageOfTheThemeOrNone) {
@@ -6536,6 +6569,27 @@ TEST_CASE(Worker_ReloadsForANewArtworkOnlyWhenTheThemeUsesIt) {
     worker.SetArtwork({{"art-1", "#445566"}});
     CHECK(worker.Tick(settings, 600).generation == plain.generation);
     std::filesystem::remove_all(kit);
+}
+
+// The kit lies under the profile folder, whose name may hold any letter, and a folder of the kit may be named by hand
+// in any language: the theme thread finds the theme, its image and the snippet all the same.
+TEST_CASE(Worker_FindsTheThemeItsImageAndASnippetUnderFoldersNamedBeyondAscii) {
+    ampify::test::ScratchDir scratch("worker-profile");
+    const std::filesystem::path kit = scratch / ampify::Utf8ToPath("José 한글") / "Ampify";
+    WriteFile(kit / "themes" / "art" / "user.css", ".sidebar { background: url(images/bg.png); }\n");
+    WriteFile(kit / "themes" / "art" / "images" / "bg.png", "PNG");
+    WriteFile(kit / "snippets" / ampify::Utf8ToPath("한글") / "user.css", ".sidebar { opacity: 0.5; }\n");
+    ampify::Settings settings;
+    settings.Set("theme.active", "art");
+    settings.SetBool(ampify::ElementRef{ampify::ElementKind::Snippet, "한글"}.EnabledKey(), true);
+
+    th::ThemeWorker worker(kit);
+    th::SessionRequest request = worker.Tick(settings, 600);
+    CHECK(request.theme && request.theme->usable);
+    const std::string image = request.theme ? Assigned(*request.theme, ".sidebar", "Background") : "";
+    CHECK(std::filesystem::is_regular_file(ampify::Utf8ToPath(th::DecodeImage(image).path)));
+    CHECK(request.snippets.size() == 1);
+    CHECK(!request.snippets.empty() && OwnRules(*request.snippets[0]) == 1);
 }
 
 TEST_CASE(Worker_EveryInputStartsANewGeneration) {

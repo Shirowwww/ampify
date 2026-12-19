@@ -100,7 +100,7 @@ int CmdLaunch(Context& ctx) {
     std::filesystem::path launcher = platform::ExecutableDirectory() / kLauncherFile;
     // The launcher reads app_launch_flags itself and hands it to Apple Music. Shown here so the user sees what goes.
     Settings settings;
-    settings.Load(ctx.kit.Settings().string());
+    settings.Load(ctx.kit.Settings());
     std::string flagsError;
     std::string flags = AppLaunchArguments(settings.GetString(std::string(kLaunchFlagsKey), ""), &flagsError);
     if (!flagsError.empty()) ctx.err << "ampify: " << flagsError << ": no argument will be passed to Apple Music\n";
@@ -115,7 +115,7 @@ int CmdLaunch(Context& ctx) {
     }
     if (!platform::StartDetached({Utf8(launcher)})) return Failure(ctx, "cannot start: " + Utf8(launcher));
     // The launcher decides: safe mode starts the app without the kernel, which it says in its own notice.
-    if (SafeMode(ctx.kit.SafeModeState().string()).IsActive()) {
+    if (SafeMode(ctx.kit.SafeModeState()).IsActive()) {
         ctx.out << "Apple Music is starting without the kernel (safe mode); the next start tries again.\n";
     } else {
         ctx.out << "Apple Music is starting with the kernel.\n";

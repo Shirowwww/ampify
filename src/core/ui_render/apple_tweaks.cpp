@@ -41,7 +41,7 @@ TweakChoice ChoiceFrom(const Settings& settings, std::string_view key) {
 
 TweakChoice ChoiceIn(const fs::path& kit, std::string_view key) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     return ChoiceFrom(settings, key);
 }
 
@@ -86,7 +86,7 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
 
 std::vector<TweakChoice> AppleTweakChoices(const fs::path& kit, TweakGroup group) {
     Settings settings;
-    settings.Load((kit / "settings.txt").string());
+    settings.Load(kit / "settings.txt");
     std::vector<TweakChoice> choices;
     for (const char* key : KeysOf(group)) choices.push_back(ChoiceFrom(settings, key));
     // Apple's own switch (Settings, General) turns its notifications off: the card offers only what it does not, and
@@ -132,7 +132,7 @@ bool SetAppleTweak(const fs::path& kit, const std::string& key, const std::strin
         error = "invalid value for " + key + ": " + value;
         return false;
     }
-    return Settings::UpdateFile((kit / "settings.txt").string(), key, value, error);
+    return Settings::UpdateFile(kit / "settings.txt", key, value, error);
 }
 
 }  // namespace ampify::uirender

@@ -14,6 +14,7 @@
 #include "internal.hpp"
 #include "platform.hpp"
 #include "release_facts.hpp"
+#include "../core/text_util.hpp"
 
 namespace ampify::cli {
 
@@ -148,7 +149,9 @@ bool ConvertSpicetifyTheme(const std::filesystem::path& source, const std::files
     for (const auto& entry : std::filesystem::directory_iterator(source, ec)) {
         std::string name = Utf8(entry.path().filename());
         std::string lower = ToLowerAscii(name);
-        if (lower.starts_with("license") || lower.starts_with("readme")) CopyIfPresent(entry.path(), target / name);
+        if (lower.starts_with("license") || lower.starts_with("readme")) {
+            CopyIfPresent(entry.path(), target / entry.path().filename());
+        }
     }
     if (!colors) {
         error = "no color.ini: this Spicetify theme only changes Spotify web classes, nothing to take over";
@@ -287,7 +290,7 @@ int CmdThemeImport(Context& ctx) {
     if (!error.empty()) return Failure(ctx, error);
 
     theme::FolderFiles files(target);
-    theme::Theme loaded = theme::LoadTheme(id, target.generic_string(), files);
+    theme::Theme loaded = theme::LoadTheme(id, GenericPathToUtf8(target), files);
     if (!loaded.usable) {
         std::filesystem::remove_all(target, ec);
         return Failure(ctx, "theme refused by the theme engine: " +

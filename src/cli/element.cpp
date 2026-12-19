@@ -20,7 +20,7 @@ void CheckAllowedKeys(const Json& object, std::initializer_list<std::string_view
 std::string FolderName(const std::filesystem::path& folder) {
     std::filesystem::path clean = std::filesystem::absolute(folder).lexically_normal();
     if (!clean.has_filename()) clean = clean.parent_path();
-    return clean.filename().string();
+    return PathToUtf8(clean.filename());
 }
 
 std::vector<std::string> CheckElementFolder(const Manifest& manifest, const std::filesystem::path& folder) {
@@ -37,7 +37,7 @@ std::vector<std::string> CheckElementFolder(const Manifest& manifest, const std:
     for (auto it = std::filesystem::recursive_directory_iterator(folder, ec);
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec)) {
         if (!it->is_symlink(ec)) continue;
-        std::string relative = it->path().lexically_relative(folder).generic_string();
+        std::string relative = GenericPathToUtf8(it->path().lexically_relative(folder));
         errors.push_back("symbolic link not allowed in the element: " + relative);
     }
     return errors;

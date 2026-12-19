@@ -56,7 +56,7 @@ void ExtensionLoader::LoadFolders(const fs::path& root, ElementKind kind, LoadRe
 
     std::vector<fs::path> folders;
     for (const fs::directory_entry& entry : fs::directory_iterator(root, ec)) {
-        std::string name = entry.path().filename().string();
+        std::string name = PathToUtf8(entry.path().filename());
         if (name.empty() || name[0] == '.') continue;  // work in progress of ampify (install, replacement)
         if (entry.is_directory(ec)) folders.push_back(entry.path());
     }
@@ -64,14 +64,14 @@ void ExtensionLoader::LoadFolders(const fs::path& root, ElementKind kind, LoadRe
 
     for (const fs::path& folder : folders) {
         // Already loaded from this same folder: a rescan leaves it as it is.
-        std::string hostId = ElementRef{kind, folder.filename().string()}.HostId();
+        std::string hostId = ElementRef{kind, PathToUtf8(folder.filename())}.HostId();
         if (ScriptExtension* known = Find(hostId); known && FolderOf(*known) == folder) continue;
         LoadFolder(folder, kind, report);
     }
 }
 
 void ExtensionLoader::LoadFolder(const fs::path& folder, ElementKind kind, LoadReport& report) {
-    std::string name = folder.filename().string();
+    std::string name = PathToUtf8(folder.filename());
     std::optional<std::string> text = ReadWholeFile(folder / "manifest.json");
     if (!text) return;  // a folder without a manifest is not an element
 

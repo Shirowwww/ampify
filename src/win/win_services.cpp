@@ -91,7 +91,7 @@ void Services::FollowNotificationRule() {
     if (error || (m_settingsStamp && *m_settingsStamp == written)) return;
     m_settingsStamp = written;
     Settings settings;
-    settings.Load((m_kit / "settings.txt").string());
+    settings.Load(m_kit / "settings.txt");
     SetToastRule(uirender::ReadAppleTweaks(settings).notifications, m_journal);
 }
 

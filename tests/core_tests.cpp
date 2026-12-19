@@ -11,6 +11,7 @@
 #include "../src/core/journal.hpp"
 #include "../src/core/safe_mode.hpp"
 #include "../src/core/settings.hpp"
+#include "../src/core/text_util.hpp"
 #include "../src/core/version_gate.hpp"
 #include "support.hpp"
 #include "test.hpp"
@@ -109,6 +110,26 @@ TEST_CASE(Settings_UpdateFileRefusesAValueOnTwoLines) {
     ampify::Settings now;
     CHECK(now.Load(path));
     CHECK(now.GetString("extensions.demo.greeting", "") == "hello");
+}
+
+// A profile folder may hold letters outside the ANSI code page of the process (é under a Korean Windows, Hangul under a
+// Western one): the kernel and the launcher read the kit there, with no way to choose another folder.
+TEST_CASE(Settings_ReadAndWriteInAFolderWithLettersBeyondAscii) {
+    ampify::test::ScratchDir scratch("settings-profile");
+    const std::filesystem::path folder = scratch / ampify::Utf8ToPath("José 한글");
+    std::filesystem::create_directories(folder);
+
+    std::string error;
+    CHECK(ampify::Settings::UpdateFile(folder / "settings.txt", "player.name", "Sam", error));
+    CHECK(error.empty());
+    ampify::Settings read;
+    CHECK(read.Load(folder / "settings.txt"));
+    CHECK(read.GetString("player.name", "") == "Sam");
+
+    ampify::SafeMode safeMode(folder / "state.txt", 2);
+    CHECK(!safeMode.BeginLaunch());
+    CHECK(safeMode.UnhealthyLaunches() == 1);
+    CHECK(ampify::test::NoTemporaryIn(folder));
 }
 
 TEST_CASE(SafeMode_TripsAfterTwoUnhealthyLaunchesAndRecovers) {

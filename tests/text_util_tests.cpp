@@ -85,6 +85,39 @@ int OldCompare(std::string_view left, std::string_view right) {
 
 }  // namespace
 
+TEST_CASE(TextUtil_PathToUtf8KeepsLettersBeyondAscii) {
+    const std::string text = "Users/José/한글/settings.txt";
+    const std::filesystem::path path = ampify::Utf8ToPath(text);
+    CHECK(ampify::PathToUtf8(path) == text);
+    CHECK(ampify::Utf8ToPath(ampify::PathToUtf8(path)) == path);
+    CHECK(ampify::GenericPathToUtf8(ampify::Utf8ToPath("José") / ampify::Utf8ToPath("한글")) == "José/한글");
+}
+
+TEST_CASE(TextUtil_IsUtf8RefusesWhatWindowsCannotConvert) {
+    CHECK(ampify::IsUtf8(""));
+    CHECK(ampify::IsUtf8("plain"));
+    CHECK(ampify::IsUtf8("José 한글 \xF0\x9F\x8E\xB5"));
+    CHECK(!ampify::IsUtf8("\xB9\xE8.png"));      // 배 in code page 949
+    CHECK(!ampify::IsUtf8("caf\xE9"));           // é in code page 1252
+    CHECK(!ampify::IsUtf8("\xC0\xAF"));          // an overlong '/'
+    CHECK(!ampify::IsUtf8("\xED\xA0\x80"));      // a surrogate
+    CHECK(!ampify::IsUtf8("\xF4\x90\x80\x80"));  // above U+10FFFF
+    CHECK(!ampify::IsUtf8("\xEA\xB0"));          // cut short
+    CHECK(!ampify::IsUtf8("\x80"));
+}
+
+// Text from a file may be in any encoding: on Windows a path from it names no file, and never throws; elsewhere a file
+// name is bytes.
+TEST_CASE(TextUtil_Utf8ToPathTakesBytesBeyondUtf8) {
+#ifdef _WIN32
+    CHECK(ampify::PathToUtf8(ampify::Utf8ToPath("a\xB9\xE8" "b")) == "a\xEF\xBF\xBD\xEF\xBF\xBD" "b");
+    CHECK(ampify::PathToUtf8(ampify::Utf8ToPath("caf\xE9")) == "caf\xEF\xBF\xBD");
+#else
+    CHECK(ampify::PathToUtf8(ampify::Utf8ToPath("caf\xE9")) == "caf\xE9");
+#endif
+    CHECK(ampify::PathToUtf8(ampify::Utf8ToPath("한글")) == "한글");
+}
+
 TEST_CASE(TextUtil_ShortestNumberTextKeepsTheTextOfBothOldFormatters) {
     const double corpus[] = {0,       1,      -1,       12,      12.5,   0.5,     0.72,   0.1,     1.5e-7,
                              100000,  1e6,    123456789, 8999999999999999.0,      1e15 - 1, -42,   -0.25, 3.14159, 1e-5,

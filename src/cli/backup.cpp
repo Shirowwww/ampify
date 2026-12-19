@@ -5,6 +5,7 @@
 #include <system_error>
 
 #include "internal.hpp"
+#include "../core/text_util.hpp"
 
 namespace ampify {
 
@@ -28,7 +29,7 @@ bool CopyTree(const std::filesystem::path& from, const std::filesystem::path& to
     if (std::filesystem::is_directory(status)) {
         std::filesystem::create_directories(to, ec);
         if (ec) {
-            error = "cannot create folder: " + to.string();
+            error = "cannot create folder: " + PathToUtf8(to);
             return false;
         }
         for (const auto& entry : std::filesystem::directory_iterator(from, ec)) {
@@ -42,7 +43,7 @@ bool CopyTree(const std::filesystem::path& from, const std::filesystem::path& to
     std::filesystem::create_directories(to.parent_path(), ec);
     std::filesystem::copy_file(from, to, std::filesystem::copy_options::overwrite_existing, ec);
     if (ec) {
-        error = "cannot copy: " + from.string() + " (" + ec.message() + ")";
+        error = "cannot copy: " + PathToUtf8(from) + " (" + ec.message() + ")";
         return false;
     }
     return true;
@@ -57,7 +58,7 @@ bool ClearConfiguration(const KitLayout& kit, std::string& error) {
     for (std::string_view folder : kElementKindFolders) {
         std::filesystem::remove_all(kit.Root() / folder, ec);
         if (ec) {
-            error = "cannot delete: " + (kit.Root() / folder).string();
+            error = "cannot delete: " + PathToUtf8(kit.Root() / folder);
             return false;
         }
     }
@@ -81,7 +82,7 @@ std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error
         std::error_code ec;
         std::filesystem::create_directories(target / folder, ec);
         if (ec) {
-            error = "cannot create folder: " + (target / folder).string();
+            error = "cannot create folder: " + PathToUtf8(target / folder);
             return std::nullopt;
         }
         if (!CopyTree(kit.Root() / folder, target / folder, error)) return std::nullopt;
@@ -94,7 +95,7 @@ std::vector<std::string> ListBackups(const KitLayout& kit) {
     std::error_code ec;
     if (!std::filesystem::is_directory(kit.Backups(), ec)) return names;
     for (const auto& entry : std::filesystem::directory_iterator(kit.Backups(), ec)) {
-        if (entry.is_directory(ec)) names.push_back(entry.path().filename().string());
+        if (entry.is_directory(ec)) names.push_back(PathToUtf8(entry.path().filename()));
     }
     std::sort(names.begin(), names.end());
     return names;
@@ -105,7 +106,7 @@ bool RestoreBackup(const KitLayout& kit, std::string_view name, std::string& err
         error = "invalid backup name: " + std::string(name);
         return false;
     }
-    std::filesystem::path source = kit.Backups() / std::string(name);
+    std::filesystem::path source = kit.Backups() / Utf8ToPath(name);
     std::error_code ec;
     if (!std::filesystem::is_directory(source, ec)) {
         error = "backup not found: " + std::string(name);

@@ -23,9 +23,12 @@ std::filesystem::path DefaultKitDirectory();
 // The folder that holds ampify itself. The launcher and the updater are looked for next to it.
 std::filesystem::path ExecutableDirectory();
 
-// Runs a program with these arguments, without a shell, and waits for it. Returns its exit code, or -1 when
-// it cannot start. When `stdoutFile` is not empty, standard output goes there.
-int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile = {});
+// Runs a program with these arguments (UTF-8), without a shell, and waits for it. Returns its exit code, or -1 when
+// it cannot start or a file given for its input or output cannot be opened. When `stdoutFile` is not empty, standard
+// output goes there; when `folder` is not empty, the program runs in it; when `stdinFile` is not empty, the program
+// reads it as standard input.
+int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile = {},
+        const std::filesystem::path& folder = {}, const std::filesystem::path& stdinFile = {});
 
 // True when the command runs and exits with 0. Its output is discarded. Used by `ampify doctor` on tar, unzip and curl.
 bool ToolWorks(const std::vector<std::string>& command);

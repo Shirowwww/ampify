@@ -79,7 +79,7 @@ void RemoveQuietly(const std::filesystem::path& path) {
 
 bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
     Settings settings;
-    settings.Load(ctx.kit.Settings().string());
+    settings.Load(ctx.kit.Settings());
     std::string source = ctx.options.catalog ? *ctx.options.catalog : settings.GetString("catalog.url", std::string(kDefaultCatalogUrl));
 
     std::vector<std::string> errors;
@@ -257,7 +257,7 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
         ctx.out << "Use it with ampify theme set " << entry.id << ".\n";
     } else {
         Settings settings;
-        settings.Load(ctx.kit.Settings().string());
+        settings.Load(ctx.kit.Settings());
         if (IsEnabled(settings, ToString(entry.kind), entry.id)) {
             ctx.out << "It stays on.\n";
         } else {
@@ -374,7 +374,9 @@ std::filesystem::path OldFileName(const std::filesystem::path& file) {
         RemoveQuietly(old);
         if (!std::filesystem::exists(old, ec)) return old;
     }
-    return file.string() + ".last.old";
+    std::filesystem::path last = file;
+    last += ".last.old";
+    return last;
 }
 
 }  // namespace
@@ -608,7 +610,7 @@ Json SettingsJson(const uirender::ModEntry& element) {
 std::string SchemeInUse(Context& ctx, const Settings& settings) {
     std::string active = ActiveThemeId(settings);
     if (active.empty()) return {};
-    theme::FolderFiles files(ctx.kit.Root() / "themes" / active);
+    theme::FolderFiles files(ctx.kit.Element("theme", active));
     std::vector<std::string> schemes = theme::ReadSchemes(files);
     theme::SchemeChoice choice =
         theme::ChooseScheme(settings.GetString("theme.scheme", ""), settings.GetString("theme.schedule", ""), schemes,
@@ -626,7 +628,7 @@ std::vector<std::string> NewCatalogIds(Context& ctx, const Catalog& catalog, boo
     std::vector<std::string> fresh;
     std::string error;
     auto note = [&](Settings& state) { fresh = NoteCatalogIds(state, ids); };
-    if (!Settings::UpdateFile(ctx.kit.SafeModeState().string(), note, error)) return {};
+    if (!Settings::UpdateFile(ctx.kit.SafeModeState(), note, error)) return {};
     return fresh;
 }
 
@@ -635,7 +637,7 @@ int MarkSeen(Context& ctx, const std::string& id) {
     if (!IsElementId(id)) return Failure(ctx, Tr("invalidId", {{"id", id}}));
     std::string error;
     auto seen = [&](Settings& state) { MarkCatalogItemSeen(state, id); };
-    if (!Settings::UpdateFile(ctx.kit.SafeModeState().string(), seen, error)) return Failure(ctx, error);
+    if (!Settings::UpdateFile(ctx.kit.SafeModeState(), seen, error)) return Failure(ctx, error);
     return 0;
 }
 
@@ -676,7 +678,7 @@ int PrintMarketJson(Context& ctx) {
             item.Set("settings", SettingsJson(*declared));
         }
         if (element.kind == "theme") {
-            theme::FolderFiles files(ctx.kit.Root() / "themes" / element.id);
+            theme::FolderFiles files(ctx.kit.Element(element.kind, element.id));
             item.Set("schemes", TextList(theme::ReadSchemes(files)));
             // The scheme the theme starts on while theme.scheme is empty, for the page's scheme menu.
             item.Set("defaultScheme", theme::ReadDefaultScheme(files));

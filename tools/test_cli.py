@@ -395,6 +395,17 @@ class SpicetifyImport(AmpifyTestCase):
         chosen = self.ampify("theme", "set", "nord-theme", "--scheme", "Snow")
         self.assertEqual(chosen.returncode, 0, chosen.stderr)
 
+    def test_import_takes_a_zip_another_program_still_holds_open(self):
+        folder = self.write_spicetify_theme("Held")
+        archive = os.path.join(self.tmp, "held.zip")
+        with zipfile.ZipFile(archive, "w") as packed:
+            for name in os.listdir(folder):
+                packed.write(os.path.join(folder, name), f"Held/{name}")
+        with open(archive, "r+b"):  # as a browser finishing the download or a sync client holds it
+            result = self.ampify("theme", "import", archive)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertIn("main = 2E3440", self.read("themes", "held", "color.ini"))
+
     def test_import_refuses_to_replace_without_yes(self):
         folder = self.write_spicetify_theme("twice")
         self.assertEqual(self.ampify("theme", "import", folder).returncode, 0)
@@ -870,6 +881,101 @@ class Marketplace(AmpifyTestCase):
         self.assertEqual(apply.returncode, 1)
         self.assertIn("extension demo", apply.stderr)
         self.assertNotIn("extension demo", self.read("active.txt"))
+
+
+class ProfileFolderNames(AmpifyTestCase):
+    """The kit lies under the user's profile, whose name may hold letters outside the system's ANSI code page (é under a
+    Korean Windows, Hangul under a Western one) or inside it. Both kinds, with the temporary folder there too, as on a
+    real PC: Hangul is inside the code page here and outside it on CI, é the other way round."""
+
+    def run_in(self, base, *args):
+        temp = os.path.join(base, "temp")
+        os.makedirs(temp, exist_ok=True)
+        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
+        return subprocess.run([Ampify, "--kit-dir", os.path.join(base, "Ampify")] + list(args), capture_output=True,
+                              text=True, encoding="utf-8", cwd=self.tmp, env=env, timeout=60)
+
+    def test_install_and_list_under_a_folder_with_letters_beyond_ascii(self):
+        for name in ("한글", "José"):
+            with self.subTest(name=name):
+                base = os.path.join(self.tmp, "Users", name)
+                folder = self.write_element("demo", "extension")
+                entry, archive = self.entry_for(folder)
+                moved = os.path.join(base, "packages", os.path.basename(archive))
+                os.makedirs(os.path.dirname(moved), exist_ok=True)
+                shutil.move(archive, moved)
+                entry["url"] = file_url(moved)
+                catalog = os.path.join(base, "catalog.json")
+                with open(catalog, "w", encoding="utf-8") as handle:
+                    json.dump({"catalogVersion": 1, "extensions": [entry]}, handle, ensure_ascii=False)
+
+                result = self.run_in(base, "install", "demo", "--yes", "--catalog", catalog)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                main = os.path.join(base, "Ampify", "extensions", "demo", "main.js")
+                self.assertTrue(os.path.isfile(main), result.stdout + result.stderr)
+
+                listed = self.run_in(base, "market", "--json", "--catalog", catalog)
+                self.assertEqual(listed.returncode, 0, listed.stderr)
+                installed = {item["id"]: item for item in json.loads(listed.stdout)["installed"]}
+                self.assertIn("demo", installed)
+                self.assertEqual(self.run_in(base, "config", "extensions", "-demo").returncode, 0)
+                with open(os.path.join(base, "Ampify", "settings.txt"), encoding="utf-8") as handle:
+                    self.assertIn("extensions.demo.enabled = 0", handle.read())
+
+    def test_a_folder_of_the_kit_named_beyond_ascii_is_listed_as_invalid(self):
+        for name in ("한글", "José"):
+            with self.subTest(name=name):
+                base = os.path.join(self.tmp, "Lists", name)
+                for kind in ("extensions", "themes"):
+                    folder = os.path.join(base, "Ampify", kind, name)
+                    os.makedirs(folder)
+                    manifest = {"id": "other", "name": "Other", "version": "1.0.0", "kind": kind[:-1], "kitApi": "1.0"}
+                    with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as handle:
+                        json.dump(manifest, handle)
+                catalog = os.path.join(base, "catalog.json")
+                with open(catalog, "w", encoding="utf-8") as handle:
+                    json.dump({"catalogVersion": 1, "extensions": []}, handle)
+
+                listed = self.run_in(base, "market", "--json", "--catalog", catalog)
+                self.assertEqual(listed.returncode, 0, listed.stderr)
+                # The manifest was read from the folder itself: under a mangled name there is none to read.
+                reason = f"must be the folder name ({name})"
+                found = [item for item in json.loads(listed.stdout)["installed"]
+                         if any(reason in error for error in item.get("errors", []))]
+                self.assertEqual(len(found), 2, listed.stdout)
+                for command in (["list"], ["theme", "list"]):
+                    result = self.run_in(base, *command)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertIn(name, result.stdout)
+
+    def write_spicetify_zip(self, archive):
+        os.makedirs(os.path.dirname(archive), exist_ok=True)
+        with zipfile.ZipFile(archive, "w") as packed:
+            packed.writestr("Nord Theme/color.ini", "[Nord]\nmain = 2E3440\ntext = ECEFF4\n")
+            packed.writestr("Nord Theme/user.css", ".main-view { color: red; }\n")
+
+    def test_theme_import_takes_a_zip_named_beyond_ascii_from_outside_the_kit(self):
+        for name in ("한글", "José"):
+            with self.subTest(name=name):
+                base = os.path.join(self.tmp, "Imports", name)
+                archive = os.path.join(self.tmp, "Downloads", name, "café 테마.zip")
+                self.write_spicetify_zip(archive)
+                result = self.run_in(base, "theme", "import", archive)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertTrue(os.path.isfile(os.path.join(base, "Ampify", "themes", "nord-theme", "color.ini")))
+
+    @unittest.skipUnless(sys.platform == "win32", "a junction is a Windows folder link")
+    def test_theme_import_takes_a_zip_through_a_junction(self):
+        real = os.path.join(self.tmp, "real", "a", "b", "c")
+        os.makedirs(real)
+        link = os.path.join(self.tmp, "linked")
+        made = subprocess.run(["cmd", "/c", "mklink", "/J", link, real], capture_output=True, text=True)
+        self.assertEqual(made.returncode, 0, made.stdout + made.stderr)
+        self.write_spicetify_zip(os.path.join(real, "theme.zip"))
+        base = os.path.join(self.tmp, "Junction")
+        result = self.run_in(base, "theme", "import", os.path.join(link, "theme.zip"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(base, "Ampify", "themes", "nord-theme", "color.ini")))
 
 
 class Activation(AmpifyTestCase):

@@ -68,11 +68,77 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
     return WriteResult::CannotReplace;
 }
 
+namespace {
+
+// The length of the well-formed UTF-8 character at `at`, or 0 when the bytes there are not one.
+size_t Utf8CharacterAt(std::string_view text, size_t at) {
+    const auto byte = [&](size_t i) { return static_cast<unsigned char>(text[i]); };
+    const unsigned char lead = byte(at);
+    if (lead < 0x80) return 1;
+    size_t length = 0;
+    unsigned char low = 0x80, high = 0xBF;  // the range of the byte after the lead
+    if (lead >= 0xC2 && lead <= 0xDF) {
+        length = 2;
+    } else if (lead >= 0xE0 && lead <= 0xEF) {
+        length = 3;
+        if (lead == 0xE0) low = 0xA0;   // no overlong form
+        if (lead == 0xED) high = 0x9F;  // no surrogate
+    } else if (lead >= 0xF0 && lead <= 0xF4) {
+        length = 4;
+        if (lead == 0xF0) low = 0x90;   // no overlong form
+        if (lead == 0xF4) high = 0x8F;  // nothing above U+10FFFF
+    } else {
+        return 0;
+    }
+    if (at + length > text.size()) return 0;
+    if (byte(at + 1) < low || byte(at + 1) > high) return 0;
+    for (size_t i = 2; i < length; i++) {
+        if (byte(at + i) < 0x80 || byte(at + i) > 0xBF) return 0;
+    }
+    return length;
+}
+
+}  // namespace
+
+bool IsUtf8(std::string_view text) {
+    for (size_t at = 0; at < text.size();) {
+        const size_t length = Utf8CharacterAt(text, at);
+        if (length == 0) return false;
+        at += length;
+    }
+    return true;
+}
+
 std::filesystem::path Utf8ToPath(std::string_view text) {
+#ifndef _WIN32
+    return std::filesystem::path(std::string(text));
+#else
     std::u8string utf8;
     utf8.reserve(text.size());
-    for (char c : text) utf8.push_back(static_cast<char8_t>(static_cast<unsigned char>(c)));
+    for (size_t at = 0; at < text.size();) {
+        const size_t length = Utf8CharacterAt(text, at);
+        if (length == 0) {
+            utf8 += u8"\uFFFD";
+            at++;
+            continue;
+        }
+        for (size_t i = 0; i < length; i++) {
+            utf8.push_back(static_cast<char8_t>(static_cast<unsigned char>(text[at + i])));
+        }
+        at += length;
+    }
     return std::filesystem::path(utf8);
+#endif
+}
+
+std::string PathToUtf8(const std::filesystem::path& path) {
+    const std::u8string utf8 = path.u8string();
+    return std::string(utf8.begin(), utf8.end());
+}
+
+std::string GenericPathToUtf8(const std::filesystem::path& path) {
+    const std::u8string utf8 = path.generic_u8string();
+    return std::string(utf8.begin(), utf8.end());
 }
 
 void AppendUtf8(std::string& out, uint32_t code) {

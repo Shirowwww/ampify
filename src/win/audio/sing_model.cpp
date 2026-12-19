@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "../../core/sing_pack.hpp"
+#include "../../core/text_util.hpp"
 #include "onnxruntime_c_api.h"
 
 namespace ampify::win::sing {
@@ -100,7 +101,7 @@ std::string LoadGpuLibraries(const std::filesystem::path& cuda, HMODULE& runtime
     }
     for (const std::filesystem::path& path : first) {
         if (!LoadLibraryExW(path.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH)) {
-            return path.filename().string() + " could not be loaded (code " + std::to_string(GetLastError()) + ")";
+            return PathToUtf8(path.filename()) + " could not be loaded (code " + std::to_string(GetLastError()) + ")";
         }
     }
     runtime = LoadLibraryExW((cuda / std::string(sing_pack::kRuntimeLibrary)).c_str(), nullptr,
