@@ -3096,8 +3096,9 @@ TEST_CASE(Snippets_ProgressLineLeavesTheVolumeSliderAloneByDefault) {
 }
 
 // The line's template centres the track in a row at least 4 high, 3 below its top, and the 6-pixel control clips the
-// rest: a 6-pixel track showed 3 rows and a 3-pixel one 2 (measured at 100%). The control grows to the track's bottom,
-// upwards, so the line's bottom stays where Apple's is; 1 and 2 pixels fit already.
+// rest: a 6-pixel track showed 3 rows and a 3-pixel one 2 (measured at 100%). The control grows upwards, so the line's
+// bottom stays where Apple's is, to the template's foot, 3 under the track's row, moved down by those 3: the thumb and
+// Ampify's marker under the pointer show whole. 1 and 2 pixels fit already, and keep Apple's slot.
 TEST_CASE(Snippets_ProgressLineGivesAThickLineItsWholeHeight) {
     std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "snippets" / "progress-line";
     th::FolderFiles files(folder);
@@ -3106,13 +3107,15 @@ TEST_CASE(Snippets_ProgressLineGivesAThickLineItsWholeHeight) {
         options.settings = {{"custom-thickness", "true"}, {"thickness", std::to_string(thickness)}};
         th::Theme snippet = th::LoadSnippet("progress-line", folder.generic_string(), files, nullptr, options);
         const th::Assignment* height = AssignmentFor(snippet, ".scrubber", "Height");
-        const char* expected[] = {nullptr, nullptr, "7", "7", "8", "9"};
+        const char* expected[] = {nullptr, nullptr, "10", "10", "11", "12"};
+        const th::Assignment* moved = AssignmentFor(snippet, ".scrubber", "RenderTransform");
         if (!expected[thickness - 1]) {
             CHECK(height == nullptr);
+            CHECK(moved == nullptr);
         } else {
             CHECK(height && height->value.text == expected[thickness - 1]);
+            CHECK(moved && moved->value.text == "1,1,0,0,3");
         }
-        CHECK(AssignmentFor(snippet, ".scrubber", "RenderTransform") == nullptr);
     }
 }
 
@@ -3149,12 +3152,34 @@ TEST_CASE(Snippets_ProgressLineLiftsTheTimesOverAThickLine) {
     std::optional<th::Theme> layout = th::LoadPlaybarLayout(nullptr, options);
     CHECK(layout.has_value());
     th::Theme composed = th::ComposeTheme(nullptr, {line}, layout ? &*layout : nullptr);
-    CHECK(Assigned(composed, ".scrubber", "Height") == "8");
+    CHECK(Assigned(composed, ".scrubber", "Height") == "11");
     CHECK(Assigned(composed, ".duration", "RenderTransform") == "ABSENT");
     options.playbar = "top";
     auto atTop = std::make_shared<const th::Theme>(
         th::LoadSnippet("progress-line", folder.generic_string(), files, nullptr, options));
     CHECK(Assigned(th::ComposeTheme(nullptr, {atTop}, nullptr), ".duration", "RenderTransform") == "1,1,0,0,-3");
+}
+
+// Apple's line template is 10 high for a 3-pixel track: 3, the track's row of 4, 3. Its thumb, a 4 by 8 block Apple
+// shows while the pointer is over the song, spans all 10, and Ampify's marker under the pointer stands 3 over and 3
+// under the line. A slot grown only to the track's foot, 7, cut the foot of both: it grows to 10, moved down 3, the
+// track's foot where it was. Apple's own track keeps Apple's slot, clip and all.
+TEST_CASE(Theme_AGrownLineHoldsItsThumb) {
+    MemoryFiles thicker;
+    thicker.files["user.css"] = ".scrubber { track-height: 3; }\n";
+    th::Theme loaded = Load(thicker);
+    CHECK(Assigned(loaded, ".scrubber", "Height") == "10");
+    CHECK(Assigned(loaded, ".scrubber", "RenderTransform") == "1,1,0,0,3");
+
+    MemoryFiles drawn;
+    drawn.files["user.css"] = ".scrubber Rectangle#HorizontalTrackRect { height: 6; }\n";
+    CHECK(Assigned(Load(drawn), ".scrubber", "Height") == "12");
+    CHECK(Assigned(Load(drawn), ".scrubber", "RenderTransform") == "1,1,0,0,3");
+
+    MemoryFiles apples;
+    apples.files["user.css"] = ".scrubber { track-height: 2; }\n";
+    CHECK(Assigned(Load(apples), ".scrubber", "Height") == "ABSENT");
+    CHECK(Assigned(Load(apples), ".scrubber", "RenderTransform") == "ABSENT");
 }
 
 TEST_CASE(Theme_AThickTrackUnderAnImageKeepsTheLinesBottom) {
@@ -3168,8 +3193,8 @@ TEST_CASE(Theme_AThickTrackUnderAnImageKeepsTheLinesBottom) {
 
     MemoryFiles track;
     track.files["user.css"] = ".scrubber { track-height: 5; }\n";
-    CHECK(Assigned(Load(track), ".scrubber", "Height") == "8");
-    CHECK(Assigned(Load(track), ".scrubber", "RenderTransform") == "ABSENT");
+    CHECK(Assigned(Load(track), ".scrubber", "Height") == "11");
+    CHECK(Assigned(Load(track), ".scrubber", "RenderTransform") == "1,1,0,0,3");
     CHECK(Assigned(Load(track), ".duration", "RenderTransform") == "1,1,0,0,-3");
 
     // A theme that moves the times itself keeps its own place for them.
@@ -3650,8 +3675,8 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
         CHECK(Assigned(theme, ".content", "Margin") == "20,40,10,0");
         // The sidebar a gap from the window's top as from its other edges; the pages stay below the window's buttons.
         CHECK(Assigned(theme, ".sidebar", "Margin") == "10,10,-10,10");
-        CHECK(Assigned(theme, ".scrubber", "Height") == "7");  // Ampify's room for the 3-pixel track
-        CHECK(Assigned(theme, ".scrubber", "RenderTransform") == "ABSENT");
+        CHECK(Assigned(theme, ".scrubber", "Height") == "10");  // Ampify's room for the 3-pixel track and its thumb
+        CHECK(Assigned(theme, ".scrubber", "RenderTransform") == "1,1,0,0,3");
         for (const std::string& list : lists) {
             const std::string items = list + " > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter";
             const std::string bar = list + " > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar";
