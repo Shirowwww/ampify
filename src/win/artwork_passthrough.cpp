@@ -20,6 +20,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../core/artwork_shade.hpp"
 #include "../core/journal.hpp"
 #include "../core/topbar.hpp"
 #include "xaml_chrome.hpp"
@@ -244,8 +245,7 @@ std::string PictureParts(const xaml::DependencyObject& picture, int depth) {
 // shade takes the picture's box and radius as they stand, whichever rule gave them (a theme's @media, a snippet).
 void FitShadeToPicture(const xaml::Shapes::Rectangle& shade, const xaml::FrameworkElement& veil,
                        const xaml::FrameworkElement& picture, const xaml::FrameworkElement& slot) {
-    // Half a pixel past the picture on each side: a picture centred in a slot one pixel wider stands half a pixel off,
-    // and its edge showed as a dark line beside the shade (Artwork, grown on hover).
+    // Half a pixel past the picture on each side (ShadeOverPicture): a round artwork's radius can reach that far.
     constexpr double kOverlap = 0.5;
     const double width = picture.ActualWidth();
     const double height = picture.ActualHeight();
@@ -272,9 +272,10 @@ void FitShadeToPicture(const xaml::Shapes::Rectangle& shade, const xaml::Framewo
     }
     if (at != slot) return;  // the picture left the slot: the next pass
     const xaml::Thickness veilMargin = veil.Margin();
-    const xaml::Thickness margin{x - veilMargin.Left - kOverlap, y - veilMargin.Top - kOverlap, 0, 0};
-    if (shade.Width() != width + 2 * kOverlap) shade.Width(width + 2 * kOverlap);
-    if (shade.Height() != height + 2 * kOverlap) shade.Height(height + 2 * kOverlap);
+    const ampify::ShadeBox box = ampify::ShadeOverPicture(x, y, width, height, veilMargin.Left, veilMargin.Top);
+    const xaml::Thickness margin{box.left, box.top, box.right, box.bottom};
+    if (shade.Width() != box.width) shade.Width(box.width);
+    if (shade.Height() != box.height) shade.Height(box.height);
     if (shade.HorizontalAlignment() != xaml::HorizontalAlignment::Left) {
         shade.HorizontalAlignment(xaml::HorizontalAlignment::Left);
     }
