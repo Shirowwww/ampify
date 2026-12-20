@@ -110,6 +110,21 @@ inline double TopbarVeilShare(double y) {
     return std::max(0.0, (kTopbarHeight - y) / (kTopbarHeight - kTopbarVeilHold));
 }
 
+// The part of a control in the sidebar's pane that lies in the window's caption strip, above the pane's own region
+// (which starts at the strip's foot, so the strip stays where the window is dragged from): nothing for a control that
+// starts below the strip, or that has no size. Cut at the window's edges, `width` wide: a control partly outside (the
+// pane sliding in over the pages, from either side) gave a region the window may refuse, and with it every other region
+// of the list.
+inline std::optional<TopbarRect> PartInCaptionStrip(const TopbarRect& rect, double width,
+                                                    double strip = kTopbarCaptionHeight) {
+    const double left = std::max(rect.x, 0.0);
+    const double top = std::max(rect.y, 0.0);
+    const double right = std::min(rect.x + rect.width, width);
+    const double bottom = std::min(rect.y + rect.height, strip);
+    if (right <= left || bottom <= top) return std::nullopt;
+    return TopbarRect{left, top, right - left, bottom - top};
+}
+
 // Passthrough regions are in device pixels: the rectangle is rounded outwards so no pixel of the control is missed.
 inline DeviceRect ToDeviceRect(const TopbarRect& rect, double scale) {
     int left = static_cast<int>(std::floor(rect.x * scale));

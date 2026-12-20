@@ -8,6 +8,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include <string>
+#include <vector>
 
 #include <winrt/Microsoft.UI.Xaml.h>
 
@@ -19,10 +20,13 @@ namespace ampify::win {
 
 // `artwork` is the play bar's HoverGrid#ThumbnailHoverGrid, or null when there is none (the region then goes). The
 // sidebar's pane (Grid#PaneRoot) gets a region too, below the caption strip: Mirror's pane on the right lay under
-// Apple's caption, and neither the pointer over it nor a click on its hamburger reached it. Once per theme pass;
-// writes only when a region moved or Apple dropped it. Main window's interface thread only.
+// Apple's caption, and neither the pointer over it nor a click on its hamburger reached it. `paneButtons` are Ampify's
+// own buttons in the pane (AMPIFY_...): those its header brings up into the strip get a region for their part there,
+// as Apple gives its own. Once per theme pass; writes only when a region moved or Apple dropped it. Main window's
+// interface thread only.
 void KeepArtworkPassthrough(const winrt::Microsoft::UI::Xaml::FrameworkElement& artwork,
-                            const winrt::Microsoft::UI::Xaml::FrameworkElement& pane) noexcept;
+                            const winrt::Microsoft::UI::Xaml::FrameworkElement& pane,
+                            const std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement>& paneButtons) noexcept;
 
 // Writes to the log, when it changes, where Apple's veil over that artwork (Grid#ArtworkHoverContent) and its parts
 // stand against the picture (ArtworkImage#ActualArtwork) and its slot: a veil cut square at its right edge under some
