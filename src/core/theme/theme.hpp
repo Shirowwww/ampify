@@ -29,6 +29,7 @@ struct Assignment {
     int layer = 0;         // 0 for the theme, then one per snippet in id order, then sidebar.json and home.json
     std::string source = "user.css";  // the file, for the log: user.css, snippets/<id>/user.css, sidebar.json
     std::optional<MediaQuery> media;  // applies only while the window matches it (@media)
+    bool revert = false;  // `revert`: when it wins, the element keeps Apple Music's own value (no value of its own)
 };
 
 // True when `candidate` should replace `current` for the same element and property. !important first, then the layer

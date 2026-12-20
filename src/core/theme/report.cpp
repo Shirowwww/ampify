@@ -14,7 +14,8 @@ int PrintThemeReport(const Theme& theme, std::ostream& out) {
 
     for (const Assignment& assignment : theme.assignments) {
         // A template is a whole XAML document: print its size, not its text.
-        std::string value = assignment.value.kind == ValueKind::Template
+        std::string value = assignment.revert ? std::string("revert (Apple Music's own)")
+                            : assignment.value.kind == ValueKind::Template
                                 ? "XAML template (" + std::to_string(assignment.value.text.size()) + " bytes)"
                                 : ShownText(assignment.property, assignment.value);
         out << "  line " << assignment.line << ": " << assignment.selector.text << " → " << assignment.property

@@ -192,7 +192,8 @@ Json RulesJson(const Theme& theme, const std::vector<NodeInfo>& nodes, ReplayBac
         Json::Object rule;
         rule.emplace_back("selector", Json(assignment.selector.text));
         rule.emplace_back("property", Json(assignment.property));
-        rule.emplace_back("value", Json(ShownOf(assignment.property, assignment.value)));
+        rule.emplace_back("value", Json(assignment.revert ? std::string("revert")
+                                                          : ShownOf(assignment.property, assignment.value)));
         rule.emplace_back("source", Json(assignment.source));
         rule.emplace_back("line", Number(assignment.line));
         if (assignment.selector.trigger != Trigger::Always) {

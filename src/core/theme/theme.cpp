@@ -197,10 +197,16 @@ std::vector<std::string_view> SelectedRowBrushes(const Selector& selector, std::
 }
 
 void AddAssignment(const Rule& rule, const PropertySpec& spec, const Value& value, const Declaration& declaration,
-                   int order, const RuleSource& source, Theme& theme) {
+                   int order, const RuleSource& source, Theme& theme, bool revert = false) {
     for (const Selector& selector : rule.selectors) {
         if (std::optional<std::string> problem = MisplacedProperty(selector, spec, declaration)) {
             theme.problems.push_back(AtLine(source.file, declaration.line) + ": " + *problem + ", ignored");
+            continue;
+        }
+        // A state's value or an image's comes and goes over the element's own: there is no Apple's value to show.
+        if (revert && (selector.trigger != Trigger::Always || selector.pseudo != PseudoElement::None)) {
+            theme.problems.push_back(AtLine(source.file, declaration.line) + ": \"revert\" gives Apple Music's value back " +
+                                     "only in a rule without a state or ::before/::after (" + selector.text + "), ignored");
             continue;
         }
         std::vector<std::string_view> properties = SelectedRowBrushes(selector, spec.xaml);
@@ -211,6 +217,7 @@ void AddAssignment(const Rule& rule, const PropertySpec& spec, const Value& valu
             assignment.source = source.file;
             assignment.layer = source.layer;
             assignment.media = rule.media;
+            assignment.revert = revert;
             theme.assignments.push_back(std::move(assignment));
         }
     }
@@ -400,6 +407,14 @@ void LoadRuleText(const std::string& css, const ValueContext& context, Theme& th
                 theme.problems.push_back(AtLine(from.file, declaration.line) + ": property \"" +
                                          declaration.property + "\" is unknown, ignored" +
                                          (hint.empty() ? std::string() : " (" + std::string(hint) + ")"));
+                continue;
+            }
+
+            // `revert` takes the property back from the rules before it, as in CSS: when it wins, the element keeps
+            // Apple Music's own value (a rule of an imported layout undone, say).
+            if (ToLowerAscii(TrimSpace(*raw)) == "revert") {
+                if (from.applied) AddAssignment(rule, *spec, {ValueKind::Text, ""}, declaration, order, from, theme, true);
+                order++;
                 continue;
             }
 

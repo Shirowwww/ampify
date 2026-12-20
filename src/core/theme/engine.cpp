@@ -242,6 +242,9 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
         std::optional<Assignment> fittedWidth;  // `winners` may point to it until the end of this element
         std::optional<Assignment> reachedMargin;  // the same
         InheritTextValues(node, position, winners, inherited, tree);
+        // A winning `revert` takes its property off, as it came down to a text too: GiveBack puts Apple's value back
+        // where the theme had written one.
+        std::erase_if(winners, [](const auto& winner) { return winner.second->revert; });
         PlacePane(nodes, position, winners, fittedWidth, tree, report);
         ReachWindow(nodes, position, winners, reachedMargin, size, tree, placed);
         sidebarDimmed = KeepSidebarOpaque(nodes, position, winners, size) || sidebarDimmed;

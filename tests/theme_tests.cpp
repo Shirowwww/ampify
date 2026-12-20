@@ -1698,7 +1698,9 @@ namespace {
 std::string Assigned(const th::Theme& theme, std::string_view selector, std::string_view property) {
     std::string value = "ABSENT";
     for (const th::Assignment& assignment : theme.assignments) {
-        if (assignment.selector.text == selector && assignment.property == property) value = assignment.value.text;
+        if (assignment.selector.text == selector && assignment.property == property) {
+            value = assignment.revert ? "REVERT" : assignment.value.text;
+        }
     }
     return value;
 }
@@ -4111,6 +4113,106 @@ TEST_CASE(Engine_GivesBackAMovedElementWhenItsRuleGoesWithoutARestore) {
     CHECK(log.str().find("Moved back: ScrubberControl#LCDScrubber") != std::string::npos);
     engine.Restore(tree);
     CHECK(tree.elements[4].info.parent == 2);  // nothing left to undo
+}
+
+// `revert` gives a property back to Apple Music: a later rule with it undoes an earlier one, as a theme undoes a rule
+// of a layout it imports, and the element keeps its own value. The other properties of the earlier rule stay.
+TEST_CASE(Engine_RevertKeepsAppleMusicsOwnValue) {
+    FakeTree tree = MakeTransportBar();
+    tree.elements[2].properties["Margin"] = th::Value{th::ValueKind::Thickness, "1,2,3,4"};  // Grid#LCD
+    tree.elements[2].properties["Opacity"] = th::Value{th::ValueKind::Number, "1"};
+    MemoryFiles files;
+    files.files["user.css"] = "Grid#LCD { margin: 4 0 4 8; opacity: 0.5; }\nGrid#LCD { margin: REVERT; }\n";
+    th::Theme theme = Load(files);
+    CHECK(theme.problems.empty());
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(theme, tree);
+
+    CHECK(tree.elements[2].properties["Margin"].text == "1,2,3,4");
+    CHECK(tree.elements[2].properties["Opacity"].text == "0.5");
+    CHECK(std::count(tree.written.begin(), tree.written.end(), "Margin") == 0);
+
+    // Something else changes it meanwhile (Ampify's own code): the next pass leaves it.
+    tree.elements[2].properties["Margin"] = th::Value{th::ValueKind::Thickness, "9,2,9,4"};
+    engine.Apply(theme, tree);
+    CHECK(tree.elements[2].properties["Margin"].text == "9,2,9,4");
+}
+
+// A value the theme wrote comes back to Apple's when a `revert` wins it later, without a Restore between (another value
+// of a setting, or a snippet turned on).
+TEST_CASE(Engine_RevertGivesBackAValueTheThemeWrote) {
+    FakeTree tree = MakeTransportBar();
+    tree.elements[2].properties["Margin"] = th::Value{th::ValueKind::Thickness, "1,2,3,4"};
+    MemoryFiles set;
+    set.files["user.css"] = "Grid#LCD { margin: 4 0 4 8; }\n";
+    MemoryFiles reverted;
+    reverted.files["user.css"] = "Grid#LCD { margin: 4 0 4 8; }\nGrid#TransportBar > Grid#LCD { margin: revert; }\n";
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(Load(set), tree);
+    CHECK(tree.elements[2].properties["Margin"].text == "8,4,0,4");
+
+    engine.Rearm();
+    engine.Apply(Load(reverted), tree);
+    CHECK(tree.elements[2].properties["Margin"].text == "1,2,3,4");
+    CHECK(engine.OriginalCount() == 0);
+}
+
+// `revert` ranks as any value does: a rule marked !important holds against it, and `revert !important` beats that rule.
+TEST_CASE(Engine_RevertRanksLikeAnyValue) {
+    FakeTree tree = MakeTransportBar();
+    tree.elements[2].properties["Margin"] = th::Value{th::ValueKind::Thickness, "1,2,3,4"};
+    MemoryFiles held;
+    held.files["user.css"] = "Grid#LCD { margin: 4 0 4 8 !important; }\nGrid#TransportBar > Grid#LCD { margin: revert; }\n";
+    MemoryFiles given;
+    given.files["user.css"] = "Grid#LCD { margin: 4 0 4 8 !important; }\nGrid#LCD { margin: revert !important; }\n";
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(Load(held), tree);
+    CHECK(tree.elements[2].properties["Margin"].text == "8,4,0,4");
+
+    engine.Rearm();
+    engine.Apply(Load(given), tree);
+    CHECK(tree.elements[2].properties["Margin"].text == "1,2,3,4");
+}
+
+// On a panel, a reverted colour reaches the texts inside as Apple's own, over the colour a panel above passes down.
+TEST_CASE(Engine_RevertOnAPanelReachesItsTexts) {
+    MemoryFiles files;
+    files.files["user.css"] = "Grid#Header { color: #FFFF0000; }\nStackPanel#Row { color: revert; }\n";
+    FakeTree tree;
+    th::NodeId header = tree.Add(-1, "Grid", "Header");
+    th::NodeId row = tree.Add(0, "StackPanel", "Row");
+    tree.elements[header - 1].info.panel = true;
+    tree.elements[row - 1].info.panel = true;
+    th::NodeId outside = tree.Add(0, "TextBlock", "Outside", {{"Foreground", Brush("#FF123456")}});
+    th::NodeId inside = tree.Add(1, "TextBlock", "Inside", {{"Foreground", Brush("#FF123456")}});
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(Load(files), tree);
+
+    CHECK(tree.Shown(outside, "Foreground").text == "#FFFF0000");
+    CHECK(tree.Shown(inside, "Foreground").text == "#FF123456");
+    CHECK(log.str().find("has no property") == std::string::npos);
+}
+
+// Under a state or on ::before and ::after, a value comes and goes over the element's own: no Apple's value to give back.
+TEST_CASE(Theme_RevertOnlyInARuleWithoutAStateOrAnImage) {
+    MemoryFiles files;
+    files.files["user.css"] = ".play-button { background: revert !important; }\n"
+                              ".play-button:hover { background: revert; }\n"
+                              ".lcd::before { margin: revert; }\n";
+    th::Theme theme = Load(files);
+    CHECK(theme.problems.size() == 2);
+    const th::Assignment* plain = AssignmentFor(theme, ".play-button", "Background");
+    CHECK(plain && plain->revert && plain->important);
+    CHECK(std::count_if(theme.assignments.begin(), theme.assignments.end(),
+                        [](const th::Assignment& assignment) { return assignment.revert; }) == 1);
 }
 
 TEST_CASE(Engine_GivesBackAMovedElementWhenItsMediaStopsMatching) {

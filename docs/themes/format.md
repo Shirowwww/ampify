@@ -116,6 +116,11 @@ specificity. Within a source, `#name` beats a type, a type beats `*`, and the la
 weighs what the path it stands for weighs, without the covers `.artwork` leaves out: `.lcd-artwork-image` beats
 `.artwork` wherever each is written.
 
+`revert` gives a property back to Apple Music, as in CSS: the declaration ranks like any other, and when it wins, the
+element keeps Apple's own value. It undoes a rule of an imported layout, or a snippet undoes one of the theme
+(`.now-playing { margin: revert; }`). It works in rules without a state, not under `:hover` and the like or on
+`::before` and `::after`.
+
 ### Variables and `calc()`
 
 ```css

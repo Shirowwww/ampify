@@ -12,7 +12,9 @@ namespace {
 std::vector<std::pair<std::string, std::string>> OrderRules(const Theme& theme) {
     std::vector<std::pair<std::string, std::string>> rules;
     for (const Assignment& assignment : theme.assignments) {
-        if (assignment.property == kOrderProperty) rules.emplace_back(assignment.selector.text, assignment.value.text);
+        if (assignment.property == kOrderProperty && !assignment.revert) {
+            rules.emplace_back(assignment.selector.text, assignment.value.text);
+        }
     }
     return rules;
 }
