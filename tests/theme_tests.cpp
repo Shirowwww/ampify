@@ -3677,6 +3677,7 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
         CHECK(Assigned(theme, ".sidebar", "Margin") == "10,10,-10,10");
         CHECK(Assigned(theme, ".scrubber", "Height") == "10");  // Ampify's room for the 3-pixel track and its thumb
         CHECK(Assigned(theme, ".scrubber", "RenderTransform") == "1,1,0,0,3");
+        CHECK(Assigned(theme, ".lcd", "CornerRadius") == "0,0,0,0");  // a display with no box clips nothing
         for (const std::string& list : lists) {
             const std::string items = list + " > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter";
             const std::string bar = list + " > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar";
@@ -3746,6 +3747,7 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
           "ABSENT");
     CHECK(Assigned(top, "Frame#ContentFrame > ContentPresenter > SettingsPage:except(:has(MainSettingsPage))",
                    "Margin") == "ABSENT");
+    CHECK(Assigned(top, ".lcd", "CornerRadius") == "8,8,8,8");  // the Mac's display, a box again
 }
 
 // The bar layouts hide Apple's logo by its opacity: Apple sets its visibility from what plays, and a visibility given
