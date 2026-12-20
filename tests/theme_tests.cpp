@@ -3691,6 +3691,11 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".lcd > .track-text", "Margin") == "0,1,0,0");  // the text stays put
     CHECK(Assigned(bottom, ".scrubber", "Margin") == "6,0,4,0");
     CHECK(Assigned(bottom, ".lcd-loading", "Margin") == "12,0,8,0");  // the loading line over the same stretch
+    // The badge and the star keep their place on the title's line; the times end with the line and the star.
+    CHECK(Assigned(bottom, ".audio-badge", "Margin") == "1,-1,36,2");
+    CHECK(Assigned(bottom, ".lcd > StackPanel#RightButtonsAreaGrid", "Margin") == "1,-1,1,2");
+    CHECK(Assigned(bottom, ".current-time", "Margin") == "0,0,52,0");
+    CHECK(Assigned(bottom, ".duration", "Margin") == "0,0,8,0");
     CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
 
     // Ampify's top bar draws in the window's top band: the sidebar starts below it while it is on.
