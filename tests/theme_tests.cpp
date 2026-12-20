@@ -3648,6 +3648,8 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
         for (const std::string& problem : theme.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
         const std::string room = std::string(place) == "centred" ? "104" : "88";
         CHECK(Assigned(theme, ".content", "Margin") == "20,40,10,0");
+        // The sidebar a gap from the window's top as from its other edges; the pages stay below the window's buttons.
+        CHECK(Assigned(theme, ".sidebar", "Margin") == "10,10,-10,10");
         CHECK(Assigned(theme, ".scrubber", "Height") == "7");  // Ampify's room for the 3-pixel track
         CHECK(Assigned(theme, ".scrubber", "RenderTransform") == "ABSENT");
         for (const std::string& list : lists) {
@@ -3690,6 +3692,12 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".scrubber", "Margin") == "6,0,4,0");
     CHECK(Assigned(bottom, ".lcd-loading", "Margin") == "12,0,8,0");  // the loading line over the same stretch
     CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
+
+    // Ampify's top bar draws in the window's top band: the sidebar starts below it while it is on.
+    options.topbar = "search";
+    th::Theme strip = th::LoadTheme("cupertino", folder.generic_string(), files, options);
+    CHECK(Assigned(strip, ".sidebar", "Margin") == "10,40,-10,10");
+    options.topbar = "";
 
     options.playbar = "top";
     th::Theme top = th::LoadTheme("cupertino", folder.generic_string(), files, options);

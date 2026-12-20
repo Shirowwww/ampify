@@ -275,9 +275,13 @@
         horizontal-alignment: stretch;
         margin: 0 var(--gap) var(--gap) calc(var(--gap) * 2);
     }
-    /* The sidebar runs the whole height of the window: the capsule only floats over the pages. */
+    /* The sidebar runs the whole height of the window, a gap in from its top as from its other edges, as the Mac's: the
+       window's buttons stand over the pages, at the other end of the top. Started below them, it left the window's top
+       band empty above it, a margin four times its others. Ampify's top bar, when on, draws its search field and back
+       arrow in that band: the sidebar starts below it then (--topbar-room), or the arrow lay over the header of a
+       sidebar opened over the pages. The capsule only floats over the pages. */
     .sidebar {
-        margin: var(--caption-room, 40) calc(var(--gap) * -1) var(--gap) var(--gap);
+        margin: var(--sidebar-top) calc(var(--gap) * -1) var(--gap) var(--gap);
     }
 
     /* The song lies on the capsule, no box of its own: the artwork, the title over the artist, the line under them. The
@@ -289,10 +293,10 @@
 
     :root {
         --artwork-size: 50;
-        --sidebar-top: var(--caption-room, 40);
+        --sidebar-top: var(--topbar-room, var(--gap));
     }
 
-    /* The pages start level with the sidebar and run on under the capsule to the window's foot, as the Mac's run
+    /* The pages start below the window's buttons and run on under the capsule to the window's foot, as the Mac's run
        under its player. A margin under them cut them off above the capsule and left a band of the window behind it.
        Each page's list ends with room for the capsule instead, inside what scrolls, so its last row still scrolls clear
        of it: a margin on the list's items, which leaves Apple's own paddings alone. The lists are those of every kind
