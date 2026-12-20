@@ -682,6 +682,20 @@ std::optional<Value> ApplyFontSize(const Value& value, const Value& fontSize) {
     return Value{ValueKind::Length, FormatNumber(std::round(*size * *amount * 100) / 100)};
 }
 
+namespace {
+
+// A number of a value, `auto` included: the theme writes it "NaN", and WinUI's NaN reads back as the text the platform
+// gives it ("-nan(ind)").
+std::optional<double> PartNumber(std::string_view text) {
+    double value = 0;
+    auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), value);
+    if (error != std::errc() || end != text.data() + text.size() || std::isinf(value)) return std::nullopt;
+    return value;
+}
+
+}  // namespace
+
+// Two `auto` sizes are the same value: read as different, a theme's `width: auto` was written again at every pass.
 bool SameValue(const Value& a, const Value& b) {
     if (a == b) return true;
     const bool numeric = a.kind == ValueKind::Length || a.kind == ValueKind::Number || a.kind == ValueKind::Thickness ||
@@ -692,9 +706,10 @@ bool SameValue(const Value& a, const Value& b) {
     std::string_view left = a.text, right = b.text;
     while (true) {
         size_t endLeft = std::min(left.find(','), left.size()), endRight = std::min(right.find(','), right.size());
-        std::optional<double> x = ParseNumber(left.substr(0, endLeft));
-        std::optional<double> y = ParseNumber(right.substr(0, endRight));
-        if (!x || !y || std::abs(*x - *y) > 1e-5 * std::max({1.0, std::abs(*x), std::abs(*y)})) return false;
+        std::optional<double> x = PartNumber(left.substr(0, endLeft));
+        std::optional<double> y = PartNumber(right.substr(0, endRight));
+        if (!x || !y || std::isnan(*x) != std::isnan(*y)) return false;
+        if (!std::isnan(*x) && std::abs(*x - *y) > 1e-5 * std::max({1.0, std::abs(*x), std::abs(*y)})) return false;
         if (endLeft == left.size() || endRight == right.size()) return endLeft == left.size() && endRight == right.size();
         left.remove_prefix(endLeft + 1);
         right.remove_prefix(endRight + 1);

@@ -1338,6 +1338,11 @@ TEST_CASE(Properties_ConvertLengthsAndThickness) {
     CHECK(!th::SameValue({th::ValueKind::Length, "16.8"}, {th::ValueKind::Length, "16.9"}));
     CHECK(!th::SameValue({th::ValueKind::Thickness, "8,4,8,4"}, {th::ValueKind::Thickness, "8,4,8"}));
     CHECK(!th::SameValue({th::ValueKind::Color, "#FF000000"}, {th::ValueKind::Color, "#FF000001"}));
+    // `auto` is written "NaN" and reads back as the platform spells NaN: still the value written, not written again.
+    CHECK(th::SameValue({th::ValueKind::Length, "NaN"}, {th::ValueKind::Length, "-nan(ind)"}));
+    CHECK(th::SameValue({th::ValueKind::Length, "NaN"}, {th::ValueKind::Length, "nan"}));
+    CHECK(!th::SameValue({th::ValueKind::Length, "NaN"}, {th::ValueKind::Length, "520"}));
+    CHECK(!th::SameValue({th::ValueKind::Length, "520"}, {th::ValueKind::Length, "-nan(ind)"}));
     CHECK(Converted("width", "auto", palette, files) == "NaN");
     CHECK(Converted("width", "wide", palette, files).rfind("PROBLEM", 0) == 0);
 
