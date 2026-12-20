@@ -3699,6 +3699,16 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
                    "Margin") == "ABSENT");
 }
 
+// The bar layouts hide Apple's logo by its opacity: Apple sets its visibility from what plays, and a visibility given
+// back when the layout went (the bar moved to the top) came back as it was before the first song, over the artist.
+TEST_CASE(Theme_BottomBarHidesApplesLogoByItsOpacity) {
+    MemoryFiles files;
+    files.files["user.css"] = "@import \"ampify:bottom-bar\";\n";
+    th::Theme theme = Load(files);
+    CHECK(Assigned(theme, "NowPlayingControl#LCD Image#Apple", "Opacity") == "0");
+    CHECK(Assigned(theme, "NowPlayingControl#LCD Image#Apple", "Visibility") == "ABSENT");
+}
+
 // On a page as Apple Music 1.1795 builds it, Cupertino's room for its capsule reaches the page's own list and scroll
 // bar, and nothing in a shelf that scrolls sideways inside it.
 TEST_CASE(Session_CupertinosCapsuleRoomReachesThePageListOnly) {
