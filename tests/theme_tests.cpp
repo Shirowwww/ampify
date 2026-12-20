@@ -3601,6 +3601,234 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     CHECK(selected && selected->value.text == "#26808080");
 }
 
+// Cupertino's capsule floats over the pages: they run on to the window's foot, and each page's list ends with room for
+// the capsule instead, where a margin under the pages left a band of the window behind it. The lists' scroll bars stop
+// above it too, Settings' first page runs under it as well, and a page whose list is not where it was seen keeps the
+// margin. The song spans the capsule and its margin is left to Ampify, which puts it between the buttons and the
+// toggles: centred in Apple's middle column, it ran under the buttons.
+TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    const std::string scroller = " > Border > ScrollViewer#ScrollViewer";
+    const std::vector<std::string> lists{
+        ".page-scroll",
+        "Grid#FixedGridPageContent > GridView" + scroller,
+        "Grid#FixedGroupedGridSectionContent > GridView" + scroller,
+        "ListView#FixedListSectionContent" + scroller,
+        "Grid#FixedDetailListSectionContent > ListView#List" + scroller,
+        "Grid#TracklistPageContent > ListView" + scroller,
+        "Grid#FixedGridWithoutHeaderBarPageContent > GridView" + scroller,
+    };
+    const std::vector<std::string> bars{
+        "MainSettingsPage > ScrollViewer",
+    };
+    const std::vector<std::string> kept{
+        "Grid#MainContent > ContentControl > ContentPresenter > Grid:not(#StackedPageContent):not(#FixedListPageContent)"
+        ":not(#DataGridPageContent):not(#FixedGridPageContent):not(#FixedGridWithoutHeaderBarPageContent)"
+        ":not(#SideBySidePageContent):not(#SingleSectionPageContent):not(#TracklistPageContent)",
+        "Grid#StackedPageContent:except(:has(> ListView))",
+        "Grid#FixedListPageContent:except(:has(> ListView))",
+        "Grid#DataGridPageContent:except(:has(> ListView#DataGridListView))",
+        "Grid#FixedGridPageContent:except(:has(> GridView))",
+        "Grid#TracklistPageContent:except(:has(> ListView))",
+        "Grid#FixedGridWithoutHeaderBarPageContent:except(:has(> GridView))",
+        "Grid#SideBySidePageContent:has(> ContentControl:not(#PageHeaderBar) > ContentPresenter > *)"
+        ":except(:has(> ContentControl > ContentPresenter > Grid#FixedDetailListSectionContent))",
+        "Grid#SingleSectionPageContent:has(> ContentControl:not(#PageHeaderBar) > ContentPresenter > *)"
+        ":except(:has(> ContentControl > ContentPresenter > Grid#FixedGroupedGridSectionContent))",
+        "Frame#ContentFrame > ContentPresenter > SettingsPage:except(:has(MainSettingsPage))",
+    };
+    const std::string songsBar =
+        "ListView#DataGridListView" + scroller + " > Border#Root > Grid > Grid > ScrollBar#HorizontalScrollBar";
+    th::LoadOptions options;
+    for (const char* place : {"bottom", "centred"}) {
+        options.playbar = place;
+        th::Theme theme = th::LoadTheme("cupertino", folder.generic_string(), files, options);
+        CHECK(theme.usable);
+        for (const std::string& problem : theme.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
+        const std::string room = std::string(place) == "centred" ? "104" : "88";
+        CHECK(Assigned(theme, ".content", "Margin") == "20,40,10,0");
+        for (const std::string& list : lists) {
+            const std::string items = list + " > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter";
+            const std::string bar = list + " > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar";
+            if (Assigned(theme, items, "Margin") != "0,0,0," + room) {
+                ampify::test::ReportFailure(__FILE__, __LINE__, std::string(place) + ": " + items);
+            }
+            if (Assigned(theme, bar, "Margin") != "0,16,3," + room) {
+                ampify::test::ReportFailure(__FILE__, __LINE__, std::string(place) + ": " + bar);
+            }
+        }
+        for (const std::string& scroll : bars) {
+            const std::string bar = scroll + " > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar";
+            if (Assigned(theme, bar, "Margin") != "0,16,3," + room) {
+                ampify::test::ReportFailure(__FILE__, __LINE__, std::string(place) + ": " + bar);
+            }
+        }
+        CHECK(Assigned(theme, "MainSettingsPage > ScrollViewer > Border#Root > Grid > ScrollContentPresenter > Grid",
+                       "Margin") == "0,0,0," + room);
+        for (const std::string& page : kept) {
+            if (Assigned(theme, page, "Margin") != "0,0,0," + room) {
+                ampify::test::ReportFailure(__FILE__, __LINE__, std::string(place) + ": " + page);
+            }
+        }
+        CHECK(Assigned(theme, songsBar, "Margin") == "16,0,16," + room);
+    }
+
+    options.playbar = "bottom";
+    th::Theme bottom = th::LoadTheme("cupertino", folder.generic_string(), files, options);
+    CHECK(Assigned(bottom, ".now-playing", "Grid.Column") == "0");
+    CHECK(Assigned(bottom, ".now-playing", "Grid.ColumnSpan") == "4");
+    CHECK(Assigned(bottom, ".now-playing", "Width") == "NaN");
+    CHECK(Assigned(bottom, ".now-playing", "MaxWidth") == "520");
+    CHECK(Assigned(bottom, ".now-playing", "Margin") == "REVERT");  // Ampify's, bottom-bar's given back
+
+    options.playbar = "top";
+    th::Theme top = th::LoadTheme("cupertino", folder.generic_string(), files, options);
+    CHECK(Assigned(top, ".page-scroll > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter", "Margin") ==
+          "ABSENT");
+    CHECK(Assigned(top, "Frame#ContentFrame > ContentPresenter > SettingsPage:except(:has(MainSettingsPage))",
+                   "Margin") == "ABSENT");
+}
+
+// On a page as Apple Music 1.1795 builds it, Cupertino's room for its capsule reaches the page's own list and scroll
+// bar, and nothing in a shelf that scrolls sideways inside it.
+TEST_CASE(Session_CupertinosCapsuleRoomReachesThePageListOnly) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    auto theme = std::make_shared<const th::Theme>(th::LoadTheme("cupertino", folder.generic_string(), files, options));
+
+    FakeTree tree;
+    const th::Value none{th::ValueKind::Thickness, "0,0,0,0"};
+    auto add = [&](int parent, const char* type, const char* name) {
+        return static_cast<int>(tree.Add(parent, type, name, {{"Margin", none}})) - 1;
+    };
+    // A list's template, down to its items and its vertical scroll bar.
+    auto scroller = [&](int list, int& items, int& bar) {
+        int root = add(add(add(list, "Border", ""), "ScrollViewer", "ScrollViewer"), "Border", "Root");
+        int grid = add(root, "Grid", "");
+        items = add(add(grid, "ScrollContentPresenter", "ScrollContentPresenter"), "ItemsPresenter", "");
+        bar = add(add(grid, "Grid", ""), "ScrollBar", "VerticalScrollBar");
+    };
+    int page = add(-1, "Grid", "StackedPageContent");
+    int items = 0, bar = 0, shelfItems = 0, shelfBar = 0;
+    scroller(add(page, "ListView", ""), items, bar);
+    int shelf = add(add(items, "StackPanel", "ShelfSectionContent"), "GridView", "ContentGridView");
+    scroller(shelf, shelfItems, shelfBar);
+
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "cupertino";
+    request.theme = theme;
+    request.generation = 1;
+    session.Tick(tree, request);
+
+    CHECK(tree.elements[items].properties["Margin"].text == "0,0,0,88");
+    CHECK(tree.elements[bar].properties["Margin"].text == "0,16,3,88");
+    CHECK(tree.elements[shelfItems].properties["Margin"].text == "0,0,0,0");
+    CHECK(tree.elements[shelfBar].properties["Margin"].text != "0,16,3,88");
+}
+
+// A page Cupertino does not know, or a known one whose list is not where it was seen, stops above the capsule as before
+// rather than lose its end under it: an Apple update that adds or reshapes a page shows a band, not a hidden last row.
+TEST_CASE(Session_CupertinoKeepsTheEndOfAPageItDoesNotKnow) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    auto theme = std::make_shared<const th::Theme>(th::LoadTheme("cupertino", folder.generic_string(), files, options));
+
+    FakeTree tree;
+    const th::Value none{th::ValueKind::Thickness, "0,0,0,0"};
+    auto add = [&](int parent, const char* type, const char* name) {
+        return static_cast<int>(tree.Add(parent, type, name, {{"Margin", none}})) - 1;
+    };
+    auto page = [&](const char* name) {
+        return add(add(add(add(-1, "Grid", "MainContent"), "ContentControl", ""), "ContentPresenter", ""), "Grid", name);
+    };
+    const int future = page("FuturePageContent");
+    add(future, "ListView", "");
+    const int stacked = page("StackedPageContent");
+    add(stacked, "ListView", "");
+    const int bare = page("StackedPageContent");  // its list not built the way it was seen
+    add(bare, "ItemsRepeater", "");
+    // Artists: a header bar, then the detail column, empty while an artist loads, or of a kind never seen.
+    auto artists = [&](const char* detail) {
+        const int side = page("SideBySidePageContent");
+        add(add(add(side, "ContentControl", "PageHeaderBar"), "ContentPresenter", ""), "Grid", "PageHeaderBar");
+        const int column = add(add(side, "ContentControl", ""), "ContentPresenter", "");
+        if (detail) add(column, "Grid", detail);
+        return side;
+    };
+    const int seen = artists("FixedDetailListSectionContent");
+    const int loading = artists(nullptr);
+    const int other = artists("FixedGroupedGridSectionContent");
+
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "cupertino";
+    request.theme = theme;
+    request.generation = 1;
+    session.Tick(tree, request);
+
+    CHECK(tree.elements[future].properties["Margin"].text == "0,0,0,88");
+    CHECK(tree.elements[stacked].properties["Margin"].text == "0,0,0,0");
+    CHECK(tree.elements[bare].properties["Margin"].text == "0,0,0,88");
+    CHECK(tree.elements[seen].properties["Margin"].text == "0,0,0,0");
+    CHECK(tree.elements[loading].properties["Margin"].text == "0,0,0,0");
+    CHECK(tree.elements[other].properties["Margin"].text == "0,0,0,88");
+}
+
+// Cupertino's song spans the capsule and Ampify gives it its margin: the theme gives bottom-bar's back, so its passes
+// never take the song's margin from Ampify's code. A pass that did put it back for a frame, every few seconds, until
+// Ampify fitted it again.
+TEST_CASE(Session_CupertinoLeavesTheSongsMarginToAmpify) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    auto theme = std::make_shared<const th::Theme>(th::LoadTheme("cupertino", folder.generic_string(), files, options));
+
+    FakeTree tree;
+    tree.size = th::ViewSize{1400, 800};  // bottom-bar's narrower songs (@media) take part too
+    const th::Value none{th::ValueKind::Thickness, "0,0,0,0"};
+    auto cell = [&](const char* column) {
+        return std::map<std::string, th::Value>{{"Margin", none},
+                                                {"Grid.Column", {th::ValueKind::Number, column}},
+                                                {"Grid.ColumnSpan", {th::ValueKind::Number, "1"}},
+                                                {"Width", {th::ValueKind::Length, "NaN"}},
+                                                {"MaxWidth", {th::ValueKind::Length, "inf"}},
+                                                {"HorizontalAlignment", {th::ValueKind::Keyword, "Center"}}};
+    };
+    tree.Add(-1, "Grid", "TransportBar", {{"Margin", none}});
+    tree.Add(0, "Grid", "", cell("0"));
+    const int song = static_cast<int>(tree.Add(0, "Grid", "", cell("1"))) - 1;
+    tree.Add(0, "Grid", "", cell("2"));
+
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "cupertino";
+    request.theme = theme;
+    request.generation = 1;
+    session.Tick(tree, request);
+    CHECK(tree.elements[song].properties["Grid.ColumnSpan"].text == "4");
+    CHECK(tree.elements[song].properties["Width"].text == "NaN");
+    CHECK(tree.elements[song].properties["MaxWidth"].text == "520");
+    CHECK(tree.elements[song].properties["Margin"].text == "0,0,0,0");
+
+    tree.elements[song].properties["Margin"] = th::Value{th::ValueKind::Thickness, "237,0,77,0"};  // Ampify's fit
+    session.Tick(tree, request);
+    session.Reapply(tree);
+    CHECK(tree.elements[song].properties["Margin"].text == "237,0,77,0");
+}
+
 TEST_CASE(Session_RestoresOnANewGenerationAndStylesNewElements) {
     MemoryFiles files;
     files.files["user.css"] = kPageRules;

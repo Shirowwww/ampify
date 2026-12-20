@@ -1,7 +1,7 @@
 /* Cupertino: Apple Music as the Mac draws it, so the app looks the same on a Mac and on a PC. The sidebar is a slab of
    glass floating a gap inside the window, the pages lie straight on the window, and the player is a capsule floating
-   under them, centred on them: the buttons, the song with its progress line, then the toggles, in the
-   Mac's order. Apple's own font (SF) stays; the Music app's pink red marks what acts.
+   over their foot, centred on them, the pages running on under it: the buttons, the song with its progress line, then
+   the toggles, in the Mac's order. Apple's own font (SF) stays; the Music app's pink red marks what acts.
 
    With the bar at the top (Settings > Ampify > Playback bar), the player sits in the window's top band, the song in a
    rounded box in the middle, as the Mac drew it before its glass. */
@@ -260,7 +260,8 @@
 /* ---- The player capsule -------------------------------------------------------------------------------------------- */
 
 @setting bar-position != Top {
-    /* The capsule floats under the pages, centred on them, as wide as the setting asks or as the pages allow. */
+    /* The capsule floats under the pages, centred on them, as wide as the setting asks or as the pages allow:
+       stretched up to that width, not sized to what it holds, so a song's title cannot change its width. */
     .playbar {
         /* !important: it keeps its glass when a snippet clears the bar's background (Album colours' moving
            background), or the songs scrolling below showed through its buttons. */
@@ -271,7 +272,7 @@
         box-shadow: 24px;
         height: var(--bar-height);
         max-width: var(--capsule-width);
-        horizontal-alignment: center;
+        horizontal-alignment: stretch;
         margin: 0 var(--gap) var(--gap) calc(var(--gap) * 2);
     }
     /* The sidebar runs the whole height of the window: the capsule only floats over the pages. */
@@ -291,10 +292,73 @@
         --sidebar-top: var(--caption-room, 40);
     }
 
-    /* The pages start level with the sidebar and end above the capsule, which floats in the strip under them, so that
-       the song panel docked beside them stops above it too instead of running under it. */
+    /* The pages start level with the sidebar and run on under the capsule to the window's foot, as the Mac's run
+       under its player. A margin under them cut them off above the capsule and left a band of the window behind it.
+       Each page's list ends with room for the capsule instead, inside what scrolls, so its last row still scrolls clear
+       of it: a margin on the list's items, which leaves Apple's own paddings alone. The lists are those of every kind
+       of page seen on Apple Music 1.1795: stacked pages, albums and playlists and Songs (.page-scroll), the Albums
+       grid, the grouped grids of Recently Added and All Playlists, and both columns of Artists. */
     .content {
-        margin: var(--caption-room, 40) var(--gap) var(--bar-room) calc(var(--gap) * 2);
+        margin: var(--caption-room, 40) var(--gap) 0 calc(var(--gap) * 2);
+    }
+
+    .page-scroll > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter,
+    Grid#FixedGridPageContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter,
+    Grid#FixedGroupedGridSectionContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter,
+    ListView#FixedListSectionContent > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter,
+    Grid#FixedDetailListSectionContent > ListView#List > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter {
+        margin: 0 0 var(--bar-room) 0;
+    }
+
+    /* Their scroll bars stop above the capsule too, as the Mac's do: under it, the thumb at a list's end and the
+       bar's foot took no click. */
+    .page-scroll > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar,
+    Grid#FixedGridPageContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar,
+    Grid#FixedGroupedGridSectionContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar,
+    ListView#FixedListSectionContent > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar,
+    Grid#FixedDetailListSectionContent > ListView#List > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar {
+        margin: var(--panel-radius, 8px) 3 var(--bar-room) 0;
+    }
+
+    ListView#DataGridListView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#HorizontalScrollBar {
+        margin: 0 var(--panel-radius, 8px) var(--bar-room) var(--panel-radius, 8px);
+    }
+
+    /* Settings' first page runs on under the capsule the same way (Ampify's own pages do by themselves). */
+    MainSettingsPage > ScrollViewer > Border#Root > Grid > ScrollContentPresenter > Grid {
+        margin: 0 0 var(--bar-room) 0;
+    }
+
+    MainSettingsPage > ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar {
+        margin: var(--panel-radius, 8px) 3 var(--bar-room) 0;
+    }
+
+    /* Two kinds of page were never seen: they run on under the capsule too when their list stands where the other
+       kinds have it. */
+    Grid#TracklistPageContent > ListView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter,
+    Grid#FixedGridWithoutHeaderBarPageContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter {
+        margin: 0 0 var(--bar-room) 0;
+    }
+
+    Grid#TracklistPageContent > ListView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar,
+    Grid#FixedGridWithoutHeaderBarPageContent > GridView > Border > ScrollViewer#ScrollViewer > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar {
+        margin: var(--panel-radius, 8px) 3 var(--bar-room) 0;
+    }
+
+    /* A page whose list is not where it was seen stops above the capsule as before rather than lose its end under it:
+       a kind of page Apple adds or reshapes in an update, a single section that is not a grouped grid, Settings' other
+       pages. A column still empty (an artist loading) is not one: the page would jump while it fills. */
+    Grid#MainContent > ContentControl > ContentPresenter > Grid:not(#StackedPageContent):not(#FixedListPageContent):not(#DataGridPageContent):not(#FixedGridPageContent):not(#FixedGridWithoutHeaderBarPageContent):not(#SideBySidePageContent):not(#SingleSectionPageContent):not(#TracklistPageContent),
+    Grid#StackedPageContent:except(:has(> ListView)),
+    Grid#FixedListPageContent:except(:has(> ListView)),
+    Grid#DataGridPageContent:except(:has(> ListView#DataGridListView)),
+    Grid#FixedGridPageContent:except(:has(> GridView)),
+    Grid#TracklistPageContent:except(:has(> ListView)),
+    Grid#FixedGridWithoutHeaderBarPageContent:except(:has(> GridView)),
+    Grid#SideBySidePageContent:has(> ContentControl:not(#PageHeaderBar) > ContentPresenter > *):except(:has(> ContentControl > ContentPresenter > Grid#FixedDetailListSectionContent)),
+    Grid#SingleSectionPageContent:has(> ContentControl:not(#PageHeaderBar) > ContentPresenter > *):except(:has(> ContentControl > ContentPresenter > Grid#FixedGroupedGridSectionContent)),
+    Frame#ContentFrame > ContentPresenter > SettingsPage:except(:has(MainSettingsPage)) {
+        margin: 0 0 var(--bar-room) 0;
     }
 }
 
@@ -335,12 +399,17 @@
         margin: 0 0 0 12;
     }
 
+    /* The song lies between the buttons and the toggles, centred there, at most its width: centred in Apple's middle
+       column, a third of the capsule, it ran under the buttons in a narrow capsule, over the artwork and the title's
+       start. It spans the capsule, and Ampify starts it a clear space after the buttons and ends it one short of the
+       toggles, whatever their number. Its margin is Ampify's then, bottom-bar's given back. */
     .now-playing {
-        grid-column: 1;
-        grid-column-span: 1;
-        width: calc(var(--song-width, 520) * var(--song-scale, 1));
-        horizontal-alignment: center;
-        margin: 0;
+        grid-column: 0;
+        grid-column-span: 4;
+        width: auto;
+        max-width: calc(var(--song-width, 520) * var(--song-scale, 1));
+        horizontal-alignment: stretch;
+        margin: revert;
     }
 
     .playbar-extras {
