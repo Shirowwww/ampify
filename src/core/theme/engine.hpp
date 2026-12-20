@@ -81,6 +81,8 @@ public:
         return m_originals.size() + m_resourceOriginals.size() + m_moves.size() + m_reparents.size() + m_hovers.size() +
                m_decors.size();
     }
+    // The first values the last pass wrote, as "element property", for the log of a pass that should write none.
+    const std::vector<std::string>& LastWritten() const { return m_written; }
 
 private:
     void ApplyAssignments(const Theme& theme, TreeBackend& tree, const std::vector<NodeInfo>& nodes, Report& report);
@@ -162,6 +164,7 @@ private:
     // rows realised while scrolling) only a summary, for the first few, so the log stays readable.
     int m_passes = 0;
     bool m_detailed = true;
+    std::vector<std::string> m_written;  // LastWritten
 };
 
 }  // namespace ampify::theme

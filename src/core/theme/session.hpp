@@ -49,6 +49,8 @@ public:
     bool Active() const { return m_engine.Active(); }
     // How many values the last Tick or Reapply wrote (0 when nothing is applied).
     int LastApplied() const { return m_lastApplied; }
+    // The first of them, as "element property" (ThemeEngine::LastWritten).
+    const std::vector<std::string>& LastWritten() const { return m_engine.LastWritten(); }
     const std::map<std::pair<NodeId, std::string>, Value>& Originals() const { return m_engine.Originals(); }
     const std::map<std::string, ThemeEngine::Refusal>& Refusals() const { return m_engine.Refusals(); }
     void RecordRefusedElements(bool on) { m_engine.RecordRefusedElements(on); }

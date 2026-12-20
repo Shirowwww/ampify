@@ -440,8 +440,12 @@ void ThemeService::Run(HINSTANCE module) {
                 ui->pace.Ticked(ui->session.LastApplied());
                 // A periodic pass that writes again means Apple put values back meanwhile: the pace stays quick.
                 if (!firstTick && !requestChanged && ui->session.LastApplied() > 0 && ui->rewrites++ < kTimedPasses) {
+                    std::string which;
+                    for (const std::string& value : ui->session.LastWritten()) {
+                        which += (which.empty() ? ", among them " : ", ") + value;
+                    }
                     journal.Write("Themes: the periodic pass wrote " + std::to_string(ui->session.LastApplied()) +
-                                  " value(s) again (Apple put them back)");
+                                  " value(s) again (Apple put them back)" + which);
                 }
             }
             // The first tick puts the whole theme on the window: its length is part of the start-up time.
