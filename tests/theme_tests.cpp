@@ -3709,6 +3709,20 @@ TEST_CASE(Theme_BottomBarHidesApplesLogoByItsOpacity) {
     CHECK(Assigned(theme, "NowPlayingControl#LCD Image#Apple", "Visibility") == "ABSENT");
 }
 
+// apple.topbar = search tells themes the strip at the window's top is taken (topbar-room); off, or unset, says nothing.
+TEST_CASE(Theme_TopbarRoomFollowsAmpifysTopBar) {
+    MemoryFiles files;
+    files.files["user.css"] = ".sidebar { margin: var(--topbar-room, 10) 0 0 0; }\n";
+    th::LoadOptions options;
+    options.topbar = "search";
+    th::Theme on = th::LoadTheme("test", "C:/themes/test", files, options);
+    CHECK(Assigned(on, ".sidebar", "Margin") == "0,40,0,0");
+    options.topbar = "off";
+    th::Theme off = th::LoadTheme("test", "C:/themes/test", files, options);
+    CHECK(Assigned(off, ".sidebar", "Margin") == "0,10,0,0");
+    CHECK(!off.variables.contains("topbar-room"));
+}
+
 // On a page as Apple Music 1.1795 builds it, Cupertino's room for its capsule reaches the page's own list and scroll
 // bar, and nothing in a shelf that scrolls sideways inside it.
 TEST_CASE(Session_CupertinosCapsuleRoomReachesThePageListOnly) {

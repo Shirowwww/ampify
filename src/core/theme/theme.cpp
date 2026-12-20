@@ -119,6 +119,13 @@ void SetSongRoom(const LoadOptions& options, Theme& theme) {
     if (room == "widest") theme.variables["song-scale"] = "1.5";
 }
 
+// topbar-room, the strip Ampify's top bar draws its search field and back arrow in while it is on (apple.topbar =
+// search), as high as the strip the bar layouts leave (--caption-room): a theme whose panels reach into the window's top
+// band keeps them below it then. Unset otherwise.
+void SetTopbarRoom(const LoadOptions& options, Theme& theme) {
+    if (ToLowerAscii(options.topbar) == "search") theme.variables["topbar-room"] = "40";
+}
+
 // The settings manifest.json declares, with their value now: variables setting-<key>, and the @setting conditions.
 void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     std::optional<std::string> text = files.Read("manifest.json");
@@ -139,6 +146,7 @@ void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     }
     SetPlaybarPlace(options, theirs, theme);
     SetSongRoom(options, theme);
+    SetTopbarRoom(options, theme);
 }
 
 // The declarations of the :root blocks, in file order. A variable can use the ones defined before it.

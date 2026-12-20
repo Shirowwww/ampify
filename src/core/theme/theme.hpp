@@ -99,6 +99,8 @@ struct LoadOptions {
     std::string playbar;
     // apple.songRoom: wider or widest gives the song more of the bar (variable song-scale); theme leaves the theme's.
     std::string songRoom;
+    // apple.topbar: search puts Ampify's top bar in the window's top strip (variable topbar-room); off leaves it empty.
+    std::string topbar;
 };
 
 // The id of the theme LoadAccentOnly makes: no theme folder can have it.

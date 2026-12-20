@@ -531,6 +531,7 @@ For a whole layout whose edges line up, import a ready-made one, then add your o
 | `--sidebar-top` | `var(--caption-room)` | `bottom-bar`: where the sidebar starts. The back arrow and the folded menu button follow it |
 | `--song-width` | `560` | `bottom-bar`: width of the song (artwork, title, progress line), a clear space short of the buttons |
 | `--song-scale` | `1` | Set by Ampify from "Song on the playback bar" (`apple.songRoom`): 1.25 or 1.5. Both bar layouts multiply every song width above by it; a theme that lays its bar out itself can do the same |
+| `--topbar-room` | unset | Set by Ampify to `40` while its top bar is on (`apple.topbar = search`), the strip it draws Apple's search field and a back arrow in. A theme whose sidebar reaches into the window's top band keeps it below then: `var(--topbar-room, var(--gap))` |
 | `--song-width-medium`, `-folded`, `-narrow`, `-small` | `460`, `380`, `340`, `270` | The same in a window 1600, 1323, 1100 and 960 pixels wide (1323: the window's width, whether the sidebar is folded or not) or less |
 
 `@import url(ampify:bottom-bar);` works too, in a theme or in a snippet. Other `@import` targets (files, URLs) are ignored.
