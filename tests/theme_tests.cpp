@@ -3700,6 +3700,12 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".lcd-placeholder", "CornerRadius") == "6,6,6,6");
     CHECK(Assigned(bottom, ".lcd-artwork", "CornerRadius") == "6,6,6,6");
     CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
+    // The back arrow's round stands inside the sidebar that rose to the window's top; the account row rounds as the
+    // rows do, 5 from the sidebar's foot.
+    CHECK(Assigned(bottom, ".back-button", "Width") == "30");
+    CHECK(Assigned(bottom, ".back-button", "Height") == "30");
+    CHECK(Assigned(bottom, ".sidebar-footer-items NavigationViewItem", "CornerRadius") == "8,8,8,8");
+    CHECK(!Assigned(bottom, ".sidebar-footer-items NavigationViewItemPresenter > Grid#LayoutRoot", "RenderTransform").empty());
 
     // Ampify's top bar draws in the window's top band: the sidebar starts below it while it is on.
     options.topbar = "search";

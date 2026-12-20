@@ -76,6 +76,17 @@
     corner-radius: 8;
 }
 
+/* The account row at the sidebar's foot rounds as the rows do. Apple's 4 stood squarer than the rows above it, and its
+   round, 2 down in a 40-pixel row, ended 3 from the sidebar's foot: 2 up, it stands 5 in, as from the sidebar's sides.
+   A transform, so that the row and the list above it keep their heights. */
+.sidebar-footer-items NavigationViewItem {
+    corner-radius: 8;
+}
+
+.sidebar-footer-items NavigationViewItemPresenter > Grid#LayoutRoot {
+    transform: translateY(-2);
+}
+
 .sidebar-selection {
     visibility: collapsed;
 }
@@ -282,6 +293,21 @@
        sidebar opened over the pages. The capsule only floats over the pages. */
     .sidebar {
         margin: var(--sidebar-top) calc(var(--gap) * -1) var(--gap) var(--gap);
+    }
+
+    /* The back arrow's round under the pointer: Apple's 40 by 36, started 2 under the sidebar's top, touched its edge
+       once the sidebar rose to the window's top. 30 across, on the arrow's own centre, it stands 5 in, 6 folded. */
+    .back-button {
+        width: 30;
+        height: 30;
+        padding: 0;
+        margin: 1 0 0 9;
+    }
+
+    @media (max-width: 1324px) {
+        .back-button {
+            margin: 6 0 0 9;
+        }
     }
 
     /* The song lies on the capsule, no box of its own: the artwork, the title over the artist, the line under them. The
