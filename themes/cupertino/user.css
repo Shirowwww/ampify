@@ -76,11 +76,12 @@
     corner-radius: 8;
 }
 
-/* The account row at the sidebar's foot rounds as the rows do. Apple's 4 stood squarer than the rows above it, and its
-   round, 2 down in a 40-pixel row, ended 3 from the sidebar's foot: 2 up, it stands 5 in, as from the sidebar's sides.
-   A transform, so that the row and the list above it keep their heights. */
+/* The account row at the sidebar's foot: rounded at its top as the rows are, and at its foot on the sidebar's own
+   corners, 16 less the 5 it stands in from them. Apple's 4 stood square in the sidebar's round corners. Its round, 2
+   down in a 40-pixel row, ended 3 from the sidebar's foot: 2 up, it stands 5 in, as from the sidebar's sides. A
+   transform, so that the row and the list above it keep their heights. */
 .sidebar-footer-items NavigationViewItem {
-    corner-radius: 8;
+    corner-radius: 8 8 11 11;
 }
 
 .sidebar-footer-items NavigationViewItemPresenter > Grid#LayoutRoot {
@@ -259,6 +260,14 @@
 
 .back-button {
     corner-radius: 18;
+}
+
+/* The buttons of the sidebar's header ("···", the Marketplace's entry, the pin) are capsules under the pointer, as the
+   back arrow's round beside them. Apple's 4 stood square under the sidebar's round corner. */
+ContentControl#PaneHeaderContentBorder MenuButton#MoreButton,
+ContentControl#PaneHeaderContentBorder MenuButton#MoreButton > Grid#LayoutRoot,
+ContentControl#PaneHeaderContentBorder Button {
+    corner-radius: 14;
 }
 
 /* Apple's lyrics and queue pane: a rounded card of the page band's colour, as the song panel's column. */

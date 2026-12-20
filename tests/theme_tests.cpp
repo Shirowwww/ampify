@@ -3704,7 +3704,9 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     // rows do, 5 from the sidebar's foot.
     CHECK(Assigned(bottom, ".back-button", "Width") == "30");
     CHECK(Assigned(bottom, ".back-button", "Height") == "30");
-    CHECK(Assigned(bottom, ".sidebar-footer-items NavigationViewItem", "CornerRadius") == "8,8,8,8");
+    // 8 at the top, 11 at the foot: an assignment holds four values in a thickness's order (left, top, right, bottom).
+    CHECK(Assigned(bottom, ".sidebar-footer-items NavigationViewItem", "CornerRadius") == "11,8,8,11");
+    CHECK(Assigned(bottom, "ContentControl#PaneHeaderContentBorder MenuButton#MoreButton", "CornerRadius") == "14,14,14,14");
     CHECK(!Assigned(bottom, ".sidebar-footer-items NavigationViewItemPresenter > Grid#LayoutRoot", "RenderTransform").empty());
 
     // Ampify's top bar draws in the window's top band: the sidebar starts below it while it is on.
