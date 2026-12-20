@@ -370,6 +370,13 @@
     corner-radius: 6px;
 }
 
+/* With nothing playing, Apple's square stands in for the cover in a cell it rounds on the left only, for its own
+   display's corners: both take the cover's corners. */
+.lcd-placeholder,
+.lcd-artwork {
+    corner-radius: 6px;
+}
+
 /* White buttons with no plate of their own; shuffle and repeat a little dimmer, as on the Mac. */
 .transport AppBarButton,
 .transport ToggleButton,

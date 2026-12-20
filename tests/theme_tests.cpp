@@ -3696,6 +3696,9 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".lcd > StackPanel#RightButtonsAreaGrid", "Margin") == "1,-1,1,2");
     CHECK(Assigned(bottom, ".current-time", "Margin") == "0,0,52,0");
     CHECK(Assigned(bottom, ".duration", "Margin") == "0,0,8,0");
+    // The placeholder and its cell take the cover's corners.
+    CHECK(Assigned(bottom, ".lcd-placeholder", "CornerRadius") == "6,6,6,6");
+    CHECK(Assigned(bottom, ".lcd-artwork", "CornerRadius") == "6,6,6,6");
     CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
 
     // Ampify's top bar draws in the window's top band: the sidebar starts below it while it is on.
