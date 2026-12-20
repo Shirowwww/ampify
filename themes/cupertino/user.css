@@ -421,6 +421,36 @@
     .playbar-toggles {
         margin: 0 12 0 0;
     }
+
+    /* The display is as high as the cover, so the line at its foot lies level with the cover's foot: in a display of 56
+       the 50-pixel cover stood centred and the line 3 below it. The line lies under the title and the artist, from where
+       they start to the star's end: bottom-bar's ran from the artwork's side, out of its corner. Its template repeats
+       the margin inside, so 6 and 4 here are 12 and 8 on screen. */
+    .lcd {
+        margin: 3 0 3 0;
+    }
+
+    /* The title and the artist hang from the display's top, 4 down: 1 keeps them where they stood, a pixel under the
+       cover's top, and the line its room under the artist's line, where the Progress line snippet's figures go. */
+    .lcd > .track-text {
+        margin: 1 0 0 0;
+    }
+
+    .scrubber {
+        margin: 0 4 0 6;
+    }
+
+    /* The line Apple shows in its place while a song loads, over the same stretch (no template here to repeat it). */
+    .lcd-loading {
+        margin: 0 8 0 12;
+    }
+
+    /* The artist's line stops 118 short of the display's end already, the 64 of both lines and Apple's own 54-pixel
+       column beside it, clear of the times bottom-bar puts at that end: its 32 more left a 520-pixel song 308 for the
+       artist, and a hard edge cut the last letter of a 309-pixel one. */
+    .track-artist {
+        margin: 0;
+    }
 }
 
 /* Centred, the capsule stretches under its largest width, centred on the pages by the margins: the line under the buttons

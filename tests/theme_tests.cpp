@@ -3648,6 +3648,8 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
         for (const std::string& problem : theme.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
         const std::string room = std::string(place) == "centred" ? "104" : "88";
         CHECK(Assigned(theme, ".content", "Margin") == "20,40,10,0");
+        CHECK(Assigned(theme, ".scrubber", "Height") == "7");  // Ampify's room for the 3-pixel track
+        CHECK(Assigned(theme, ".scrubber", "RenderTransform") == "ABSENT");
         for (const std::string& list : lists) {
             const std::string items = list + " > Border#Root > Grid > ScrollContentPresenter > ItemsPresenter";
             const std::string bar = list + " > Border#Root > Grid > Grid > ScrollBar#VerticalScrollBar";
@@ -3681,6 +3683,13 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".now-playing", "Width") == "NaN");
     CHECK(Assigned(bottom, ".now-playing", "MaxWidth") == "520");
     CHECK(Assigned(bottom, ".now-playing", "Margin") == "REVERT");  // Ampify's, bottom-bar's given back
+    // The line under the title and the artist, from their start to the star's end, its foot level with the artwork's:
+    // the display as high as the cover.
+    CHECK(Assigned(bottom, ".lcd", "Margin") == "0,3,0,3");
+    CHECK(Assigned(bottom, ".lcd > .track-text", "Margin") == "0,1,0,0");  // the text stays put
+    CHECK(Assigned(bottom, ".scrubber", "Margin") == "6,0,4,0");
+    CHECK(Assigned(bottom, ".lcd-loading", "Margin") == "12,0,8,0");  // the loading line over the same stretch
+    CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
 
     options.playbar = "top";
     th::Theme top = th::LoadTheme("cupertino", folder.generic_string(), files, options);
@@ -4191,6 +4200,32 @@ std::shared_ptr<const th::Theme> Shared(th::Theme theme) {
 
 th::Theme LoadSnippetFrom(MemoryFiles& files, const char* id, const th::Theme* base, th::LoadOptions options = {}) {
     return th::LoadSnippet(id, std::string("C:/snippets/") + id, files, base, options);
+}
+
+// Cupertino lifts nothing on the progress line itself, so a snippet's image on it (the Progress line snippet's mascot)
+// still gets the room Ampify works out: the line's slot grows to 18 and moves down by what it gained over the 3-pixel
+// track's 7.
+TEST_CASE(Snippets_CupertinosLineLeavesAMascotItsRoom) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    auto theme = Shared(th::LoadTheme("cupertino", folder.generic_string(), files, options));
+    MemoryFiles mascot;
+    mascot.files["cat.gif"] = "GIF89a";
+    mascot.files["user.css"] = ".scrubber Grid#HorizontalTemplate::after { content: url(\"cat.gif\"); }\n";
+    std::vector<std::shared_ptr<const th::Theme>> snippets{Shared(LoadSnippetFrom(mascot, "a", theme.get()))};
+    th::Theme composed = th::ComposeTheme(theme.get(), snippets, nullptr);
+    auto shown = [&](std::string_view property) {
+        const th::Assignment* best = nullptr;
+        for (const th::Assignment& assignment : composed.assignments) {
+            if (assignment.selector.text != ".scrubber" || assignment.property != property) continue;
+            if (!best || assignment.layer >= best->layer) best = &assignment;
+        }
+        return best ? best->value.text : std::string("ABSENT");
+    };
+    CHECK(shown("Height") == "18");
+    CHECK(shown("RenderTransform") == "1,1,0,0,11");
 }
 
 void WriteFile(const std::filesystem::path& file, const std::string& text) {
