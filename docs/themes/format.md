@@ -553,7 +553,7 @@ work with Ampify's own code: keep them in a copy, or the matching behaviour stop
 
 | Rule | What Ampify's code does with it |
 |---|---|
-| `.now-playing { grid-column-span: 2; }` (`floating-panels`) | The song spans the toggles' column, and Ampify ends it a clear space short of the first toggle, whatever their number. A `width` instead (`bottom-bar`) keeps the song's own size, kept clear of the buttons |
+| `.now-playing { grid-column-span: 2; }` (`floating-panels`) | The song spans the toggles' column, and Ampify ends it a clear space short of the first toggle, whatever their number. Spanning the buttons' column too (Cupertino's capsule), it also starts a clear space after the buttons. Ampify gives it these margins: with `bottom-bar`, whose song has a margin of its own, leave it with `margin: revert`. A `width` instead (`bottom-bar`) keeps the song's own size, kept clear of the buttons |
 | `@media (max-width: 1324px)` and `(min-width: 1325px)` | The width where Apple Music folds its sidebar. With `apple.sidebar = hover`, Ampify keeps it folded and these bounds follow that, not the window |
 | `--caption-room` of `40` (`bottom-bar`) | The strip the top search bar and its veil are drawn in |
 | `Grid#ShadowCaster { visibility: collapsed; }` (`floating-panels`) | Without Apple's square shadow, Ampify draws a hairline round the sidebar opened over the pages, where nothing else draws an edge |
