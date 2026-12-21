@@ -8,9 +8,11 @@
 //
 // Vtable slots and interface identifiers: Windows SDK, windows.media.control.h (the same values as the windows-rs
 // bindings, crates/libs/windows/src/Windows/Media/Control/mod.rs). Every call runs on the JavaScript thread and never
-// blocks it for long: the asynchronous reads are started on one poll and collected on a later one.
+// blocks it for long: the asynchronous reads are started on one poll and collected on a later one. The state and the
+// position are the exception: they are read as Windows announces them, on its thread (SmtcWatch).
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -21,8 +23,15 @@
 
 namespace ampify::win {
 
+class SmtcWatch;
+
 class SmtcSession {
 public:
+    SmtcSession();
+    ~SmtcSession();
+    SmtcSession(const SmtcSession&) = delete;
+    SmtcSession& operator=(const SmtcSession&) = delete;
+
     // Starts the request for the session manager. False when the API is missing (Windows before 10 1809).
     bool Start(std::string& failure);
     bool Started() const { return m_started; }
@@ -45,6 +54,7 @@ private:
     rt::Ref m_request;  // IAsyncOperation<GlobalSystemMediaTransportControlsSessionManager>
     rt::Ref m_manager;
     rt::Ref m_session;
+    std::unique_ptr<SmtcWatch> m_watch;  // set with m_session
     std::string m_appId;
     unsigned long long m_searchedAt = 0;
 

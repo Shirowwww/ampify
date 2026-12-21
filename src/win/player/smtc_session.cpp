@@ -1,7 +1,9 @@
 #include "smtc_session.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <cctype>
+#include <mutex>
 
 #include "../../core/base/text_util.hpp"
 #include "../system/win_common.hpp"
@@ -14,6 +16,10 @@ namespace {
 const GUID kIidManagerStatics = rt::GuidOf("2050C4EE-11A0-57DE-AED7-C97C70338245");
 const GUID kIidSession = rt::GuidOf("7148C835-9B14-5AE2-AB85-DC9B1C14E1A8");
 const GUID kIidPlaybackInfo = rt::GuidOf("94B4B6CF-E8BA-51AD-87A7-C10ADE106127");
+// TypedEventHandler<GlobalSystemMediaTransportControlsSession, PlaybackInfoChangedEventArgs> and the timeline's.
+const GUID kIidPlaybackChangedHandler = rt::GuidOf("2BDF1426-D41F-5896-897F-EFC0B0FA7392");
+const GUID kIidTimelineChangedHandler = rt::GuidOf("E8BF62AF-FAC1-5FFF-9053-0BF191AE777E");
+const GUID kIidAgileObject = rt::GuidOf("94EA2B94-E9CC-49E0-C0FF-EE64CA8F5B90");
 const GUID kIidTimeline = rt::GuidOf("EDE34136-6F25-588D-8ECF-EA5B6735AAA5");
 const GUID kIidMediaProperties = rt::GuidOf("68856CF6-ADB4-54B2-AC16-05837907ACB6");
 
@@ -30,6 +36,10 @@ constexpr int kSessionPause = 11;
 constexpr int kSessionSkipNext = 16;
 constexpr int kSessionSkipPrevious = 17;
 constexpr int kSessionChangePosition = 24;
+constexpr int kSessionAddTimelineChanged = 25;
+constexpr int kSessionRemoveTimelineChanged = 26;
+constexpr int kSessionAddPlaybackChanged = 27;
+constexpr int kSessionRemovePlaybackChanged = 28;
 constexpr int kInfoStatus = 7;
 constexpr int kTimelineStart = 6;
 constexpr int kTimelineEnd = 7;
@@ -87,6 +97,77 @@ bool AwaitResult(const rt::Ref& object, int slot, DWORD timeoutMs, rt::Ref& resu
            SUCCEEDED(rt::CallSlot(operation, rt::kAsyncGetResultsSlot, result.Put())) && result;
 }
 
+// The last state and position Windows gave, each written by its event or by the first read.
+struct Latest {
+    std::mutex lock;
+    std::optional<int32_t> status;
+    std::optional<SmtcReading> timeline;  // its four times only
+};
+
+std::optional<int32_t> ReadStatus(void* session) {
+    rt::Ref object, info;
+    int32_t status = 0;
+    if (FAILED(rt::CallSlot(session, kSessionPlaybackInfo, object.Put())) ||
+        !rt::Query(object, kIidPlaybackInfo, info) || FAILED(rt::CallSlot(info, kInfoStatus, &status))) {
+        return std::nullopt;
+    }
+    return status;
+}
+
+std::optional<SmtcReading> ReadTimeline(void* session) {
+    rt::Ref object, timeline;
+    if (FAILED(rt::CallSlot(session, kSessionTimeline, object.Put())) || !rt::Query(object, kIidTimeline, timeline)) {
+        return std::nullopt;
+    }
+    SmtcReading reading;
+    rt::CallSlot(timeline, kTimelineStart, &reading.startTicks);  // TimeSpan: 100 ns
+    rt::CallSlot(timeline, kTimelineEnd, &reading.endTicks);
+    rt::CallSlot(timeline, kTimelinePosition, &reading.positionTicks);
+    rt::CallSlot(timeline, kTimelineLastUpdated, &reading.lastUpdated);  // DateTime: 100 ns since 1601
+    return reading;
+}
+
+// Handler of one of the session's events: reads what changed from the session that raised it. Agile.
+class ChangeReader final : public IUnknown {
+public:
+    ChangeReader(const GUID& iid, std::shared_ptr<Latest> latest) : m_iid(iid), m_latest(std::move(latest)) {}
+
+    HRESULT STDMETHODCALLTYPE QueryInterface(REFIID iid, void** out) override {
+        if (!out) return E_POINTER;
+        *out = nullptr;
+        if (!IsEqualGUID(iid, __uuidof(IUnknown)) && !IsEqualGUID(iid, kIidAgileObject) && !IsEqualGUID(iid, m_iid)) {
+            return E_NOINTERFACE;
+        }
+        AddRef();
+        *out = this;
+        return S_OK;
+    }
+    ULONG STDMETHODCALLTYPE AddRef() override { return ++m_refs; }
+    ULONG STDMETHODCALLTYPE Release() override {
+        const ULONG left = --m_refs;
+        if (left == 0) delete this;
+        return left;
+    }
+    virtual HRESULT STDMETHODCALLTYPE Invoke(void* session, void*) {
+        if (IsEqualGUID(m_iid, kIidPlaybackChangedHandler)) {
+            const std::optional<int32_t> status = ReadStatus(session);
+            std::lock_guard lock(m_latest->lock);
+            if (status) m_latest->status = status;
+        } else {
+            const std::optional<SmtcReading> timeline = ReadTimeline(session);
+            std::lock_guard lock(m_latest->lock);
+            if (timeline) m_latest->timeline = timeline;
+        }
+        return S_OK;
+    }
+
+private:
+    ~ChangeReader() = default;
+    std::atomic<ULONG> m_refs{1};
+    GUID m_iid;
+    std::shared_ptr<Latest> m_latest;
+};
+
 int64_t NowFileTime() {
     FILETIME now;
     GetSystemTimeAsFileTime(&now);
@@ -94,6 +175,55 @@ int64_t NowFileTime() {
 }
 
 }  // namespace
+
+// Follows a session's state and position. GetPlaybackInfo and GetTimelineProperties hand out an object that Windows
+// replaces from a worker thread without a lock: polled, they now and then gave one already freed, and Apple Music
+// crashed. Windows raises a session's events one at a time, right after the replacement, so a read there is safe.
+class SmtcWatch {
+public:
+    explicit SmtcWatch(rt::Ref session) : m_session(std::move(session)) {
+        m_playback = Add(kSessionAddPlaybackChanged, kIidPlaybackChangedHandler);
+        m_timeline = Add(kSessionAddTimelineChanged, kIidTimelineChangedHandler);
+        if (!Follows()) return;
+        // What holds until the first change, read once; an event that came meanwhile is newer.
+        const std::optional<int32_t> status = ReadStatus(m_session.Get());
+        const std::optional<SmtcReading> timeline = ReadTimeline(m_session.Get());
+        std::lock_guard lock(m_latest->lock);
+        if (!m_latest->status) m_latest->status = status;
+        if (!m_latest->timeline) m_latest->timeline = timeline;
+    }
+    ~SmtcWatch() {
+        if (m_playback) rt::CallSlot(m_session, kSessionRemovePlaybackChanged, *m_playback);
+        if (m_timeline) rt::CallSlot(m_session, kSessionRemoveTimelineChanged, *m_timeline);
+    }
+    SmtcWatch(const SmtcWatch&) = delete;
+    SmtcWatch& operator=(const SmtcWatch&) = delete;
+
+    // False when Windows refused an event: the values would never change.
+    bool Follows() const { return m_playback && m_timeline; }
+
+    SmtcReading Get() const {
+        std::lock_guard lock(m_latest->lock);
+        SmtcReading reading = m_latest->timeline.value_or(SmtcReading{});
+        reading.status = m_latest->status.value_or(0);
+        return reading;
+    }
+
+private:
+    std::optional<int64_t> Add(int slot, const GUID& iid) {
+        rt::Ref handler(new ChangeReader(iid, m_latest));
+        int64_t token = 0;  // EventRegistrationToken
+        if (FAILED(rt::CallSlot(m_session, slot, handler.Get(), &token))) return std::nullopt;
+        return token;
+    }
+
+    rt::Ref m_session;
+    std::shared_ptr<Latest> m_latest = std::make_shared<Latest>();
+    std::optional<int64_t> m_playback, m_timeline;
+};
+
+SmtcSession::SmtcSession() = default;
+SmtcSession::~SmtcSession() = default;
 
 bool SmtcSession::Start(std::string& failure) {
     if (m_started) return true;
@@ -111,7 +241,11 @@ bool SmtcSession::Start(std::string& failure) {
 
 void SmtcSession::FindSession() {
     m_searchedAt = GetTickCount64();
-    FindAppleMusicSession(m_manager, m_session, m_appId);
+    if (!FindAppleMusicSession(m_manager, m_session, m_appId)) return;
+    m_watch = std::make_unique<SmtcWatch>(m_session);
+    if (m_watch->Follows()) return;
+    m_watch.reset();
+    m_session.Reset();  // looked for again
 }
 
 std::optional<SmtcReading> SmtcSession::Read() {
@@ -130,22 +264,7 @@ std::optional<SmtcReading> SmtcSession::Read() {
     if (!m_session && now - m_searchedAt >= kSearchEveryMs) FindSession();
     if (!m_session) return std::nullopt;
 
-    SmtcReading reading;
-    rt::Ref infoObject, info;
-    if (FAILED(rt::CallSlot(m_session, kSessionPlaybackInfo, infoObject.Put()))) {
-        m_session.Reset();  // the session closed: look for it again
-        return std::nullopt;
-    }
-    if (rt::Query(infoObject, kIidPlaybackInfo, info)) rt::CallSlot(info, kInfoStatus, &reading.status);
-
-    rt::Ref timelineObject, timeline;
-    if (SUCCEEDED(rt::CallSlot(m_session, kSessionTimeline, timelineObject.Put())) &&
-        rt::Query(timelineObject, kIidTimeline, timeline)) {
-        rt::CallSlot(timeline, kTimelineStart, &reading.startTicks);  // TimeSpan: 100 ns
-        rt::CallSlot(timeline, kTimelineEnd, &reading.endTicks);
-        rt::CallSlot(timeline, kTimelinePosition, &reading.positionTicks);
-        rt::CallSlot(timeline, kTimelineLastUpdated, &reading.lastUpdated);  // DateTime: 100 ns since 1601
-    }
+    SmtcReading reading = m_watch->Get();
     reading.now = NowFileTime();
 
     // The titles come from an asynchronous call: collected when done, asked again every second.
@@ -181,12 +300,7 @@ bool SmtcSession::Command(PlayerCommand command, int64_t seekMs) {
         case PlayerCommand::Previous: hr = rt::CallSlot(m_session, kSessionSkipPrevious, operation.Put()); break;
         case PlayerCommand::Seek: {
             // The position is a TimeSpan from the start of the timeline, in 100 ns.
-            int64_t start = 0;
-            rt::Ref timelineObject, timeline;
-            if (SUCCEEDED(rt::CallSlot(m_session, kSessionTimeline, timelineObject.Put())) &&
-                rt::Query(timelineObject, kIidTimeline, timeline)) {
-                rt::CallSlot(timeline, kTimelineStart, &start);
-            }
+            const int64_t start = m_watch->Get().startTicks;
             hr = rt::CallSlot(m_session, kSessionChangePosition, start + MsToTicks(seekMs), operation.Put());
             break;
         }

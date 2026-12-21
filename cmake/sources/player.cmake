@@ -6,3 +6,4 @@ list(APPEND AMPIFY_WIN_SOURCES src/win/xaml/winrt_abi.cpp src/win/player/amp_pla
 list(APPEND AMPIFY_TESTS_SOURCES tests/player/player_model_tests.cpp tests/player/apple_web_tests.cpp tests/player/lyrics_tests.cpp tests/ui/lyrics_fill_tests.cpp tests/ui/lyrics_emphasis_tests.cpp tests/player/player_modes_tests.cpp
     tests/player/player_extras_tests.cpp)
 list(APPEND AMPIFY_TESTS_WIN_SOURCES tests/win/amp_player_tests.cpp)
+list(APPEND AMPIFY_TESTS_WIN_SOURCES tests/win/smtc_session_tests.cpp)

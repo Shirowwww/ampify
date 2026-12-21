@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Apple Music no longer crashes now and then when the song or its state changes: Ampify read the Windows media
+  controls at the very moment Windows was replacing them.
+
 ## 1.8.4 (2026-12-21)
 
 See which playlist a dragged song is about to land in, and scroll the lyrics without waiting.
