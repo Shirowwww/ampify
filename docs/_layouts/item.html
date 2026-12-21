@@ -5,7 +5,7 @@ text comes from the catalog: escaped here, never trusted as HTML. {%- endcomment
 {%- assign plural_key = page.element | append: 's' -%}{%- assign plural = t[plural_key] -%}
 {%- assign gallery = page.element | append: 's.html' -%}
 {%- if page.element == "app" -%}{%- assign gallery = "extensions.html" -%}{%- endif -%}
-{% include head.html kind="item" %}
+{% include head.html kind="element" %}
 <main id="main" class="doc-main item-page">
   <article class="prose">
     <nav class="crumbs" aria-label="Breadcrumb">
