@@ -8,6 +8,7 @@
 #include <string>
 
 #include "../../src/core/player/lyrics_host.hpp"
+#include "../../src/core/player/lyrics_wheel.hpp"
 #include "../../src/core/player/now_playing.hpp"
 #include "../../src/core/extensions/manifest.hpp"
 #include "../../src/core/player/player_model.hpp"
@@ -532,4 +533,12 @@ TEST_CASE(Lyrics_ARevisedTextOfTheSameLengthIsParsedAgainAndTheSameTextIsShared)
     std::shared_ptr<const ampify::Lyrics> revised = ampify::SharedLyrics(raw);
     CHECK(revised && revised != first && revised->text == "dog");
     CHECK(!ampify::SharedLyrics(ampify::RawLyrics{}));
+}
+
+TEST_CASE(LyricsWheel_GoesToTheLinesOnceThePointerMeansThem) {
+    using std::chrono::milliseconds;
+    CHECK(ampify::LyricsTakeWheelAfter(milliseconds(0), 12));    // moved onto the lines: at once
+    CHECK(ampify::LyricsTakeWheelAfter(milliseconds(250), 0));   // the panel scrolled, then a short pause
+    CHECK(!ampify::LyricsTakeWheelAfter(milliseconds(120), 0));  // the panel still being scrolled past them
+    CHECK(!ampify::LyricsTakeWheelAfter(milliseconds(120), 2));  // the hand shakes a little
 }

@@ -66,7 +66,7 @@ struct ArtworkFollow {
 // one Run per word whose brush brightens as the word is sung, the current line larger and kept in view. Driven by a
 // timer of the interface thread from src/core/player/now_playing.hpp, so the extension does not render it again and again.
 // The lines move by their Translation inside a clipped viewport rather than in a ScrollViewer of their own, which took
-// the wheel from the panel around them: the wheel moves the panel first, and the lines once the panel goes no further.
+// the wheel from the panel around them: src/core/player/lyrics_wheel.hpp says which of the two it moves.
 // Lines the user moved stay put (a button brings back the line being sung) until that line comes into view by itself.
 struct LyricsView {
     controls::Grid viewport{nullptr};
@@ -76,7 +76,8 @@ struct LyricsView {
     controls::FontIcon backIcon{nullptr};
     double offset = 0;    // how far the lines are moved up
     bool manual = false;  // the user moved them
-    std::chrono::steady_clock::time_point resting{};  // since when the pointer rests on the lines
+    std::chrono::steady_clock::time_point resting{};  // when the pointer came on the lines, or the panel last took the wheel
+    winrt::Windows::Foundation::Point restingAt{};     // where it stood then, on the screen
     SeenTimer timer;  // a frame of the karaoke, while the view is loaded and the window seen
     std::shared_ptr<const Lyrics> shown;
     std::vector<std::vector<media::SolidColorBrush>> words;  // per line, per word (one per line without word times)

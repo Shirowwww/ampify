@@ -29,6 +29,7 @@
 
 #include "../../core/base/i18n.hpp"
 #include "../../core/base/json.hpp"
+#include "../../core/player/lyrics_wheel.hpp"
 #include "../../core/player/now_playing.hpp"
 #include "../../core/player/player_queue.hpp"
 #include "../../core/ui_render/probe.hpp"
@@ -279,8 +280,6 @@ constexpr auto kLyricsBackFade = std::chrono::milliseconds(150);
 constexpr double kLyricsAnchor = 0.3;      // the line being sung stands about a third down the view
 constexpr double kLyricsWheelStep = 0.4;   // pixels per unit of wheel turn: a notch (120) moves 48 pixels
 constexpr double kLyricsBackSize = 32;
-// The wheel scrolls the lines only once the pointer has rested on them this long: passing over, it scrolls the panel.
-constexpr auto kLyricsWheelRest = std::chrono::milliseconds(1000);
 constexpr wchar_t kGlyphUp[] = L"\uE70E";    // ChevronUp, in Segoe Fluent Icons
 constexpr wchar_t kGlyphDown[] = L"\uE70D";  // ChevronDown
 
@@ -317,16 +316,29 @@ bool LyricsCanMove(const LyricsView& view, bool down) {
     return down ? view.offset < room - 0.5 : view.offset > 0.5;
 }
 
-// The wheel goes to the lines once the pointer has rested on them (kLyricsWheelRest) and while they can move that way,
-// otherwise to the panel they stand in. A turn the panel takes starts the rest again, so scrolling the panel past the
-// lyrics never lands in them.
+// Where the cursor stands on the screen, as Windows tells it: the panel scrolling under a still pointer does not change
+// it, while the positions of WinUI's events did.
+winrt::Windows::Foundation::Point LyricsPointer() {
+    POINT at{};
+    ::GetCursorPos(&at);
+    return {static_cast<float>(at.x), static_cast<float>(at.y)};
+}
+
+void RestLyricsPointer(LyricsView& view) {
+    view.resting = std::chrono::steady_clock::now();
+    view.restingAt = LyricsPointer();
+}
+
+// The wheel goes to the lines when the person means them (LyricsTakeWheelAfter) and while they can move that way,
+// otherwise to the panel they stand in.
 bool LyricsTakeWheel(LyricsView& view, bool down) {
-    auto now = std::chrono::steady_clock::now();
-    if (now - view.resting < kLyricsWheelRest || !LyricsCanMove(view, down)) {
-        view.resting = now;
-        return false;
-    }
-    return true;
+    const auto rested = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() -
+                                                                              view.resting);
+    const auto at = LyricsPointer();
+    const double moved = std::hypot(at.X - view.restingAt.X, at.Y - view.restingAt.Y);
+    if (LyricsTakeWheelAfter(rested, moved) && LyricsCanMove(view, down)) return true;
+    RestLyricsPointer(view);
+    return false;
 }
 
 controls::TextBlock LyricLineBlock(LyricsView& view, const LyricLine& line, bool timed) {
@@ -544,7 +556,10 @@ xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view) {
         }
     });
     view->viewport.PointerEntered([weak](IInspectable const&, xaml::Input::PointerRoutedEventArgs const&) noexcept {
-        if (std::shared_ptr<LyricsView> alive = weak.lock()) alive->resting = std::chrono::steady_clock::now();
+        try {
+            if (std::shared_ptr<LyricsView> alive = weak.lock()) RestLyricsPointer(*alive);
+        } catch (...) {
+        }
     });
     view->viewport.PointerWheelChanged([weak](IInspectable const&, xaml::Input::PointerRoutedEventArgs const& args) noexcept {
         try {

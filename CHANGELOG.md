@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Drag a song over the sidebar and the playlist about to take it lights up in the theme's colour.
+- Song panel: the lyrics scroll with the wheel as soon as the pointer moves onto them, or a quarter of a second after you scrolled the panel, instead of a full second.
 - The folded sidebar shows its icons whole when Apple Music opens in a narrow window and you had set the sidebar's width.
 - Cupertino: the pages have rounded corners.
 - Repeat, and the dots under shuffle and repeat, take the theme's colour from the start instead of Apple's blue.
