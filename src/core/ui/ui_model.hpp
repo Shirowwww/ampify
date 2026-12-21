@@ -293,7 +293,7 @@ private:
 //
 // Checked attributes: onClick and onChange hold a callback id, a positive integer, on the primitives that take them;
 // tooltip is a text on any primitive, tooltipPlacement is top, bottom, left or right, and tooltipDelay is a number of
-// milliseconds. The style attributes (docs/extensions/api.md, section 5.5) are checked where the renderer reads them,
+// milliseconds. The style attributes (docs/extensions/api-interface.md) are checked where the renderer reads them,
 // by the style kind of the primitive.
 bool ValidateTree(const Json& tree, std::string* error);
 

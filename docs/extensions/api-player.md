@@ -1,0 +1,202 @@
+---
+title: "API: player"
+description: Read the song playing, control playback, work with the queue and lyrics, and get analysis and library data.
+---
+
+# API: player
+
+The song playing and the user's music. Reading needs `player.read`, commands need `player.control`.
+
+```js
+Ampify.player.on("trackchange", ({ track }) => {
+  if (track) Ampify.log(track.artist + " - " + track.title);
+});
+```
+
+## State and events
+
+```js
+Ampify.player.state()           // see below
+Ampify.player.on(event, fn)     // fn(state)
+Ampify.player.off(event, fn)
+Ampify.player.progress()        // 0 to 1; 0 while the length is unknown
+Ampify.player.formatTime(ms)    // "3:07", "1:02:05"
+```
+
+| Event | Fires when |
+|---|---|
+| `trackchange` (`songchange`) | The song changes |
+| `statechange` (`onplaypause`) | Play or pause, the length becomes known, or the position jumps |
+| `progress` (`onprogress`) | The position reaches another whole second |
+| `lyricschange` | Lyrics arrive |
+
+`state()` returns `{ playing, positionMs, durationMs, track, source, interfaceStalledMs }`. `source` is `"apple"`
+(Apple's player), `"smtc"` (Windows' media controls) or `""`. `interfaceStalledMs` is how long Apple Music's window has
+not answered: 0 when it answers, in the engine, or with `apple.watchdog` off.
+
+`track` is `null` or:
+
+| Field | Value |
+|---|---|
+| `id` | `t-` and 16 characters, made from title, artist and album |
+| `title`, `artist`, `album` | Text |
+| `queueItemId` | Apple's queue entry: a song queued twice has two |
+| `catalogId` | Apple's catalog id, `""` for a song outside it |
+| `variantId` | `lossless`, `hi-res-lossless`, `dolby-atmos`, `spatial`, `surround`, `other` or `""` |
+| `atmos`, `lossless` | Booleans |
+| `sampleRate`, `bitDepth` | Hz and bits (since 1.5.9), `0` when unknown |
+| `contentRating` | `explicit`, `clean` or `""` (since 1.6) |
+| `artwork` | An https cover address, often `""` |
+| `artworkColor` | `#RRGGBB` or `""` |
+
+The sample rate and bit depth arrive a few seconds into a song, with a `progress` event. The bit depth is often missing,
+and `smtc` gives neither.
+
+On Apple Music 1.1792, Ampify counts the position itself and corrects it from the lyrics pane. With that pane closed, a
+jump or a slow start may show late.
+
+## Commands
+
+```js
+Ampify.player.play()               // true when the app accepted
+Ampify.player.pause()
+Ampify.player.toggle()
+Ampify.player.next()
+Ampify.player.previous()
+Ampify.player.seek(ms)
+Ampify.player.skipForward(ms)      // 15 s by default; false without a song
+Ampify.player.skipBack(ms)
+```
+
+The setting `player.appleCommands = 1` makes play, pause, next and previous go to Apple's player first.
+
+## Shuffle and repeat
+
+*Preview.* Interface process only.
+
+```js
+Ampify.player.shuffle()            // true, false or null
+Ampify.player.repeat()             // "off", "all", "one" or null
+Ampify.player.setShuffle(on)       // true once the player is in that state
+Ampify.player.setRepeat(mode)      // "off", "all", "one"
+Ampify.player.toggleShuffle()
+Ampify.player.toggleRepeat()       // off, all, one, off...
+```
+
+These press Apple's own buttons. In the engine, or when the window lacks them, readers give `null` and setters `false`.
+A setter waits up to 4 seconds; the first repeat change after launch can take 3.
+
+## Volume
+
+```js
+Ampify.player.setVolume(volume)      // 0 to 1, preview
+Ampify.player.muted()                // true, false or null, preview
+Ampify.player.setMute(on)            // needs player.control
+Ampify.player.toggleMute()           // needs player.control
+Ampify.player.increaseVolume(step)   // share of Apple's slider, 0.1 by default, 1 at most
+Ampify.player.decreaseVolume(step)
+```
+
+- `setVolume` answers `false` until a song has started; the log says why it failed.
+- From the interface it moves Apple's slider. From the engine the sound changes but the slider does not.
+- The slider is in decibels (30 dB range): a volume of 0.5 shows at about 80%.
+- Mute and steps follow the slider's position. `setMute(false)` restores the level you muted from, else half.
+- Until the volume is known they answer `null` or `false`. See [`audio.volume()`](api-audio.md#levels).
+
+## Speed
+
+```js
+Ampify.player.setRate(rate, { preservesPitch })  // 0.5 to 2 (since 1.6)
+Ampify.player.rate()                             // 1 until one is set
+Ampify.player.preservesPitch()                   // true by default (since 1.7.1)
+```
+
+The speed stays across pauses, seeks and songs until `setRate(1)`. It works from both processes, and the readers catch up
+a moment later. Lyrics and position follow it. `preservesPitch: false` lets the pitch follow the speed; left out, your
+last choice stays.
+
+- Sound follows the speed since 1.7.1.
+- A song in Dolby Atmos keeps normal speed: stereo versions apply from the next song.
+
+## Queue
+
+```js
+Ampify.player.queue.list()
+// { available, complete, source, reason,
+//   items: [{ id, title, artist, album, durationMs, section, catalogId, artwork }] }
+Ampify.player.queue.remove(itemId)                   // preview, entries still to come
+Ampify.player.queue.move(itemId, beforeItemId)       // preview (since 1.6)
+Ampify.player.queue.add(catalogId, { position })     // "next" or "last"; answers false for now
+```
+
+- `section` is `history`, `current`, `next-added`, `next` or `autoplay`. 500 entries at most.
+- Until the Up Next panel has been opened once, only the current song shows, with `complete: false` and a `reason`.
+- `move` needs two entries still to come and waits up to 3 s for Apple. To reorder all, move each before the last.
+- `list()` may show the old order for a moment after a move: work with ids, not positions.
+
+`artwork` goes straight into an [`image` node](api-interface.md#nodes): an https address, `"artwork:<id>"` or `""`.
+
+## Lyrics
+
+```js
+Ampify.player.lyrics()             // null, or the object below
+Ampify.lyrics.current()            // the same, as a Promise
+// { source: "apple", synced, language, text,
+//   lines: [{ start, end, text, words: [{ start, end, text }] }] }
+```
+
+These are Apple Music's own lyrics. They load when its lyrics pane opens, then `lyricschange` fires. Times are in
+milliseconds; `start`, `end` and `words` come with synced lyrics, `words` only when Apple times them.
+
+## Artwork
+
+```js
+Ampify.player.artwork()            // Promise: null or { type, base64 }, preview
+```
+
+`type` is `image/jpeg` or `image/png`. It is the cover Windows shows, which may lag a second or two after `trackchange`.
+For its colors, see [Colors](api-services.md#colors).
+
+## Music analysis
+
+```js
+Ampify.music.analysis(catalogIds, { storefront })  // Promise: { [id]: analysis } (since 1.6)
+Ampify.music.mood(analysis, part)                  // "happy", "calm", "sad", "tense" or null
+```
+
+Apple's own analysis of catalog songs, one id or a list of up to 250. No account or network permission is needed. The
+storefront follows `Ampify.locale`, then the US one.
+
+| Field | Content |
+|---|---|
+| `bpm` | `beginning`, `main`, `ending`, `percentDeviation` |
+| `key` | `{ tonic: "A", mode: "major" }` per part |
+| `loudness` | `{ value, peak, range }` in dB, per part |
+| `energy`, `valence`, `danceability`, `acousticness`, `melodicness` | 0 to 1, per part |
+| `beats` | `beatsInMilliseconds`, `barsInMilliseconds` |
+| `vocalActivity` | `[{ startInMilliseconds, endInMilliseconds, strength }]`, `very-low` to `very-high` |
+| `mood` | Read by Ampify from valence and energy |
+
+A song without analysis is absent from the answer. The promise rejects when Apple cannot be reached.
+
+## Library
+
+*Preview*, permission `library.read`.
+
+```js
+Ampify.library.tracks()            // Promise: track[]
+// { persistentId, title, artist, album, albumArtist, genre, composer, year, trackNumber, discNumber,
+//   albumId, playCount, skipCount, lastPlayed, dateAdded, durationMs }
+```
+
+It reads Apple Music's library file, so counts update a little after a play. Ids are 16 hexadecimal digits, dates are
+Unix times in ms. Unknown texts are `""`, unknown numbers 0. An unreadable file rejects the promise.
+
+## Go to the song
+
+```js
+Ampify.ui.goTo("album")            // or "artist", "song" (since 1.6.9)
+```
+
+Opens Apple Music's page for the song playing; `"song"` selects its row without playing it. It answers `true` once
+asked, and the log says when it fails. Interface process only; check that the function exists.

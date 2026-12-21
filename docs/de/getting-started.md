@@ -5,91 +5,112 @@ description: Ampify installieren, ein Design wählen, zum ursprünglichen Apple 
 
 # Loslegen mit Ampify
 
-Ampify fügt Apple Music für Windows Designs, Erweiterungen und Apps hinzu. Es ändert nie die Dateien von Apple Music:
-Wenn Sie es deinstallieren, haben Sie die ursprüngliche App zurück. Die ausführliche Dokumentation ist auf Englisch.
+Installieren Sie Ampify, öffnen Sie Apple Music wie gewohnt und wählen Sie im Marketplace ein Design. Die ausführliche
+Dokumentation ist auf Englisch.
 
-## Was Sie brauchen
-
-- Windows 10 oder 11 (x64), mit Apple Music aus dem Microsoft Store, angemeldet. Ampify fragt nie nach Ihrer
-  Apple-ID.
-- Eine getestete Version von Apple Music. Bei einer anderen öffnet sich Apple Music ganz normal und Ampify bleibt aus (siehe
-  weiter unten).
+Sie brauchen Windows 10 oder 11 (x64) und Apple Music aus dem Microsoft Store, angemeldet. Ampify fragt nie nach Ihrer
+Apple-ID und ändert nie die Dateien von Apple Music.
 
 ## Installieren
 
-Beenden Sie zuerst Apple Music, auch im Infobereich neben der Uhr, wo es versteckt weiterlaufen kann.
+Beenden Sie zuerst Apple Music, auch im Infobereich neben der Uhr. Wählen Sie dann einen der beiden Wege.
 
-**Mit der Zip-Datei.** Laden Sie `ampify-<version>-windows-x64.zip` von der Seite [Releases](https://github.com/Shirowwww/ampify/releases) herunter,
-entpacken Sie die ganze Zip-Datei (Rechtsklick, Alle extrahieren) und doppelklicken Sie im neuen Ordner auf `ampify_setup.exe`.
-Wird das Installationsprogramm direkt aus der Zip-Datei gestartet, meldet es eine fehlende Datei. Zeigt Windows „Der Computer wurde durch Windows geschützt“,
-klicken Sie auf „Weitere Informationen“ und dann auf „Trotzdem ausführen“: Die Dateien sind noch nicht
-signiert.
-
-**Mit PowerShell.** Öffnen Sie es (Startmenü, „PowerShell“ eintippen) und fügen Sie ein:
+**Mit PowerShell.** Öffnen Sie es über das Startmenü, fügen Sie diese Zeile ein und drücken Sie die Eingabetaste:
 
 ```powershell
 irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
 ```
 
-Öffnen Sie danach Apple Music wie gewohnt über sein eigenes Symbol: Es gibt keine spezielle Verknüpfung.
+Sie lädt die neueste Version herunter, prüft sie und startet das Installationsprogramm.
+
+**Mit der Zip-Datei.**
+
+1. Laden Sie `ampify-<version>-windows-x64.zip` von der
+   [neuesten Version](https://github.com/Shirowwww/ampify/releases/latest) herunter.
+2. Rechtsklick, **Alle extrahieren**. Aus der Zip-Datei heraus funktioniert die Installation nicht.
+3. Doppelklicken Sie im neuen Ordner auf `ampify_setup.exe`.
+
+Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicken Sie auf **Weitere Informationen** und dann auf
+**Trotzdem ausführen**: Ampify ist noch nicht signiert. Eine andere Meldung? Siehe
+[Fehlerbehebung](../troubleshooting.md#windows-or-an-antivirus-blocks-ampify).
+
+## Apple Music öffnen
+
+Nehmen Sie das gewohnte Symbol: Ampify wird mitgeladen. Sie finden:
+
+- **Ampify** unten in der Seitenleiste: den Marketplace;
+- **Ampify** in den Einstellungen von Apple Music, unter „Erweitert“: die Einstellungen von Ampify;
+- einen Knopf **Jetzt läuft** rechts in der Wiedergabeleiste: den Vollbild-Player (Esc schließt ihn).
 
 ## Ein Design wählen
 
-Direkt nach der Installation sieht Apple Music aus wie vorher: Ampify bringt kein Design mit. Das erste kommt aus dem
-Marketplace.
+Direkt nach der Installation sieht Apple Music aus wie vorher. So ändern Sie das:
 
-1. Klicken Sie unten in der Seitenleiste auf **Ampify**. Der Marketplace öffnet sich.
-2. Klicken Sie unter **Designs** (Internet nötig) bei dem, das Ihnen gefällt, auf **Installieren**, zum Beispiel Glass oder
-   Artwork: Es wird sofort verwendet.
-3. Wählen Sie im Menü eine Variante, wenn das Design mehrere anbietet, zum Beispiel Dark oder Light.
+1. Klicken Sie in der Seitenleiste auf **Ampify**.
+2. Klicken Sie unter **Designs** beim gewünschten Design auf **Installieren**. Es gilt sofort.
+3. Hat es mehrere Farbschemata, etwa Dark und Light, wählen Sie eines in seinem Menü.
 
-Die Änderung ist sofort sichtbar. **Deaktivieren** (beim verwendeten Design) und **Look von Apple Music verwenden** (unten in der
-Liste) bringen das ursprüngliche Aussehen zurück. Ein bereits installiertes Design funktioniert auch ohne Internet weiter.
+| Wort | Bedeutung |
+|---|---|
+| Design | Ändert das Aussehen von Apple Music. Immer nur eines |
+| Snippet | Eine kleine optische Änderung, zusätzlich zu jedem Design |
+| Erweiterung | Fügt eine Funktion hinzu |
+| App | Fügt der Seitenleiste eine Seite hinzu |
 
-Die Begriffe: Ein **Design** ändert das Aussehen von Apple Music, eine **Erweiterung** fügt eine Funktion hinzu, eine **App**
-ist eine eigene Seite mit einem Eintrag in der Seitenleiste, ein **Snippet** sind ein paar Zeilen Stil, die zusätzlich zu einem Design
-eingeschaltet werden. Im Tab **Entwickler** stehen die Beispiele für alle, die Erweiterungen bauen. Die **Variante** ist die
-helle oder dunkle Fassung, die ein Design anbieten kann.
+**Deaktivieren** beim aktiven Design bringt das Apple-Aussehen zurück.
 
-Die Position der Wiedergabeleiste gilt einmal für alle Designs: in den Einstellungen von Ampify, Tab
-Darstellung, bei „Wiedergabeleiste“, unter dem Design. „Wie im Theme“ behält die Position jedes Designs; Oben, Unten
-und „Unten, Fortschritt unter den Tasten“ (die Linie verläuft unter den Tasten, zwischen der abgelaufenen Zeit und der Dauer) gelten
-für alle.
+## Erweiterungen hinzufügen
+
+Installieren Sie sie im Marketplace. Braucht eine Erweiterung eine Berechtigung, sehen Sie sie vor dem Bestätigen.
+
+Der **Wiedergabe-Wächter**, der einen hängenden Titel neu startet, ist bei Ampify dabei und schon an.
+**Lautstärke von Dolby-Atmos-Titeln angleichen** ist anfangs aus und hebt leise Atmos-Titel auf die Lautstärke der
+anderen an.
+
+## Einstellungen ändern
+
+Öffnen Sie in Apple Music **Einstellungen > Ampify**. Änderungen gelten sofort, und die Suche durchsucht alle Tabs.
+
+| Tab | Was Sie dort finden |
+|---|---|
+| Darstellung | Design und seine Einstellungen, Akzentfarbe, Wiedergabeleiste, Seitenleiste, Snippets |
+| Verhalten | Was Apple Music beim Schließen, beim Klick auf ein Album oder bei Mitteilungen tut |
+| Vollbild | Der Vollbild-Player und seine Songtexte |
+| Ton und Erweiterungen | Ein Schalter pro Erweiterung, mit ihren Einstellungen |
+| Erweitert | Netzwerk, Zuverlässigkeit, Updates und Hilfe |
+
+Die Wiedergabeleiste kann bei jedem Design oben oder unten stehen: **Darstellung > Wiedergabeleiste**.
+
+## Die Sprache wählen
+
+Ampify folgt der Sprache von Windows. Es spricht Deutsch, Englisch, Französisch, Spanisch, Portugiesisch, Russisch,
+Japanisch, vereinfachtes Chinesisch, Italienisch und Koreanisch. Um eine Sprache festzulegen, geben Sie im Terminal
+Folgendes ein und starten Apple Music neu:
+
+```
+ampify config language de
+```
+
+Möglich sind `en`, `fr`, `de`, `es`, `pt`, `ru`, `ja`, `zh`, `it` und `ko`. `ampify config language ""` folgt wieder
+Windows.
 
 ## Zurück zu Apple Music
 
-Drei Wege, vom leichtesten zum gründlichsten:
+- **Nur das Design:** **Deaktivieren** beim aktiven Design oder **Look von Apple Music verwenden** am Ende der Liste.
+- **Ampify eine Weile ausschalten:** `ampify restore` im Terminal, `ampify apply` schaltet es wieder ein.
+- **Deinstallieren:** in den Windows-Einstellungen unter **Apps > Installierte Apps** bei „Ampify for Apple Music“ auf
+  **Deinstallieren** klicken.
 
-1. **Nur das Design.** Im Marketplace beim verwendeten Design auf **Deaktivieren** klicken, oder auf **Look von Apple Music verwenden**.
-2. **Ampify eine Weile aus**, nichts wird gelöscht. Es gibt noch keine Schaltfläche: Im Terminal schaltet `ampify restore`
-   es aus, `ampify apply` wieder ein.
-3. **Deinstallieren.** `ampify uninstall` im Terminal, oder Einstellungen > Apps > Installierte Apps >
-   „Ampify for Apple Music“. Beide öffnen dasselbe Deinstallationsprogramm, das Apple Music schließt, falls es offen ist. Ein
-   Kontrollkästchen, anfangs nicht angehakt, löscht auch Ihre Designs, Erweiterungen und Einstellungen in `%USERPROFILE%\Ampify`.
-   `ampify uninstall --yes` deinstalliert ohne Fenster und behält Ihre Dateien (`--delete-data` löscht sie).
+Mehr dazu und zu Updates steht auf [dieser englischen Seite](../updates.md).
 
-## Wenn Apple Music sich aktualisiert
+## Ampify ist aus
 
-Apple Music aktualisiert sich selbst über den Microsoft Store. Ampify lädt nur in Versionen, die es getestet hat, deshalb
-kann es nach einem Update aus bleiben: Apple Music öffnet sich dann wie gewohnt, ohne Ihr Design, und nichts ist
-kaputt. Es schaltet sich auch für einen Start aus, wenn sich Apple Music zweimal hintereinander von selbst beendet hat.
+Apple Music öffnet sich mit seinem eigenen Aussehen und eine Mitteilung sagt Bescheid. Dafür gibt es zwei Ursachen.
 
-Windows zeigt dann eine Mitteilung, nur einmal pro Version: „Ampify ist vorerst aus“ (oder „Ampify hat diesen Start
-übersprungen“). Steht darin, dass Ampify die neue Liste erhalten hat, beenden Sie Apple Music vollständig (auch im
-Infobereich) und öffnen Sie es erneut. Sonst kommt Ampify zurück, sobald die neue Version getestet ist: Eine neue
-Version von Ampify bringt das mit (Updates installieren sich selbst), und `ampify versions update` sucht die Liste
-sofort. `ampify doctor` zeigt jederzeit denselben Zustand.
+| Mitteilung | Warum | Was tun |
+|---|---|---|
+| „Ampify hat diesen Start übersprungen“ | Apple Music hat sich beim Start zweimal hintereinander selbst geschlossen | Apple Music schließen und neu öffnen |
+| „Ampify kann hier nicht starten“ | Apple Music hat sich aktualisiert und sein Player hat sich geändert | Nichts. Das nächste Ampify-Update bringt es zurück |
 
-## Wenn Ampify sich aktualisiert
-
-Ihre Designs, Snippets und Erweiterungen ziehen mit. Beim ersten Start einer neuen Version bringt Ampify jedes Element
-aus dem Katalog auf seine neue Version und ersetzt ein entferntes Snippet durch das, das es übernommen hat, mit Ihren Einstellungen. Ohne
-Internet bleiben sie, wie sie sind, und der nächste Start versucht es erneut. `ampify update --elements` macht dasselbe von
-Hand.
-
-## Etwas stimmt nicht
-
-1. Starten Sie `ampify doctor`: Es prüft Ampify und listet jedes Problem auf.
-2. Starten Sie `ampify report`: Es schreibt eine anonymisierte Zip-Datei mit Zustand und Protokollen nach `%USERPROFILE%\Ampify\reports`
-   (die Schaltfläche **Bericht exportieren** auf der Einstellungsseite von Ampify tut dasselbe). Sehen Sie sie durch, dann hängen Sie sie an
-   ein [Ticket](https://github.com/Shirowwww/ampify/issues) an.
+Keine Mitteilung? Führen Sie `ampify apply` aus und starten Sie Apple Music neu. Alles Weitere unter
+[Fehlerbehebung](../troubleshooting.md).

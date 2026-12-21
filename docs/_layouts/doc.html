@@ -1,7 +1,67 @@
+{%- comment -%} A guide: the list of guides on the left (docs/_data/guides.yml), the page, and its sections on the
+right. On a narrow screen both lists fold above the text. {%- endcomment -%}
+{%- assign t = site.data.site[page.lang] -%}
+{%- assign prev_url = nil -%}{%- assign next_url = nil -%}{%- assign last_url = nil -%}{%- assign found = false -%}
+{%- capture guides -%}
+  <a class="guides-all" href="{{ '/documentation.html' | relative_url }}"{% if page.url == '/documentation.html' %} aria-current="page"{% endif %}>{{ t.all_guides }}</a>
+  {%- for group in site.data.guides %}
+  <p class="guides-title">{{ group.title }}</p>
+  <ul>
+    {%- for item in group.items -%}
+      {%- assign target = item.url -%}{%- assign label = item.label -%}{%- assign label_lang = "en" -%}
+      {%- if page.lang != "en" -%}
+        {%- assign own_url = item.url | prepend: page.lang | prepend: "/" -%}
+        {%- assign own = site.pages | where: "url", own_url | first -%}
+        {%- if own -%}{%- assign target = own_url -%}{%- assign label = own.title -%}{%- assign label_lang = page.lang -%}{%- endif -%}
+      {%- endif -%}
+      {%- if found and next_url == nil -%}{%- assign next_url = target -%}{%- assign next_label = label -%}{%- endif -%}
+      {%- if target == page.url -%}
+        {%- assign found = true -%}{%- assign prev_url = last_url -%}{%- assign prev_label = last_label -%}
+      {%- endif -%}
+      {%- assign last_url = target -%}{%- assign last_label = label %}
+    <li><a href="{{ target | relative_url }}"{% if label_lang != page.lang %} lang="{{ label_lang }}"{% endif %}{% if target == page.url %} aria-current="page"{% endif %}>{{ label }}</a></li>
+    {%- endfor %}
+  </ul>
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign pieces = content | split: "<h" -%}
+{%- capture sections -%}
+  {%- for piece in pieces -%}
+    {%- assign lead = piece | slice: 0, 6 -%}
+    {%- if lead == '2 id="' or lead == '3 id="' -%}
+      {%- assign head = piece | split: "</h" | first -%}
+      {%- assign slug = head | split: 'id="' | last | split: '"' | first -%}
+  <li class="toc-{{ lead | slice: 0, 1 }}"><a href="#{{ slug }}">{{ "<h" | append: head | strip_html | strip }}</a></li>
+    {%- endif -%}
+  {%- endfor -%}
+{%- endcapture -%}
+{%- assign section_count = sections | split: "<li" | size | minus: 1 -%}
 {% include head.html kind="doc" %}
-<main id="main" class="doc-main">
-  <article class="prose">
+<div class="doc-shell">
+  <aside class="guides" data-lenis-prevent><nav aria-label="{{ t.all_guides }}">{{ guides }}</nav></aside>
+  <main id="main" class="doc-main">
+    <details class="fold guides-fold"><summary>{{ t.all_guides }}</summary><nav aria-label="{{ t.all_guides }}">{{ guides }}</nav></details>
+    <article class="prose">
+{%- if section_count >= 3 -%}
+  {%- capture fold -%}<details class="fold toc-fold"><summary>{{ t.on_page }}</summary><ul class="toc">{{ sections }}</ul></details><h2 {% endcapture -%}
+{{ content | replace_first: "<h2 ", fold }}
+{%- else -%}
 {{ content }}
-  </article>
-</main>
+{%- endif -%}
+    </article>
+    {%- if prev_url or next_url %}
+    <nav class="pager" aria-label="{{ t.previous }}, {{ t.next }}">
+      {%- if prev_url %}
+      <a rel="prev" href="{{ prev_url | relative_url }}"><span>{{ t.previous }}</span>{{ prev_label }}</a>
+      {%- endif -%}
+      {%- if next_url %}
+      <a rel="next" href="{{ next_url | relative_url }}"><span>{{ t.next }}</span>{{ next_label }}</a>
+      {%- endif %}
+    </nav>
+    {%- endif %}
+  </main>
+  {%- if section_count >= 3 %}
+  <aside class="on-page" data-lenis-prevent><nav aria-label="{{ t.on_page }}"><p class="guides-title">{{ t.on_page }}</p><ul class="toc">{{ sections }}</ul></nav></aside>
+  {%- endif %}
+</div>
 {% include foot.html %}

@@ -679,14 +679,14 @@ TEST_CASE(Builtins_EveryClassAndLayoutIsDocumented) {
         return text.str();
     };
     std::string names = read("docs/themes/names.md");
-    std::string format = read("docs/themes/format.md");
-    CHECK(!names.empty() && !format.empty());
+    std::string layouts = read("docs/themes/layouts.md");
+    CHECK(!names.empty() && !layouts.empty());
     std::string undocumented;  // the classes missing from names.md, kept to read in a debugger
     for (const std::string& name : th::ClassNames()) {
         if (names.find("`." + name + "`") == std::string::npos) undocumented += " ." + name;
     }
     CHECK(undocumented.empty());
-    for (const std::string& name : th::BuiltinStylesheetNames()) CHECK(format.find("`ampify:" + name + "`") != std::string::npos);
+    for (const std::string& name : th::BuiltinStylesheetNames()) CHECK(layouts.find("`ampify:" + name + "`") != std::string::npos);
 }
 
 TEST_CASE(Builtins_SidebarEntryIsAmpifysButtonsNotApplesFooter) {

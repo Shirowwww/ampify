@@ -1,8 +1,12 @@
+---
+title: Your first extension
+description: Create an Ampify extension, see it live in Apple Music, and share it.
+---
+
 # Your first extension
 
-You need Ampify installed, Apple Music open, and a terminal in a working folder. The extensions in
-[examples/](../../examples) are short: start from `hello-extension` or `react-panel`; `sleep-timer`, `keyboard-skip`,
-`discord-presence` and `scrobbler` show the player, shortcuts and web services; `ui-palette` shows the grid, tabs and menu.
+You need Ampify installed, Apple Music open, and a terminal. The [examples](../../examples) are short: start from
+`hello-extension` or `react-panel`.
 
 ## 1. Create it
 
@@ -45,8 +49,8 @@ Ampify.ui.playbar.addButton({
 });
 ```
 
-`show-album` is a setting declared in `manifest.json`. It shows under the extension in Ampify's settings page of Apple
-Music's settings, and changing it restarts the extension:
+`show-album` is a setting declared in `manifest.json`. It shows in Ampify's settings, and changing it restarts the
+extension:
 
 ```json
 "settings": [
@@ -54,8 +58,8 @@ Music's settings, and changing it restarts the extension:
 ]
 ```
 
-Each call needs its permission in the manifest: here `ui.playbar`, `player.read` and `notifications`. A call without
-it throws `PermissionDenied`, and the log names the missing permission.
+Declare the permissions in the manifest: here `ui.playbar`, `player.read` and `notifications`. A call without its
+permission throws `PermissionDenied`.
 
 | To | Call | Permission |
 |---|---|---|
@@ -70,15 +74,11 @@ it throws `PermissionDenied`, and the log names the missing permission.
 | Show a notification | `Ampify.notify({ title, text })` | `notifications` |
 | Show text in the user's language | `Ampify.i18n.define({ en: {...}, de: {...} })`, then `Ampify.i18n.t(key)` | none |
 
-Everything else is in [the API reference](api.md). `ampify types` writes `ampify.d.ts` for completion in your editor.
+Everything else is in [the API pages](api.md). `ampify types` writes `ampify.d.ts` for completion in your editor.
 
-To write it in TypeScript or JSX, keep the manifest's `"main": "main.js"` and put a `main.ts`, `main.tsx` or `main.jsx`
-next to it. `ampify dev` and `ampify build` turn it into `main.js` with esbuild, which they find in the folder's
-`node_modules` (`npm install --save-dev esbuild`), in npm's global folder (`npm install -g esbuild`) or on the PATH,
-and say so when it is missing. In JSX, tags become
-`Ampify.React.createElement` calls. `main.js` is rebuilt only when a `.ts`, `.tsx`, `.jsx`, `.js` or `.json` file of the folder is newer than it (a file
-imported from outside the folder is not watched), and a folder without a `main.ts`, `main.tsx` or `main.jsx` is left
-as it is.
+For TypeScript or JSX, keep `"main": "main.js"` and add a `main.ts`, `main.tsx` or `main.jsx` next to it.
+`ampify dev` and `ampify build` compile it with esbuild (`npm install -g esbuild`, or `--save-dev` in the folder). JSX
+tags become `Ampify.React.createElement` calls. Only files inside the folder trigger a rebuild.
 
 ## 4. Follow what it does
 
@@ -87,9 +87,8 @@ ampify logs --follow
 ampify test my-extension
 ```
 
-`ampify logs --follow` shows each `Ampify.log` line with the extension's id, its errors and refused calls.
-`ampify test` runs `main.js` without Apple Music, with a fake player and network, prints each call, and fails when a
-call lacks its permission. Check the result in Apple Music too.
+The log shows your `Ampify.log` lines, errors and refused calls. `ampify test` runs `main.js` with a fake player and
+network, and fails when a permission is missing. Check in Apple Music too.
 
 ## 5. Share it
 
@@ -124,11 +123,9 @@ function Page() {
 globalThis.render = () => h(Page);
 ```
 
-The building blocks (`stack`, `row`, `text`, `button`, `card`, `image`...) are drawn with Apple Music's own WinUI
-controls, so the page follows the theme and the light or dark mode ([API, section 5.5](api.md#55-interface-stable)).
-`Ampify.components` wraps them as React components: `Button`, `Toggle`, `Checkbox`, `Slider`, `TextField`,
-`Dropdown`, `ProgressBar`, `Spinner`, `Divider`, `Grid`, `Tabs`, `Menu`, `Card` and a few more
-([section 5.9](api.md#59-react-and-components-stable)).
+The page is drawn with Apple Music's own controls, so it follows the theme and light or dark mode ([nodes](api-interface.md#nodes)).
+`Ampify.components` has them as React components
+([components](api-interface.md#react-and-components)).
 
 ## From Spicetify
 

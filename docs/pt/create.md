@@ -5,82 +5,67 @@ description: Faça um tema, um snippet ou uma extensão para o Ampify, veja ao v
 
 # Criar para o Ampify
 
-Um tema é uma pasta com alguns arquivos de texto. Uma extensão é um arquivo JavaScript (ou TypeScript, compilado para você) e um manifesto. Você precisa do
-Ampify instalado, do Apple Music e de um terminal aberto numa pasta de trabalho. Nada para compilar, nenhuma conta para
-criar. A documentação detalhada está em inglês.
+Um tema é uma pasta com alguns arquivos de texto. Uma extensão é um arquivo JavaScript ou TypeScript e um manifesto.
+Você precisa do Ampify, do Apple Music e de um terminal. Não há nada para compilar nem conta para criar. A documentação
+detalhada está em inglês.
 
-1. **Comece com um elemento que funciona.**
-   `ampify new theme meu-tema` (ou `extension`, `snippet`, `app`) escreve um modelo completo na pasta atual.
-   Ele já roda: você muda algo que funciona, em vez de começar de uma página em branco.
+1. **Comece com algo que funciona.**
+   `ampify new theme meu-tema` (ou `extension`, `snippet`, `app`) cria um modelo na pasta atual. Ele já funciona.
 
 2. **Veja ao vivo.**
-   `ampify dev meu-tema` copia o tema para o Ampify, ativa e recarrega a cada vez que você salva. O Apple Music muda em
-   menos de um segundo, sem reiniciar. Deixe o terminal aberto.
+   `ampify dev meu-tema` ativa o tema e o recarrega a cada vez que você salva, sem reiniciar o Apple Music.
 
 3. **Descubra o que estilizar.**
-   Os temas usam nomes estáveis para as áreas do Apple Music: `.sidebar`, `.playbar`, `.lcd`, `.track-row`, `.card` e mais de
-   cem outros ([a lista completa](../themes/names.md)). Para o resto, `ampify devtools` e depois `ampify inspect`
-   mostram a árvore da interface ao vivo, com o seletor de cada elemento.
+   As áreas do Apple Music têm nomes estáveis, como `.sidebar`, `.playbar` ou `.track-row`
+   ([lista completa](../themes/names.md)). Para o resto, rode `ampify devtools` e depois `ampify inspect`.
 
 4. **Dê forma.**
-   As cores vão em `colors.ini`, uma seção por esquema de cores. Formas, espaços, efeitos ao passar o ponteiro, transições
-   e animações vão em `user.css`, com o CSS que você já conhece. Um tema pode declarar suas próprias configurações (um
-   controle deslizante, um interruptor, uma escolha), que cada pessoa muda nas configurações do Apple Music. Veja
+   As cores vão em `colors.ini` e o resto em `user.css`. Um tema pode oferecer as próprias configurações. Veja
    [o formato dos temas](../themes/format.md).
 
-5. **Ou escreva um comportamento.**
-   As extensões usam a API `Ampify`: o player, a música, as notificações, os menus, os painéis, o armazenamento e as
-   chamadas à web que o manifesto declara. Cada permissão aparece antes da instalação. Veja
-   [o guia de extensões](../extensions/guide.md) e [a API](../extensions/api.md).
+5. **Ou adicione uma função.**
+   As extensões usam a API `Ampify`: player, menus, painéis, armazenamento e mais. As permissões aparecem antes da
+   instalação. Veja [o guia de extensões](../extensions/guide.md) e [a API](../extensions/api.md).
 
 6. **Confira.**
-   `ampify validate meu-tema` verifica o manifesto e os arquivos com as mesmas regras do catálogo.
+   `ampify validate meu-tema` aplica as mesmas regras do catálogo.
 
 7. **Compartilhe.**
-   `ampify publish meu-tema` verifica de novo e abre para você um pull request no
-   [catálogo público](https://github.com/Shirowwww/ampify-catalog), sem clonar nada. Depois de aceito,
-   ele aparece no Marketplace de cada Ampify e na [galeria](themes.html). O caminho completo, com a prévia, cabe
-   em [cinco passos](../extensions/catalog.md#propose-an-element-in-five-steps).
+   `ampify publish meu-tema` abre para você uma pull request no
+   [catálogo público](https://github.com/Shirowwww/ampify-catalog). Depois de aceita, aparece no Marketplace e na
+   [galeria](themes.html). Veja [os cinco passos](../extensions/catalog.md#propose-an-element-in-five-steps).
 {: .steps}
 
-## Um só jeito para cada coisa
+## Um jeito só para cada coisa
 
-Temas, snippets e extensões compartilham as mesmas ferramentas. Quando dois tipos de elemento fazem a mesma coisa, fazem do
-mesmo jeito: o que você aprende com um vale para os outros.
+Temas, snippets e extensões dividem as mesmas ferramentas.
 
-| Para... | Use | Vale em |
-|---|---|---|
-| Oferecer configurações | O campo `settings` do manifesto ([manifesto](../extensions/manifest.md#settings)): o CSS lê com `@setting` e `--setting-<key>`, o JavaScript com `Ampify.config.get(key)` | Temas, snippets, extensões, apps |
-| Traduzir o nome, a descrição e as configurações | O campo `translations` do manifesto | Todos os elementos |
-| Saber onde fica a barra de reprodução | `@setting bar-position`, escolhido pelo usuário para todos os temas, ou o `"playbar"` do tema | Temas, snippets |
-| Seguir os cantos dos painéis | `--panel-radius` (e `--bar-radius`, `--lcd-radius` para a barra e o visor) | Temas e snippets definem; snippets e painéis de extensões seguem |
-| Usar as cores da capa que está tocando | `--art-1` a `--art-3` e suas variantes no CSS, `Ampify.color.playing()` no JavaScript | Todos |
-| Desenhar barras que se mexem com a música | `content: bars(n, shape, height)` | Temas, snippets |
-| Desfocar, recolorir ou pôr vidro num elemento | `filter` e `backdrop` | Temas, snippets |
-| Estilizar uma linha, um interruptor ou um controle conforme o estado | `:hover`, `:active`, `:focus`, `:current`, `:playing`, `:checked`, `:selected`, `:disabled` | Temas, snippets |
-| Marcar um trecho da linha de progresso | `Ampify.ui.playbar.mark(id, from, to)` | Extensões |
-| Montar uma interface | Os nós de `Ampify.ui`, ou `Ampify.React` com `Ampify.components` (botões, interruptores, caixas de seleção, controles deslizantes, campos, menus, abas, barras de progresso, indicadores de carregamento, divisores...) | Extensões, apps |
+| Para... | Use |
+|---|---|
+| Oferecer configurações | O campo [`settings`](../extensions/manifest.md#settings) do manifesto |
+| Traduzir o nome, a descrição e as configurações | O campo `translations` do manifesto |
+| Acompanhar a posição da barra de reprodução | `@setting bar-position` |
+| Usar as cores da capa que está tocando | `--art-1` a `--art-3` no CSS, `Ampify.color.playing()` no JavaScript |
+| Montar uma interface | Os [nós](../extensions/api-interface.md#nodes) de `Ampify.ui`, ou `Ampify.React` |
 
-[O formato dos temas](../themes/format.md#what-a-theme-tells-snippets-and-extensions) lista o que um tema passa aos outros
-elementos, e [a API](../extensions/api.md#55-interface-stable) lista cada nó e cada componente.
+[O que um tema repassa](../themes/layouts.md#what-snippets-and-extensions-read) a snippets e extensões.
 
 ## Vindo do Spicetify
 
-Um `color.ini` do Spicetify funciona como está: colocado na pasta de um tema, suas cores vestem o Apple Music. O
-`user.css` precisa dos nomes do Ampify no lugar das classes do Spotify.
-[O que passa e o que não passa](../themes/spicetify.md).
+Um `color.ini` do Spicetify funciona como está. O `user.css` precisa dos nomes do Ampify no lugar das classes do
+Spotify. [O que dá para aproveitar](../themes/spicetify.md).
 
 ## Licenças
 
-O Ampify usa a licença PolyForm Noncommercial 1.0.0: livre para qualquer uso, menos o comercial, mantendo o crédito.
-Essa licença não alcança o que você cria: temas, snippets, extensões e apps que só usam os formatos e a API documentados
-do Ampify são seus, sob a licença que você escolher, comercial ou não. Os modelos do `ampify new` e os exemplos usam a
-licença MIT: copie deles o que quiser.
+O Ampify usa a licença PolyForm Noncommercial 1.0.0: livre para qualquer uso não comercial, com os créditos mantidos.
 
-## Ir além
+O que você cria com os formatos e a API documentados do Ampify é seu, sob a licença que quiser, comercial ou não. Os
+modelos do `ampify new` e os exemplos estão sob a licença MIT.
+
+## Para continuar
 
 - [Um tema em cinco minutos](../themes/guide.md)
-- [O formato dos temas: cada propriedade e seletor](../themes/format.md)
-- [Os nomes estáveis da interface do Apple Music](../themes/names.md)
-- [Escrever uma extensão](../extensions/guide.md) e [seu manifesto](../extensions/manifest.md)
+- [Formato dos temas](../themes/format.md), [propriedades](../themes/properties.md), [efeitos](../themes/effects.md) e
+  [layouts](../themes/layouts.md)
+- [Escrever uma extensão](../extensions/guide.md) e [o manifesto dela](../extensions/manifest.md)
 - [A linha de comando](../cli.md)

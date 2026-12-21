@@ -1,0 +1,41 @@
+# The guides in the sidebar of the documentation, in reading order: `url` is the page, `label` its short name. A page
+# that exists in another language's folder is linked there, under its own title (docs/_layouts/doc.html).
+# tools/test_site_catalog.py fails when a page of docs/ is missing here.
+- title: Use Ampify
+  items:
+    - { url: /getting-started.html, label: Getting started }
+    - { url: /updates.html, label: "Update, turn off, uninstall" }
+    - { url: /troubleshooting.html, label: Troubleshooting }
+    - { url: /guide.html, label: Common questions }
+    - { url: /cli.html, label: The command line }
+    - { url: /settings.html, label: All settings }
+
+- title: Make a theme
+  items:
+    - { url: /create.html, label: Create for Ampify }
+    - { url: /themes/guide.html, label: Your first theme }
+    - { url: /themes/format.html, label: Files and selectors }
+    - { url: /themes/properties.html, label: CSS properties }
+    - { url: /themes/effects.html, label: "Artwork, glass, effects" }
+    - { url: /themes/layouts.html, label: Layouts }
+    - { url: /themes/names.html, label: Element names }
+    - { url: /themes/spicetify.html, label: From Spicetify }
+
+- title: Make an extension
+  items:
+    - { url: /extensions/guide.html, label: Your first extension }
+    - { url: /extensions/api.html, label: API basics }
+    - { url: /extensions/api-player.html, label: "API: player" }
+    - { url: /extensions/api-interface.html, label: "API: interface" }
+    - { url: /extensions/api-audio.html, label: "API: audio" }
+    - { url: /extensions/api-automix.html, label: "API: AutoMix" }
+    - { url: /extensions/api-services.html, label: "API: services" }
+    - { url: /extensions/manifest.html, label: Manifest }
+    - { url: /extensions/catalog.html, label: Publishing }
+
+- title: Work on Ampify
+  items:
+    - { url: /development/building.html, label: Building }
+    - { url: /development/how-it-works.html, label: How it works }
+    - { url: /development/testing.html, label: Testing }
+    - { url: /development/offline-bench.html, label: Offline bench }

@@ -36,8 +36,12 @@ sitemap: false
 - [Getting started]({{ '/getting-started.html' | absolute_url }}): install, pick a theme, go back to Apple Music.
 - [Guide and questions]({{ '/guide.html' | absolute_url }}): customising Apple Music on Windows, Ampify next to Cider and Spicetify.
 - [Marketplace]({{ '/marketplace.html' | absolute_url }}): every theme, snippet, extension and app.
-- [Command line]({{ '/cli.html' | absolute_url }}): every `ampify` command and setting.
+- [Command line]({{ '/cli.html' | absolute_url }}): every `ampify` command.
+- [All settings]({{ '/settings.html' | absolute_url }}): every key of `settings.txt`.
+- [Updates and uninstall]({{ '/updates.html' | absolute_url }}) and [troubleshooting]({{ '/troubleshooting.html' | absolute_url }}).
 - [Create]({{ '/create.html' | absolute_url }}): make a theme or an extension.
+- [Theme files]({{ '/themes/format.html' | absolute_url }}) and [CSS properties]({{ '/themes/properties.html' | absolute_url }}).
+- [Extension API]({{ '/extensions/api.html' | absolute_url }}).
 - [Source code](https://github.com/{{ site.repository }}) and [releases](https://github.com/{{ site.repository }}/releases/latest).
 
 ## Catalog ({{ site.items.size }} elements)

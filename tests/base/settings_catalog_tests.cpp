@@ -1,5 +1,5 @@
 // The settings catalogue (src/core/base/settings_catalog.hpp): its rows agree with the permissions, the texts of the
-// settings page, the remote's default port and docs/cli.md; and the readers built on it.
+// settings page, the remote's default port and docs/settings.md; and the readers built on it.
 
 #include <algorithm>
 #include <filesystem>
@@ -51,28 +51,23 @@ std::vector<std::string> Cells(const std::string& row) {
     return cells;
 }
 
-// One row of the "## Settings" table of docs/cli.md: its keys (".resources" after "theme.parts.colors" is
-// "theme.parts.resources"), its value column and its default column.
+// One row of a table of docs/settings.md: its keys (".resources" after "theme.parts.colors" is
+// "theme.parts.resources") and its value column, where the default is in bold.
 struct DocRow {
     std::vector<std::string> keys;
     std::string values;
-    std::string defaults;
 };
 
 std::vector<DocRow> DocumentedSettings() {
-    std::string doc = ReadSource("docs/cli.md");
+    std::string doc = ReadSource("docs/settings.md");
     std::erase(doc, '\r');  // a checkout may have CRLF lines
-    size_t start = doc.find("\n## Settings\n");
-    CHECK(start != std::string::npos);
-    if (start == std::string::npos) return {};
-    size_t end = doc.find("\n## ", start + 1);
-    std::istringstream table(doc.substr(start, end - start));
+    std::istringstream table(doc);
     std::vector<DocRow> rows;
     for (std::string line; std::getline(table, line);) {
         if (line.rfind("| `", 0) != 0) continue;
         std::vector<std::string> cells = Cells(line);
-        if (cells.size() < 3) continue;
-        DocRow row{{}, cells[1], cells[2]};
+        if (cells.size() < 2) continue;
+        DocRow row{{}, cells[1]};
         for (const std::string& key : Quoted(cells[0])) {
             bool suffix = !key.empty() && key.front() == '.' && !row.keys.empty();
             row.keys.push_back(suffix ? row.keys.back().substr(0, row.keys.back().rfind('.')) + key : key);
@@ -238,17 +233,18 @@ const KitSetting* RowOf(const std::string& key) {
     return nullptr;
 }
 
-// The default column cut at ", ": one part per key of the row, or one for all of them.
+// The value in bold: one per key of the row, or one for all of them. "**empty**" and no bold at all are no default.
 std::string DefaultShown(const DocRow& row, size_t index) {
-    std::vector<std::string> parts;
-    std::string rest = row.defaults;
-    for (size_t comma = rest.find(", "); comma != std::string::npos; comma = rest.find(", ")) {
-        parts.push_back(rest.substr(0, comma));
-        rest = rest.substr(comma + 2);
+    std::vector<std::string> bold;
+    for (size_t open = row.values.find("**"); open != std::string::npos; open = row.values.find("**", open)) {
+        const size_t close = row.values.find("**", open + 2);
+        if (close == std::string::npos) break;
+        const std::vector<std::string> quoted = Quoted(row.values.substr(open + 2, close - open - 2));
+        bold.push_back(quoted.empty() ? std::string() : quoted.front());
+        open = close + 2;
     }
-    parts.push_back(rest);
-    std::vector<std::string> quoted = Quoted(parts.size() == row.keys.size() ? parts[index] : parts.front());
-    return quoted.empty() ? std::string() : quoted.front();
+    if (bold.empty()) return {};
+    return bold.size() == 1 ? bold.front() : bold[std::min(index, bold.size() - 1)];
 }
 
 }  // namespace
@@ -265,7 +261,7 @@ TEST_CASE(SettingsCatalog_DocsListEveryKeyWithItsDefaultAndValues) {
             documented.insert(std::string(setting->key));
             if (setting->key != row.keys[index] || setting->kind == SettingKind::Text) continue;
             CHECK(DefaultShown(row, index) == setting->fallback);
-            std::vector<std::string> named = Quoted(row.values + row.defaults);
+            std::vector<std::string> named = Quoted(row.values);
             for (const auto& option : setting->options) {
                 CHECK(std::find(named.begin(), named.end(), std::string(option.value)) != named.end());
             }

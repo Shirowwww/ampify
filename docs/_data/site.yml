@@ -3,6 +3,10 @@
 # in _config.yml's defaults; the language menu lists every block in the order of `languages`.
 languages: [en, fr, de, es, pt, ru, ja, zh, it, ko]
 en:
+  all_guides: "All guides"
+  on_page: "On this page"
+  previous: "Previous"
+  next: "Next"
   home: Home
   marketplace: Marketplace
   themes: Themes
@@ -49,6 +53,10 @@ en:
   kind_extension: Extension
   kind_app: App
 fr:
+  all_guides: "Tous les guides"
+  on_page: "Sur cette page"
+  previous: "Précédent"
+  next: "Suivant"
   home: Accueil
   marketplace: Marketplace
   themes: Thèmes
@@ -95,6 +103,10 @@ fr:
   kind_extension: Extension
   kind_app: App
 it:
+  all_guides: "Tutte le guide"
+  on_page: "In questa pagina"
+  previous: "Precedente"
+  next: "Successiva"
   home: Home
   marketplace: Marketplace
   themes: Temi
@@ -141,6 +153,10 @@ it:
   kind_extension: Estensione
   kind_app: App
 ko:
+  all_guides: "모든 가이드"
+  on_page: "이 페이지의 내용"
+  previous: "이전"
+  next: "다음"
   home: 홈
   marketplace: Marketplace
   themes: 테마
@@ -187,6 +203,10 @@ ko:
   kind_extension: 확장 기능
   kind_app: 앱
 de:
+  all_guides: "Alle Anleitungen"
+  on_page: "Auf dieser Seite"
+  previous: "Zurück"
+  next: "Weiter"
   home: Start
   marketplace: Marketplace
   themes: Designs
@@ -233,6 +253,10 @@ de:
   kind_extension: Erweiterung
   kind_app: App
 es:
+  all_guides: "Todas las guías"
+  on_page: "En esta página"
+  previous: "Anterior"
+  next: "Siguiente"
   home: Inicio
   marketplace: Marketplace
   themes: Temas
@@ -279,6 +303,10 @@ es:
   kind_extension: Extensión
   kind_app: App
 pt:
+  all_guides: "Todos os guias"
+  on_page: "Nesta página"
+  previous: "Anterior"
+  next: "Próximo"
   home: Início
   marketplace: Marketplace
   themes: Temas
@@ -325,6 +353,10 @@ pt:
   kind_extension: Extensão
   kind_app: App
 ru:
+  all_guides: "Все руководства"
+  on_page: "На этой странице"
+  previous: "Назад"
+  next: "Далее"
   home: Главная
   marketplace: Marketplace
   themes: Темы
@@ -371,6 +403,10 @@ ru:
   kind_extension: Расширение
   kind_app: Приложение
 ja:
+  all_guides: "すべてのガイド"
+  on_page: "このページの内容"
+  previous: "前へ"
+  next: "次へ"
   home: ホーム
   marketplace: Marketplace
   themes: テーマ
@@ -417,6 +453,10 @@ ja:
   kind_extension: 拡張機能
   kind_app: アプリ
 zh:
+  all_guides: "所有指南"
+  on_page: "本页内容"
+  previous: "上一页"
+  next: "下一页"
   home: 首页
   marketplace: Marketplace
   themes: 主题

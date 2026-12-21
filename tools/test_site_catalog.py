@@ -1,6 +1,7 @@
 import contextlib
 import io
 import json
+import re
 import tempfile
 import unittest
 from pathlib import Path
@@ -38,7 +39,7 @@ class SiteCatalogTests(unittest.TestCase):
 
     def test_readme_that_could_run_code_is_left_out(self):
         for text in ("<script>x</script>", "a {% endraw %} b", "a {%- endraw -%} b", "# T {: onclick='x'}",
-                     "{::nomarkdown}", "[a](javascript:x)", "[a](java&#115;cript:x)"):
+                     "{::nomarkdown}", "[a](javascript:x)", "[a](java&#115;cript:x)", "[a](javascript&colon;x)"):
             with self.subTest(text), contextlib.redirect_stderr(io.StringIO()):
                 self.assertEqual(site_catalog.readme_body(text), "")
         self.assertIn("<https://a.b>", site_catalog.readme_body("See <https://a.b>, 1 < 2."))
@@ -68,6 +69,13 @@ class SiteCatalogTests(unittest.TestCase):
             (catalog_dir / site_catalog.CATALOG_FILE).write_text(json.dumps(catalog), encoding="utf-8")
             self.assertEqual(site_catalog.write_pages(catalog_dir, out), 1)
             self.assertEqual(sorted(p.name for p in out.iterdir()), ["here.md"])
+
+    def test_every_guide_is_in_the_sidebar_once(self):
+        docs = Path(__file__).resolve().parent.parent / "docs"
+        listed = re.findall(r"url: (\S+\.html)", (docs / "_data" / "guides.yml").read_text(encoding="utf-8"))
+        folders = [docs, docs / "themes", docs / "extensions", docs / "development"]
+        pages = {"/" + page.relative_to(docs).with_suffix(".html").as_posix() for folder in folders for page in folder.glob("*.md")}
+        self.assertEqual(sorted(listed), sorted(pages - {"/README.html", "/documentation.html"}))
 
 
 if __name__ == "__main__":

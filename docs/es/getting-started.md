@@ -5,91 +5,112 @@ description: Instalar Ampify, elegir un tema, volver al Apple Music original y q
 
 # Primeros pasos con Ampify
 
-Ampify añade temas, extensiones y apps a Apple Music para Windows. Nunca modifica los archivos de Apple Music:
-si lo desinstalas, recuperas la aplicación original. La documentación detallada está en inglés.
+Instala Ampify, abre Apple Music como siempre y elige un tema en el Marketplace. La documentación detallada está en
+inglés.
 
-## Qué necesitas
-
-- Windows 10 u 11 (x64), con Apple Music instalado desde la Microsoft Store y con la sesión iniciada. Ampify nunca pide
-  tu ID de Apple.
-- Una versión de Apple Music comprobada. Con otra, Apple Music se abre con normalidad y Ampify se queda apagado (mira
-  más abajo).
+Necesitas Windows 10 u 11 (x64) y Apple Music de Microsoft Store, con la sesión iniciada. Ampify nunca te pide tu ID de
+Apple ni modifica los archivos de Apple Music.
 
 ## Instalar
 
-Cierra primero Apple Music, también desde el área de notificaciones junto al reloj, donde puede seguir oculto.
+Cierra primero Apple Music, también en el área de notificación junto al reloj. Después elige una de las dos formas.
 
-**Con el zip.** Descarga `ampify-<version>-windows-x64.zip` de la página [Releases](https://github.com/Shirowwww/ampify/releases),
-extrae todo el zip (clic derecho, Extraer todo) y haz doble clic en `ampify_setup.exe` dentro de la carpeta nueva.
-Si lo ejecutas desde dentro del zip, el instalador avisa de que falta un archivo. Si Windows muestra «Windows protegió tu PC»,
-pulsa «Más información» y luego «Ejecutar de todos modos»: los archivos todavía no están
-firmados.
-
-**Con PowerShell.** Ábrelo (menú Inicio, escribe «PowerShell») y pega:
+**Con PowerShell.** Ábrelo desde el menú Inicio, pega esta línea y pulsa Intro:
 
 ```powershell
 irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
 ```
 
-Después abre Apple Music como siempre, con su propio icono: no hay ningún acceso directo especial.
+Descarga la última versión, la comprueba y abre el instalador.
+
+**Con el zip.**
+
+1. Descarga `ampify-<version>-windows-x64.zip` de la
+   [última versión](https://github.com/Shirowwww/ampify/releases/latest).
+2. Clic derecho sobre el archivo, **Extraer todo**. El instalador no funciona desde dentro del zip.
+3. Haz doble clic en `ampify_setup.exe` en la carpeta nueva.
+
+Si Windows muestra «Windows protegió tu PC», pulsa **Más información** y luego **Ejecutar de todos modos**: Ampify aún
+no está firmado. ¿Sale otro mensaje? Mira [solución de problemas](../troubleshooting.md#windows-or-an-antivirus-blocks-ampify).
+
+## Abrir Apple Music
+
+Usa su icono de siempre: Ampify se carga con él. Encontrarás:
+
+- **Ampify** al final de la barra lateral: el Marketplace;
+- **Ampify** en la configuración de Apple Music, en Avanzado: los ajustes de Ampify;
+- un botón **Reproduciendo** a la derecha de la barra de reproducción: el reproductor a pantalla completa (Esc lo
+  cierra).
 
 ## Elegir un tema
 
-Justo después de instalar, Apple Music se ve igual que antes: Ampify no trae ningún tema. El primero viene del
-Marketplace.
+Recién instalado, Apple Music se ve igual que antes. Para cambiarlo:
 
-1. Haz clic en **Ampify**, abajo en la barra lateral. Se abre el Marketplace.
-2. En **Temas** (hace falta internet), pulsa **Instalar** en el que te guste, por ejemplo Glass o
-   Artwork: se usa al instante.
-3. Elige una variante en el menú si el tema ofrece varias, por ejemplo Dark o Light.
+1. Pulsa **Ampify** en la barra lateral.
+2. En **Temas**, pulsa **Instalar** en el que te guste. Se aplica al momento.
+3. Si trae varias combinaciones de colores, como Dark y Light, elige una en su menú.
 
-El cambio es inmediato. **Desactivar** (en el tema en uso) y **Usar el aspecto de Apple Music** (al final de la
-lista) devuelven el aspecto original. Un tema ya instalado sigue funcionando sin internet.
+| Palabra | Qué es |
+|---|---|
+| Tema | Cambia el aspecto de Apple Music. Solo uno a la vez |
+| Snippet | Un pequeño cambio visual, encima de cualquier tema |
+| Extensión | Añade una función |
+| App | Añade una página a la barra lateral |
 
-Las palabras que se usan: un **tema** cambia el aspecto de Apple Music, una **extensión** añade una función, una **app**
-es una página aparte con su entrada en la barra lateral y un **snippet** son unas pocas líneas de estilo que se activan además de
-un tema. La pestaña **Desarrolladores** reúne los ejemplos para quien crea extensiones. La **variante** es la versión
-clara u oscura que puede ofrecer un tema.
+**Desactivar**, en el tema en uso, devuelve el aspecto de Apple.
 
-La barra de reproducción se coloca una sola vez para todos los temas, en los ajustes de Ampify, pestaña
-Aspecto, en «Barra de reproducción», bajo el tema. «Según el tema» respeta el sitio de cada tema; Arriba, Abajo
-y «Abajo, progreso bajo los botones» (la línea pasa bajo los botones, entre el tiempo transcurrido y la duración) valen
-para todos.
+## Añadir extensiones
+
+Instálalas desde el Marketplace. Si una extensión pide un permiso, lo verás antes de aceptar.
+
+El **Guardián de reproducción**, que reinicia una canción atascada, viene con Ampify y ya está activado. La opción
+**Igualar el volumen de las canciones Dolby Atmos**, desactivada al principio, sube las canciones Atmos que suenan más
+bajo que las demás.
+
+## Cambiar los ajustes
+
+Abre la **configuración de Apple Music > Ampify**. Cada cambio se aplica al momento y el buscador mira en todas las
+pestañas.
+
+| Pestaña | Qué hay |
+|---|---|
+| Aspecto | El tema y sus ajustes, color de acento, barra de reproducción, barra lateral, snippets |
+| Comportamiento | Qué hace Apple Music al cerrarlo, al pulsar un álbum o al llegar una notificación |
+| Pantalla completa | El reproductor a pantalla completa y sus letras |
+| Sonido y extensiones | Un interruptor por extensión, con sus ajustes |
+| Avanzado | Red, fiabilidad, actualizaciones y ayuda |
+
+La barra de reproducción puede ir arriba o abajo con cualquier tema: **Aspecto > Barra de reproducción**.
+
+## Elegir el idioma
+
+Ampify sigue el idioma de Windows. Habla español, inglés, francés, alemán, portugués, ruso, japonés, chino
+simplificado, italiano y coreano. Para fijar uno, ejecuta esto en una terminal y reinicia Apple Music:
+
+```
+ampify config language es
+```
+
+Los códigos son `en`, `fr`, `de`, `es`, `pt`, `ru`, `ja`, `zh`, `it` y `ko`. `ampify config language ""` vuelve a
+seguir a Windows.
 
 ## Volver a Apple Music
 
-Tres maneras, de la más ligera a la más completa:
+- **Solo el tema:** **Desactivar** en el tema en uso, o **Usar el aspecto de Apple Music** al final de la lista.
+- **Apagar Ampify un tiempo:** `ampify restore` en una terminal, y `ampify apply` para volver a encenderlo.
+- **Desinstalar:** en la Configuración de Windows, **Aplicaciones > Aplicaciones instaladas**, «Ampify for Apple
+  Music», **Desinstalar**.
 
-1. **Solo el tema.** En el Marketplace, **Desactivar** en el tema en uso, o **Usar el aspecto de Apple Music**.
-2. **Ampify apagado un rato**, sin borrar nada. Todavía no hay botón: en una terminal, `ampify restore`
-   lo apaga y `ampify apply` lo vuelve a encender.
-3. **Desinstalar.** `ampify uninstall` en una terminal, o Configuración > Aplicaciones > Aplicaciones instaladas >
-   «Ampify for Apple Music». Los dos abren el mismo desinstalador, que cierra Apple Music si está abierto. Una
-   casilla, sin marcar al principio, borra también tus temas, extensiones y ajustes de `%USERPROFILE%\Ampify`.
-   `ampify uninstall --yes` desinstala sin ventana y conserva tus archivos (`--delete-data` los borra).
+Los detalles, y las actualizaciones, están en [esta página en inglés](../updates.md).
 
-## Cuando Apple Music se actualiza
+## Ampify está apagado
 
-Apple Music se actualiza solo a través de la Microsoft Store. Ampify solo se carga en las versiones que ha comprobado, así que
-tras una actualización puede quedarse apagado: Apple Music se abre entonces como siempre, sin tu tema, y no se ha
-roto nada. También se apaga durante un inicio cuando Apple Music se ha cerrado solo dos veces seguidas.
+Apple Music se abre con su aspecto de siempre y una notificación te avisa. Hay dos causas.
 
-Windows muestra entonces una notificación, una sola vez por versión: «Ampify está apagado por ahora» (o «Ampify se saltó
-este inicio»). Si dice que Ampify ha recibido la nueva lista, cierra Apple Music del todo (también desde el
-área de notificaciones) y ábrelo de nuevo. Si no, Ampify vuelve cuando se comprueba la nueva versión: una nueva
-versión de Ampify lo trae (las actualizaciones se instalan solas), y `ampify versions update` busca la lista al
-momento. `ampify doctor` muestra el mismo estado en cualquier momento.
+| Notificación | Por qué | Qué hacer |
+|---|---|---|
+| «Ampify se saltó este inicio» | Apple Music se cerró solo al arrancar dos veces seguidas | Cierra Apple Music y vuelve a abrirlo |
+| «Ampify no puede cargarse aquí» | Apple Music se actualizó y su reproductor cambió | Nada. La próxima actualización de Ampify lo recupera |
 
-## Cuando Ampify se actualiza
-
-Tus temas, snippets y extensiones lo siguen. En el primer inicio de una versión nueva, Ampify lleva cada elemento
-del catálogo a su versión nueva y sustituye un snippet retirado por el que lo ha recogido, con tus ajustes. Sin
-internet, se quedan como estaban y el siguiente inicio lo intenta de nuevo. `ampify update --elements` hace lo mismo a
-mano.
-
-## Algo no va bien
-
-1. Ejecuta `ampify doctor`: revisa Ampify y enumera cada problema.
-2. Ejecuta `ampify report`: escribe un zip anonimizado con el estado y los registros en `%USERPROFILE%\Ampify\reports`
-   (el botón **Exportar un informe** de la página de ajustes de Ampify hace lo mismo). Échale un vistazo y adjúntalo a
-   una [incidencia](https://github.com/Shirowwww/ampify/issues).
+¿No hay notificación? Ejecuta `ampify apply` y reinicia Apple Music. Para lo demás, mira
+[solución de problemas](../troubleshooting.md).

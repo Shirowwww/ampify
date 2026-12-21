@@ -106,7 +106,7 @@ struct LoadOptions {
 // The id of the theme LoadAccentOnly makes: no theme folder can have it.
 inline constexpr const char* kAccentOnlyId = "(accent)";
 
-// A theme folder, read and checked. Layout, as in docs/extensions/api.md section 6.1:
+// A theme folder, read and checked. Layout, as in docs/themes/format.md:
 //   colors.ini      one [section] per colour scheme, such as [Base] or [Dark]; `Key = hex` (with or without #)
 //                   replaces the brush `Key` of the app. The same names can be used as $Key in user.css.
 //   resources.xaml  a resource dictionary; it may only define keys from the allowed list, or the whole theme is refused

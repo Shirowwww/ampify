@@ -1,0 +1,160 @@
+---
+title: Artwork, glass and effects
+description: Use the song's cover, glass and acrylic, decorative images and bars that move with the music in an Apple Music theme.
+---
+
+# Artwork, glass and effects
+
+The effects behind themes such as Glass and Artwork, each in a few lines.
+
+## The cover as a background
+
+```css
+.window { background: artwork; }
+
+.window::before {
+    content: artwork cover;
+    animation: drift 90s linear infinite;
+}
+```
+
+| Write | You get |
+|---|---|
+| `background: artwork` | The song's cover, followed at each new song |
+| `content: artwork cover` | The same as a layer that can move, with a cross-fade between songs |
+| `content: immersion` | A moving wash of its colors, as behind Apple's full-screen player |
+
+`cover`, `contain` and `fill` set the fit.
+
+## The cover's colors
+
+```css
+.playbar { backdrop: acrylic(var(--art-3, #0B0B10), 0.7); }
+```
+
+| Variable | Color |
+|---|---|
+| `--art-1` | The most common one |
+| `--art-2` | The most vivid one, for accents |
+| `--art-3` | A dark, vivid one, for backgrounds |
+| `--art-text` | Black or white, whichever reads best on `--art-1` |
+| `--art-1-hex` and so on | Without `#`, to add an opacity: `#80var(--art-2-hex, FFFFFF)` |
+| `--art-luma`, `--art-sat` | How light and how colored the cover is, from 0 to 1 |
+
+Always give a fallback: they do not exist before the first song.
+
+The album or playlist on screen gives the same with `--page-art-1` and the others, for `.list-page` and what it holds.
+Apple writes that page for its own tint. If you hide the tint, set the page's mode too:
+
+```css
+.list-page > .page-background { opacity: 0; }
+@media (prefers-color-scheme: dark) { .list-page { color-scheme: dark; } }
+@media (prefers-color-scheme: light) { .list-page { color-scheme: light; } }
+```
+
+## Glass
+
+```css
+.sidebar { backdrop: acrylic($LayerFillColorDefaultBrush, 0.55); }
+.playbar { backdrop: liquid-glass(#000000, 0.35, 20px, 1.8); }
+```
+
+| Value | What it does |
+|---|---|
+| `acrylic(tint, opacity)` | Windows' blur of what is behind, inside the window |
+| `liquid-glass(tint, opacity[, blur[, saturation]])` | A lighter glass: blur up to 40px (12 by default), more vivid colors (1.8 by default), a light along the top edge |
+
+A pale border finishes the glass: `border-color: rgba(255, 255, 255, 0.25)`. Avoid it over Apple's full-screen
+background, which is already blurred.
+
+## The window's material
+
+`--window-material` in `:root` gives the whole window one of Windows 11's materials: `mica`, `mica-alt`, `acrylic` or
+`none`. It shows where the theme is see-through, so also set `--window-background: transparent` with
+[`floating-panels`](layouts.md). Example: [`fluent`](../../themes/fluent/).
+
+## Decorative images
+
+```css
+.lcd::before {
+    content: url("images/dance.gif");
+    width: 36px;
+    height: 36px;
+    horizontal-alignment: right;
+    margin: 0 44 0 0;
+}
+```
+
+`::before` goes behind the children, `::after` in front. GIFs play.
+
+- They work on panels: `.lcd`, `.sidebar`, `.content` and `.lyrics-panel` are good places.
+- Files of the theme's folder only: png, jpg, gif, bmp, webp or ico.
+- Give a size, or the image takes the panel's.
+- No state on them: `:hover::after` is refused. They never take a click.
+
+## Bars that follow the music
+
+```css
+.lcd::after {
+    content: bars(16, line, 60%);
+    color: var(--art-2, #FA2D48);
+    width: 44px;
+    height: 26px;
+}
+```
+
+`bars(count, shape, height, width)`: only the count, from 2 to 32, is needed.
+
+| Shape | What it draws |
+|---|---|
+| `bars` | Bars rising from the bottom (default) |
+| `line` | One smooth line |
+| `circle` | A ring; give it a square size |
+| `mirror` | Bars growing up and down from the middle |
+
+`thin` (default) or `thick` sets the width of the bars. They rest while the song is paused, and the sound is only read
+while they are on screen. Example: [`display-equalizer`](../../themes/snippets/display-equalizer/).
+
+## An image that rides the progress line
+
+Put it in column 1 of the line's track. Side margins of half its width keep it centered on the song's position:
+
+```css
+.scrubber Grid#HorizontalTemplate::after {
+    content: url("images/cat.gif") contain;
+    grid-column: 1;
+    width: 28px;
+    height: 18px;
+    margin: -15px -14px -3px;
+}
+```
+
+Example: [`progress-line`](../../themes/snippets/progress-line/).
+
+## The song playing in a list
+
+```css
+.list-item:playing > * > HoverGrid { background: #FF7A1F4A; }
+.list-item:playing TextBlock { color: #FFFFD24A; }
+```
+
+## The line being sung
+
+```css
+.lyrics-line-content { border-radius: 8; }
+.lyrics-line-content:current { background: #40FF5C8A; }
+```
+
+- A `margin` or `padding` on a line cuts the end of its words: leave them alone.
+- Apple fades the lines itself, so an `opacity` on them does not hold.
+- To blur the other lines, blur the column towards its edges: `blur(9px) edges(8% 50%)` in the side panel,
+  `edges(28% 40%)` in full screen. Example: [`lyrics-style`](../../themes/snippets/lyrics-style/).
+
+## Menus and tooltips
+
+```css
+.menu, .flyout, .tooltip { background: #282828; }
+.menu-item:hover { background: #3E3E3E; }
+```
+
+They open outside the window's tree: a selector can reach inside a menu, not the button that opened it.

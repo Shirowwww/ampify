@@ -1,0 +1,73 @@
+---
+title: Troubleshooting
+description: Ampify is off, Windows or an antivirus blocks it, a song does not start in Apple Music, or the library does not open. What to do.
+---
+
+# Troubleshooting
+
+Start with `ampify doctor` in a terminal: it checks everything and says what is wrong.
+
+## Ampify is off
+
+Apple Music opens with its own look, and a notification said that Ampify is off. Two causes:
+
+| Notification | Why | What to do |
+|---|---|---|
+| "Ampify skipped this start" | Apple Music closed by itself at start twice in a row. Ampify sat out one start, in case it was the cause | Close Apple Music and open it again: Ampify is back |
+| "Ampify can't load on this version" | Apple Music updated itself and its player changed | Nothing. The next Ampify update brings it back by itself |
+
+No notification? Run `ampify apply`, then restart Apple Music. If a theme or an extension makes Apple Music close,
+turn off the last one you added.
+
+## Windows or an antivirus blocks Ampify
+
+Ampify is not code-signed yet, and it loads a library into Apple Music. Some malware does that too, so a scanner can
+take Ampify for one.
+
+| Message | What to do |
+|---|---|
+| "Windows protected your PC" | Click **More info**, then **Run anyway** |
+| "An Application Control policy has blocked this file" | Smart App Control, or your work or school, refuses unsigned programs. See below |
+| A threat name, such as `Wacatac` | Do not allow it yet. Check the file as below, then [open an issue](https://github.com/Shirowwww/ampify/issues) with the threat name and your Ampify version |
+
+**Check a file.** Download Ampify only from its
+[releases](https://github.com/Shirowwww/ampify/releases/latest). Each one has a `SHA256SUMS.txt`: the zip you have is
+the published one when this prints the same code.
+
+```powershell
+Get-FileHash ampify-*-windows-x64.zip
+```
+
+**Smart App Control** is in Windows Security > App & browser control. While it is on, Windows will not run Ampify. On
+some versions of Windows it cannot be turned back on without a reset, so read Microsoft's note there before you
+decide.
+
+## Apple Music does not open at all
+
+Windows starts Ampify's launcher with Apple Music, so if an antivirus removed the launcher, neither starts. Install
+Ampify again, or run `ampify restore` to open Apple Music without it.
+
+## A song does not play
+
+| What you see | What to try |
+|---|---|
+| Stuck at 0:00 | Keep **Settings > Ampify > Advanced > Network** on IPv4 first, the default |
+| Stops around 15 seconds with Lossless on | Keep the **Playback guard** extension on, the default |
+| Pages and songs slow to load | Run `ampify doctor`. If it reports long proxy detections and you need no proxy, run `ampify config apple.proxy no-autodetect` |
+
+## The library does not open (error 9039)
+
+A part of Apple Music kept running after a crash. Close Apple Music, wait ten seconds, open it again. If it comes
+back, end `AMPLibraryAgent.exe` in the Task Manager while Apple Music is closed.
+
+## Apple Music crashes
+
+`ampify doctor` names the programs known to crash it: 3Dconnexion's driver, and RivaTuner, which draws MSI
+Afterburner's display. It also gives the fix for each.
+
+## Report a problem
+
+1. Click **Export a report** in **Settings > Ampify > Advanced**, or run `ampify report`.
+2. Look through the zip, in `%USERPROFILE%\Ampify\reports`. Your name, e-mail addresses and what you played are
+   masked, and nothing is sent by itself.
+3. Attach it to an [issue](https://github.com/Shirowwww/ampify/issues), with what you did and what you saw.

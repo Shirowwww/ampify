@@ -77,9 +77,9 @@ same lines. For a module `foo`:
 6. Permission: add a row to `kPermissions` in `src/core/extensions/permissions.hpp` and the name to the permission pattern of
    `schemas/manifest.schema.json` and, unless it is `firstPartyOnly`, `schemas/catalog.schema.json`
    (`tests/extensions/manifest_tests.cpp` compares them), and
-   document it in [docs/extensions/api.md](docs/extensions/api.md), section 4.
+   document it in [the permissions table](docs/extensions/api.md#permissions).
 7. Tests: `tests/<area>/foo_tests.cpp`, in the folder of its area. `tests/extensions/api_module_tests.cpp` freezes the existing members of `Ampify`.
-8. Types and docs: section 5 of `docs/extensions/api.md` and `src/cli/sdk_types.cpp` (`ampify types`).
+8. Types and docs: the API pages (`docs/extensions/api*.md`) and `src/cli/sdk_types.cpp` (`ampify types`).
    `tools/test_cli.py` checks that every member of section 5 is in the types.
 
 ## Add an element to the catalog

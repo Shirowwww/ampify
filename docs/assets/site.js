@@ -155,6 +155,30 @@
     return lenis;
   }
 
+  // In a guide's list of sections, marks the one being read: the last heading above the upper part of the window.
+  function initSections() {
+    const links = [...document.querySelectorAll(".on-page .toc a")];
+    const headings = links.map((link) => document.getElementById(decodeURIComponent(link.hash.slice(1))));
+    if (!links.length) return;
+    const mark = () => {
+      const line = window.innerHeight * 0.25;
+      const atEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
+      const above = headings.filter((heading) => heading && heading.getBoundingClientRect().top < line).length;
+      const current = atEnd ? links.length - 1 : above - 1;
+      links.forEach((link, i) => {
+        if (i !== current) return link.removeAttribute("aria-current");
+        if (link.hasAttribute("aria-current")) return undefined;
+        link.setAttribute("aria-current", "true");
+        const list = link.closest(".on-page");
+        const place = link.offsetTop - list.clientHeight / 2;
+        if (list.scrollHeight > list.clientHeight) list.scrollTop = place;
+        return undefined;
+      });
+    };
+    window.addEventListener("scroll", mark, { passive: true });
+    mark();
+  }
+
   // The docs are written for GitHub, where they link to files outside docs/ (examples, credits). On the site
   // those links leave it: they go to the file on GitHub instead.
   function initRepoLinks() {
@@ -488,6 +512,7 @@
     initCopyButtons();
     initRepoLinks();
     initReveal();
+    initSections();
     document.querySelectorAll("[data-rotate]").forEach(initRotator);
     document.querySelectorAll("[data-gallery]").forEach(initGallery);
     document.querySelectorAll("[data-strip]").forEach(initStrip);

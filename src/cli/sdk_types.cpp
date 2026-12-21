@@ -1,4 +1,4 @@
-// The declarations that `ampify types` writes. They follow section 5 of docs/extensions/api.md. tools/test_cli.py checks
+// The declarations that `ampify types` writes. They follow docs/extensions/api*.md. tools/test_cli.py checks
 // that every member named there appears here, so the two files cannot drift apart without a failing test.
 
 #include "internal.hpp"
@@ -10,7 +10,7 @@ static_assert(kKitApiMajor == 1, "the first line of AmpifyDeclarations names kit
 
 std::string_view AmpifyDeclarations() {
     return R"ts(// ampify.d.ts: types of the global Ampify object (extension API, kitApi 1.x).
-// Follows section 5 of docs/extensions/api.md. Members marked provisional may still change.
+// Follows docs/extensions/api*.md. Members marked provisional may still change.
 
 type TooltipProps = { tooltip?: string; tooltipPlacement?: "top" | "bottom" | "left" | "right"; tooltipDelay?: number };
 type UiColor = string;  // "#RRGGBB" or "#AARRGGBB"

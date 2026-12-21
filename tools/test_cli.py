@@ -1188,11 +1188,12 @@ class KitUpdate(AmpifyTestCase):
 
 
 def api_members():
-    """Member names of section 5 of api.md (the last segment of each `Ampify.a.b` path), checked against ampify.d.ts."""
-    with open(os.path.join(ROOT, "docs", "extensions", "api.md"), encoding="utf-8") as handle:
-        text = handle.read()
-    section = text[text.index("## 5. The global `Ampify` object"):text.index("## 6. ")]
-    paths = re.findall(r"Ampify\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)", section)
+    """Member names of the API pages (the last segment of each `Ampify.a.b` path), checked against ampify.d.ts."""
+    text = ""
+    for name in ("api", "api-player", "api-interface", "api-audio", "api-automix", "api-services"):
+        with open(os.path.join(ROOT, "docs", "extensions", name + ".md"), encoding="utf-8") as handle:
+            text += handle.read()
+    paths = re.findall(r"Ampify\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)*)", text)
     # `then` is Promise's method (Ampify.ready.then), not a member of the Ampify object.
     names = {path.split(".")[-1] for path in paths} - {"then"}
     return sorted(names)

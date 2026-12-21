@@ -1,6 +1,6 @@
 #pragma once
 
-// The permissions a manifest may ask for (docs/extensions/api.md, section 4). schemas/manifest.schema.json lists the
+// The permissions a manifest may ask for (docs/extensions/api.md). schemas/manifest.schema.json lists the
 // same names, and schemas/catalog.schema.json all but the firstPartyOnly ones: tests/extensions/manifest_tests.cpp reads both
 // and compares them to this table.
 

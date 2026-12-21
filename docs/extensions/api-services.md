@@ -1,0 +1,193 @@
+---
+title: "API: services"
+description: Web requests, notifications, shortcuts, clipboard, colors, Discord, MIDI, local remote, AirPlay and more.
+---
+
+# API: services
+
+Everything around the music. *Preview*, except `http.get` and `uri`.
+
+```js
+Ampify.notify({ title: "Ampify", text: "Ready" });   // permission notifications
+```
+
+## Notifications, shortcuts, clipboard
+
+```js
+Ampify.notify({ title, text })
+Ampify.keyboard.bind("Ctrl+Alt+L", fn)       // permission ui.keyboard
+Ampify.keyboard.unbind("Ctrl+Alt+L")         // false if you had not bound it
+Ampify.clipboard.copy(text)                  // clipboard.write; boolean, 1 MB at most
+Ampify.clipboard.paste()                     // clipboard.read; string, or null without text
+```
+
+## Web requests
+
+Permission `network:<host>`. https only, to declared hosts.
+
+```js
+Ampify.http.get(url, { headers })            // Promise: { status, text }
+Ampify.http.post(url, body, { headers })
+Ampify.http.put(url, body, { headers })
+Ampify.http.patch(url, body, { headers })
+Ampify.http.del(url, { headers })
+Ampify.http.postForm(url, fields)            // multipart/form-data
+Ampify.http.gifFromVideo(url, { side, fps, seconds })  // Promise: { type, base64 }
+Ampify.http.open(url)                        // opens a page; Apple Music links open in Apple Music
+```
+
+- A string body is sent as a form, an object as JSON.
+- Headers allowed: `content-type`, `authorization`, `accept`, `origin`.
+- 64 KB per body (8 MB for `postForm`), 8 MB per reply (cut there), 4 requests at once. Errors give status 0.
+- `postForm` fields are texts or `{ filename, type, base64 }`.
+- `open` answers `false` within 10 seconds of your previous page.
+
+`gifFromVideo` turns an MP4 (8 MB at most) into a looping GIF: `side` 200 px (480 max), `fps` 10 (25 max), `seconds` 30
+max. It needs H.264 (on Windows N, the Media Feature Pack) and rejects with the reason.
+
+## Links, icons, crypto
+
+```js
+Ampify.uri.parse(text)           // https, music:, itms:, itmss: links of music.apple.com
+Ampify.uri.build(...)
+Ampify.uri.isSong(link)          // a link, or what parse gave
+Ampify.uri.isAlbum(link)
+Ampify.uri.isPlaylist(link)
+Ampify.uri.isArtist(link)
+Ampify.uri.isStation(link)
+Ampify.icons.get(name)           // SVG string
+Ampify.icons.names()
+Ampify.crypto.md5(text)          // hexadecimal
+```
+
+An album link naming a song (`?i=`) counts as a song, not an album.
+
+## Colors
+
+```js
+Ampify.color.extract(pixels, width, height)  // RGBA pixels
+Ampify.color.fromArtwork(url)                // Promise; https://*.mzstatic.com only
+Ampify.color.playing()                       // Promise: colors or null; player.read
+```
+
+All give `PROMINENT`, `VIBRANT`, `DARK_VIBRANT`, `LIGHT_VIBRANT`, `DESATURATED`, `VIBRANT_NON_ALARMING` and `palette`.
+
+## Fonts
+
+```js
+Ampify.fonts.roles()             // { [role]: { family, weight, size, fromTheme } }
+Ampify.fonts.style(name)         // { role, family, weight, size, fromTheme } or null
+```
+
+These are the theme's [font roles](../themes/properties.md#fonts).
+
+## Discord
+
+Permission `ipc.discord`, setting `discord.enabled`. While a service on this page is off, its calls return `false` and
+log a line.
+
+```js
+Ampify.discord.setActivity({ clientId, type, statusDisplay, details, state, largeImage, largeText,
+  smallImage, smallText, detailsUrl, stateUrl, largeUrl, smallUrl, buttons: [{ label, url }], startMs, endMs })
+Ampify.discord.clear()
+```
+
+`clientId` is a Discord application id. `type` is `playing`, `listening`, `watching` or `competing`; `statusDisplay` is
+`name`, `state` or `details`. Links are https, two buttons at most. One update every 4 seconds; the last element wins.
+
+## Tray
+
+Permission `ui.tray`, setting `tray.enabled`.
+
+```js
+Ampify.tray.setMenu([{ label, onClick, checked, enabled }, "-"])  // "-" is a separator; 20 at most
+Ampify.tray.onClick(fn)
+```
+
+## MIDI
+
+Permission `midi.input`, setting `midi.enabled`, engine process.
+
+```js
+Ampify.midi.on("note:60", fn)    // also "cc:7", "ch2:note:36", "note:*", "*"; fn({ type, channel, number, value })
+Ampify.midi.devices()            // names
+```
+
+`midi.device` picks the device. `midi.map` links keys to commands without any element:
+`note:60=next;note:62=previous;cc:20=play;cc:7=gain`.
+
+## Local remote
+
+Setting `remote.enabled`, engine process, no permission. It listens on `127.0.0.1` only, port `remote.port` (8974).
+
+```js
+Ampify.remote.setState(object)   // shown in GET /status under extensions.<id>; 4 KB at most
+```
+
+Send the token (`ampify config remote.token`) in `X-Ampify-Token`. Requests from web pages are refused.
+
+```sh
+curl -H "X-Ampify-Token: <token>" http://127.0.0.1:8974/status
+```
+
+| Request | Effect |
+|---|---|
+| `GET /status` | `{ playing, positionMs, durationMs, track, gainDb, extensions }` |
+| `POST /play`, `/pause`, `/next`, `/previous` | Player command; `409` if not possible now |
+| `POST /volume?db=-6` | A gain, capped by `audio.maxGainDb` |
+
+## Output files
+
+Permission `fs.output`. For other programs, such as an OBS text source.
+
+```js
+Ampify.fs.writeText("now-playing.txt", text)   // goes to output\<id>\
+```
+
+`.txt`, `.json`, `.csv`, `.html` or `.xml`; 16 files of 256 KB at most. You cannot read or delete them.
+
+## AirPlay
+
+Permission `airplay.control`, no setting. A remote for a HomePod or Apple TV on your network: what it plays, transport
+and volume. It does not send your queue or sound. Not yet tried on a real device. Example:
+[`airplay-remote`](../../extensions/airplay-remote/).
+
+```js
+Ampify.airplay.scan()          // starts looking: [{ id, name, kind, model, canControl, needsPin, paired }]
+Ampify.airplay.pair(id)        // Apple TV shows a PIN; true when started
+Ampify.airplay.pair(id, pin)   // finishes; the TV is remembered
+Ampify.airplay.connect(id)     // boolean; a HomePod at once, an Apple TV once paired
+Ampify.airplay.disconnect()
+Ampify.airplay.nowPlaying()    // { title, artist, album, state, positionMs, durationMs, volume } or null
+Ampify.airplay.play()          // false until connected, as the next four
+Ampify.airplay.pause()
+Ampify.airplay.playPause()
+Ampify.airplay.next()
+Ampify.airplay.previous()
+Ampify.airplay.setVolume(percent)   // 0 to 100
+Ampify.airplay.on(event, fn)        // returns the unsubscribe
+```
+
+| Event | `fn` gets |
+|---|---|
+| `devices` | `{ devices }` |
+| `pairing` | `{ device, step }`: `pin`, `done` or `failed` (with `error`) |
+| `connection` | `{ device, state }`: `connected` or `failed` (with `error`) |
+| `nowPlaying` | `{ device, nowPlaying }` |
+
+`kind` is `homepod`, `appletv` or `other`. `state` is `playing`, `paused`, `stopped`, `loading`, `seeking` or `idle`;
+`volume` is `null` until known. Apple TV needs tvOS 13 or later; keys are kept in `airplay-pairings.json`. Discovery
+needs Windows 10 1903 or later. One connection per element.
+
+## App and extension link
+
+An app and an extension with the same id can exchange JSON messages.
+
+```js
+Ampify.link.post(message)     // true if the other one runs; 64 KB at most
+Ampify.link.on(fn)            // fn(message); returns the unsubscribe
+Ampify.link.connected()
+```
+
+Messages arrive in order, later. They are lost if the other side is not running, so let the second to start say hello.
+Both share one storage file: let only one write it.
