@@ -12,6 +12,7 @@
 #include "../theme/scroll_stop.hpp"
 #include "../theme/selection_pill.hpp"
 #include "../artwork/sharp_artwork.hpp"
+#include "../sidebar/drop_highlight.hpp"
 #include "../sidebar/sidebar_hover.hpp"
 #include "../sidebar/sidebar_width.hpp"
 #include "../theme/text_marquee.hpp"
@@ -40,6 +41,7 @@ struct AppleTweak {
 constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepBarArtworkJournal},
     {nullptr, KeepDisplayLinks},
+    {nullptr, KeepDropHighlight},
     {nullptr, KeepMixGlow},
     {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarPill(t.sidebarSelectionCrosses); }, KeepSidebarPill},
