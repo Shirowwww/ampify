@@ -13,7 +13,7 @@
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../automix/automix_host.hpp"
-#include "../json.hpp"
+#include "../base/json.hpp"
 
 namespace ampify::natives {
 

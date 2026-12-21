@@ -142,5 +142,3 @@ controls, so the page follows the theme and the light or dark mode ([API, sectio
 | `Spicetify.React`, `Spicetify.ReactDOM` | `Ampify.React`, `Ampify.ReactDOM` |
 | `Spicetify.ReactComponent` | `Ampify.components` |
 | Waiting for `Spicetify.Player` | `await Ampify.ready` |
-
-The full comparison is in [spicetify-parity.md](../spicetify-parity.md).

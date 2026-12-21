@@ -1,7 +1,7 @@
 // Windows only: one Ampify kernel per process, whichever folder each copy was built in.
 #include <windows.h>
 
-#include "../../src/win/win_common.hpp"
+#include "../../src/win/system/win_common.hpp"
 #include "../test.hpp"
 
 // Two launchers built in different folders each load their own kernel into the same process. Only the first one may

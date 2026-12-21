@@ -19,7 +19,7 @@
 #include "../../core/audio/audio_engine.hpp"
 #include "../../core/audio/audio_share.hpp"
 #include "../../core/audio/sing_host.hpp"
-#include "../../core/journal.hpp"
+#include "../../core/base/journal.hpp"
 
 namespace ampify::win {
 

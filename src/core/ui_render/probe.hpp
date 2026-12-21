@@ -1,8 +1,8 @@
 #pragma once
 
-// How Ampify finds its way in Apple Music's live XAML tree, without Windows: the Windows side (src/win/ui_service.cpp)
+// How Ampify finds its way in Apple Music's live XAML tree, without Windows: the Windows side (src/win/ui/ui_service.cpp)
 // copies a bounded part of the tree into a flat list of ProbeNode, and the functions below choose the page, the
-// anchors and the template rows. Tested under Linux with fake trees (tests/ui_render_tests.cpp).
+// anchors and the template rows. Tested under Linux with fake trees (tests/ui/ui_render_tests.cpp).
 //
 // The rules for the settings page, the bounded walk and the refresh ticket come from AMExclusive (MIT,
 // https://github.com/AntiOblivionis/AMExclusive, mod/src/UiAdapter.cpp and mod/src/UiRefreshState.h at 91f589d),

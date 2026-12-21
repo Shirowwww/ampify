@@ -2,8 +2,8 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../text_util.hpp"
-#include "../ui_vocab.hpp"
+#include "../base/text_util.hpp"
+#include "../ui/ui_vocab.hpp"
 
 namespace ampify::natives {
 

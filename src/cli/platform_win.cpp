@@ -19,11 +19,11 @@
 #include <system_error>
 #include <vector>
 
-#include "../core/apple_music.hpp"
-#include "../core/kit_layout.hpp"
-#include "../win/background.hpp"
-#include "../win/package.hpp"
-#include "../win/win_common.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../win/system/background.hpp"
+#include "../win/system/package.hpp"
+#include "../win/system/win_common.hpp"
 #include "platform.hpp"
 
 namespace ampify::platform {

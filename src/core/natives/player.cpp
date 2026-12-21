@@ -1,14 +1,14 @@
 // Natives of the module player (src/core/prelude/player.cpp). Permissions: player.read and player.control. The queue
-// (Ampify.player.queue) is the optional QueueHost capability of src/core/player_queue.hpp.
+// (Ampify.player.queue) is the optional QueueHost capability of src/core/player/player_queue.hpp.
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../base64.hpp"
-#include "../image_host.hpp"
-#include "../lyrics_host.hpp"
-#include "../player_modes.hpp"
-#include "../player_queue.hpp"
-#include "../player_state.hpp"
+#include "../base/base64.hpp"
+#include "../extensions/image_host.hpp"
+#include "../player/lyrics_host.hpp"
+#include "../player/player_modes.hpp"
+#include "../player/player_queue.hpp"
+#include "../player/player_state.hpp"
 
 namespace ampify::natives {
 
@@ -146,7 +146,7 @@ struct PlayerNatives : ScriptBridge {
         return JS_NewBool(ctx, !host || host->PreservesPitch());
     }
 
-    // native.playerLyrics(): the LyricsJson of src/core/lyrics.hpp, as text ("null" without lyrics or without the service).
+    // native.playerLyrics(): the LyricsJson of src/core/player/lyrics.hpp, as text ("null" without lyrics or without the service).
     AMPIFY_NATIVE(PlayerLyrics) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -158,7 +158,7 @@ struct PlayerNatives : ScriptBridge {
         return JS_NewStringLen(ctx, json.data(), json.size());
     }
 
-    // native.queueList(): the QueueJson of src/core/player_queue.hpp, as text.
+    // native.queueList(): the QueueJson of src/core/player/player_queue.hpp, as text.
     AMPIFY_NATIVE(QueueList) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;

@@ -1,9 +1,9 @@
-// Windows only: what KitWatch (src/win/kit_watch.*) counts as a change in the kit.
+// Windows only: what KitWatch (src/win/system/kit_watch.*) counts as a change in the kit.
 #include <chrono>
 #include <fstream>
 #include <thread>
 
-#include "../../src/win/kit_watch.hpp"
+#include "../../src/win/system/kit_watch.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
 

@@ -6,9 +6,9 @@
 #include <string>
 #include <thread>
 
-#include "../../core/sing_pack.hpp"
+#include "../../core/kit/sing_pack.hpp"
 #include "nvidia_card.hpp"
-#include "../win_common.hpp"
+#include "../system/win_common.hpp"
 #include "audio_hooks.hpp"
 
 namespace ampify::win {

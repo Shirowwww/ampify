@@ -5,9 +5,9 @@
 // item, measures it from the samples the platform hands it, and decides the gain the platform applies. Not compiled
 // on Linux.
 
-#include "core/extension.hpp"
-#include "core/journal.hpp"
-#include "core/settings.hpp"
+#include "core/extensions/extension.hpp"
+#include "core/base/journal.hpp"
+#include "core/base/settings.hpp"
 
 namespace atmos::hooks {
 

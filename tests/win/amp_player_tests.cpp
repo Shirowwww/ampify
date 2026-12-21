@@ -1,6 +1,6 @@
 // Windows only: Apple's player reached through fake WinRT objects whose vtables are filled slot by
-// slot, with the slot numbers written here from knowledge/winmd/ (6 + position in the "methods:" line), and those of
-// the newest IPlayer and INowPlayingItem layouts of src/core/amp_abi.hpp. Any other slot records a mistake. So these tests prove that src/win/amp_player.cpp calls the slots the winmd
+// slot, with the slot numbers written here from tests/data/apple/winmd/ (6 + position in the "methods:" line), and those of
+// the newest IPlayer and INowPlayingItem layouts of src/core/player/amp_abi.hpp. Any other slot records a mistake. So these tests prove that src/win/player/amp_player.cpp calls the slots the winmd
 // gives, and that the bridge falls back to SMTC and the media keys when Apple's player cannot be reached.
 
 #include <windows.h>
@@ -12,15 +12,15 @@
 #include <string>
 #include <vector>
 
-#include "../../src/core/amp_abi.hpp"
-#include "../../src/core/lyrics_host.hpp"
-#include "../../src/core/player_queue.hpp"
-#include "../../src/core/settings.hpp"
-#include "../../src/win/amp_item.hpp"
-#include "../../src/win/amp_player.hpp"
-#include "../../src/win/player_bridge.hpp"
-#include "../../src/win/win_host.hpp"
-#include "../../src/win/winrt_abi.hpp"
+#include "../../src/core/player/amp_abi.hpp"
+#include "../../src/core/player/lyrics_host.hpp"
+#include "../../src/core/player/player_queue.hpp"
+#include "../../src/core/base/settings.hpp"
+#include "../../src/win/player/amp_item.hpp"
+#include "../../src/win/player/amp_player.hpp"
+#include "../../src/win/player/player_bridge.hpp"
+#include "../../src/win/system/win_host.hpp"
+#include "../../src/win/xaml/winrt_abi.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
 

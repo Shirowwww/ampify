@@ -1,7 +1,7 @@
 #pragma once
 // The colour filters of `filter` (saturate, grayscale, sepia, brightness, contrast, invert, hue-rotate, and Ampify's
 // tint and duotone) are each a linear map of a pixel's colour, so a chain of them is one 5x4 matrix: what Direct2D's
-// colour matrix effect applies in one pass (src/win/image_effects.*). Built and composed here, where it is tested.
+// colour matrix effect applies in one pass (src/win/artwork/image_effects.*). Built and composed here, where it is tested.
 
 #include <array>
 #include <optional>

@@ -2,7 +2,7 @@
 
 // The track list of Apple Music's library file, Library.musicdb, with the listening statistics Apple keeps there. The
 // format is the one of Music.app on macOS, which Apple does not document; the layout read here, checked on a real
-// Windows library (Apple Music 1.7.0.155), is described in knowledge/apple-music-library-file.md. The file is untrusted
+// Windows library (Apple Music 1.7.0.155), is the one read below. The file is untrusted
 // input: every size is bounded, and a damaged or unknown file gives an error, never a partial read.
 
 #include <cstddef>

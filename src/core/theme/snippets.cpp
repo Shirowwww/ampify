@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <system_error>
 
-#include "../element_ref.hpp"
+#include "../extensions/element_ref.hpp"
 #include "library.hpp"
 
 namespace ampify::theme {

@@ -20,8 +20,7 @@ and removing a theme puts each value back without a restart.
 | `AMPLibraryAgent.exe` | The engine: library, playback, downloads, DRM, with Apple's ported frameworks. Starts at the first playback and outlives the app |
 
 They talk through out-of-process COM (`AMP.Core.IAMPMusicLibrary`). The kernel loads in both, and each element runs in
-the processes its manifest names (`processes`, `ui` by default). More in
-[knowledge/apple-music-internals.md](../../knowledge/apple-music-internals.md).
+the processes its manifest names (`processes`, `ui` by default).
 
 ## The launcher
 
@@ -69,12 +68,12 @@ bench build (`AMPIFY_BENCH=ON`) skips the version list.
 
 The kernel marks a launch healthy once the app has run for 8 seconds with its window responding, or once Apple Music
 closes normally before that (its interface thread ends, which a crash or a hang never reaches). After two launches in
-a row that got to neither, the launcher starts Apple Music without the kernel (`src/core/safe_mode.*`, counter
+a row that got to neither, the launcher starts Apple Music without the kernel (`src/core/kit/safe_mode.*`, counter
 `unhealthy_launches` in `state.txt`).
 
 The launcher, the kernel in both of Apple's processes and the command line write `state.txt` and `settings.txt` within
 seconds of each other at a start. They change them through `Settings::UpdateFile` only: one process at a time reads the
-file, changes its keys and puts the new content in place in one step (`src/core/shared_file.*`), and a file that cannot
+file, changes its keys and puts the new content in place in one step (`src/core/base/shared_file.*`), and a file that cannot
 be read is left alone, never taken for an empty one. The command line downloads the catalog, its READMEs and the list
 of tested versions each into a file of its own process (`TemporaryBeside`): the Marketplace runs several commands at
 once, and with one name for all, one emptied the file another was about to read.
@@ -88,22 +87,22 @@ that are on. In `AppleMusic.exe` it starts the interface service (window, theme 
 for sound.
 
 Every 500 ms the kernel re-reads `settings.txt` and the new lines of `reload.txt` to start, stop or restart an element.
-Every hook goes through `src/core/drm_guard.cpp`.
+Every hook goes through `src/core/kit/drm_guard.cpp`.
 
 The data folder is `%USERPROFILE%\Ampify`, because MSIX redirects Apple Music's writes under AppData and the launcher
 and kernel would see different files there.
 
-Before anything connects, both processes install the network fixes that are on (`src/win/network_fix.cpp`), all by
+Before anything connects, both processes install the network fixes that are on (`src/win/system/network_fix.cpp`), all by
 import-table hooks and never in a protected module:
 
 - `apple.network = ipv4-first` (default) puts IPv4 addresses first in every resolver answer.
 - `apple.proxy = no-autodetect` (off by default) makes WinINet's `DetectAutoProxyUrl` answer "nothing found" at once.
   Apple's `CFNetwork.dll` calls it synchronously when Windows' "Automatically detect settings" is on.
 - `apple.watchdog = on` logs lookups and proxy detections of 300 ms or more, and follows each process's memory in
-  steps of 512 MB (`src/win/reliability_watch.cpp`).
+  steps of 512 MB (`src/win/system/reliability_watch.cpp`).
 
 Once per start, `AppleMusic.log` names any running program known to crash Apple Music (3Dconnexion's driver, RivaTuner)
-with its fix; `ampify doctor` prints the same lines (`src/core/reliability.*`).
+with its fix; `ampify doctor` prints the same lines (`src/core/kit/reliability.*`).
 
 ## The window and the UI thread
 
@@ -116,15 +115,14 @@ with its fix; `ampify doctor` prints the same lines (`src/core/reliability.*`).
   walk stops at 512 elements and skips item lists. Pages are recognized by class name (`PlaybackSettingsPage`).
 - After `Window.Closed`, nothing touches XAML, and everything XAML is released on the UI thread.
 
-The tree's shape is in [knowledge/apple-music-xaml-tree.md](../../knowledge/apple-music-xaml-tree.md). Pitfalls are in
-[xaml-lessons.md](xaml-lessons.md).
+`ampify devtools` writes the tree's shape for the page on screen.
 
 ### Drawing only what is seen
 
-One state says whether anyone can see the interface: `InterfacePresence()` (`src/core/presence.hpp`). It is seen while
+One state says whether anyone can see the interface: `InterfacePresence()` (`src/core/player/presence.hpp`). It is seen while
 one of Apple Music's windows (the main one, the full-screen player, the mini player) is on screen, not minimized, not
 hidden in the notification area, not on another virtual desktop, and not covered by another app's window in front of
-it (a game or a full-screen video while the music plays). `src/win/presence_watch.cpp` keeps it with WinEvent hooks,
+it (a game or a full-screen video while the music plays). `src/win/player/presence_watch.cpp` keeps it with WinEvent hooks,
 and the theme's tick reads the windows again every 3 seconds in case an event was missed.
 
 Work whose only effect is on screen follows it instead of checking the window itself:
@@ -155,19 +153,19 @@ changed. Styles are copied from the native controls of Settings > Playback.
 | Ampify settings page | The kernel's page at `/ampify/settings`, drawn like an app page. The "Ampify" row after Advanced on the Settings page opens it, and so does the Marketplace's Settings button |
 | Sidebar entries | A small panel in place of the sidebar's footer, since adding to Apple Music's own list crashed it |
 
-The settings page (`src/win/ui_service_settings.cpp`) is built from panes, groups and rows (`SettingsNav`,
-`src/win/ui_service_settings_nav.cpp`): one tab per pane in a WinUI `NavigationView`, a WinUI `AutoSuggestBox` that
+The settings page (`src/win/ui/ui_service_settings.cpp`) is built from panes, groups and rows (`SettingsNav`,
+`src/win/ui/ui_service_settings_nav.cpp`): one tab per pane in a WinUI `NavigationView`, a WinUI `AutoSuggestBox` that
 looks through every row's label and help and every element's settings at once (`settings_panel::MatchingSettings`),
 and each element's settings in a WinUI `Expander` that stays open across rebuilds when it was left open. While a search
 shows matches from every pane, the tab bar is hidden and each pane's name heads its matches. A new row is one
 `AddSettingsRow` call with its text, so the search finds it. Where WinUI has a control for a part of the page, the page
 uses it; the Community Toolkit's (`SettingsCard`, `SettingsExpander`) ship for .NET only and cannot load in Apple
 Music, a C++ app, so the rows are WinUI layout panels in a card. Everything that moves on Ampify's own surfaces uses
-`src/win/ui_motion.hpp` (`Enter`, `FadeTo`): the same durations and easing, and the final state at once when Windows'
+`src/win/ui/ui_motion.hpp` (`Enter`, `FadeTo`): the same durations and easing, and the final state at once when Windows'
 animation effects are off. The tabs are WinUI's own: their `NavigationView` is the control of Apple's sidebar, with its
 items at the top, and the panes change in a `Frame` with the slide of Apple's Settings subpages, from the side the new
 tab is on. In both, the accent pill crosses the entries between the old one and the new one
-(`src/win/selection_pill.cpp`): WinUI animates it so, but each entry cut it at its rounded corners, and a click during
+(`src/win/theme/selection_pill.cpp`): WinUI animates it so, but each entry cut it at its rounded corners, and a click during
 the move ran two pills side by side. The new entry's own pill makes WinUI's move alone, outside those corners. The page
 takes its colours from theme resources (`AccentFillColorDefaultBrush`, the `Expander*` and `NavigationView*` keys), so
 every theme recolours it.
@@ -178,8 +176,8 @@ in `settings.txt` and read within a second:
 | Setting | What the kernel does |
 |---|---|
 | `apple.notifications` | Replaces the vtable entry of `AppNotificationManager.Show` and `ToastNotifier.Show` in `AMPLibraryAgent.exe`, which shows the song notifications, to drop them by the chosen rule |
-| `apple.close` | `tray`: a subclass of the main window answers `WM_CLOSE` and hides it behind a notification-area icon (`src/win/close_to_tray.cpp`) |
-| `apple.fullscreen` | Places Apple's full-screen player window (`src/win/apple_player.cpp`) |
+| `apple.close` | `tray`: a subclass of the main window answers `WM_CLOSE` and hides it behind a notification-area icon (`src/win/system/close_to_tray.cpp`) |
+| `apple.fullscreen` | Places Apple's full-screen player window (`src/win/player/apple_player.cpp`) |
 
 ## The theme engine
 
@@ -196,10 +194,10 @@ in `settings.txt` and read within a second:
 
 After a resource change the engine switches light and dark mode and back, since `{ThemeResource}` is only re-read at a
 mode change. Popups get the root's `RequestedTheme` at each refresh. `transition` uses XAML's implicit transitions, and
-`animation` becomes composition keyframe animations (`src/win/theme_animations.cpp`).
+`animation` becomes composition keyframe animations (`src/win/theme/theme_animations.cpp`).
 
-The engine is portable C++ in `src/core/theme/` and is tested on Linux. `src/win/theme_service.cpp` and
-`src/win/xaml_backend.cpp` connect it to WinUI.
+The engine is portable C++ in `src/core/theme/` and is tested on Linux. `src/win/theme/theme_service.cpp` and
+`src/win/xaml/xaml_backend.cpp` connect it to WinUI.
 
 ## The JavaScript runtime
 
@@ -217,7 +215,7 @@ The Marketplace (`apps/marketplace`, built with `Ampify.React`) reads `ampify ma
 ## Built-in extensions
 
 - Now Playing (`extensions/now-playing`) calls `Ampify.ui.applePlayer.open()`. The kernel calls
-  `AMP.UI.Views.FullScreenPlayer.Instance().Show()` by vtable slot (`src/core/amp_abi.hpp`), waits for the
+  `AMP.UI.Views.FullScreenPlayer.Instance().Show()` by vtable slot (`src/core/player/amp_abi.hpp`), waits for the
   `FullScreenPlayerWindow`, gives it an overlapped presenter with a border and no title bar, and places it as
   `apple.fullscreen` says.
 - The Song panel (`extensions/song-panel`) adds a playback bar button that slides in a column about the current song.
@@ -232,5 +230,4 @@ The Marketplace (`apps/marketplace`, built with `Ampify.React`) reads `ampify ma
   variant in `atmos-levels.txt`; a song heard for the first time keeps its starting gain or goes down, and gets its
   own level from the next play. The target is the median of the latest stereo songs, with a capped gain, a soft knee
   and a peak ceiling (numbers in `extensions/atmos-leveler/leveler.hpp`; `audio.maxGainDb` bounds the gain extensions
-  add on top). The leveler pauses while AMExclusive holds the output in exclusive mode. Measurements:
-  [knowledge/atmos-loudness.md](../../knowledge/atmos-loudness.md).
+  add on top). The leveler pauses while AMExclusive holds the output in exclusive mode.

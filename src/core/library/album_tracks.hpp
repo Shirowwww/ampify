@@ -2,7 +2,7 @@
 
 // An album of the library and Apple Music's names for it. Apple's views name a library item with an id such as
 // "DBID:0xf74fb9a3f2dce41c-PID:0xdea20c15cb557038-PPID:0x0-PIPID:0x0-IKIND:eAlbum": the library's id, the item's
-// persistent id (the one of Library.musicdb) and its kind (knowledge/apple-music-queue.md).
+// persistent id (the one of Library.musicdb) and its kind.
 
 #include <cstdint>
 #include <optional>

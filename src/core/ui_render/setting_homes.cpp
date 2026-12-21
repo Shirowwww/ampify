@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <array>
 
-#include "../settings_catalog.hpp"
+#include "../base/settings_catalog.hpp"
 
 
 namespace ampify::uirender {

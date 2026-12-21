@@ -16,8 +16,8 @@
 #include "../src/core/audio/audio_host.hpp"
 #include "../src/core/audio/sing_host.hpp"
 #include "../src/core/automix/automix_host.hpp"
-#include "../src/core/host.hpp"
-#include "../src/core/image_host.hpp"
+#include "../src/core/extensions/host.hpp"
+#include "../src/core/extensions/image_host.hpp"
 
 namespace ampify::test {
 

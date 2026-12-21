@@ -7,12 +7,12 @@
 #include <system_error>
 #include <vector>
 
-#include "../core/reliability.hpp"
-#include "../core/safe_mode.hpp"
-#include "../core/settings_catalog.hpp"
-#include "../core/text_util.hpp"
-#include "../core/version_gate.hpp"
-#include "../core/version_list.hpp"
+#include "../core/kit/reliability.hpp"
+#include "../core/kit/safe_mode.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/text_util.hpp"
+#include "../core/kit/version_gate.hpp"
+#include "../core/kit/version_list.hpp"
 #include "element.hpp"
 #include "internal.hpp"
 #include "platform.hpp"

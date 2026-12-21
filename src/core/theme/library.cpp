@@ -1,5 +1,5 @@
 #include "library.hpp"
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 
 #include <algorithm>
 #include <system_error>

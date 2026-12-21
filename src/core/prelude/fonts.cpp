@@ -1,5 +1,5 @@
 // Module fonts: Ampify.fonts, the font roles of the applied theme (the counterpart of Spicetify's getFontStyle).
-// Natives: src/core/natives/fonts.cpp. The roles and their defaults: src/core/font_roles.hpp.
+// Natives: src/core/natives/fonts.cpp. The roles and their defaults: src/core/ui/font_roles.hpp.
 
 namespace ampify::prelude {
 

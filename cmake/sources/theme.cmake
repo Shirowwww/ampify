@@ -38,5 +38,5 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/spicetify.cpp
     src/core/theme/worker.cpp)
 
-list(APPEND AMPIFY_TESTS_SOURCES tests/animation_tests.cpp tests/glyph_rows_tests.cpp)
+list(APPEND AMPIFY_TESTS_SOURCES tests/theme/animation_tests.cpp tests/theme/glyph_rows_tests.cpp)
 

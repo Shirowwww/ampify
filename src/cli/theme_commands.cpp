@@ -9,7 +9,7 @@
 #include "../core/theme/inspector.hpp"
 #include "../core/theme/library.hpp"
 #include "../core/theme/selector.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify::theme {
 

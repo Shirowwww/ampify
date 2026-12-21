@@ -5,12 +5,12 @@ needs the Windows bench, which runs unattended in CI, and a pass on a real PC fo
 
 ## CI
 
-`.github/workflows/ci.yml` runs on each push to `dev` that touches code, schemas, knowledge, docs, scripts or the
+`.github/workflows/ci.yml` runs on each push to `dev` that touches code, schemas, docs, scripts or the
 bench (not `bench/windows/live/`), and by hand from the Actions tab. A new push cancels the run in progress; the compiler caches are saved anyway, so the next run starts from them.
 
 | Job | What it does |
 |---|---|
-| What changed | Compares the push with the previous `dev`. Only `docs/`, `knowledge/`, `tools/` or top-level `.md` files: the Windows jobs and the bench are skipped, the Linux job still runs |
+| What changed | Compares the push with the previous `dev`. Only `docs/`, `tools/` or top-level `.md` files: the Windows jobs and the bench are skipped, the Linux job still runs |
 | Unit tests (Linux) | `ampify_tests`, then the Python and Node tests and the linter against the Linux `ampify` |
 | Unit tests (Windows, MSVC) | `ampify_tests` |
 | Build the release kit, Build the bench kit | The two MSVC kits with XAML, in parallel |
@@ -187,7 +187,7 @@ What the logs should show:
   `Sidebar_Library_Albums`, `LyricsToggleButton`, `PlayQueueToggleButton`, `TransportControl_PlayPauseStop`,
   `MoreButton`, and Ampify's `AMPIFY_ModsOpenMarketplace`). Select a list row with `SelectionItemPattern.Select`. An
   Invoke on a row plays it.
-- Song notifications come from `AMPLibraryAgent.exe` (`src/win/notifications.cpp`, `src/win/toast_hold.cpp`). To prove one was shown or held back,
+- Song notifications come from `AMPLibraryAgent.exe` (`src/win/system/notifications.cpp`, `src/win/system/toast_hold.cpp`). To prove one was shown or held back,
   read `%LOCALAPPDATA%\Microsoft\Windows\Notifications\wpndatabase.db`.
 - A crash in `ampify_kernel.dll`: read the "Application Error" event (Event Viewer > Windows Logs > Application) for the
   module, exception code and fault offset. Then resolve the offset on the same build; each MSVC binary has its `.pdb`

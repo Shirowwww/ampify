@@ -8,8 +8,8 @@
 #include <optional>
 #include <vector>
 
-#include "../../core/sing_pack.hpp"
-#include "../../core/text_util.hpp"
+#include "../../core/kit/sing_pack.hpp"
+#include "../../core/base/text_util.hpp"
 #include "onnxruntime_c_api.h"
 
 namespace ampify::win::sing {

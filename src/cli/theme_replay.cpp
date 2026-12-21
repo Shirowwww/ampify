@@ -10,11 +10,11 @@
 #include <sstream>
 #include <tuple>
 
-#include "../core/color_extract.hpp"
-#include "../core/journal.hpp"
-#include "../core/json.hpp"
-#include "../core/settings.hpp"
-#include "../core/settings_catalog.hpp"
+#include "../core/ui/color_extract.hpp"
+#include "../core/base/journal.hpp"
+#include "../core/base/json.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/settings_catalog.hpp"
 #include "../core/theme/inspector.hpp"
 #include "../core/theme/properties.hpp"
 #include "../core/theme/replay.hpp"

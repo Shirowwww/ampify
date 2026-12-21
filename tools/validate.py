@@ -27,9 +27,9 @@ SCHEMAS = {
     "versions": os.path.join(ROOT, "schemas", "versions.schema.json"),
 }
 
-# The exports the kit needs (facts/apple.json), and every export of the relevant DLL (knowledge/exports).
+# The exports the kit needs (facts/apple.json), and every export of the relevant DLL (tests/data/apple/exports).
 APPLE_FACTS = os.path.join(ROOT, "facts", "apple.json")
-KNOWN_EXPORTS = os.path.join(ROOT, "knowledge", "exports", "AVFoundationCF.txt")
+KNOWN_EXPORTS = os.path.join(ROOT, "tests", "data", "apple", "exports", "AVFoundationCF.txt")
 
 # Largest preview image a manifest may ship (src/cli/element.hpp, kMaxPreviewBytes).
 MAX_PREVIEW_BYTES = 2 * 1024 * 1024
@@ -249,12 +249,12 @@ def check_newer(entry, where):
 
 
 def fits_settings_file(text):
-    """settings.txt holds one value per line and trims its ends (src/core/settings.cpp): a value must survive both."""
+    """settings.txt holds one value per line and trims its ends (src/core/base/settings.cpp): a value must survive both."""
     return "\n" not in text and "\r" not in text and text == text.strip(" \t\n\v\f\r")
 
 
 def check_setting_value(setting, where):
-    """The type-dependent rules of one declared setting (src/core/manifest.cpp, ReadSettingValue)."""
+    """The type-dependent rules of one declared setting (src/core/extensions/manifest.cpp, ReadSettingValue)."""
     kind, value = setting["type"], setting["default"]
     errors = []
     if ("options" in setting) != (kind == "choice"):

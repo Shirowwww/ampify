@@ -166,7 +166,7 @@ Conversion ConvertShadow(std::string_view raw) {
 }
 
 // `filter`: a list of functions, as in CSS. `blur(4px)` is the standard deviation of a Gaussian blur (XAML has none:
-// src/win/element_blur.*); Ampify's `edges(30%)` or `edges(10% 50%)` after it blurs only towards the top and bottom,
+// src/win/theme/element_blur.*); Ampify's `edges(30%)` or `edges(10% 50%)` after it blurs only towards the top and bottom,
 // over those shares of the height, sharp in the middle (a column of lyrics around the sung line). The colour filters
 // (saturate, grayscale, sepia, brightness, contrast, invert, hue-rotate, and Ampify's tint and duotone) fold into one
 // colour matrix (color_matrix.hpp), applied in the order written. ValueKind::Blur says how it is written.

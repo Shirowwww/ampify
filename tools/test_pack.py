@@ -63,7 +63,7 @@ class PackTests(unittest.TestCase):
         self.assertEqual(first, second)
 
     def test_archive_is_stored_and_matches_the_bytes_of_ampify_build(self):
-        # The same hash is checked on src/cli/zip_writer.cpp in tests/cli_tests.cpp: one archive, one SHA-256.
+        # The same hash is checked on src/cli/zip_writer.cpp in tests/cli/cli_tests.cpp: one archive, one SHA-256.
         entries = [("lib/é.js", b"x=1;\n"), ("main.js", b"Ampify.log(1);\n"), ("manifest.json", b"{}")]
         data = pack.zip_bytes(entries)
         self.assertEqual(hashlib.sha256(data).hexdigest(),

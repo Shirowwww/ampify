@@ -17,7 +17,7 @@ const char kPlayer[] = R"AMPIFYJS(
     }
     return key;
   };
-  // Apple's volume slider is in decibels: its position p (0 to 1) gives 30 x (p - 1) dB (src/core/player_modes.hpp).
+  // Apple's volume slider is in decibels: its position p (0 to 1) gives 30 x (p - 1) dB (src/core/player/player_modes.hpp).
   // Volume steps and mute work on the slider's position, as the user sees it, not on the gain.
   const SLIDER_RANGE_DB = 30;
   const sliderOf = (gain) => (gain > 0 ? Math.min(1, Math.max(0, 1 + 20 * Math.log10(gain) / SLIDER_RANGE_DB)) : 0);

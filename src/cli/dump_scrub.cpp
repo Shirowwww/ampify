@@ -5,7 +5,7 @@
 #include <map>
 #include <vector>
 
-#include "../core/json.hpp"
+#include "../core/base/json.hpp"
 #include "../core/theme/inspector.hpp"
 
 namespace ampify::cli {

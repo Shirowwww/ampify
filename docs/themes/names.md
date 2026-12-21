@@ -331,7 +331,7 @@ own. Their insides are not named yet; reach them with `Type#Name` (`ampify devto
 | `.column-browser` | The column view of the library |
 | `.breadcrumb`, `.rating` | The trail of a settings page, and the star rating |
 
-**Not confirmed on screen.** These names come from the types in Apple's metadata (`knowledge/winmd`), not from a saved
+**Not confirmed on screen.** These names come from the types in Apple's metadata, not from a saved
 tree: none of them is in the recorded trees yet, so a class may find no element if Apple instantiates the view under
 another type. The same holds for `.mini-player*` and `.mini-lcd`, `.fullscreen-volume`, `.fullscreen-airplay`,
 `.fullscreen-reactions` and `.fullscreen-audio-badge`. To confirm one: open the view, save the tree (`ampify devtools`,
@@ -366,8 +366,7 @@ which writes `inspector.json`), and run `ampify theme names` on it; a class that
 ## Everything else
 
 Any other element can be reached as `Type#Name` or by its place (`:nth-child`). `ampify devtools` writes the tree of
-the page on screen with a selector for each element, and
-[knowledge/apple-music-xaml-tree.md](../../knowledge/apple-music-xaml-tree.md) describes the whole tree. Template
+the page on screen with a selector for each element. Template
 parts and inner pieces change more often than the zones above.
 
 ## Check the names after an update

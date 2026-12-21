@@ -1,12 +1,12 @@
 #pragma once
 
 // The optional host service behind Ampify.discord (permission ipc.discord, setting discord.enabled). The Windows host
-// talks to the Discord client through \\.\pipe\discord-ipc-<n> (src/win/discord_ipc.*).
+// talks to the Discord client through \\.\pipe\discord-ipc-<n> (src/win/system/discord_ipc.*).
 
 #include <string>
 #include <string_view>
 
-#include "../discord_frame.hpp"
+#include "../integrations/discord_frame.hpp"
 
 namespace ampify {
 

@@ -15,12 +15,12 @@ $script:JournalDir = Join-Path $script:KitDir 'logs'
 $script:StateFile = Join-Path $script:KitDir 'state.txt'
 $script:SettingsFile = Join-Path $script:KitDir 'settings.txt'
 
-# The modules src/core/drm_guard.cpp refuses, as one case-insensitive pattern for -match (names and parts alike).
+# The modules src/core/kit/drm_guard.cpp refuses, as one case-insensitive pattern for -match (names and parts alike).
 $script:ProtectedModulePattern = (@($script:AppleFacts.protectedModules.names) + @($script:AppleFacts.protectedModules.nameContains) |
     ForEach-Object { [regex]::Escape($_) }) -join '|'
 
-# Names the kernel and Windows give that the cases look for. The mutex is kBackgroundMutex (src/win/background.hpp);
-# PackagesDebug is where Windows keeps a package's debugger (src/win/package_debug.cpp).
+# Names the kernel and Windows give that the cases look for. The mutex is kBackgroundMutex (src/win/system/background.hpp);
+# PackagesDebug is where Windows keeps a package's debugger (src/win/system/package_debug.cpp).
 $script:BackgroundMutex = 'Local\AmpifyBackground'
 $script:PackagesDebugKey = 'HKCU:\Software\Classes\PackagesDebug'
 

@@ -1,7 +1,7 @@
 #pragma once
 // The entries of the prelude's `dispatch` object that the kernel calls, one name each: the C++ side (the extension
 // runtime, the natives, the Windows services and the interface) and the JavaScript side (`dispatch.<name> = ...` in
-// src/core/prelude/) must spell them the same, which tests/api_module_tests.cpp checks against the prelude.
+// src/core/prelude/) must spell them the same, which tests/extensions/api_module_tests.cpp checks against the prelude.
 
 namespace ampify::dispatch {
 

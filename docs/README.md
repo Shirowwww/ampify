@@ -8,7 +8,6 @@ Ampify adds themes, extensions and apps to Apple Music for Windows. New here? St
 |---|---|
 | [Getting started](getting-started.md) | Install, pick a theme, extensions, languages, turn off, uninstall, get help |
 | [The command line](cli.md) | Every `ampify` command, option, setting and file |
-| [Ampify, Spicetify and Cider](spicetify-parity.md) | How Ampify compares, and what it does not do |
 
 ## Make themes
 
@@ -26,7 +25,6 @@ Ampify adds themes, extensions and apps to Apple Music for Windows. New here? St
 |---|---|
 | [Your first extension](extensions/guide.md) | An extension, then an app, in five minutes |
 | [The Ampify API](extensions/api.md) | Reference: the `Ampify` object and its permissions |
-| [Spicetify API coverage](extensions/spicetify-api-coverage.md) | Each part of Spicetify's API, what Ampify offers, and the top gaps |
 | [Manifest](extensions/manifest.md) | The `manifest.json` format, settings and translations |
 | [Publishing](extensions/catalog.md) | The catalog, `ampify publish`, review, what install checks |
 
@@ -38,7 +36,5 @@ Ampify adds themes, extensions and apps to Apple Music for Windows. New here? St
 | [Building](development/building.md) | Repository layout, builds, tests, packaging |
 | [Testing](development/testing.md) | The Windows bench, CI, the test pass on a PC, debugging tips |
 | [How it works](development/how-it-works.md) | Launcher, kernel, theme engine, JavaScript runtime, Marketplace, audio |
-| [XAML lessons](development/xaml-lessons.md) | Problems met while drawing inside Apple Music, and their fixes |
 | [Offline bench](development/offline-bench.md) | Checking a theme on a saved interface tree, without Apple Music on screen |
-| [Apple Music internals](../knowledge/README.md) | What is known about Apple Music for Windows |
 | [Changelog](../CHANGELOG.md) · [Credits](../CREDITS.md) | Version history and the projects Ampify builds on |

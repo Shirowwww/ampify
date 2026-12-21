@@ -1,7 +1,7 @@
 #pragma once
 
-// The values of the style attributes, parsed once for both sides: src/core/ui_model.cpp refuses a bad value with a
-// clear message, and src/win/ui_renderer.cpp turns a good one into XAML values. No render tree here, so the model
+// The values of the style attributes, parsed once for both sides: src/core/ui/ui_model.cpp refuses a bad value with a
+// clear message, and src/win/ui/ui_renderer.cpp turns a good one into XAML values. No render tree here, so the model
 // does not depend on the renderer. Portable and tested under Linux.
 
 #include <cstddef>
@@ -9,8 +9,8 @@
 #include <optional>
 #include <string_view>
 
-#include "../json.hpp"
-#include "../ui_vocab.hpp"
+#include "../base/json.hpp"
+#include "../ui/ui_vocab.hpp"
 
 namespace ampify::uirender {
 

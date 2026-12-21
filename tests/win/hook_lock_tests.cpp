@@ -5,7 +5,7 @@
 #include <iostream>
 #include <thread>
 
-#include "../../src/win/hook.hpp"
+#include "../../src/win/system/hook.hpp"
 #include "../test.hpp"
 
 namespace {

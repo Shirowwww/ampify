@@ -23,13 +23,13 @@
 #include <unistd.h>
 #endif
 
-#include "../src/core/extension.hpp"
-#include "../src/core/extension_loader.hpp"
-#include "../src/core/i18n.hpp"
-#include "../src/core/journal.hpp"
-#include "../src/core/manifest.hpp"
-#include "../src/core/script_extension.hpp"
-#include "../src/core/settings.hpp"
+#include "../src/core/extensions/extension.hpp"
+#include "../src/core/extensions/extension_loader.hpp"
+#include "../src/core/base/i18n.hpp"
+#include "../src/core/base/journal.hpp"
+#include "../src/core/extensions/manifest.hpp"
+#include "../src/core/extensions/script_extension.hpp"
+#include "../src/core/base/settings.hpp"
 #include "fake_host.hpp"
 
 namespace ampify::test {

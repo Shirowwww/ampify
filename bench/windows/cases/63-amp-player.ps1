@@ -1,4 +1,4 @@
-# Ampify.player on Windows (src/win/player_bridge.*): the bench kernel must say in AppleMusic.log whether it activated Apple's
+# Ampify.player on Windows (src/win/player/player_bridge.*): the bench kernel must say in AppleMusic.log whether it activated Apple's
 # player (AMP.Services.Player), read a first state, and describe the play queue (read-only probe). Without an Apple
 # account on the runner nothing plays: the case checks the activation and the state reading, not the music. The player
 # lines are copied into the job log, so they can be read without downloading the results.

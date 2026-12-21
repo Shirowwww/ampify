@@ -5,7 +5,7 @@
 // so the tests drive it with synthetic buffers.
 //
 // It works on Ampify's own hooks, the stereo IAudioRenderClient stream and the Dolby Atmos spatial objects, and
-// never on Apple's audio tap, which Apple skips for Atmos (knowledge/atmos-loudness.md). The samples stay in the
+// never on Apple's audio tap, which Apple skips for Atmos. The samples stay in the
 // buffers Apple Music already hands to Windows: nothing is copied out but small frames of numbers.
 //
 // Threads: the stream methods run on the stream's audio thread, the object methods on the spatial audio thread.

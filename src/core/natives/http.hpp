@@ -8,7 +8,7 @@
 #include <utility>
 #include <vector>
 
-#include "../host.hpp"
+#include "../extensions/host.hpp"
 
 namespace ampify {
 

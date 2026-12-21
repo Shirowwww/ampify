@@ -136,7 +136,7 @@ target_link_libraries(atmos_leveler PUBLIC ampify_core)
 target_compile_options(atmos_leveler PRIVATE ${AMPIFY_WARNINGS})
 
 # Off by default: the XAML backend needs the C++/WinRT projection of WinUI, which scripts/build-msvc.ps1 and CI
-# (ci.yml) generate. See docs/development/xaml-lessons.md.
+# (ci.yml) generate.
 option(AMPIFY_XAML "Build the XAML theme backend and native interface in the kernel (needs the Windows App SDK C++/WinRT headers)" OFF)
 set(AMPIFY_WINAPPSDK_INCLUDE "" CACHE PATH "Folder that holds winrt/Microsoft.UI.Xaml.h, from the Windows App SDK NuGet package")
 
@@ -145,7 +145,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     add_library(ampify_win STATIC ${AMPIFY_WIN_SOURCES})
     target_compile_options(ampify_win PRIVATE ${AMPIFY_WARNINGS})
     target_compile_definitions(ampify_win PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
-    # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a GIF is made (src/win/video_gif.cpp).
+    # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a GIF is made (src/win/artwork/video_gif.cpp).
     # dxgi: whether an NVIDIA card is there for Sing's engines (src/win/audio/nvidia_card.cpp).
     target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 dnsapi winmm windowscodecs
                           mfuuid dxgi ampify_core)
@@ -168,8 +168,8 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
             target_include_directories(ampify_kernel PRIVATE "${AMPIFY_WINAPPSDK_INCLUDE}")
         endif()
         # C++/WinRT calls RoGetActivationFactory and RoOriginateLanguageException, exported by runtimeobject.lib.
-        # dwmapi: the visible frame of a window, to lay Apple's player over the main window (src/win/apple_player.cpp).
-        # d3d11: the frames of the animated covers, copied into ordinary images (src/win/video_frames.cpp).
+        # dwmapi: the visible frame of a window, to lay Apple's player over the main window (src/win/player/apple_player.cpp).
+        # d3d11: the frames of the animated covers, copied into ordinary images (src/win/artwork/video_frames.cpp).
         target_link_libraries(ampify_kernel PRIVATE ampify_theme runtimeobject dwmapi d3d11)
         # The WinUI projection gives objects with more sections than the default COFF limit.
         target_compile_options(ampify_kernel PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)
@@ -178,7 +178,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
             # A compiler cache (CI: ccache) cannot cache a file built on a precompiled header, so the kernel compiles
             # without it: parsing the projection again in each XAML file took far longer than the cache saved.
             set_target_properties(ampify_kernel PROPERTIES C_COMPILER_LAUNCHER "" CXX_COMPILER_LAUNCHER "")
-            target_precompile_headers(ampify_kernel PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/win/xaml_pch.hpp>")
+            target_precompile_headers(ampify_kernel PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:${CMAKE_CURRENT_SOURCE_DIR}/src/win/xaml/xaml_pch.hpp>")
             set_source_files_properties(${AMPIFY_KERNEL_SOURCES} PROPERTIES SKIP_PRECOMPILE_HEADERS ON)
         endif()
     endif()

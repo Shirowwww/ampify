@@ -6,8 +6,8 @@
 #include <optional>
 
 #include "release_facts.hpp"
-#include "../settings_catalog.hpp"
-#include "../text_util.hpp"
+#include "../base/settings_catalog.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 

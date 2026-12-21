@@ -5,7 +5,7 @@
 #include <charconv>
 #include <cmath>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "color.hpp"
 #include "css_values.hpp"
 #include "properties.hpp"

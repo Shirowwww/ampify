@@ -1,6 +1,6 @@
 #pragma once
 
-// The optional host service behind Ampify.keyboard.unbind (src/core/host.hpp says how a capability works). A host
+// The optional host service behind Ampify.keyboard.unbind (src/core/extensions/host.hpp says how a capability works). A host
 // without it keeps the shortcut registered until the element stops; the element's handler goes all the same.
 
 #include <string>

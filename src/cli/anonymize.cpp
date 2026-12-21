@@ -4,8 +4,8 @@
 #include <cstdlib>
 #include <regex>
 
-#include "../core/settings_catalog.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify::cli {
 

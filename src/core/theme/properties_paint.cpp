@@ -184,7 +184,7 @@ Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
 }
 
 // acrylic(<tint>, <opacity>): the in-app acrylic of WinUI, a tint over a blur of what lies behind the element.
-// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/glass_brush.*), a lighter blur
+// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/theme/glass_brush.*), a lighter blur
 // of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge.
 Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context) {
     constexpr double kGlassBlur = 12;

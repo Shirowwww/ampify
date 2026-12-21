@@ -1,5 +1,5 @@
 # Apple Music's own full-screen player, opened by Ampify.ui.applePlayer.open() and laid over the main window
-# (src/win/apple_player.cpp). The log says how it went, the captures show it, then Escape is pressed in the player to see
+# (src/win/player/apple_player.cpp). The log says how it went, the captures show it, then Escape is pressed in the player to see
 # what Apple Music does with it once it is a window.
 # Job: MSVC, UI shard ($script:BenchKitRoot\ui with ampify_launcher.exe and ampify_kernel.dll).
 

@@ -7,8 +7,8 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../color_extract.hpp"
-#include "../image_host.hpp"
+#include "../ui/color_extract.hpp"
+#include "../extensions/image_host.hpp"
 #include "http.hpp"
 
 namespace ampify::natives {

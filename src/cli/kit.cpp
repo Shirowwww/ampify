@@ -6,9 +6,9 @@
 #include <map>
 #include <system_error>
 
-#include "../core/kit_layout.hpp"
-#include "../core/settings_catalog.hpp"
-#include "../core/text_util.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify {
 

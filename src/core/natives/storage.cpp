@@ -5,8 +5,8 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../file_cache.hpp"
-#include "../json.hpp"
+#include "../extensions/file_cache.hpp"
+#include "../base/json.hpp"
 
 namespace ampify::natives {
 

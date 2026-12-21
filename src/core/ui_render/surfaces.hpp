@@ -2,7 +2,7 @@
 
 // What the native renderer must show, read from core/ui_model: the panels, the app pages, the popups and the buttons
 // of the top bar and the play bar. The tracker compares each reading with the previous one, so the interface thread
-// only receives the surfaces that changed. Portable and tested under Linux; the Windows side (src/win/ui_service.cpp)
+// only receives the surfaces that changed. Portable and tested under Linux; the Windows side (src/win/ui/ui_service.cpp)
 // polls it from its worker thread, since UiModel takes its own lock.
 
 #include <cstdint>
@@ -11,8 +11,8 @@
 #include <string>
 #include <vector>
 
-#include "../json.hpp"
-#include "../ui_model.hpp"
+#include "../base/json.hpp"
+#include "../ui/ui_model.hpp"
 
 namespace ampify::uirender {
 

@@ -1,5 +1,5 @@
 // Module midi: Ampify.midi, notes and controllers of a MIDI device. Natives: src/core/natives/midi.cpp. The matching below
-// follows midi::Matches (src/core/midi_map.cpp); tests/services_tests.cpp checks both against the same events.
+// follows midi::Matches (src/core/integrations/midi_map.cpp); tests/win/win_services_tests.cpp checks both against the same events.
 
 namespace ampify::prelude {
 

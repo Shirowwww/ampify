@@ -106,7 +106,7 @@ inline double CallOffGain(double written, double from, double to) {
     return 1 - (written - from) / (to - from);
 }
 
-// Whether Apple's progress line shows the mix (src/win/mix_glow.cpp). Apple's player goes to the next song as the mix
+// Whether Apple's progress line shows the mix (src/win/theme/mix_glow.cpp). Apple's player goes to the next song as the mix
 // begins: from as long before the switch as the mix is heard after it (kMixShownAhead at most), the old song's line
 // shows it as the new one's does, as on the iPhone; through a recovery once `mixed`, to the end.
 bool MixShown(const Status& status, bool mixed);

@@ -7,7 +7,7 @@
 #include <filesystem>
 #include <span>
 
-#include "../json.hpp"
+#include "../base/json.hpp"
 #include "animation.hpp"
 #include "color.hpp"
 #include "inspector.hpp"
@@ -73,7 +73,7 @@ bool IsLengthProperty(std::string_view property) {
            property == "CompactPaneLength" || property == "TrackHeight" || property == "TrackRectRadius";
 }
 
-// Apple's progress line's own (src/win/apple_properties.cpp).
+// Apple's progress line's own (src/win/player/apple_properties.cpp).
 bool IsScrubberProperty(std::string_view property) {
     return property == "TrackHeight" || property == "TrackRectRadius" || property == "ThumbVisibility";
 }

@@ -1,7 +1,7 @@
 // Natives of the module http (src/core/prelude/http.cpp). Permission: network:<host>, for each https host. get goes
 // through Host::HttpGet; post through the optional HttpPostHost and open through BrowserHost
 // (src/core/natives/http.hpp), with the same URL rules; gifFromVideo gets the video as get does, then GifHost
-// (src/core/image_host.hpp) makes the GIF.
+// (src/core/extensions/image_host.hpp) makes the GIF.
 // The checks run here, on the JavaScript thread; the request runs on the element's HttpWorker and the answer comes
 // back as dispatch.http (ScriptExtension::SubmitHttp).
 
@@ -16,11 +16,11 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../base64.hpp"
-#include "../form_data.hpp"
-#include "../image_host.hpp"
-#include "../json.hpp"
-#include "../text_util.hpp"
+#include "../base/base64.hpp"
+#include "../base/form_data.hpp"
+#include "../extensions/image_host.hpp"
+#include "../base/json.hpp"
+#include "../base/text_util.hpp"
 #include "http.hpp"
 
 namespace ampify {
@@ -48,7 +48,7 @@ constexpr std::chrono::seconds kOpenInterval{10};
 constexpr double kMaxGifSide = 480;
 constexpr double kMaxGifFps = 25;
 constexpr double kMaxGifSeconds = 30;
-// A host's answer stops at 8 MB (src/win/win_host.cpp): a video that long was cut, and would make a short GIF.
+// A host's answer stops at 8 MB (src/win/system/win_host.cpp): a video that long was cut, and would make a short GIF.
 constexpr size_t kMaxVideoBytes = 8 * 1024 * 1024;
 
 constexpr size_t kMaxFormBody = 8 * 1024 * 1024;

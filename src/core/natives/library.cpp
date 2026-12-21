@@ -11,7 +11,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../json.hpp"
+#include "../base/json.hpp"
 #include "../library/musicdb.hpp"
 
 namespace ampify::natives {

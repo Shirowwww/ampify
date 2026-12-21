@@ -81,7 +81,7 @@ bool ReadSingLive(audio::SingRequest& request, audio::SingStatus& status);
 // Apple Music is not installed, and always nothing outside Windows.
 std::optional<std::filesystem::path> AppPackageFolder();
 
-// The preferences file Apple Music writes (a binary plist, see knowledge/apple-music-internals.md):
+// The preferences file Apple Music writes (a binary plist):
 // %LOCALAPPDATA%\Packages\<family>\LocalCache\Roaming\Apple Computer\Preferences\AMPLibraryAgent.exe.plist.
 // Nothing outside Windows. The file itself may not exist yet.
 std::optional<std::filesystem::path> AppPreferencesFile();
@@ -90,7 +90,7 @@ std::optional<std::filesystem::path> AppPreferencesFile();
 std::vector<std::string> OpenFolderCommand(const std::filesystem::path& folder);
 
 // Ampify loading with Apple Music each time it starts: on Windows, the background launcher started at sign-in
-// (src/win/background.hpp). Elsewhere it does not exist, and `supported` is false.
+// (src/win/system/background.hpp). Elsewhere it does not exist, and `supported` is false.
 struct AutoStart {
     bool supported = false;
     bool registered = false;  // started at each sign-in

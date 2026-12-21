@@ -8,8 +8,8 @@
 #include <string_view>
 #include <vector>
 
-#include "../core/json.hpp"
-#include "../core/manifest.hpp"
+#include "../core/base/json.hpp"
+#include "../core/extensions/manifest.hpp"
 #include "release_facts.hpp"
 
 namespace ampify {

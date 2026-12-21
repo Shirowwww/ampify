@@ -15,7 +15,7 @@
 #include <memory>
 #include <string>
 
-#include "../win_common.hpp"
+#include "../system/win_common.hpp"
 #include "hooks_detail.hpp"
 
 namespace ampify::win::audio_hooks::detail {

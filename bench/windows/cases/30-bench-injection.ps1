@@ -57,7 +57,7 @@ Register-Case -Id 'bench-injection' -Title 'Bench build: kernel in AppleMusic.ex
     $agentInjected = Wait-Until -TimeoutSeconds 30 -Condition { $null -ne (Find-JournalMatch -FileName 'launcher.log' -Pattern $agentPattern) }
     if (-not $agentInjected -and @(Get-Process -Name 'AMPLibraryAgent' -ErrorAction SilentlyContinue).Count -eq 0) {
         # Without an Apple account, Apple Music does not start its engine on the runner. The bench starts it the way the
-        # app would: by activating the COM class the package declares (AMP.Core.IAMPMusicLibrary, knowledge/manifest-com.txt).
+        # app would: by activating the COM class the package declares (AMP.Core.IAMPMusicLibrary).
         # The launcher follows the package and must inject it as usual. Nothing is called in the engine.
         $activation = Start-AgentByCom
         Add-Info -Ctx $Ctx -Name 'AMPLibraryAgent.exe started by the bench (COM)' -Detail $activation

@@ -6,7 +6,7 @@
 #include <stdexcept>
 #include <thread>
 
-#include "../../src/win/ui_thread.hpp"
+#include "../../src/win/xaml/ui_thread.hpp"
 #include "../test.hpp"
 
 namespace {

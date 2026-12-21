@@ -4,9 +4,9 @@
 #include <chrono>
 #include <thread>
 
-#include "../core/apple_music.hpp"
-#include "../core/launch_flags.hpp"
-#include "../core/safe_mode.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/kit/launch_flags.hpp"
+#include "../core/kit/safe_mode.hpp"
 #include "backup.hpp"
 #include "console_style.hpp"
 #include "internal.hpp"

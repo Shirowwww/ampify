@@ -2,7 +2,7 @@
 
 #include <string>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 

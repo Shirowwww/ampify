@@ -6,8 +6,8 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../font_roles.hpp"
-#include "../json.hpp"
+#include "../ui/font_roles.hpp"
+#include "../base/json.hpp"
 
 namespace ampify::natives {
 

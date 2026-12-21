@@ -4,7 +4,7 @@
 #include <cctype>
 #include <utility>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 
@@ -36,7 +36,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 14> kAliases
 }};
 
 // One rule of the translation: the first key of `keys` the theme defines paints `property` of `selectors`. The
-// names come from the inspector on Apple Music 1.1792 (knowledge/apple-music-xaml-tree.md). Text in the pages is left
+// names come from the inspector on Apple Music 1.1792. Text in the pages is left
 // to TextFillColorPrimaryBrush (see SpicetifyResources): a rule there would also paint the captions on artwork. The
 // sidebar colour goes to the window's sidebar and the lyrics pane, not to every Grid#PaneRoot: the settings page's own
 // NavigationView has an empty one, which took it as a block over the settings.

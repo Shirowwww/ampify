@@ -5,12 +5,12 @@
 #include <string_view>
 #include <vector>
 
-#include "../font_roles.hpp"
+#include "../ui/font_roles.hpp"
 #include "theme.hpp"
 
 namespace ampify::theme {
 
-// The font roles a theme sets (src/core/font_roles.hpp has the names, the defaults and what extensions read).
+// The font roles a theme sets (src/core/ui/font_roles.hpp has the names, the defaults and what extensions read).
 //
 // A theme sets a role in a `:root` block of user.css:
 //   :root {

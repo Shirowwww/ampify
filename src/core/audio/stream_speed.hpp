@@ -1,7 +1,7 @@
 #pragma once
 
 // Apple's stereo stream at another speed. Apple's player takes a speed for its clock but sends its sound at the normal
-// speed whatever it is told (measured 15/12/2026, knowledge/apple-music-playback.md). The audio hooks therefore ask it
+// speed whatever it is told (measured 15/12/2026). The audio hooks therefore ask it
 // for more or fewer frames than Windows has room for (InputFor), and this class turns what it wrote into what Windows
 // takes (OutputFor, Render): the pitch kept (Signalsmith Stretch) or following the speed, as a record played faster.
 // Portable: the hooks (src/win/audio/audio_hooks.cpp) drive it, the tests feed it synthetic buffers.

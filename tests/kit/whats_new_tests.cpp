@@ -1,0 +1,187 @@
+// What is new after an update (src/core/kit/whats_new.hpp): the release bookkeeping of state.txt, the panel's text read
+// from a changelog section, the settings marked new and the Marketplace's new elements.
+
+#include <string>
+#include <vector>
+
+#include "../../src/core/base/settings.hpp"
+#include "../../src/core/base/settings_catalog.hpp"
+#include "../../src/core/ui/ui_model.hpp"
+#include "../../src/core/kit/whats_new.hpp"
+#include "release_facts.hpp"
+#include "release_notes.hpp"
+#include "../test.hpp"
+
+namespace {
+
+using ampify::NoteBlock;
+using ampify::Settings;
+
+Settings StateWith(std::initializer_list<std::pair<const char*, const char*>> values) {
+    Settings state;
+    for (const auto& [key, value] : values) state.Set(key, value);
+    return state;
+}
+
+}  // namespace
+
+TEST_CASE(AnUpdateRecordsTheReleaseRunBeforeAndDuesThePanel) {
+    Settings state = StateWith({{ampify::kRanVersionKey, "1.6.10"}, {ampify::kSettingsSeenKey, "apple.sidebar"}});
+
+    CHECK(ampify::NoteReleaseStart(state, "1.7.0"));
+
+    CHECK(state.GetString(ampify::kPreviousVersionKey, "") == "1.6.10");
+    CHECK(state.GetString(ampify::kRanVersionKey, "") == "1.7.0");
+    CHECK(!state.Get(ampify::kSettingsSeenKey));
+    CHECK(ampify::ReleaseNotesDue(state, "1.7.0"));
+}
+
+TEST_CASE(AnUpdateFromAReleaseWithoutTheKeyReadsTheElementsUpdate) {
+    Settings state = StateWith({{ampify::kElementsUpdatedKey, "1.6.10"}});
+
+    CHECK(ampify::NoteReleaseStart(state, "1.7.0"));
+
+    CHECK(state.GetString(ampify::kPreviousVersionKey, "") == "1.6.10");
+    CHECK(ampify::ReleaseNotesDue(state, "1.7.0"));
+}
+
+TEST_CASE(AFreshInstallShowsNoPanel) {
+    Settings state;
+
+    CHECK(ampify::NoteReleaseStart(state, "1.7.0"));
+
+    CHECK(state.GetString(ampify::kPreviousVersionKey, "x").empty());
+    CHECK(!ampify::ReleaseNotesDue(state, "1.7.0"));
+}
+
+TEST_CASE(ALaterStartOfTheSameReleaseChangesNothing) {
+    Settings state = StateWith({{ampify::kRanVersionKey, "1.7.0"}, {ampify::kPreviousVersionKey, "1.6.10"}});
+
+    CHECK(!ampify::NoteReleaseStart(state, "1.7.0"));
+    CHECK(state.GetString(ampify::kPreviousVersionKey, "") == "1.6.10");
+}
+
+TEST_CASE(ThePanelShowsOncePerReleaseAndNeverAfterADowngrade) {
+    Settings shown = StateWith({{ampify::kPreviousVersionKey, "1.6.10"}, {ampify::kNotesShownKey, "1.7.0"}});
+    Settings older = StateWith({{ampify::kPreviousVersionKey, "1.8.0"}});
+
+    CHECK(!ampify::ReleaseNotesDue(shown, "1.7.0"));
+    CHECK(!ampify::ReleaseNotesDue(older, "1.7.0"));
+}
+
+TEST_CASE(SomethingIsNewWhenItCameAfterTheReleaseRunBefore) {
+    CHECK(ampify::IsNewSince("1.7.0", "1.6.10", "1.7.0"));
+    CHECK(ampify::IsNewSince("1.6.10", "1.6.9", "1.7.0"));
+    CHECK(!ampify::IsNewSince("1.6.10", "1.6.10", "1.7.0"));
+    CHECK(!ampify::IsNewSince("1.8.0", "1.6.10", "1.7.0"));
+    CHECK(!ampify::IsNewSince("1.7.0", "", "1.7.0"));
+    CHECK(!ampify::IsNewSince("", "1.6.10", "1.7.0"));
+}
+
+TEST_CASE(ANewSettingLosesItsMarkOnceSeen) {
+    const ampify::KitSetting* row = ampify::FindKitSetting(ampify::kLibraryStatusKey);
+    REQUIRE(row && !row->since.empty());
+    Settings state = StateWith({{ampify::kPreviousVersionKey, "1.6.8"}});
+
+    CHECK(ampify::IsNewSetting(state, ampify::kLibraryStatusKey, "1.7.0"));
+    CHECK(!ampify::IsNewSetting(state, ampify::kSidebarKey, "1.7.0"));  // no release of its own
+    ampify::MarkSettingSeen(state, ampify::kLibraryStatusKey);
+    ampify::MarkSettingSeen(state, ampify::kLibraryStatusKey);
+
+    CHECK(!ampify::IsNewSetting(state, ampify::kLibraryStatusKey, "1.7.0"));
+    CHECK(state.GetString(ampify::kSettingsSeenKey, "") == ampify::kLibraryStatusKey);
+}
+
+TEST_CASE(EverySettingReleaseIsAVersionNotAfterThisOne) {
+    for (const ampify::KitSetting& row : ampify::FixedKitSettings()) {
+        if (row.since.empty()) continue;
+        CHECK(ampify::IsNewSince(row.since, "0.0.1", ampify::kKitVersion));
+    }
+}
+
+TEST_CASE(AChangelogSectionReadsAsHeadingsParagraphsAndItems) {
+    constexpr const char* kSection =
+        "AutoMix mixes and the `song` can be dragged.\n"
+        "Second line of the summary.\n"
+        "\n"
+        "### Extensions\n"
+        "\n"
+        "- AutoMix: on some PCs, the **second** player\n"
+        "  slid away (#15).\n"
+        "- See [the guide](https://example.org/guide) first.\n";
+
+    std::vector<NoteBlock> blocks = ampify::ParseReleaseNotes(kSection);
+
+    REQUIRE(blocks.size() == 4);
+    CHECK(blocks[0].kind == NoteBlock::Kind::Paragraph);
+    CHECK(blocks[0].text == "AutoMix mixes and the song can be dragged. Second line of the summary.");
+    CHECK(blocks[1].kind == NoteBlock::Kind::Heading && blocks[1].text == "Extensions");
+    CHECK(blocks[2].kind == NoteBlock::Kind::Bullet);
+    CHECK(blocks[2].text == "AutoMix: on some PCs, the second player slid away (#15).");
+    CHECK(blocks[3].text == "See the guide first.");
+}
+
+TEST_CASE(TheNotesTreeIsOneTheRendererAccepts) {
+    std::vector<NoteBlock> blocks = ampify::ParseReleaseNotes("Summary.\n\n### Themes\n\n- Fluent 2.1.0: a setting.\n");
+
+    ampify::Json tree = ampify::ReleaseNotesTree(blocks);
+    std::string error;
+
+    CHECK(ampify::ValidateTree(tree, &error));
+    CHECK(tree.Dump().find("Fluent 2.1.0: a setting.") != std::string::npos);
+}
+
+TEST_CASE(ThePanelOpensAsAPopupTitledWithTheRelease) {
+    ampify::UiModel model;
+
+    CHECK(!ampify::OpenReleaseNotes(model, "1.7.0", "\n\n"));
+    CHECK(ampify::OpenReleaseNotes(model, "1.7.0", "- One change.\n"));
+
+    REQUIRE(model.Popups().size() == 1);
+    CHECK(model.Popups()[0].elementId == ampify::kReleaseNotesOwner);
+    CHECK(model.Title(ampify::kReleaseNotesOwner).value_or("").find("1.7.0") != std::string::npos);
+}
+
+TEST_CASE(ThePanelOpenedAgainReplacesItselfAndLeavesWhenClosed) {
+    ampify::UiModel model;
+    CHECK(ampify::OpenReleaseNotes(model, "1.7.0", "- One change.\n"));
+    CHECK(ampify::OpenReleaseNotes(model, "1.7.0", "- One change.\n"));
+    REQUIRE(model.Popups().size() == 1);
+
+    CHECK(!ampify::TakeReleaseNotesEvent(model, "sing", "popupClose"));
+    CHECK(ampify::TakeReleaseNotesEvent(model, ampify::kReleaseNotesOwner, "popupClose"));
+
+    CHECK(model.Popups().empty());
+}
+
+TEST_CASE(TheBuildCarriesThisReleaseSectionWithoutItsHeading) {
+    // Empty while CHANGELOG.md has no section for this release yet; otherwise its text, never the next release's.
+    CHECK(ampify::kReleaseNotes.find("\n## ") == std::string_view::npos);
+    CHECK(!ampify::kReleaseNotes.starts_with("## "));
+}
+
+TEST_CASE(TheFirstCatalogReadingMarksNothingNew) {
+    Settings state;
+    std::vector<std::string> ids{"a", "b"};
+
+    CHECK(ampify::NoteCatalogIds(state, ids).empty());
+    CHECK(state.GetString(ampify::kMarketKnownKey, "") == "a,b");
+}
+
+TEST_CASE(AnElementThatCameSinceStaysNewUntilOpened) {
+    Settings state = StateWith({{ampify::kMarketKnownKey, "a,b"}});
+    std::vector<std::string> ids{"a", "c"};
+
+    CHECK(ampify::NoteCatalogIds(state, ids) == std::vector<std::string>{"c"});
+    CHECK(ampify::NoteCatalogIds(state, ids) == std::vector<std::string>{"c"});  // listed again, still new
+    CHECK(ampify::MarkCatalogItemSeen(state, "c"));
+    CHECK(!ampify::MarkCatalogItemSeen(state, "c"));
+    CHECK(ampify::NoteCatalogIds(state, ids).empty());
+}
+
+TEST_CASE(ACatalogNotReadChangesNothing) {
+    Settings state = StateWith({{ampify::kMarketKnownKey, "a"}, {ampify::kMarketNewKey, "a"}});
+
+    CHECK(ampify::NoteCatalogIds(state, {}).empty());
+    CHECK(state.GetString(ampify::kMarketNewKey, "") == "a");
+}

@@ -13,8 +13,8 @@
 #include <string>
 #include <vector>
 
-#include "../src/core/image_host.hpp"
-#include "../src/core/manifest.hpp"
+#include "../src/core/extensions/image_host.hpp"
+#include "../src/core/extensions/manifest.hpp"
 #include "../src/core/natives/discord.hpp"
 #include "../src/core/natives/fs.hpp"
 #include "../src/core/natives/http.hpp"
@@ -22,8 +22,8 @@
 #include "../src/core/natives/midi.hpp"
 #include "../src/core/natives/remote.hpp"
 #include "../src/core/natives/tray.hpp"
-#include "../src/core/output_files.hpp"
-#include "../src/core/script_extension.hpp"
+#include "../src/core/kit/output_files.hpp"
+#include "../src/core/extensions/script_extension.hpp"
 #include "fake_host.hpp"
 #include "support.hpp"
 

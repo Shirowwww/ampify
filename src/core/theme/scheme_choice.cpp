@@ -4,7 +4,7 @@
 #include <cctype>
 #include <initializer_list>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 

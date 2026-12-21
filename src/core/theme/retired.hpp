@@ -12,8 +12,8 @@
 #include <string_view>
 #include <vector>
 
-#include "../element_ref.hpp"
-#include "../settings.hpp"
+#include "../extensions/element_ref.hpp"
+#include "../base/settings.hpp"
 
 namespace ampify::theme {
 

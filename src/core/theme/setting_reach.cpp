@@ -9,10 +9,10 @@
 #include "snippets.hpp"
 #include "theme.hpp"
 #include "theme_settings.hpp"
-#include "../manifest.hpp"
-#include "../settings.hpp"
-#include "../settings_catalog.hpp"
-#include "../text_util.hpp"
+#include "../extensions/manifest.hpp"
+#include "../base/settings.hpp"
+#include "../base/settings_catalog.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 

@@ -10,14 +10,14 @@
 #include <stdexcept>
 #include <thread>
 
-#include "../core/apple_music.hpp"
-#include "../core/build_signature.hpp"
-#include "../core/i18n.hpp"
-#include "../core/settings_catalog.hpp"
-#include "../core/shared_file.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/kit/build_signature.hpp"
+#include "../core/base/i18n.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/shared_file.hpp"
 #include "../core/ui_render/apple_tweaks.hpp"
-#include "../core/version_gate.hpp"
-#include "../core/version_list.hpp"
+#include "../core/kit/version_gate.hpp"
+#include "../core/kit/version_list.hpp"
 #include "internal.hpp"
 #include "kit.hpp"
 #include "platform.hpp"

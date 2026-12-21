@@ -2,7 +2,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../i18n.hpp"
+#include "../base/i18n.hpp"
 
 namespace ampify::natives {
 

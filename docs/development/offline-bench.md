@@ -14,8 +14,8 @@ It runs anywhere, as often as needed, and several at once.
   layout), a font weight out of range, a `::before` on an element that is not a panel, an animated transform on an
   element that already has a transform.
 - The values under the pointer, while focused and while pressed (`:hover`, `:focus`, `:active`).
-- That the theme settles. Each pass after the first must write nothing. A theme whose values fight (the 3-second freeze
-  in [xaml-lessons.md](xaml-lessons.md)) does not settle, and the report names what the last pass still wrote.
+- That the theme settles. Each pass after the first must write nothing. A theme whose values fight (each write making
+  Apple Music read its resources again) does not settle, and the report names what the last pass still wrote.
 - `@media` rules, at the recorded window size or the one given with `--window`.
 - The problems the loader reports (a value it cannot read, a missing file), as the kernel logs them.
 - The contrast of the texts the theme recolours or puts on a colour of its own.
@@ -187,5 +187,5 @@ the mode (`SetAppMode`, `color-scheme`).
 - `src/cli/theme_replay.cpp` (replay, removal check, report), `replay_wireframe.cpp`, `theme_diff.cpp`,
   `replay_command.cpp` (command line and its checks), `replay_util.hpp`.
 - `src/cli/dump_scrub.cpp`: the scrubber.
-- `tests/replay_tests.cpp`, `replay_report_tests.cpp`, `replay_cli_tests.cpp`, `replay_contrast_tests.cpp`,
+- `tests/theme/replay_tests.cpp`, `replay_report_tests.cpp`, `replay_cli_tests.cpp`, `replay_contrast_tests.cpp`,
   `replay_removal_tests.cpp`.

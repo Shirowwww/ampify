@@ -8,8 +8,8 @@
 #include "../api/bridge.hpp"
 #include "../api/dispatch_names.hpp"
 #include "../api/module.hpp"
-#include "../json.hpp"
-#include "../kit_layout.hpp"
+#include "../base/json.hpp"
+#include "../kit/kit_layout.hpp"
 
 namespace ampify {
 

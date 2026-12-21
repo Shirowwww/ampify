@@ -1,7 +1,7 @@
 # The Ampify API
 
 The reference for the `Ampify` object that extensions, apps and theme scripts use. To start, read
-[Your first extension](guide.md). The manifest format is in [manifest.md](manifest.md). Coming from Spicetify? See [what maps to what](spicetify-api-coverage.md).
+[Your first extension](guide.md). The manifest format is in [manifest.md](manifest.md).
 
 Each part is tagged **[stable]** (will not change without a new major API version) or **[preview]** (works, but can
 still change).
@@ -244,8 +244,7 @@ Ampify.player.queue.move(itemId, beforeItemId)                     // [preview] 
   `mood`, Ampify's reading of the main valence and energy (`Ampify.music.mood`: happy or calm above the middle valence,
   tense or sad below, the first of each pair the livelier). A song Apple has not analysed is missing from the answer;
   the promise rejects with the reason when Apple cannot be reached. Answers are kept for the process.
-- `queue.add` answers `false`: Apple's player ignores the songs handed to it
-  ([knowledge/apple-music-queue.md](../../knowledge/apple-music-queue.md)).
+- `queue.add` answers `false`: Apple's player ignores the songs handed to it.
 - Shuffle and repeat press Apple's own buttons of the main window, so Apple Music keeps one state, and read them back.
   They exist in the interface process (`"processes": ["ui"]`); in the audio process the readers answer `null` and the
   setters `false`. They answer `null` while the window does not have its buttons (another Apple Music version). Apple
@@ -703,7 +702,7 @@ Ampify.library.tracks() -> Promise<track[]>         // permission library.read
   of the user's library. `persistentId` is Apple's id in 16 hexadecimal digits;
   `lastPlayed` and `dateAdded` are Unix times in milliseconds, `0` when unknown or never; `durationMs` is `0` when
   unknown. Apple Music saves its counts a little after a play. The answer is reused until the file changes. An
-  unreadable or unknown file rejects the promise with the reason. Format: [knowledge](../../knowledge/apple-music-library-file.md).
+  unreadable or unknown file rejects the promise with the reason.
 
 ### 5.7 Local services [preview]
 

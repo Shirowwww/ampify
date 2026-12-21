@@ -1,7 +1,7 @@
 #pragma once
 
 // The optional host service behind Ampify.tray (permission ui.tray, setting tray.enabled). The Windows host keeps one
-// notification area icon with a menu, on its own thread (src/win/tray.*). A click on an element's item comes back as
+// notification area icon with a menu, on its own thread (src/win/system/tray.*). A click on an element's item comes back as
 // dispatch.tray({"to": <id>, "item": <n>}), a left click on the icon as dispatch.tray({"click": true}).
 
 #include <string>

@@ -1,9 +1,9 @@
 #pragma once
 
-// The portable half of the native renderer (src/win/ui_renderer.*): it turns an interface tree of core/ui_model (the JSON
+// The portable half of the native renderer (src/win/ui/ui_renderer.*): it turns an interface tree of core/ui_model (the JSON
 // that Ampify.ui and Ampify.React produce) into a tree of render nodes with stable ids, and compares two of them to say,
 // node by node, what the Windows side must keep, update in place, create or rebuild. No Windows API here, so the
-// rules are tested under Linux with a fake widget tree (tests/ui_render_tests.cpp).
+// rules are tested under Linux with a fake widget tree (tests/ui/ui_render_tests.cpp).
 
 #include <cstddef>
 #include <map>
@@ -11,7 +11,7 @@
 #include <string_view>
 #include <vector>
 
-#include "../json.hpp"
+#include "../base/json.hpp"
 
 namespace ampify::uirender {
 

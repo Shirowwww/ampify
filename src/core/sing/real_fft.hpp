@@ -3,7 +3,7 @@
 // The real FFT of Sing's model size, 7680 points. Signalsmith's own takes 7680 as 256 x 15 and runs the factor 15 as a
 // generic DFT, which made it four times slower than a power of two (129 us against 34 us for 8192): here the complex
 // half-size transform, 3840 points, is three of 1280 (Signalsmith's fast radix-5 path) joined by a radix-3 step.
-// Same layout and scale as signalsmith::linear::RealFFT; tests/sing_tests.cpp checks it against a direct DFT.
+// Same layout and scale as signalsmith::linear::RealFFT; tests/sing/sing_tests.cpp checks it against a direct DFT.
 
 #include <complex>
 #include <cstddef>

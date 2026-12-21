@@ -10,8 +10,8 @@
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../audio/sing_host.hpp"
-#include "../json.hpp"
-#include "../sing_pack.hpp"
+#include "../base/json.hpp"
+#include "../kit/sing_pack.hpp"
 
 namespace ampify::natives {
 

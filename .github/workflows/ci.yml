@@ -22,7 +22,6 @@ on:
       - 'themes/**'
       - 'tools/**'
       - 'schemas/**'
-      - 'knowledge/**'
       - 'docs/**'
       - 'scripts/**'
       - 'cmake/**'
@@ -42,7 +41,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # A push that only touches the docs, the knowledge notes or the Python/JS tools needs no Windows build and no bench:
+  # A push that only touches the docs or the Python/JS tools needs no Windows build and no bench:
   # the Linux job covers those. Started by hand, everything runs.
   changes:
     name: What changed
@@ -61,7 +60,7 @@ jobs:
              && git fetch --quiet --depth=1 origin "$BEFORE"; then
             files="$(git diff --name-only "$BEFORE" "$GITHUB_SHA")"
             printf '%s\n' "$files"
-            if [[ -n "$files" ]] && ! grep -qvE '^(docs/|knowledge/|tools/|[^/]+\.md$)' <<<"$files"; then windows=false; fi
+            if [[ -n "$files" ]] && ! grep -qvE '^(docs/|tools/|[^/]+\.md$)' <<<"$files"; then windows=false; fi
           fi
           echo "windows=$windows" | tee -a "$GITHUB_OUTPUT"
 

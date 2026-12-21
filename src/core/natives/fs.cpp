@@ -1,11 +1,11 @@
 // Natives of the module fs (src/core/prelude/fs.cpp). Permission: fs.output. The only write an element can make:
-// a text file in <kit>\output\<id>\ (rules in src/core/output_files.hpp).
+// a text file in <kit>\output\<id>\ (rules in src/core/kit/output_files.hpp).
 
 #include "fs.hpp"
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../output_files.hpp"
+#include "../kit/output_files.hpp"
 
 namespace ampify::natives {
 

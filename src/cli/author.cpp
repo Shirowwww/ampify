@@ -9,7 +9,7 @@
 #include "compile.hpp"
 #include "element.hpp"
 #include "internal.hpp"
-#include "../core/json.hpp"
+#include "../core/base/json.hpp"
 #include "messages.hpp"
 #include "platform.hpp"
 #include "sha256.hpp"

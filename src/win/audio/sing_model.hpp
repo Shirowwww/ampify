@@ -2,7 +2,7 @@
 
 // Sing's studio voice remover on the graphics card: one of its models (src/core/sing/vocal_model.hpp) run by ONNX
 // Runtime with DirectML, both loaded from the kit's `sing` folder, or with NVIDIA's CUDA or TensorRT from its `cuda`
-// folder (src/core/sing_pack.hpp). One window of the model's spectrum in, the voice's out. Loaded on a thread of its
+// folder (src/core/kit/sing_pack.hpp). One window of the model's spectrum in, the voice's out. Loaded on a thread of its
 // own, then run from Sing's worker thread only.
 
 #include <filesystem>

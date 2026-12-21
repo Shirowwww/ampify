@@ -7,9 +7,9 @@
 #include <set>
 #include <tuple>
 #include <utility>
-#include "../json.hpp"
-#include "../manifest.hpp"
-#include "../text_util.hpp"
+#include "../base/json.hpp"
+#include "../extensions/manifest.hpp"
+#include "../base/text_util.hpp"
 #include "builtins.hpp"
 #include "colour_keys.hpp"
 #include "css_values.hpp"

@@ -5,8 +5,8 @@
 #include <string_view>
 #include <vector>
 
-#include "../core/settings.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/text_util.hpp"
 #include "element.hpp"
 
 namespace ampify {

@@ -4,7 +4,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../json.hpp"
+#include "../base/json.hpp"
 #include "service_gate.hpp"
 
 namespace ampify::natives {

@@ -9,7 +9,7 @@
 #include <string_view>
 #include <vector>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "animation.hpp"
 #include "color.hpp"
 

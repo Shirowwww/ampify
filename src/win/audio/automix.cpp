@@ -2,7 +2,7 @@
 // AMPLibraryAgent.exe) moves on to the next song while a second AVCFPlayer of Ampify's own plays the end of the
 // current one, on the same asset, into an output stream of its own that the audio hooks keep silent: its samples go
 // to the deck (src/core/automix/mix_deck.hpp), which mixes them into Apple's stream. What this rests on was measured
-// on 12/11/2026 and is written up in knowledge/apple-music-playback.md: a player sent to a device by name
+// on 12/11/2026: a player sent to a device by name
 // (AVCFPlayerSetAudioDeviceUID) gets a stream of its own; audio mixes, processing taps, rates and track switches do
 // nothing for Apple Music's streams, so volumes, filters and speed are the deck's; a forward end time on the current
 // item with a seek of the queued next one switches without a gap. Nothing here touches FairPlay: the second player
@@ -29,8 +29,8 @@
 #include "../../../extensions/atmos-leveler/format_detection.hpp"
 #include "../../core/audio/audio_share.hpp"
 #include "../../core/automix/mix_deck.hpp"
-#include "../hook.hpp"
-#include "../win_common.hpp"
+#include "../system/hook.hpp"
+#include "../system/win_common.hpp"
 #include "audio_hooks.hpp"
 #include "audio_sharing.hpp"
 #include "hooks_detail.hpp"
@@ -957,7 +957,7 @@ private:
         Note(line);
     }
 
-    // Tells the interface whether the mix shows on Apple's progress line (automix::MixShown, src/win/mix_glow.cpp).
+    // Tells the interface whether the mix shows on Apple's progress line (automix::MixShown, src/win/theme/mix_glow.cpp).
     static void ShareHeard(bool shown) {
         audio::SharedAudio* block = SharedAudioBlock();
         if (!block) return;
@@ -1092,7 +1092,7 @@ void __cdecl SetRate_Hook(void* player, float rate) {
 // Sing works on Apple's stereo stream, which a Dolby Atmos song lacks: while Sing is on, Apple's player is asked to
 // prefer stereo, and gets its own choice back (or the one it made meanwhile) when Sing lets go. The choice only changes
 // where no song plays yet: under a song playing or loading in Dolby Atmos, even paused, Apple's player goes silent
-// with its clock three to four times too fast, song after song (knowledge/apple-music-playback.md).
+// with its clock three to four times too fast, song after song.
 using SetStrategy_t = void(__cdecl*)(void*, const void*);
 SetStrategy_t g_setStrategy = nullptr;
 

@@ -4,7 +4,7 @@
 #include <charconv>
 #include <iterator>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "css_values.hpp"
 
 namespace ampify::theme {

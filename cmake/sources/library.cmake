@@ -3,4 +3,4 @@
 # tracks of one album with Apple's ids for them (src/core/library/album_tracks.*, apple.albumClick).
 list(APPEND AMPIFY_CORE_SOURCES src/core/library/inflate.cpp src/core/library/musicdb.cpp
      src/core/library/album_tracks.cpp src/core/prelude/library.cpp src/core/natives/library.cpp)
-list(APPEND AMPIFY_TESTS_SOURCES tests/library_tests.cpp tests/album_tracks_tests.cpp)
+list(APPEND AMPIFY_TESTS_SOURCES tests/library/library_tests.cpp tests/library/album_tracks_tests.cpp)

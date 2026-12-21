@@ -9,14 +9,14 @@
 #include <string>
 #include <vector>
 
-#include "../settings.hpp"
+#include "../base/settings.hpp"
 #include "scheme_choice.hpp"
 #include "session.hpp"
 
 namespace ampify::theme {
 
 // The worker side of the themes: on each pass it reads settings.txt and the Ampify folder, decides what the interface
-// should show, and loads it again only when something changed. Portable: the Windows service (src/win/theme_service.cpp)
+// should show, and loads it again only when something changed. Portable: the Windows service (src/win/theme/theme_service.cpp)
 // calls it from its worker thread and posts the request to the interface thread, where ThemeSession applies it.
 //
 // What the Windows side must give it:

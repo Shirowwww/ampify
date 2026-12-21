@@ -3,9 +3,9 @@
 #include <algorithm>
 #include <span>
 
-#include "../lyrics_window.hpp"
-#include "../sidebar_width.hpp"
-#include "../user_order.hpp"
+#include "../ui/lyrics_window.hpp"
+#include "../ui/sidebar_width.hpp"
+#include "../ui/user_order.hpp"
 
 namespace ampify::uirender {
 

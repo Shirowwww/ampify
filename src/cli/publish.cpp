@@ -4,7 +4,7 @@
 #include <map>
 #include <set>
 
-#include "../core/base64.hpp"
+#include "../core/base/base64.hpp"
 #include "internal.hpp"
 #include "messages.hpp"
 #include "platform.hpp"

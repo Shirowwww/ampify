@@ -5,8 +5,8 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../json.hpp"
-#include "../ui_model.hpp"
+#include "../base/json.hpp"
+#include "../ui/ui_model.hpp"
 
 namespace ampify::natives {
 

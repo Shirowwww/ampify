@@ -1,6 +1,6 @@
 #pragma once
 
-// The optional host service behind Ampify.clipboard (src/core/host.hpp says how a capability works). Text only, in
+// The optional host service behind Ampify.clipboard (src/core/extensions/host.hpp says how a capability works). Text only, in
 // UTF-8. A host without it makes copy answer false and paste answer null.
 
 #include <optional>

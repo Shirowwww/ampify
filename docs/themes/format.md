@@ -809,7 +809,7 @@ A font role names the font of a kind of text. Set it in `:root` and use it with 
 ```
 
 Seven roles exist by default: `caption`, `body`, `body-strong`, `subtitle`, `title`, `title-large` and `display`, with the
-family, weight and size of Microsoft's Windows typography guidance. The values are in `src/core/font_roles.cpp`
+family, weight and size of Microsoft's Windows typography guidance. The values are in `src/core/ui/font_roles.cpp`
 (`DefaultFontRoles`); `Ampify.fonts` reads the ones in force.
 
 A theme can create its own roles (`--font-lyrics`). Extensions read them with `Ampify.fonts`

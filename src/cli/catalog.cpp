@@ -4,9 +4,9 @@
 #include <cctype>
 #include <set>
 
-#include "../core/build_signature.hpp"
-#include "../core/text_util.hpp"
-#include "../core/version_list.hpp"
+#include "../core/kit/build_signature.hpp"
+#include "../core/base/text_util.hpp"
+#include "../core/kit/version_list.hpp"
 #include "sha256.hpp"
 
 namespace ampify {

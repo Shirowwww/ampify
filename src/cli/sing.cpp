@@ -1,5 +1,5 @@
 // `ampify sing install | status [standard | precise | cuda | tensorrt] | remove`: the files the studio voice remover
-// needs for one of its models, or for NVIDIA's engines (src/core/sing_pack.hpp), kept in the kit's `sing` folder. The
+// needs for one of its models, or for NVIDIA's engines (src/core/kit/sing_pack.hpp), kept in the kit's `sing` folder. The
 // audio process runs `install` when studio mode is first asked for with that model or engine.
 
 #include <filesystem>
@@ -9,7 +9,7 @@
 #include <vector>
 
 #include "../core/sing/engine_choice.hpp"
-#include "../core/sing_pack.hpp"
+#include "../core/kit/sing_pack.hpp"
 #include "archive.hpp"
 #include "internal.hpp"
 #include "kit.hpp"

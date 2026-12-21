@@ -1,7 +1,7 @@
 #pragma once
 
 // One file of a zip fetched alone by byte range, from its local header to the end of its compressed data (Sing's
-// NVIDIA engines, src/core/sing_pack.hpp). A zip reader also wants a central directory and an end record:
+// NVIDIA engines, src/core/kit/sing_pack.hpp). A zip reader also wants a central directory and an end record:
 // CloseZipPiece appends both, made from the local header, so that the piece becomes a zip of that one file.
 
 #include <filesystem>

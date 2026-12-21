@@ -7,7 +7,7 @@
 #include <mutex>
 #include <string>
 
-#include "../../core/journal.hpp"
+#include "../../core/base/journal.hpp"
 
 namespace ampify::audio {
 class StreamSpeed;

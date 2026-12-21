@@ -388,7 +388,7 @@ const std::vector<ClassEntry> kClasses{
     {"queue-clear", {"StackPanel#PlayQueueViewContents > Border > Grid > Button"}},
     {"queue-autoplay", {"StackPanel#PlayQueueViewContents > Border > Grid > ContentControl > ContentPresenter > ToggleButton"}},
 
-    // Apple's other views, by their type (knowledge/winmd): a name finds the view wherever Apple opens it.
+    // Apple's other views, by their type (tests/data/apple/winmd): a name finds the view wherever Apple opens it.
     // Types read from the metadata and not yet seen in a saved tree: names.md lists them as unconfirmed.
     {"airplay-panel", {"AirPlayView"}},
     {"airplay-device", {"AirPlayDeviceItem"}},

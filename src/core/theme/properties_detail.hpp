@@ -8,7 +8,7 @@
 #include <charconv>
 #include <cmath>
 #include <vector>
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "color_matrix.hpp"
 #include "colour_keys.hpp"
 #include "css.hpp"
@@ -62,7 +62,7 @@ Conversion ConvertArtwork(std::string_view text, const ValueContext& context);
 Conversion ConvertBrush(std::string_view raw, const ValueContext& context);
 
 // acrylic(<tint>, <opacity>): the in-app acrylic of WinUI, a tint over a blur of what lies behind the element.
-// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/glass_brush.*), a lighter blur
+// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/theme/glass_brush.*), a lighter blur
 // of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge.
 Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context);
 
@@ -85,7 +85,7 @@ Conversion ConvertShadow(std::string_view raw);
 std::optional<std::string> ReadFilterItem(std::string_view item, const ValueContext& context, FilterParts& parts);
 
 // `filter`: a list of functions, as in CSS. `blur(4px)` is the standard deviation of a Gaussian blur (XAML has none:
-// src/win/element_blur.*); Ampify's `edges(30%)` or `edges(10% 50%)` after it blurs only towards the top and bottom,
+// src/win/theme/element_blur.*); Ampify's `edges(30%)` or `edges(10% 50%)` after it blurs only towards the top and bottom,
 // over those shares of the height, sharp in the middle (a column of lyrics around the sung line). The colour filters
 // (saturate, grayscale, sepia, brightness, contrast, invert, hue-rotate, and Ampify's tint and duotone) fold into one
 // colour matrix (color_matrix.hpp), applied in the order written. ValueKind::Blur says how it is written.

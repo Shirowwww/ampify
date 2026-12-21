@@ -20,12 +20,12 @@
 #include <string>
 #include <vector>
 
-#include "core/kit_layout.hpp"
+#include "core/kit/kit_layout.hpp"
 #include "format_detection.hpp"
 #include "level_file.hpp"
 #include "leveler.hpp"
 #include "win/audio/audio_hooks.hpp"
-#include "win/win_common.hpp"
+#include "win/system/win_common.hpp"
 
 namespace atmos::hooks {
 

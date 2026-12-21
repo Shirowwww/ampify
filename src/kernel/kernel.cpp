@@ -14,42 +14,42 @@
 #include <vector>
 
 #include "../core/api/dispatch_names.hpp"
-#include "../core/apple_music.hpp"
-#include "../core/build_signature.hpp"
-#include "../core/extension.hpp"
-#include "../core/extension_loader.hpp"
-#include "../core/i18n.hpp"
-#include "../core/injection_policy.hpp"
-#include "../core/player_watch.hpp"
-#include "../core/journal.hpp"
-#include "../core/reload.hpp"
-#include "../core/safe_mode.hpp"
-#include "../core/settings.hpp"
-#include "../core/text_util.hpp"
-#include "../core/ui_model.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/kit/build_signature.hpp"
+#include "../core/extensions/extension.hpp"
+#include "../core/extensions/extension_loader.hpp"
+#include "../core/base/i18n.hpp"
+#include "../core/kit/injection_policy.hpp"
+#include "../core/player/player_watch.hpp"
+#include "../core/base/journal.hpp"
+#include "../core/kit/reload.hpp"
+#include "../core/kit/safe_mode.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/text_util.hpp"
+#include "../core/ui/ui_model.hpp"
 #include "../core/ui_render/apple_tweaks.hpp"
-#include "../core/version_gate.hpp"
-#include "../core/version_list.hpp"
+#include "../core/kit/version_gate.hpp"
+#include "../core/kit/version_list.hpp"
 #include "../win/audio/audio_hooks.hpp"
 #include "../win/audio/audio_sharing.hpp"
-#include "../win/kit_watch.hpp"
-#include "../win/network_fix.hpp"
-#include "../win/player_buttons.hpp"
-#include "../win/reliability_watch.hpp"
-#include "../win/ui_watchdog.hpp"
-#include "../win/win_common.hpp"
-#include "../win/win_host.hpp"
+#include "../win/system/kit_watch.hpp"
+#include "../win/system/network_fix.hpp"
+#include "../win/player/player_buttons.hpp"
+#include "../win/system/reliability_watch.hpp"
+#include "../win/ui/ui_watchdog.hpp"
+#include "../win/system/win_common.hpp"
+#include "../win/system/win_host.hpp"
 
 #if defined(AMPIFY_WITH_XAML)
-#include "../core/json.hpp"
-#include "../core/whats_new.hpp"
-#include "../win/close_to_tray.hpp"
+#include "../core/base/json.hpp"
+#include "../core/kit/whats_new.hpp"
+#include "../win/system/close_to_tray.hpp"
 #include "release_facts.hpp"
 #include "release_notes.hpp"
-#include "../win/theme_service.hpp"
-#include "../win/ui_service.hpp"
-#include "../win/xaml_ending.hpp"
-#include "../win/xaml_host.hpp"
+#include "../win/theme/theme_service.hpp"
+#include "../win/ui/ui_service.hpp"
+#include "../win/xaml/xaml_ending.hpp"
+#include "../win/xaml/xaml_host.hpp"
 #endif
 
 // The Atmos leveler, built into the kernel: the header comes through the include folders of its library target.
@@ -64,7 +64,7 @@ constexpr auto kHealthyRetry = std::chrono::seconds(5);
 constexpr auto kReloadEvery = std::chrono::milliseconds(500);
 constexpr DWORD kLaterProcessWaitMs = 5000;  // a later AppleMusic.exe that only passes a link is gone by then
 
-// Reads reload.txt and runs its new requests: start, stop, restart, rescan (src/core/reload.hpp). The settings are read
+// Reads reload.txt and runs its new requests: start, stop, restart, rescan (src/core/kit/reload.hpp). The settings are read
 // again first, so an element that `ampify` has just enabled starts with the value on disk. A missing file counts as
 // empty: the first text is only the baseline, so a file that is created later is not missed.
 void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatcher& watcher, ampify::ExtensionLoader& loader,
@@ -88,7 +88,7 @@ HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 
 #if defined(AMPIFY_WITH_XAML)
 // Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of this
-// release's changes once; the interface shows it as soon as the window is there (core/whats_new.hpp).
+// release's changes once; the interface shows it as soon as the window is there (core/kit/whats_new.hpp).
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
     std::string error;
@@ -108,7 +108,7 @@ void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, amp
 #endif
 
 // Themes and the native interface only touch the interface, so only AppleMusic.exe starts them. Both reach the
-// interface thread through the DispatcherQueue of Apple Music's main window (src/win/xaml_host.hpp). The clicks and
+// interface thread through the DispatcherQueue of Apple Music's main window (src/win/xaml/xaml_host.hpp). The clicks and
 // changes of the rendered trees go back to the JavaScript thread through the elements' queues.
 void StartInterface(ampify::Journal& journal, [[maybe_unused]] const std::filesystem::path& kit,
                     [[maybe_unused]] ampify::UiModel& model, [[maybe_unused]] ampify::ExtensionLoader& loader) {

@@ -11,7 +11,7 @@
 #include <exception>
 #include <thread>
 
-#include "../win/win_common.hpp"
+#include "../win/system/win_common.hpp"
 #include "setup_window_state.hpp"
 
 namespace ampify::setup {

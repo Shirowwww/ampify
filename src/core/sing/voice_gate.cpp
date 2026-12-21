@@ -4,7 +4,7 @@
 #include <cmath>
 #include <string_view>
 
-#include "../json.hpp"
+#include "../base/json.hpp"
 
 namespace ampify::sing {
 

@@ -14,7 +14,7 @@
 #include "internal.hpp"
 #include "platform.hpp"
 #include "release_facts.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify::cli {
 

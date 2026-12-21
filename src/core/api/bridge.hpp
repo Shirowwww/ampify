@@ -11,7 +11,7 @@
 #include <typeindex>
 #include <typeinfo>
 
-#include "../script_extension.hpp"
+#include "../extensions/script_extension.hpp"
 
 namespace ampify {
 

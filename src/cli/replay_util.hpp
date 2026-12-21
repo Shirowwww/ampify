@@ -10,7 +10,7 @@
 #include <string>
 #include <string_view>
 
-#include "../core/json.hpp"
+#include "../core/base/json.hpp"
 #include "../core/theme/inspector.hpp"
 #include "../core/theme/properties.hpp"
 #include "../core/theme/replay.hpp"

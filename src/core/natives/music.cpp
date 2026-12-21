@@ -1,5 +1,5 @@
 // Natives of the module music (src/core/prelude/music.cpp). Permission player.read: the script learns about songs,
-// as the player tells it about the one playing. The kernel talks to Apple's public web API itself (src/core/apple_web.*),
+// as the player tells it about the one playing. The kernel talks to Apple's public web API itself (src/core/player/apple_web.*),
 // so the element needs no network permission and never sees the token.
 
 #include <string>
@@ -7,7 +7,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../apple_web.hpp"
+#include "../player/apple_web.hpp"
 #include "http.hpp"
 
 namespace ampify::natives {

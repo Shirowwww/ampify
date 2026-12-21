@@ -6,7 +6,7 @@
 
 #include "module.hpp"
 
-#include "../script_extension.hpp"
+#include "../extensions/script_extension.hpp"
 
 namespace ampify {
 

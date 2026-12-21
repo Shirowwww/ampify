@@ -9,7 +9,7 @@
 #include <cmath>
 #include <vector>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "color_matrix.hpp"
 #include "colour_keys.hpp"
 #include "css.hpp"

@@ -1,6 +1,6 @@
 // Library.musicdb: an "hfma" header, then a payload whose first bytes are AES-128-ECB encrypted and which, once
 // decrypted, is one zlib stream. Decoded, it is a run of "hsma" sections; the one holding "ltma" lists the tracks, one
-// "itma" record each, whose "boma" sub-records hold the texts and the statistics. Offsets: knowledge/apple-music-library-file.md.
+// "itma" record each, whose "boma" sub-records hold the texts and the statistics.
 
 #include "musicdb.hpp"
 
@@ -11,7 +11,7 @@
 #include <optional>
 #include <system_error>
 
-#include "../text_util.hpp"
+#include "../base/text_util.hpp"
 #include "inflate.hpp"
 
 #ifdef _WIN32

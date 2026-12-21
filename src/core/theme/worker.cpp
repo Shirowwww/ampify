@@ -9,8 +9,8 @@
 #include "library.hpp"
 #include "snippets.hpp"
 #include "theme_settings.hpp"
-#include "../settings_catalog.hpp"
-#include "../text_util.hpp"
+#include "../base/settings_catalog.hpp"
+#include "../base/text_util.hpp"
 
 namespace ampify::theme {
 

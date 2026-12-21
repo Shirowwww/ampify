@@ -1,6 +1,6 @@
 #pragma once
 
-// Where the bars of `content: bars(n, shape)` stand for each shape (src/win/audio_bars.*), from their levels (0 to 1,
+// Where the bars of `content: bars(n, shape)` stand for each shape (src/win/theme/audio_bars.*), from their levels (0 to 1,
 // BarMeter) and the decor's size. Portable arithmetic only: the interface writes the results as composition
 // transforms and points, which move nothing in the layout.
 

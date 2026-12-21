@@ -1,6 +1,6 @@
 #pragma once
 
-// Bar heights for a theme's `content: bars(n)` (src/win/audio_bars.*), from the bands of the analysis. Portable: the
+// Bar heights for a theme's `content: bars(n)` (src/win/theme/audio_bars.*), from the bands of the analysis. Portable: the
 // tests drive it with plain band levels.
 
 #include <cstddef>

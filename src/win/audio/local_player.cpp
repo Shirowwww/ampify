@@ -6,7 +6,7 @@
 
 #include <string>
 
-#include "../hook.hpp"
+#include "../system/hook.hpp"
 #include "hooks_detail.hpp"
 
 namespace ampify::win::audio_hooks::detail {

@@ -2,7 +2,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../md5.hpp"
+#include "../base/md5.hpp"
 
 namespace ampify::natives {
 

@@ -8,9 +8,9 @@
 #include <tuple>
 #include <utility>
 
-#include "../json.hpp"
-#include "../manifest.hpp"
-#include "../text_util.hpp"
+#include "../base/json.hpp"
+#include "../extensions/manifest.hpp"
+#include "../base/text_util.hpp"
 #include "builtins.hpp"
 #include "colour_keys.hpp"
 #include "css_values.hpp"
@@ -252,7 +252,7 @@ void LoadRules(FileSource& files, const ValueContext& context, Theme& theme, con
 }
 
 // Apple's progress line grows its played part once a second, in steps: with every theme it glides between them
-// instead, as Spicetify's smooth progress bar (`transition: width`, src/win/width_glide.hpp). The thumb and a mascot
+// instead, as Spicetify's smooth progress bar (`transition: width`, src/win/theme/width_glide.hpp). The thumb and a mascot
 // riding the line follow, being laid out after it. A theme's own transition on the played part keeps its value.
 constexpr char kPlayedPart[] = ".scrubber Rectangle#HorizontalDecreaseRect";
 

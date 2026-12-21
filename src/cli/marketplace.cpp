@@ -9,18 +9,18 @@
 #include <map>
 #include <sstream>
 
-#include "../core/json.hpp"
-#include "../core/kit_layout.hpp"
+#include "../core/base/json.hpp"
+#include "../core/kit/kit_layout.hpp"
 #include "apple_facts.hpp"
-#include "../core/settings.hpp"
-#include "../core/settings_catalog.hpp"
-#include "../core/shared_file.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/shared_file.hpp"
 #include "../core/theme/files.hpp"
 #include "../core/theme/retired.hpp"
 #include "../core/theme/scheme_choice.hpp"
 #include "../core/theme/theme.hpp"
 #include "../core/ui_render/mods.hpp"
-#include "../core/whats_new.hpp"
+#include "../core/kit/whats_new.hpp"
 #include "archive.hpp"
 #include "backup.hpp"
 #include "catalog.hpp"
@@ -526,7 +526,7 @@ int InstallKitRelease(Context& ctx, const std::string& source, const std::string
     error = ReplaceProgramFiles(staged, installDir);
     installing.Finish(error.empty(), "Version " + release->version + " installed in " + Utf8(installDir));
     if (!error.empty()) return Failure(ctx, error);
-    // The Marketplace and the playback guard ship with the kit (src/core/kit_layout.hpp): an update replaces them too.
+    // The Marketplace and the playback guard ship with the kit (src/core/kit/kit_layout.hpp): an update replaces them too.
     for (const std::string& line : InstallBundledElements(staged, ctx.kit.Root())) {
         ctx.err << "ampify: not updated: " << line << "\n";
     }
@@ -620,7 +620,7 @@ std::string SchemeInUse(Context& ctx, const Settings& settings) {
 }
 
 // The catalog ids that came since an earlier reading and were not opened yet, which the page marks "New"; the reading
-// is recorded in state.txt (core/whats_new.hpp). None when the catalog could not be read or state.txt not written.
+// is recorded in state.txt (core/kit/whats_new.hpp). None when the catalog could not be read or state.txt not written.
 std::vector<std::string> NewCatalogIds(Context& ctx, const Catalog& catalog, bool catalogOk) {
     if (!catalogOk) return {};
     std::vector<std::string> ids;

@@ -4,9 +4,9 @@
 #include <string>
 #include <vector>
 
-#include "../core/json.hpp"
-#include "../core/manifest.hpp"
-#include "../core/settings_catalog.hpp"
+#include "../core/base/json.hpp"
+#include "../core/extensions/manifest.hpp"
+#include "../core/base/settings_catalog.hpp"
 #include "../core/theme/accent.hpp"
 #include "../core/theme/theme_settings.hpp"
 #include "dump_scrub.hpp"

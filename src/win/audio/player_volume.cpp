@@ -7,7 +7,7 @@
 #include <string>
 
 #include "../../core/audio/audio_engine.hpp"
-#include "../hook.hpp"
+#include "../system/hook.hpp"
 #include "audio_hooks.hpp"
 #include "hooks_detail.hpp"
 

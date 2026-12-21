@@ -1,6 +1,6 @@
 """Apple Music ends its interface thread by draining its DispatcherQueue after XAML has shut down, and any XAML call
 there crashed it: every interface timer's tick and every queued task of src/win goes through OnUiTick or TryEnqueueUi
-(src/win/xaml_ending.hpp), which do nothing by then. Run with: python -m unittest test_ui_guards (in tools/)."""
+(src/win/xaml/xaml_ending.hpp), which do nothing by then. Run with: python -m unittest test_ui_guards (in tools/)."""
 
 import os
 import re

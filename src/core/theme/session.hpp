@@ -6,7 +6,7 @@
 #include <string>
 #include <vector>
 
-#include "../journal.hpp"
+#include "../base/journal.hpp"
 #include "engine.hpp"
 #include "inspector.hpp"
 #include "theme.hpp"

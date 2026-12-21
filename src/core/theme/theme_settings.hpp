@@ -3,7 +3,7 @@
 #include <map>
 #include <string>
 
-#include "../settings.hpp"
+#include "../base/settings.hpp"
 #include "theme.hpp"
 
 namespace ampify::theme {

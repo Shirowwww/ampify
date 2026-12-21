@@ -7,7 +7,7 @@
 #include <string>
 
 #include "../api/bridge.hpp"
-#include "../i18n.hpp"
+#include "../base/i18n.hpp"
 #include "service_flags.hpp"
 
 namespace ampify {

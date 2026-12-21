@@ -12,14 +12,14 @@
 #include <sstream>
 #include <thread>
 
-#include "../core/apple_music.hpp"
-#include "../core/i18n.hpp"
-#include "../core/kit_layout.hpp"
-#include "../core/launch_flags.hpp"
-#include "../core/midi_map.hpp"
-#include "../core/permissions.hpp"
-#include "../core/remote_protocol.hpp"
-#include "../core/settings_catalog.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/base/i18n.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../core/kit/launch_flags.hpp"
+#include "../core/integrations/midi_map.hpp"
+#include "../core/extensions/permissions.hpp"
+#include "../core/integrations/remote_protocol.hpp"
+#include "../core/base/settings_catalog.hpp"
 #include "theme_commands.hpp"
 #include "theme_replay.hpp"
 #include "../core/theme/files.hpp"
@@ -36,7 +36,7 @@
 #include "messages.hpp"
 #include "platform.hpp"
 #include "release_facts.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify::cli {
 

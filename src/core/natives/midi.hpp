@@ -1,7 +1,7 @@
 #pragma once
 
 // The optional host service behind Ampify.midi (permission midi.input, setting midi.enabled). The Windows host reads
-// the device chosen by midi.device with winmm (src/win/midi.*). Each note or controller message comes back to the
+// the device chosen by midi.device with winmm (src/win/system/midi.*). Each note or controller message comes back to the
 // elements as dispatch.midi(<midi::EventJson>).
 
 #include <string>

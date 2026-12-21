@@ -3,7 +3,7 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
-#include "../app_info.hpp"
+#include "../extensions/app_info.hpp"
 #include "release_facts.hpp"
 
 namespace ampify::natives {

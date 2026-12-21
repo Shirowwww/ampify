@@ -12,17 +12,17 @@
 #include <vector>
 
 #include "../core/audio/audio_engine.hpp"
-#include "../core/host.hpp"
+#include "../core/extensions/host.hpp"
 #include "../core/natives/discord.hpp"
 #include "../core/natives/fs.hpp"
 #include "../core/natives/http.hpp"
 #include "../core/natives/midi.hpp"
 #include "../core/natives/remote.hpp"
 #include "../core/natives/tray.hpp"
-#include "../core/journal.hpp"
-#include "../core/manifest.hpp"
-#include "../core/ui_model.hpp"
-#include "../core/script_extension.hpp"
+#include "../core/base/journal.hpp"
+#include "../core/extensions/manifest.hpp"
+#include "../core/ui/ui_model.hpp"
+#include "../core/extensions/script_extension.hpp"
 #include "archive.hpp"
 #include "internal.hpp"
 

@@ -1,7 +1,7 @@
 // Version resource of an Ampify binary, filled in by ampify_version_resource() in CMakeLists.txt.
 #include <winver.h>
 
-// Ampify's logo (src/resources/ampify.ico): the icon of each file, and of the notification area icon (src/win/tray.cpp).
+// Ampify's logo (src/resources/ampify.ico): the icon of each file, and of the notification area icon (src/win/system/tray.cpp).
 1 ICON "@AMPIFY_RC_ICON@"
 
 VS_VERSION_INFO VERSIONINFO

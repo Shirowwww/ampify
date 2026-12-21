@@ -9,7 +9,7 @@
 #include <system_error>
 #include <vector>
 
-#include "../core/text_util.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify::platform {
 

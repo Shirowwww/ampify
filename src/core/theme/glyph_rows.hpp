@@ -2,7 +2,7 @@
 
 // Layout arithmetic for text Apple Music draws itself instead of in a TextBlock: the word-by-word lyrics are glyph
 // visuals laid out by Apple's own code inside a Border, so `text-align` moves those visuals row by row (the
-// XAML side is src/win/hosted_text_align.cpp). And the cap an artwork puts on its own size (ArtworkMaxSize), which a
+// XAML side is src/win/theme/hosted_text_align.cpp). And the cap an artwork puts on its own size (ArtworkMaxSize), which a
 // theme's larger width or height must lift.
 
 #include <string_view>

@@ -7,8 +7,8 @@ Thanks for helping. This page lists the rules of the project and how to make a c
 A change that breaks one of these will not be merged.
 
 1. Ampify does not touch FairPlay or any DRM component (CoreFP, CoreADI64). That is a legal limit; every hook goes
-   through `src/core/drm_guard.cpp`.
-2. The kernel loads only on tested Apple Music versions (`src/core/version_gate.hpp`, plus `versions.txt`) whose
+   through `src/core/kit/drm_guard.cpp`.
+2. The kernel loads only on tested Apple Music versions (`src/core/kit/version_gate.hpp`, plus `versions.txt`) whose
    `AVFoundationCF.dll` has the expected exports. Resolve functions by name, not by a fixed address. The bench build
    (`AMPIFY_BENCH=ON`) accepts any version and is never distributed.
 3. Ampify writes nothing to Apple Music's package. All data goes to `%USERPROFILE%\Ampify`.
@@ -46,7 +46,6 @@ Details: [docs/development/building.md](docs/development/building.md).
 - Prefer returning new values to mutating shared state. Handle errors explicitly, never swallow them.
 - Validate input at the edges: manifests, archives, paths, URLs, settings. Name constants. Leave no debug output.
 - In Apple Music's process, hold every XAML object you create with a strong reference and release it on the UI thread.
-  Read [docs/development/xaml-lessons.md](docs/development/xaml-lessons.md) before changing `src/win/`.
 - A `std::string` holds UTF-8. A path goes from text through `Utf8ToPath` and back through `PathToUtf8`, never
   `path::string()`: on Windows that is the ANSI code page, which a profile folder's letters may lack (é under a Korean
   Windows) and the kernel cannot change. File APIs such as `Settings::Load` take the path itself.
@@ -75,11 +74,11 @@ same lines. For a module `foo`:
    `list(APPEND AMPIFY_TESTS_SOURCES ...)`. Always `list(APPEND)`, never `set()`.
 5. Host service: a service only some hosts offer is a capability, read with `host.Capability<FooHost>()`. Do not
    add pure virtual methods to `Host`.
-6. Permission: add a row to `kPermissions` in `src/core/permissions.hpp` and the name to the permission pattern of
+6. Permission: add a row to `kPermissions` in `src/core/extensions/permissions.hpp` and the name to the permission pattern of
    `schemas/manifest.schema.json` and, unless it is `firstPartyOnly`, `schemas/catalog.schema.json`
-   (`tests/manifest_tests.cpp` compares them), and
+   (`tests/extensions/manifest_tests.cpp` compares them), and
    document it in [docs/extensions/api.md](docs/extensions/api.md), section 4.
-7. Tests: `tests/foo_tests.cpp`. `tests/api_module_tests.cpp` freezes the existing members of `Ampify`.
+7. Tests: `tests/<area>/foo_tests.cpp`, in the folder of its area. `tests/extensions/api_module_tests.cpp` freezes the existing members of `Ampify`.
 8. Types and docs: section 5 of `docs/extensions/api.md` and `src/cli/sdk_types.cpp` (`ampify types`).
    `tools/test_cli.py` checks that every member of section 5 is in the types.
 

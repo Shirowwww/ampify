@@ -8,7 +8,7 @@
 #include <string_view>
 #include <vector>
 
-#include "../sidebar_fold.hpp"
+#include "../ui/sidebar_fold.hpp"
 
 namespace ampify::theme {
 

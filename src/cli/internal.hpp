@@ -16,8 +16,8 @@
 
 #include <optional>
 
-#include "../core/settings.hpp"
-#include "../core/text_util.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/text_util.hpp"
 #include "catalog.hpp"
 #include "commands.hpp"
 #include "compile.hpp"
@@ -170,7 +170,7 @@ int CmdDevtools(Context& ctx);
 int CmdVersions(Context& ctx);
 
 // ampify notice safe-mode | version <Apple Music version>: the Windows notification that tells why Ampify stayed off
-// for this start (src/core/off_notice.hpp). The launcher starts it, once per cause. For a version it first looks for
+// for this start (src/core/kit/off_notice.hpp). The launcher starts it, once per cause. For a version it first looks for
 // a newer list of tested versions, and says so when the list now has it. --dry-run prints the text instead.
 int CmdNotice(Context& ctx);
 int CmdInspectTree(Context& ctx);

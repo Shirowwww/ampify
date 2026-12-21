@@ -6,7 +6,7 @@
 #include <string_view>
 #include <system_error>
 
-#include "../core/settings_catalog.hpp"
+#include "../core/base/settings_catalog.hpp"
 #include "archive.hpp"
 #include "backup.hpp"
 #include "element.hpp"

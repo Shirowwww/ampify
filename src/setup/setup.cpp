@@ -12,7 +12,7 @@
 // Ampify never writes into Apple Music's package folder. Installing copies the kit's files, puts the elements that ship
 // with it (the Marketplace, the playback guard) in the user's Ampify folder, writes an uninstall entry, and starts the
 // background launcher, now and at each Windows sign-in: from then on Apple Music starts with Ampify from its usual
-// icon (src/win/background.hpp). Uninstalling stops it and removes all of it, so Apple Music starts as it did before.
+// icon (src/win/system/background.hpp). Uninstalling stops it and removes all of it, so Apple Music starts as it did before.
 
 #include <windows.h>
 #include <objbase.h>
@@ -35,16 +35,16 @@
 #include <system_error>
 #include <vector>
 
-#include "../core/apple_music.hpp"
-#include "../core/i18n.hpp"
-#include "../core/journal.hpp"
-#include "../core/kit_layout.hpp"
-#include "../core/version_gate.hpp"
-#include "../core/version_list.hpp"
-#include "../win/background.hpp"
-#include "../win/close_to_tray.hpp"
-#include "../win/package.hpp"
-#include "../win/win_common.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/base/i18n.hpp"
+#include "../core/base/journal.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../core/kit/version_gate.hpp"
+#include "../core/kit/version_list.hpp"
+#include "../win/system/background.hpp"
+#include "../win/system/close_to_tray.hpp"
+#include "../win/system/package.hpp"
+#include "../win/system/win_common.hpp"
 #include "setup_window.hpp"
 
 #undef ShellExecute  // shellapi.h renames it to ShellExecuteW, which IShellDispatch2 does not have
@@ -450,7 +450,7 @@ Outcome CloseAppleMusicStep(bool agreed, const std::function<void(bool)>& end, L
 enum class InstallStep { CloseAppleMusic, Copy, Bundled, AutoStart, Entry };
 
 // The Apple Music on this PC, and whether its family was tested: an untested one does not stop the install, the kernel
-// stays off in it until it is tested (src/core/injection_policy.cpp).
+// stays off in it until it is tested (src/core/kit/injection_policy.cpp).
 struct AppleMusicCheck {
     bool found = false;
     std::string version;

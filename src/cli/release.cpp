@@ -1,6 +1,6 @@
 #include "release.hpp"
 
-#include "../core/json.hpp"
+#include "../core/base/json.hpp"
 #include "sha256.hpp"
 
 namespace ampify {

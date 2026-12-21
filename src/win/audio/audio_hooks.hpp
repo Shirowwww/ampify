@@ -7,7 +7,7 @@
 // On those samples run the gain (a policy's, such as the Atmos leveler's, times the elements'), Ampify.audio's
 // equalizer and the soft knee; the live loudness and the analysis read them (src/core/audio/sample_path.hpp).
 // The player volume is followed through AVCFPlayerSetVolume, and set the same way for Ampify.player.setVolume.
-// Every hook goes through src/win/hook.hpp, whose guard refuses CoreFP, CoreADI64 and FairPlay. Not compiled on Linux.
+// Every hook goes through src/win/system/hook.hpp, whose guard refuses CoreFP, CoreADI64 and FairPlay. Not compiled on Linux.
 
 #include <windows.h>
 
@@ -16,7 +16,7 @@
 #include <cstring>
 #include <vector>
 
-#include "../../core/journal.hpp"
+#include "../../core/base/journal.hpp"
 
 namespace ampify::win::audio_hooks {
 

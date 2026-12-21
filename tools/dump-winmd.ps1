@@ -1,5 +1,5 @@
 param([string]$Winmd, [string]$Out)
-# Lists every type of a .winmd with its methods and fields, in the format of knowledge/winmd/*.txt.
+# Lists every type of a .winmd with its methods and fields, in the format of tests/data/apple/winmd/*.txt.
 Add-Type -AssemblyName System.Reflection.Metadata
 $stream = [IO.File]::OpenRead($Winmd)
 $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)

@@ -2,7 +2,7 @@
 
 #include <algorithm>
 
-#include "../core/text_util.hpp"
+#include "../core/base/text_util.hpp"
 
 namespace ampify {
 

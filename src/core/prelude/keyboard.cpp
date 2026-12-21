@@ -1,5 +1,5 @@
 // Module keyboard: Ampify.keyboard, global shortcuts. Natives: src/core/natives/keyboard.cpp. The Windows host reads the
-// key names that normalizeCombo writes (src/win/win_host.cpp).
+// key names that normalizeCombo writes (src/win/system/win_host.cpp).
 
 namespace ampify::prelude {
 

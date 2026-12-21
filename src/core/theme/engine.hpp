@@ -9,7 +9,7 @@
 #include <utility>
 #include <vector>
 
-#include "../journal.hpp"
+#include "../base/journal.hpp"
 #include "theme.hpp"
 #include "tree.hpp"
 

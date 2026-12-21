@@ -7,7 +7,7 @@
 #include <span>
 #include <string>
 
-#include "../js_runtime.hpp"
+#include "../extensions/js_runtime.hpp"
 
 namespace ampify {
 

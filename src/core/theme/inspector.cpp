@@ -3,7 +3,7 @@
 #include <algorithm>
 #include <span>
 
-#include "../json.hpp"
+#include "../base/json.hpp"
 #include "properties.hpp"
 #include "value_codec.hpp"
 

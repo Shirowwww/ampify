@@ -4,7 +4,7 @@
 #include <cctype>
 #include <set>
 
-#include "../json.hpp"
+#include "../base/json.hpp"
 #include "selector.hpp"
 
 namespace ampify::theme {

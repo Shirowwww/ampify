@@ -197,7 +197,7 @@ const char kReact[] = R"AMPIFYJS(
   const ALIASES = { div: "stack", section: "stack", span: "text", p: "text", label: "text", h1: "text", h2: "text",
                     h3: "text", img: "image", select: "dropdown", ul: "list", hr: "divider" };
   const VARIANTS = { h1: "title", h2: "subtitle", h3: "subtitle" };
-  // The primitives' lists come from the kernel (src/core/ui_vocab.cpp), so they cannot drift from the validator.
+  // The primitives' lists come from the kernel (src/core/ui/ui_vocab.cpp), so they cannot drift from the validator.
   const VOCAB = JSON.parse(native.uiVocabulary);
   const CONTAINERS = new Set(VOCAB.containers);
   // Where the text children of a primitive without children go.

@@ -15,7 +15,7 @@
 # root, next to ampify_setup.exe (the installer copies the launcher and the kernel from its own folder). The elements
 # Ampify's own (the Marketplace, the playback guard, the catalog ones) and example extensions and themes go under
 # examples/. The installer and `ampify update --apply` put the bundled ones in the user's Ampify folder
-# (src/core/kit_layout.hpp).
+# (src/core/kit/kit_layout.hpp).
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"

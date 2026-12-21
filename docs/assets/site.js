@@ -155,7 +155,7 @@
     return lenis;
   }
 
-  // The docs are written for GitHub, where they link to files outside docs/ (examples, knowledge notes). On the site
+  // The docs are written for GitHub, where they link to files outside docs/ (examples, credits). On the site
   // those links leave it: they go to the file on GitHub instead.
   function initRepoLinks() {
     const { base, repo } = document.body.dataset;

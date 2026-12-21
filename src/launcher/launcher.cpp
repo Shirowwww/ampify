@@ -2,7 +2,7 @@
 //
 //   ampify_launcher.exe                starts Apple Music with the kernel, and stays open while it runs
 //   ampify_launcher.exe --register     from Windows sign-in: has Windows start the launcher with each process of Apple
-//                                      Music, then ends (src/win/package_debug.hpp); --background does the same, for
+//                                      Music, then ends (src/win/system/package_debug.hpp); --background does the same, for
 //                                      the sign-in entry of Ampify 1.1. Where Windows refuses, it stays in the
 //                                      background and loads the kernel each time Apple Music starts
 //   ampify_launcher.exe --attach -p <process> -tid <thread>
@@ -29,25 +29,25 @@
 #include <string_view>
 #include <vector>
 
-#include "../core/apple_music.hpp"
-#include "../core/build_signature.hpp"
-#include "../core/injection_policy.hpp"
-#include "../core/journal.hpp"
-#include "../core/kit_layout.hpp"
-#include "../core/launch_flags.hpp"
-#include "../core/off_notice.hpp"
-#include "../core/orphan_agent.hpp"
-#include "../core/package_watch.hpp"
-#include "../core/safe_mode.hpp"
-#include "../core/settings.hpp"
-#include "../core/settings_catalog.hpp"
-#include "../core/text_util.hpp"
-#include "../core/version_gate.hpp"
-#include "../core/version_list.hpp"
-#include "../win/background.hpp"
-#include "../win/package.hpp"
-#include "../win/package_debug.hpp"
-#include "../win/win_common.hpp"
+#include "../core/kit/apple_music.hpp"
+#include "../core/kit/build_signature.hpp"
+#include "../core/kit/injection_policy.hpp"
+#include "../core/base/journal.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../core/kit/launch_flags.hpp"
+#include "../core/kit/off_notice.hpp"
+#include "../core/kit/orphan_agent.hpp"
+#include "../core/kit/package_watch.hpp"
+#include "../core/kit/safe_mode.hpp"
+#include "../core/base/settings.hpp"
+#include "../core/base/settings_catalog.hpp"
+#include "../core/base/text_util.hpp"
+#include "../core/kit/version_gate.hpp"
+#include "../core/kit/version_list.hpp"
+#include "../win/system/background.hpp"
+#include "../win/system/package.hpp"
+#include "../win/system/package_debug.hpp"
+#include "../win/system/win_common.hpp"
 #include "injection.hpp"
 
 namespace {

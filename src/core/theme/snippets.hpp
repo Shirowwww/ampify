@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "../settings.hpp"
+#include "../base/settings.hpp"
 #include "theme.hpp"
 
 namespace ampify::theme {

@@ -9,7 +9,7 @@
 #include <system_error>
 #include <vector>
 
-#include "../core/json.hpp"
+#include "../core/base/json.hpp"
 #include "internal.hpp"
 
 namespace ampify::cli {

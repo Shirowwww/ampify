@@ -6,8 +6,8 @@
 #include <optional>
 #include <string>
 
-#include "../host.hpp"
-#include "../settings_catalog.hpp"
+#include "../extensions/host.hpp"
+#include "../base/settings_catalog.hpp"
 
 namespace ampify {
 
