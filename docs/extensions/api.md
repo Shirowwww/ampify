@@ -349,7 +349,7 @@ Ampify.audio.sing.onChange(fn)           // fn(state) when the state moves (poll
   cannot be told), and `downloadSize` how many bytes are still to download for it (0 once installed), fetched the
   first time Studio is asked for with that model.
 - `reason` says why Sing is not fully on: `none`, `no-graphics-card`, `download-failed`, `model-failed`,
-  `dolby-atmos` or `too-slow`. `automix-mixing` is no longer given: Ampify 1.5.0 alone gave it, while AutoMix mixed.
+  `dolby-atmos` or `too-slow`. (Ampify 1.5.0 alone also gave `automix-mixing`, while AutoMix mixed; it is gone.)
   `too-slow`: the graphics card took longer than the model allows for most of its last windows, so the
   voice would come back for a moment every hop; Light plays instead, until Studio is asked for again or the other
   model is picked.

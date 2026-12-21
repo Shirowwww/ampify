@@ -85,9 +85,9 @@ enum class SingStudio : uint32_t { Unknown = 0, Yes = 1, No = 2 };  // can this 
 // What runs the voice model: Auto picks the fastest one in place (TensorRT, then CUDA, then DirectML).
 enum class SingEngine : uint32_t { Auto = 0, DirectMl = 1, Cuda = 2, TensorRt = 3 };
 enum class SingEngineNote : uint32_t { None = 0, DownloadFailed = 1, LoadFailed = 2 };
+// 5 is not used again: Ampify 1.5.0 alone gave it, while AutoMix mixed.
 enum class SingReason : uint32_t {
-    None = 0, NoGraphicsCard = 1, DownloadFailed = 2, ModelFailed = 3, DolbyAtmos = 4, AutoMixMixing = 5,
-    TooSlow = 6
+    None = 0, NoGraphicsCard = 1, DownloadFailed = 2, ModelFailed = 3, DolbyAtmos = 4, TooSlow = 6
 };
 
 struct SingRequest {
