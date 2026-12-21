@@ -80,8 +80,8 @@ Ampify ne modifie jamais les fichiers d'Apple Music et ne touche jamais à sa pr
 du Marketplace a son code sur GitHub, est relu et affiche les permissions qu'il demande.
 
 Les programmes ne sont pas encore signés, Windows peut donc vous avertir : Ampify charge une bibliothèque dans Apple
-Music, comme le font certains logiciels malveillants. Chaque version est analysée avec Microsoft Defender, et son
-SHA-256 est sur la [page de la version](https://github.com/Shirowwww/ampify/releases/latest).
+Music, comme le font certains logiciels malveillants. Le SHA-256 de chaque
+version est sur la [page de la version](https://github.com/Shirowwww/ampify/releases/latest).
 [Que faire si Windows le bloque](../troubleshooting.html#windows-or-an-antivirus-blocks-ampify).
 
 ## Que se passe-t-il quand Apple met à jour Apple Music ?

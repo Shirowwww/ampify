@@ -73,8 +73,23 @@ std::filesystem::path ExecutableDirectory() {
 
 namespace {
 
-// The command with the full path of a program of Windows (curl.exe, tar.exe, explorer.exe): by its bare name, Windows
-// would first take one of that name from the folder the user is in, such as a theme just downloaded.
+// The program found on the PATH alone; empty when it is not there.
+std::filesystem::path OnPath(const std::filesystem::path& program) {
+    const DWORD size = GetEnvironmentVariableW(L"PATH", nullptr, 0);
+    if (size == 0) return {};
+    std::wstring folders(size, L'\0');
+    folders.resize(GetEnvironmentVariableW(L"PATH", folders.data(), size));
+    std::wstring found(32768, L'\0');  // the longest path Windows gives
+    const DWORD length = SearchPathW(folders.c_str(), program.c_str(), L".exe", static_cast<DWORD>(found.size()),
+                                     found.data(), nullptr);
+    if (length == 0 || length >= found.size()) return {};
+    found.resize(length);
+    return found;
+}
+
+// The command with the full path of its program: Windows' own (curl.exe, tar.exe, explorer.exe), else the one on the
+// PATH (gh, node). By its bare name, Windows would first take one of that name from the folder the user is in, such as
+// a theme just downloaded.
 std::vector<std::string> WithWindowsProgram(std::vector<std::string> command) {
     const std::filesystem::path program = Utf8ToPath(command.front());
     if (program.has_parent_path()) return command;
@@ -83,8 +98,12 @@ std::vector<std::string> WithWindowsProgram(std::vector<std::string> command) {
         std::error_code ec;
         if (folder.empty() || !std::filesystem::is_regular_file(folder / program, ec)) continue;
         command.front() = ToUtf8((folder / program).wstring());
-        break;
+        return command;
     }
+    std::filesystem::path found = OnPath(program);
+    // Not there: a path where it is not, so that the start fails instead of looking in the current folder.
+    if (found.empty()) found = win::KnownFolder(FOLDERID_System) / program;
+    command.front() = ToUtf8(found.wstring());
     return command;
 }
 

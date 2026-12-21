@@ -1327,6 +1327,13 @@ class Publish(AmpifyTestCase):
         self.assertIn("add-demo-pub-steps-0.3.0", result.stdout)
         self.assertIn("not opened", result.stdout)
 
+    @unittest.skipUnless(os.name == "nt", "Windows alone looks for programs in the current folder")
+    def test_a_gh_lying_in_the_current_folder_is_not_run(self):
+        folder = self.write_element("demo-pub-planted", "extension")
+        shutil.copy(os.path.join(os.environ["SystemRoot"], "System32", "curl.exe"), os.path.join(self.tmp, "gh.exe"))
+        result = self.ampify_without_gh("publish", folder, "--dry-run")
+        self.assertIn("(gh) is not installed", result.stdout)
+
     @unittest.skipUnless(shutil.which("gh"), "the GitHub CLI (gh) is not installed here")
     def test_dry_run_with_gh_prints_the_plan_and_sends_nothing(self):
         folder = self.write_element("demo-pub-plan", "theme", version="2.0.1")

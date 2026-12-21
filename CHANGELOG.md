@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- The installer no longer leaves the old programs beside the new ones.
+- `ampify publish` and the esbuild step no longer run a `gh`, `node` or `esbuild` lying in the current folder.
+
 ## 1.8.3 (2026-12-21)
 
 A sidebar that stays full, updates that cannot leave Ampify half installed, and documentation you can read in one go.

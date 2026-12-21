@@ -541,6 +541,12 @@ Outcome CopyProgramFiles(const fs::path& source, const fs::path& target, Log& lo
         log.Write("Files left as they were: " + stopped);
         return stopHere(kExitRefused, Tr("setup.copyFailed", {{"name", "Ampify"}}));
     }
+    // The old programs, now that every new one is in place. One that still runs stays for the next install.
+    for (const ampify::ProgramFile& file : files) {
+        fs::path old = file.destination;
+        old += ".old";
+        fs::remove(old, error);
+    }
     return {};
 }
 

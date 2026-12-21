@@ -77,7 +77,7 @@ Ampify never changes Apple Music's files and never touches its copy protection. 
 source on GitHub, is reviewed, and shows the permissions it asks for.
 
 The programs are not code-signed yet, so Windows may warn you: Ampify loads a library into Apple Music, as some
-malware does. Each release is scanned with Microsoft Defender and lists its SHA-256 on the
+malware does. Each release lists its SHA-256 on the
 [release page](https://github.com/Shirowwww/ampify/releases/latest).
 [What to do if Windows blocks it](troubleshooting.html#windows-or-an-antivirus-blocks-ampify).
 

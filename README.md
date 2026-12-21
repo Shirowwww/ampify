@@ -95,9 +95,9 @@ Then open Apple Music from its own icon, as usual.
 
 > [!WARNING]
 > Windows Defender or SmartScreen may warn about a file. The programs are not code-signed yet, and the launcher loads
-> Ampify's DLL into Apple Music, which some malware also does. Each release is scanned with Microsoft Defender before
-> it is published and its SHA-256 is on the release page, so the warning is a false positive. Allow the file Defender
-> names (SmartScreen: "More info", then "Run anyway"), or build Ampify from source. Never switch protection off.
+> Ampify's DLL into Apple Music, which some malware also does. For SmartScreen, choose "More info", then "Run
+> anyway". If Defender names a threat, do not allow it yet:
+> [check the file first](docs/troubleshooting.md#windows-or-an-antivirus-blocks-ampify). Never switch protection off.
 
 ## Your first five minutes
 
