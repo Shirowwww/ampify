@@ -1285,9 +1285,11 @@ class Publish(AmpifyTestCase):
     def ampify_without_gh(self, *args):
         empty = os.path.join(self.tmp, "empty-path")
         os.makedirs(empty, exist_ok=True)
+        # Some terminals set this variable, which already keeps Windows out of the current folder: users have it unset.
+        env = {name: value for name, value in os.environ.items() if name.upper() != "NODEFAULTCURRENTDIRECTORYINEXEPATH"}
         return subprocess.run(
             [Ampify, "--kit-dir", self.kit, *args], capture_output=True, text=True, encoding="utf-8",
-            cwd=self.tmp, timeout=60, env={**os.environ, "PATH": empty},
+            cwd=self.tmp, timeout=60, env={**env, "PATH": empty},
         )
 
     def test_publish_needs_a_folder(self):
