@@ -470,6 +470,8 @@ int CmdAutoUpdate(Context& ctx) {
         std::filesystem::remove(file, ec);  // Apple Music opened meanwhile, or a download failed: the next run tries again
         return code;
     }
+    // A release named by address is a test: its made-up version must not show on the desktop.
+    if (ctx.options.releaseUrl) return 0;
     platform::ShowNotice(i18n::Text("update.doneTitle"), i18n::Text("update.doneText", {{"version", release->version}}));
     return 0;
 }
