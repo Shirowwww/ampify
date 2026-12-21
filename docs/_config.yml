@@ -3,6 +3,7 @@ description: Themes, extensions and a Marketplace for Apple Music on Windows.
 url: https://shirowwww.github.io
 baseurl: /ampify
 repository: Shirowwww/ampify
+google_site_verification: R2gEUCdKG7hQa-91M4ssHsQWLzD9uacTC4ZgXxqBss0
 # GitHub Pages turns these on by itself; they are listed so a local build shows the same site.
 plugins:
   - jekyll-optional-front-matter

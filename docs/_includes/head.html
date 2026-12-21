@@ -28,7 +28,7 @@ description of the software as data (JSON-LD). {%- endcomment -%}
   {%- capture og_alt -%}{{ page.title }} in Apple Music on Windows{%- endcapture -%}
 {%- else -%}
   {%- assign og_image = '/assets/og.jpg' | absolute_url -%}{%- assign og_w = "1200" -%}{%- assign og_h = "630" -%}
-  {%- assign og_alt = "Apple Music on Windows with an Ampify theme" -%}
+  {%- assign og_alt = "Ampify: themes and extensions for Apple Music on Windows" -%}
 {%- endif -%}
 <!doctype html>
 <html lang="{{ t.hreflang | default: page.lang }}">
@@ -57,6 +57,7 @@ description of the software as data (JSON-LD). {%- endcomment -%}
 <meta property="og:image:alt" content="{{ og_alt | escape }}">
 <meta name="twitter:card" content="summary_large_image">
 {%- if page.home %}
+<meta name="google-site-verification" content="{{ site.google_site_verification }}">
 <script type="application/ld+json">
 {"@context": "https://schema.org", "@graph": [
   {"@type": "SoftwareApplication", "@id": "{{ home_url }}#app", "name": "Ampify", "alternateName": "Ampify for Apple Music",
