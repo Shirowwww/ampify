@@ -1,14 +1,30 @@
 # Changelog
 
-## Unreleased
+## 1.8.4 (2026-12-21)
+
+See which playlist a dragged song is about to land in, and scroll the lyrics without waiting.
+
+### Sidebar
 
 - Drag a song over the sidebar and the playlist about to take it lights up in the theme's colour.
-- Song panel: the lyrics scroll with the wheel as soon as the pointer moves onto them, or a quarter of a second after you scrolled the panel, instead of a full second.
-- The folded sidebar shows its icons whole when Apple Music opens in a narrow window and you had set the sidebar's width.
-- Cupertino: the pages have rounded corners.
+- The folded sidebar shows its icons whole when Apple Music opens in a narrow window and you had set the sidebar's
+  width.
+
+### Song panel
+
+- The lyrics scroll with the wheel as soon as the pointer moves onto them, or a quarter of a second after you scrolled
+  the panel, instead of a full second.
+
+### Themes
+
 - Repeat, and the dots under shuffle and repeat, take the theme's colour from the start instead of Apple's blue.
-- With the accent that follows the artwork, a black and white cover keeps the theme's own colour: buttons that were on looked greyed out.
+- With the accent that follows the artwork, a black and white cover keeps the theme's own colour: buttons that were on
+  looked greyed out.
 - With the theme taken off, shuffle gets Apple's colour back at once.
+- Cupertino 1.2.2: the pages have rounded corners.
+
+### Other
+
 - The installer no longer leaves the old programs beside the new ones.
 - `ampify publish` and the esbuild step no longer run a `gh`, `node` or `esbuild` lying in the current folder.
 
