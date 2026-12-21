@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Themes
+
+- Changing the theme, or the sidebar's order, no longer empties Library and Playlists in a sidebar you put in your own
+  order.
+
 ## 1.8.2 (2026-12-21)
 
 Sing and AutoMix share the voice better: Sing's Light quality leaves the music alone between the sung lines,

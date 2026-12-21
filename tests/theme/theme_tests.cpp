@@ -4212,6 +4212,7 @@ public:
         th::Value visibility{th::ValueKind::Visibility, "Visible"};
     };
     std::vector<Item> items;  // current order
+    int moves = 0;            // positions written
 
     explicit ListTree(std::vector<std::string> names) {
         for (const std::string& name : names) items.push_back({items.size() + 2, name, {}});
@@ -4249,6 +4250,7 @@ public:
         if (property != th::kOrderProperty) return false;
         int target = std::stoi(value.text);
         if (target < 0 || target >= static_cast<int>(items.size())) return false;
+        moves++;
         Item moved = items[index];
         items.erase(items.begin() + index);
         items.insert(items.begin() + target, moved);
@@ -4403,6 +4405,43 @@ TEST_CASE(Session_RevertOfAnOrderGivesTheItemItsPlaceBack) {
 
     request.theme = std::make_shared<const th::Theme>(Load(reverted));
     request.generation = 2;
+    session.Tick(tree, request);
+    CHECK((tree.Names() == std::vector<std::string>{"A", "B", "C", "D"}));
+}
+
+// Another theme over the same sidebar.json moves nothing: a sidebar group moved away and back came out empty. The place
+// Apple Music gave each item is still known, for when the order goes.
+TEST_CASE(Session_AnotherThemeWithTheSameOrderMovesNothing) {
+    ListTree tree({"A", "B", "C", "D"});
+    MemoryFiles plain;
+    plain.files["user.css"] = "#A { visibility: hidden; }\n";
+    MemoryFiles order;
+    order.files["user.css"] = "#D { order: 0; }\n#B { order: 1; }\n";
+
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "one";
+    request.theme = std::make_shared<const th::Theme>(Load(plain));
+    request.layout = std::make_shared<const th::Theme>(Load(order));
+    request.generation = 1;
+    session.Tick(tree, request);
+    CHECK((tree.Names() == std::vector<std::string>{"D", "B", "A", "C"}));
+    const int moves = tree.moves;
+
+    MemoryFiles other;
+    other.files["user.css"] = "#C { visibility: hidden; }\n";
+    request.themeId = "two";
+    request.theme = std::make_shared<const th::Theme>(Load(other));
+    request.generation = 2;
+    session.Tick(tree, request);
+    CHECK(tree.moves == moves);
+    CHECK((tree.Names() == std::vector<std::string>{"D", "B", "A", "C"}));
+    CHECK(tree.items[2].visibility.text == "Visible");  // the first theme's own value did go
+
+    request.layout = nullptr;
+    request.generation = 3;
     session.Tick(tree, request);
     CHECK((tree.Names() == std::vector<std::string>{"A", "B", "C", "D"}));
 }

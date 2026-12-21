@@ -475,6 +475,49 @@ namespace {
 
 using Inspectables = winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>;
 
+// The sidebar's open groups (Library, Playlists), whichever list the entries come from.
+std::vector<controls::NavigationViewItem> OpenGroups(const controls::NavigationView& navigation) {
+    std::vector<controls::NavigationViewItem> groups;
+    auto collect = [&](const Inspectables& items) {
+        if (!items) return;
+        for (const auto& entry : items) {
+            auto group = entry.try_as<controls::NavigationViewItem>();
+            if (!group) group = navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItem>();
+            if (group && group.IsExpanded()) groups.push_back(group);
+        }
+    };
+    collect(navigation.MenuItems());
+    collect(navigation.MenuItemsSource().try_as<Inspectables>());
+    return groups;
+}
+
+// WinUI shows a moved group open but without its entries until it is closed and opened again. Both wait for the
+// layout: closed once the move is laid out, opened once the closing is. One round serves all the moves of a pass.
+void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
+    using winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority;
+    static bool waiting = false;  // interface thread only
+    if (waiting) return;
+    waiting = navigation.DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, [navigation]() noexcept {
+        waiting = false;
+        try {
+            auto groups = OpenGroups(navigation);
+            for (const auto& group : groups) group.IsExpanded(false);
+            auto open = [groups]() noexcept {
+                for (const auto& group : groups) {
+                    try {
+                        group.IsExpanded(true);
+                    } catch (...) {
+                        // The sidebar was built again meanwhile: its new groups come filled.
+                    }
+                }
+            };
+            if (!navigation.DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, open)) open();
+        } catch (...) {
+            // Nothing may escape into Apple Music's XAML frame.
+        }
+    });
+}
+
 // Reads where `item` sits in `items`, or moves it to `target` first. The selection is put back when it was the
 // moved entry, so moving it does not leave the sidebar without a selected page.
 std::optional<std::uint32_t> MoveMenuItem(const controls::NavigationView& navigation, const Inspectables& items,
@@ -505,6 +548,7 @@ std::optional<std::uint32_t> MoveMenuItem(const controls::NavigationView& naviga
         navigation.MenuItemsSource(source);
     }
     if (selected) navigation.SelectedItem(item);
+    RefillGroupsAfterMove(navigation);
     return *target;
 }
 

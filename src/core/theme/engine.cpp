@@ -738,7 +738,7 @@ void ThemeEngine::Refuse(const std::string& key, const std::string& message, Rep
     if (m_reported.insert(key).second) m_journal.Write("Refused: " + message);
 }
 
-void ThemeEngine::Restore(TreeBackend& tree) {
+void ThemeEngine::Restore(TreeBackend& tree, bool keepMoves) {
     tree.WatchStates(false);
     int restored = 0;
     int gone = 0;
@@ -767,12 +767,15 @@ void ThemeEngine::Restore(TreeBackend& tree) {
             gone++;
         }
     }
-    for (auto it = m_moves.rbegin(); it != m_moves.rend(); ++it) {
-        if (tree.Write(it->id, kOrderProperty, it->before)) {
-            restored++;
-        } else {
-            gone++;
+    if (!keepMoves) {
+        for (auto it = m_moves.rbegin(); it != m_moves.rend(); ++it) {
+            if (tree.Write(it->id, kOrderProperty, it->before)) {
+                restored++;
+            } else {
+                gone++;
+            }
         }
+        m_moves.clear();
     }
     // A control's own template before its other values: a theme template's Border refuses some of Apple Music's own
     // values (the search box's buttons have a negative padding), and WinUI then stops the app.
@@ -810,7 +813,6 @@ void ThemeEngine::Restore(TreeBackend& tree) {
     m_baseSizes.clear();
     m_resourceOriginals.clear();
     m_refusedResources.clear();
-    m_moves.clear();
     m_reparents.clear();
     m_reported.clear();
     m_refusals.clear();

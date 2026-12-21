@@ -88,7 +88,10 @@ std::optional<Inspection> ThemeSession::Tick(TreeBackend& tree, const SessionReq
         // The same theme saved again, or another of its schemes, goes over what is on screen: the engine writes what
         // changed and gives back what is no longer set, so a save shows at once instead of undoing and redoing every
         // value. Another theme, or a change of order (only a restore undoes a move), starts from Apple Music's values.
-        bool over = sameTheme && previous && m_composed && OrderRules(*previous) == OrderRules(*m_composed);
+        // Another theme with the same order (sidebar.json's) leaves the items in place: moving them away and back
+        // emptied the sidebar's groups.
+        const bool sameOrder = previous && m_composed && OrderRules(*previous) == OrderRules(*m_composed);
+        const bool over = sameTheme && sameOrder;
         if (over) {
             if (quiet) {
                 m_engine.RetryRefusedResources();  // once a song, should a refusal have been passing
@@ -96,7 +99,7 @@ std::optional<Inspection> ThemeSession::Tick(TreeBackend& tree, const SessionReq
                 m_engine.Rearm();
             }
         } else if (m_engine.Active()) {
-            m_engine.Restore(tree);
+            m_engine.Restore(tree, sameOrder);
         }
     }
 

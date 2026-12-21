@@ -49,7 +49,9 @@ public:
     Report Apply(const Theme& theme, TreeBackend& tree);
 
     // Puts back every original value and forgets them. Elements that no longer exist are skipped.
-    void Restore(TreeBackend& tree);
+    // With `keepMoves`, the moved items stay where they are and a later Restore still undoes them: for a next set that
+    // places the same items the same way.
+    void Restore(TreeBackend& tree, bool keepMoves = false);
 
     // Before a new version of the same set goes over the current one (a theme saved again, another scheme): the next
     // pass is reported in the log like a first one, and refusals are reported again.
