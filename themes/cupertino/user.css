@@ -320,10 +320,12 @@ ContentControl#PaneHeaderContentBorder Button {
     }
 
     /* The song lies on the capsule, no box of its own: the artwork, the title over the artist, the line under them. The
-       glow of Artwork colours, over the display, greyed the glass of the capsule: it keeps its own. */
+       glow of Artwork colours, over the display, greyed the glass of the capsule: it keeps its own. Apple's rounded
+       corners drew nothing then, but clipped what reaches past the display's edge: the foot of the line's thumb. */
     .lcd {
         background: transparent !important;
         border-width: 0;
+        corner-radius: 0;
     }
 
     :root {

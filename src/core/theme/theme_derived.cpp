@@ -43,7 +43,10 @@ std::string ScrubberClearOfCorners(const Theme& theme) {
 // An element whose height Apple fixes below what its template asks for: WinUI clips the template and all it holds to
 // that height, so a ::before or ::after image inside showed as a sliver (a 6-high progress line, template 18). A
 // bottom-aligned slot grows upwards, moved down by what it gained. The clip also cut a thicker track: the line's
-// template centres it in a row 3 below its top, at least 4 high. A theme's track gets a slot that reaches its bottom.
+// template centres it in a row 3 below its top, at least 4 high. A theme's track gets a slot that reaches its bottom,
+// and a slot that grows holds the template's row under the track too: the thumb Apple shows while the pointer is over
+// the song spans the template, and Ampify's marker under the pointer stands as far under the line as over it, so a slot
+// that ended at the track's foot cut both. Apple's own slot keeps its clip.
 struct FixedSlot {
     std::string_view name;      // the stable name (builtins.cpp)
     std::string_view selector;  // the element it names, for a theme that writes it in full
@@ -51,13 +54,14 @@ struct FixedSlot {
     double asked;               // what its template asks for: the least room that clips nothing
     double trackTop;            // where its template's row for the track starts, from its top
     double trackRow;            // that row's least height; the track is centred in it
+    double trackBelow;          // the template's row under it, to the template's foot
     double track;               // Apple's own thickness
     std::string_view tracks[2]; // the elements that draw it, whose height is its thickness
     std::string_view above[2];  // what Apple sets just above the track, which a thicker one rose into
 };
 
 constexpr FixedSlot kFixedSlots[] = {
-    {".scrubber", "ScrubberControl#LCDScrubber", 6, 18, 3, 4, 2, {"HorizontalTrackRect", "HorizontalDecreaseRect"},
+    {".scrubber", "ScrubberControl#LCDScrubber", 6, 18, 3, 4, 3, 2, {"HorizontalTrackRect", "HorizontalDecreaseRect"},
      {".current-time", ".duration"}},
 };
 
@@ -130,6 +134,11 @@ double TrackThickness(const Theme& theme, const FixedSlot& slot) {
 double TrackBottom(const FixedSlot& slot, double track) {
     if (track <= 0) return slot.height;
     return std::ceil(slot.trackTop + (std::max(slot.trackRow, track) + track) / 2);
+}
+
+// Where the slot's template ends under a theme's track (Apple's own, 0, keeps the row Apple gives it).
+double TemplateBottom(const FixedSlot& slot, double track) {
+    return slot.trackTop + std::max(slot.trackRow, track) + slot.trackBelow;
 }
 
 // The volume slider takes the accent through WinUI's slider keys (DefineAccentControls), but Apple Music's progress line
@@ -353,6 +362,7 @@ std::string RoomInFixedSlots(const Theme& theme, const Theme* layout) {
         double thickness = TrackThickness(theme, slot);
         double bottom = TrackBottom(slot, thickness);
         double room = std::max({slot.height, DecorRoom(theme, slot), bottom});
+        if (room > slot.height) room = std::max(room, TemplateBottom(slot, thickness));
         const std::string full(slot.selector);
         if (room <= slot.height || Sets(theme, slot.name, "Height") || Sets(theme, full, "Height") ||
             Sets(theme, slot.name, "RenderTransform") || Sets(theme, full, "RenderTransform")) {
