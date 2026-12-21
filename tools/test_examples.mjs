@@ -1225,6 +1225,28 @@ test("listening-stats counts a play after 30 seconds of listening, once, and the
   assert.ok(count(page) < 300, "the interface takes 300 nodes at most");
 });
 
+test("playback-speed puts the last speed back without opening its popup", () => {
+  const source = readFileSync(join(examples, "..", "extensions", "playback-speed", "main.js"), "utf-8");
+  const rates = [];
+  let drawn = 0;
+  let open = null;
+  const Ampify = {
+    React: { h: () => null },
+    ReactDOM: { createRoot: () => ({ render: () => drawn++, unmount: () => {} }) },
+    components: {},
+    i18n: fakeI18n("en"),
+    storage: { get: (key) => (key === "rate" ? 1.25 : undefined), set: () => {} },
+    player: { setRate: (rate) => rates.push(rate), preservesPitch: () => true },
+    ui: { setActive: () => {}, setLabel: () => {}, playbar: { addButton: (button) => (open = button.onClick) } },
+    onStop: () => {},
+  };
+  runIn(source, { Ampify });
+  assert.deepEqual(rates, [1.25]);
+  assert.equal(drawn, 0);
+  open();
+  assert.equal(drawn, 1);
+});
+
 test("listening-stats makes room when its storage is full, keeping the song playing", () => {
   const { source } = load("listening-stats");
   const songs = Object.fromEntries(Array.from({ length: 3000 }, (_, i) => ["old-" + i,
