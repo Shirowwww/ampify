@@ -12,6 +12,8 @@
 - Themes can give a property back to Apple Music with `revert`, and know when Ampify's top bar takes the window's top
   (`--topbar-room`).
 - Long popups, such as What's new, now scroll instead of being cut off at the bottom.
+- "Show in list" in the Song panel opens the album or playlist the song plays from when the page on screen does not
+  have it, instead of doing nothing.
 
 ## 1.8.0 (2026-12-19)
 

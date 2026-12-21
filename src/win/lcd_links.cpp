@@ -409,14 +409,16 @@ void KeepDisplayLinks(Journal& journal) noexcept {
 
 void GoToPlaying(GoToTarget target, Journal& journal) noexcept {
     try {
-        if (target == GoToTarget::Song) {
-            RevealPlayingRow(journal);
-            return;
-        }
+        if (target == GoToTarget::Song && RevealPlayingRow(journal)) return;
         // The display is found by KeepDisplayLinks once Apple shows a song: nothing playing, nothing to go to.
         auto display = State().display.get();
         if (!display) {
             journal.Write("Go to: no song on the display yet");
+            return;
+        }
+        // Not in the page on screen: Apple's own "go to" opens what the song plays from, at its row.
+        if (target == GoToTarget::Song) {
+            if (GoToPlayingItem(display)) journal.Write("Go to: opened what the song plays from");
             return;
         }
         if (target == GoToTarget::Album) {

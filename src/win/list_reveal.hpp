@@ -12,8 +12,8 @@ class Journal;
 
 namespace ampify::win {
 
-// Ampify.ui.goTo("song"). Interface thread only; the log says when no list on screen holds the song.
-void RevealPlayingRow(Journal& journal) noexcept;
+// Ampify.ui.goTo("song") on the page on screen. Interface thread only; false when no list on screen holds the song.
+bool RevealPlayingRow(Journal& journal) noexcept;
 
 }  // namespace ampify::win
 

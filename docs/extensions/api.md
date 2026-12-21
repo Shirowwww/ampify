@@ -549,7 +549,8 @@ Ampify.ui.goTo("album" | "artist" | "song")  // permission player.read: Apple Mu
   (Apple's catalog lookup of the song; a song outside the catalog, a file of one's own, falls back on Apple's "go to
   the song playing", which shows the song where it plays from), `"artist"` the artist's page
   (found in Apple's catalog by name, the first artist of a shared credit), and `"song"` scrolls the list on screen, a playlist or an
-  album, to the song's row and selects it without playing it. It answers `true` once asked; the log says when it
+  album, to the song's row and selects it without playing it; on a page without the song, it opens what the song
+plays from, as Apple's own "go to" does. It answers `true` once asked; the log says when it
   could not (nothing playing, the song not in the list on screen). Interface process only. Ampify before 1.6.9 has no
   `goTo`: check that it is a function. The Song panel's title and artist use it.
 

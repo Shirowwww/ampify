@@ -38,9 +38,16 @@ constexpr int kWalkLimit = 8000;       // elements walked under the page to find
 constexpr std::uint32_t kRowLimit = 20000;  // items read in one list: a library of that size is rare
 constexpr double kMiddle = 0.5;        // the row is brought to the middle of the page, clear of the playback bar
 
+// A card (an album, a playlist: SquareLockup, posters) is "now playing" too when the song plays from it: Home showed
+// the card of the playlist playing, and goTo("song") scrolled to it. Only a song's row counts (TrackLockup).
+bool IsCard(const IInspectable& item) {
+    const std::wstring_view kind = winrt::get_class_name(item);
+    return kind.find(L"Lockup") != std::wstring_view::npos && kind.find(L"Track") == std::wstring_view::npos;
+}
+
 // True when Apple's model of the row says it stands for the song playing.
 bool IsNowPlaying(const IInspectable& item) {
-    if (!item) return false;
+    if (!item || IsCard(item)) return false;
     rt::Ref unknown(winrt::detach_abi(item.as<winrt::Windows::Foundation::IUnknown>()));
     rt::Ref status;
     if (!rt::Query(unknown, rt::GuidOf(amp::kIidItemStatusProvider), status)) return false;
@@ -111,31 +118,33 @@ xaml::DependencyObject PageRoot(const xaml::DependencyObject& content) {
 
 }  // namespace
 
-void RevealPlayingRow(Journal& journal) noexcept {
+bool RevealPlayingRow(Journal& journal) noexcept {
     try {
         xaml::Window window = AppWindowOf(WindowRole::Main);
         auto content = window ? window.Content() : nullptr;
         xaml::DependencyObject page = content ? PageRoot(content) : nullptr;
         if (!page) {
             journal.Write("Go to: no page on screen");
-            return;
+            return false;
         }
         std::vector<controls::ListViewBase> lists;
         std::vector<controls::ItemsRepeater> repeaters;
         FindLists(page, lists, repeaters);
         for (const auto& list : lists) {
-            if (RevealIn(list)) return;
+            if (RevealIn(list)) return true;
         }
         for (const auto& repeater : repeaters) {
-            if (RevealIn(repeater)) return;
+            if (RevealIn(repeater)) return true;
         }
         journal.Write("Go to: the song playing is in no list of this page (" + std::to_string(lists.size()) +
                       " list(s), " + std::to_string(repeaters.size()) + " repeater(s))");
+        return false;
     } catch (const winrt::hresult_error& error) {
         journal.Write("Go to: the list could not be scrolled (" + winrt::to_string(error.message()) + ")");
     } catch (...) {
         // Runs inside Apple Music's XAML frame: nothing may escape it.
     }
+    return false;
 }
 
 }  // namespace ampify::win
