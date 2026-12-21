@@ -4382,6 +4382,31 @@ TEST_CASE(Engine_MovesItemsInOrderAndUndoesTheMoves) {
     CHECK((tree.Names() == std::vector<std::string>{"A", "B", "C", "D"}));
 }
 
+// A later `order: revert` over an earlier `order` puts the item back where Apple Music has it, even when the same theme
+// is saved again (Copilot's finding on OrderRules).
+TEST_CASE(Session_RevertOfAnOrderGivesTheItemItsPlaceBack) {
+    ListTree tree({"A", "B", "C", "D"});
+    MemoryFiles moved;
+    moved.files["user.css"] = "#D { order: 0; }\n";
+    MemoryFiles reverted;
+    reverted.files["user.css"] = "#D { order: 0; }\n#D { order: revert; }\n";
+
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeSession session(journal);
+    th::SessionRequest request;
+    request.themeId = "t";
+    request.theme = std::make_shared<const th::Theme>(Load(moved));
+    request.generation = 1;
+    session.Tick(tree, request);
+    CHECK((tree.Names() == std::vector<std::string>{"D", "A", "B", "C"}));
+
+    request.theme = std::make_shared<const th::Theme>(Load(reverted));
+    request.generation = 2;
+    session.Tick(tree, request);
+    CHECK((tree.Names() == std::vector<std::string>{"A", "B", "C", "D"}));
+}
+
 TEST_CASE(Engine_MovesAnElementIntoAnotherContainerAndUndoesIt) {
     FakeTree tree;
     tree.Add(-1, "Grid", "TransportBar");                                  // id 1

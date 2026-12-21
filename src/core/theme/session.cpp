@@ -12,8 +12,9 @@ namespace {
 std::vector<std::pair<std::string, std::string>> OrderRules(const Theme& theme) {
     std::vector<std::pair<std::string, std::string>> rules;
     for (const Assignment& assignment : theme.assignments) {
-        if (assignment.property == kOrderProperty && !assignment.revert) {
-            rules.emplace_back(assignment.selector.text, assignment.value.text);
+        if (assignment.property == kOrderProperty) {
+            // A `revert` stays in the list as its own entry: it can undo a move, so adding or dropping one is a change.
+            rules.emplace_back(assignment.selector.text, assignment.revert ? std::string("revert") : assignment.value.text);
         }
     }
     return rules;

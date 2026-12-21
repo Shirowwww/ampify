@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- Ampify works again when the Windows profile folder has letters beyond ASCII, such as a Korean name: the Marketplace
+  read and installed nothing there.
+- Album and playlist pages stay readable under themes that hide Apple's tint, and the settings page lost its stray
+  frame. Cupertino's "Colour of the page" has a new Apple choice that keeps Apple's own tint and mode.
+- Cupertino's capsule floats over the pages: lists and settings run under it to the window's foot, and the song sits
+  between the buttons with its progress line under the title.
+- The thumb on the progress line shows whole again when a theme makes the line thicker.
+- Themes can give a property back to Apple Music with `revert`, and know when Ampify's top bar takes the window's top
+  (`--topbar-room`).
+
 ## 1.8.0 (2026-12-19)
 
 A pass over the themes and the settings page: three themes go, the others are rebuilt on Fluent's layout, the settings
