@@ -42,6 +42,7 @@
 #include "../theme/glass_brush.hpp"
 #include "../theme/hosted_text_align.hpp"
 #include "../sidebar/user_order.hpp"
+#include "xaml_ending.hpp"
 #include "xaml_host.hpp"
 #include "xaml_backend_detail.hpp"
 
@@ -497,24 +498,20 @@ void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
     using winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority;
     static bool waiting = false;  // interface thread only
     if (waiting) return;
-    waiting = navigation.DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, [navigation]() noexcept {
+    waiting = TryEnqueueUi(navigation.DispatcherQueue(), DispatcherQueuePriority::Low, [navigation] {
         waiting = false;
-        try {
-            auto groups = OpenGroups(navigation);
-            for (const auto& group : groups) group.IsExpanded(false);
-            auto open = [groups]() noexcept {
-                for (const auto& group : groups) {
-                    try {
-                        group.IsExpanded(true);
-                    } catch (...) {
-                        // The sidebar was built again meanwhile: its new groups come filled.
-                    }
+        auto expand = [groups = OpenGroups(navigation)](bool open) {
+            for (const auto& group : groups) {
+                try {
+                    group.IsExpanded(open);
+                } catch (...) {
+                    // The sidebar was built again meanwhile: its new groups come filled, the others still go on.
                 }
-            };
-            if (!navigation.DispatcherQueue().TryEnqueue(DispatcherQueuePriority::Low, open)) open();
-        } catch (...) {
-            // Nothing may escape into Apple Music's XAML frame.
-        }
+            }
+        };
+        expand(false);
+        auto reopen = [expand] { expand(true); };
+        if (!TryEnqueueUi(navigation.DispatcherQueue(), DispatcherQueuePriority::Low, reopen)) reopen();
     });
 }
 
