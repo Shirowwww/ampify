@@ -32,6 +32,7 @@ en:
   make_title: Make your own
   make_text: A theme is a few lines of CSS on Apple Music's own elements. An extension is JavaScript (or TypeScript) with the `Ampify` object. `ampify dev` reloads your work at every save, and `ampify publish` sends it to the Marketplace.
   make_cta: Start in five minutes
+  guide_line: "Coming from Spicetify, or looking for Discord and Last.fm? The guide answers the usual questions and compares Ampify with Spicetify and Cider."
   safe_title: Apple Music stays Apple Music
   safe:
     - Nothing is written into Apple Music's package; uninstalling puts everything back.
@@ -72,6 +73,7 @@ fr:
   make_title: Créez les vôtres
   make_text: Un thème, ce sont quelques lignes de CSS sur les éléments d'Apple Music. Une extension, c'est du JavaScript (ou du TypeScript) avec l'objet `Ampify`. `ampify dev` recharge votre travail à chaque sauvegarde, et `ampify publish` l'envoie au Marketplace.
   make_cta: Commencer en cinq minutes
+  guide_line: "Vous venez de Spicetify, ou vous cherchez Discord et Last.fm ? Le guide répond aux questions courantes et compare Ampify à Spicetify et Cider."
   safe_title: Apple Music reste Apple Music
   safe:
     - Rien n'est écrit dans le paquet d'Apple Music ; désinstaller remet tout comme avant.
@@ -112,6 +114,7 @@ it:
   make_title: Crea i tuoi
   make_text: Un tema sono poche righe di CSS sugli elementi di Apple Music. Un'estensione è JavaScript (o TypeScript) con l'oggetto `Ampify`. `ampify dev` ricarica il tuo lavoro a ogni salvataggio, e `ampify publish` lo invia al Marketplace.
   make_cta: Inizia in cinque minuti
+  guide_line: "Arrivi da Spicetify o cerchi Discord e Last.fm? La guida (in inglese) risponde alle domande più comuni e confronta Ampify con Spicetify e Cider."
   safe_title: Apple Music resta Apple Music
   safe:
     - Non viene scritto nulla nel pacchetto di Apple Music; disinstallare rimette tutto com'era.
@@ -152,6 +155,7 @@ ko:
   make_title: 직접 만들어 보세요
   make_text: 테마는 Apple Music 요소에 적용하는 몇 줄의 CSS입니다. 확장 기능은 `Ampify` 객체를 쓰는 JavaScript(또는 TypeScript)입니다. `ampify dev`는 저장할 때마다 작업물을 다시 불러오고, `ampify publish`는 Marketplace로 보냅니다.
   make_cta: 5분 만에 시작하기
+  guide_line: "Spicetify에서 넘어오셨거나 Discord와 Last.fm 연동을 찾으시나요? 가이드(영어)가 자주 묻는 질문에 답하고 Ampify를 Spicetify, Cider와 비교합니다."
   safe_title: Apple Music은 그대로 Apple Music입니다
   safe:
     - Apple Music 패키지에는 아무것도 쓰지 않으며, 제거하면 모든 것이 원래대로 돌아갑니다.
@@ -192,6 +196,7 @@ de:
   make_title: Machen Sie Ihr eigenes
   make_text: Ein Design sind ein paar Zeilen CSS auf den Elementen von Apple Music. Eine Erweiterung ist JavaScript (oder TypeScript) mit dem Objekt `Ampify`. `ampify dev` lädt Ihre Arbeit bei jedem Speichern neu, und `ampify publish` schickt sie an den Marketplace.
   make_cta: In fünf Minuten starten
+  guide_line: "Sie kommen von Spicetify oder suchen Discord und Last.fm? Der Ratgeber (Englisch) beantwortet die üblichen Fragen und vergleicht Ampify mit Spicetify und Cider."
   safe_title: Apple Music bleibt Apple Music
   safe:
     - Nichts wird ins Paket von Apple Music geschrieben; beim Deinstallieren ist alles wieder wie vorher.
@@ -232,6 +237,7 @@ es:
   make_title: Crea los tuyos
   make_text: Un tema son unas pocas líneas de CSS sobre los elementos de Apple Music. Una extensión es JavaScript (o TypeScript) con el objeto `Ampify`. `ampify dev` recarga tu trabajo cada vez que guardas, y `ampify publish` lo envía al Marketplace.
   make_cta: Empieza en cinco minutos
+  guide_line: "¿Vienes de Spicetify o buscas Discord y Last.fm? La guía (en inglés) responde las preguntas habituales y compara Ampify con Spicetify y Cider."
   safe_title: Apple Music sigue siendo Apple Music
   safe:
     - No se escribe nada en el paquete de Apple Music; al desinstalar, todo vuelve a como estaba.
@@ -272,6 +278,7 @@ pt:
   make_title: Crie os seus
   make_text: Um tema são algumas linhas de CSS sobre os elementos do Apple Music. Uma extensão é JavaScript (ou TypeScript) com o objeto `Ampify`. `ampify dev` recarrega seu trabalho a cada vez que você salva, e `ampify publish` o envia ao Marketplace.
   make_cta: Comece em cinco minutos
+  guide_line: "Vem do Spicetify ou procura Discord e Last.fm? O guia (em inglês) responde às dúvidas comuns e compara o Ampify com o Spicetify e o Cider."
   safe_title: O Apple Music continua sendo o Apple Music
   safe:
     - Nada é escrito no pacote do Apple Music; ao desinstalar, tudo volta como estava.
@@ -312,6 +319,7 @@ ru:
   make_title: Сделайте свои
   make_text: Тема — это несколько строк CSS для элементов самого Apple Music. Расширение — это JavaScript (или TypeScript) с объектом `Ampify`. `ampify dev` перезагружает вашу работу при каждом сохранении, а `ampify publish` отправляет её в Marketplace.
   make_cta: Начать за пять минут
+  guide_line: "Переходите со Spicetify или ищете Discord и Last.fm? Руководство (на английском) отвечает на частые вопросы и сравнивает Ampify со Spicetify и Cider."
   safe_title: Apple Music остаётся Apple Music
   safe:
     - В пакет Apple Music ничего не записывается; при удалении всё возвращается как было.
@@ -352,6 +360,7 @@ ja:
   make_title: 自分で作る
   make_text: テーマは、Apple Music 自身の要素に当てる数行の CSS です。拡張機能は、`Ampify` オブジェクトを使う JavaScript (または TypeScript) です。`ampify dev` は保存のたびに作業内容を読み込み直し、`ampify publish` は Marketplace に送ります。
   make_cta: 5 分で始める
+  guide_line: "Spicetify から来た方、Discord や Last.fm 連携をお探しの方へ。ガイド（英語）でよくある質問に答え、Ampify を Spicetify や Cider と比べています。"
   safe_title: Apple Music は Apple Music のまま
   safe:
     - Apple Music のパッケージには何も書き込みません。アンインストールすれば、すべて元に戻ります。
@@ -392,6 +401,7 @@ zh:
   make_title: 做你自己的
   make_text: 主题就是写在 Apple Music 自身元素上的几行 CSS。扩展是使用 `Ampify` 对象的 JavaScript（或 TypeScript）。`ampify dev` 在每次保存时重新加载你的作品，`ampify publish` 把它发送到 Marketplace。
   make_cta: 五分钟上手
+  guide_line: "从 Spicetify 转来，或在找 Discord 和 Last.fm？指南（英文）解答常见问题，并把 Ampify 与 Spicetify、Cider 做了比较。"
   safe_title: Apple Music 还是 Apple Music
   safe:
     - 不会向 Apple Music 的程序包写入任何内容；卸载后一切恢复原样。

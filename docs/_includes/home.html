@@ -51,6 +51,8 @@
     </li>
   {%- endfor -%}
   </ol>
+  {%- assign guide = '/guide.html' -%}{%- if page.lang == "fr" -%}{%- assign guide = '/fr/guide.html' -%}{%- endif %}
+  <p class="guide-line" data-reveal>{{ h.guide_line }} <a href="{{ guide | relative_url }}">{{ t.guide }} →</a></p>
 </section>
 
 <section class="market" aria-labelledby="market-title">

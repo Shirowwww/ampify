@@ -1,0 +1,56 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+import site_catalog
+
+
+class SiteCatalogTests(unittest.TestCase):
+    def test_newest_version_wins_but_keeps_id_and_kind(self):
+        item = {"id": "a", "kind": "theme", "version": "1.0.0", "newer": [{"version": "1.1.0", "kind": "x"}]}
+        merged = site_catalog.newest(item)
+        self.assertEqual(merged["version"], "1.1.0")
+        self.assertEqual(merged["kind"], "theme")
+        self.assertNotIn("newer", merged)
+
+    def test_retired_and_malformed_elements_are_left_out(self):
+        catalog = {"extensions": [
+            {"id": "kept", "kind": "extension"},
+            {"id": "old", "kind": "snippet"},
+            {"id": "../evil", "kind": "theme"},
+            {"id": "odd", "kind": "plugin"},
+        ]}
+        ids = [x["id"] for x in site_catalog.elements(catalog, {"old"})]
+        self.assertEqual(ids, ["kept"])
+
+    def test_retired_ids_are_read_from_site_js(self):
+        js = 'const RETIRED = new Set([\n  "ember", "dark-lyrics",\n]);'
+        self.assertEqual(site_catalog.retired_ids(js), {"ember", "dark-lyrics"})
+
+    def test_readme_loses_its_heading_and_is_kept_from_liquid(self):
+        body = site_catalog.readme_body("# Name\r\n\r\nUses {{ braces }}.\r\n")
+        self.assertTrue(body.startswith("{% raw %}\nUses {{ braces }}."))
+        self.assertTrue(body.rstrip().endswith("{% endraw %}"))
+        self.assertEqual(site_catalog.readme_body("# Only a title"), "")
+
+    def test_front_matter_escapes_quotes_and_drops_non_https_previews(self):
+        text = site_catalog.page({"id": "q", "kind": "app", "name": 'Say "hi": now', "preview": "http://x"}, "")
+        front = dict(line.split(": ", 1) for line in text.split("---")[1].strip().splitlines()[1:])
+        self.assertEqual(json.loads(front["title"]), 'Say "hi": now')
+        self.assertEqual(json.loads(front["preview"]), "")
+
+    def test_stale_pages_are_removed(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            catalog_dir, out = Path(tmp, "cat"), Path(tmp, "out")
+            catalog_dir.mkdir()
+            out.mkdir()
+            (out / "gone.md").write_text("old", encoding="utf-8")
+            catalog = {"extensions": [{"id": "here", "kind": "theme", "name": "Here"}]}
+            (catalog_dir / site_catalog.CATALOG_FILE).write_text(json.dumps(catalog), encoding="utf-8")
+            self.assertEqual(site_catalog.write_pages(catalog_dir, out), 1)
+            self.assertEqual(sorted(p.name for p in out.iterdir()), ["here.md"])
+
+
+if __name__ == "__main__":
+    unittest.main()

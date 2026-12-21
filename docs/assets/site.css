@@ -292,3 +292,16 @@ section + section { border-top: 1px solid var(--line); }
   .reveal { opacity: 1; transform: none; }
   .glow img { transition: none; }
 }
+
+/* An element of the catalog on its own page (_layouts/item.html). */
+.crumbs { font-size: 14px; color: var(--faint); margin: 0 0 18px; }
+.crumbs a { color: var(--muted); }
+.item-page .kind { margin-bottom: 6px; }
+.item-page .lede { max-width: none; margin-bottom: 28px; }
+.item-page figure.shot { margin: 0 0 8px; }
+.item-page .cmd { margin: 12px 0 16px; }
+.item-page .facts { margin: 28px 0 8px; }
+.item-page .more { padding-left: 1.1em; }
+.item-page .more li { margin: 6px 0; }
+.page-link { margin: 4px 0 0; font-size: 14px; }
+.guide-line { max-width: 70ch; margin: 36px 0 0; color: var(--muted); }

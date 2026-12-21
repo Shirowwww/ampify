@@ -1,0 +1,46 @@
+---
+layout: null
+sitemap: false
+---
+{%- assign home = '/' | absolute_url -%}
+# Ampify
+
+> Ampify adds themes, extensions and a Marketplace to the official Apple Music app on Windows 10 and 11. It does for
+> Apple Music what Spicetify does for Spotify. Free for any non-commercial use (PolyForm Noncommercial 1.0.0), with
+> its source on GitHub. Not affiliated with Apple.
+
+- Works with Apple Music for Windows from the Microsoft Store. It is not a separate client: lossless, Dolby Atmos,
+  lyrics, the library and its sync keep working, and what Apple adds to the app keeps coming.
+- Install: close Apple Music, then paste in PowerShell
+  `irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex` (no administrator
+  rights), or run `ampify_setup.exe` from the zip of the latest release. `ampify restore` turns it off; uninstalling
+  gives the original app back.
+- How it works: a launcher loads Ampify's DLL into Apple Music when it starts. Apple Music's package is never
+  changed and its copy protection is never touched. A new Apple Music version is checked before Ampify loads into it.
+- Spicetify itself only works with Spotify. Ampify reads Spicetify `color.ini` palettes as they are.
+- Languages: English, French, German, Spanish, Portuguese, Russian, Japanese, Simplified Chinese, Italian, Korean.
+
+## What it adds
+
+- Themes and colour schemes, switched without a restart, from Apple's Liquid Glass look to a Windows 11 look.
+- Discord Rich Presence (song, artwork, progress bar, buttons) and a Last.fm scrobbler.
+- Lyrics styles in the pane and in full screen; listening stats; new releases of the artists you play.
+- AutoMix (beta): DJ-style transitions between songs. Sing: turns the singer's voice down.
+- A-B loop, sleep timer, global shortcuts, playback speed, an Atmos leveler, the playback bar at the top, the bottom
+  or centred.
+- Extensions in JavaScript or TypeScript with the `Ampify` API; themes in CSS on stable names such as `.sidebar`.
+
+## Pages
+
+- [Home]({{ home }}): what Ampify is and the install line.
+- [Getting started]({{ '/getting-started.html' | absolute_url }}): install, pick a theme, go back to Apple Music.
+- [Guide and questions]({{ '/guide.html' | absolute_url }}): customising Apple Music on Windows, Ampify next to Cider and Spicetify.
+- [Marketplace]({{ '/marketplace.html' | absolute_url }}): every theme, snippet, extension and app.
+- [Command line]({{ '/cli.html' | absolute_url }}): every `ampify` command and setting.
+- [Create]({{ '/create.html' | absolute_url }}): make a theme or an extension.
+- [Source code](https://github.com/{{ site.repository }}) and [releases](https://github.com/{{ site.repository }}/releases/latest).
+
+## Catalog ({{ site.items.size }} elements)
+{% for item in site.items %}
+- [{{ item.title }}]({{ item.url | absolute_url }}) ({{ item.element }}): {{ item.description }}
+{%- endfor %}

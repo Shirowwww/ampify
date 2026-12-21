@@ -13,6 +13,12 @@ en:
   docs: Documentation
   name: English
   root: /
+  hreflang: en
+  locale: en_US
+  tagline: "Themes and extensions for Apple Music on Windows"
+  page_title: "%title% for Apple Music on Windows"
+  item_page: "Its own page"
+  guide: "Guide"
   skip: Skip to content
   language: Language
   menu: Menu
@@ -53,6 +59,12 @@ fr:
   docs: Documentation
   name: Français
   root: /fr/
+  hreflang: fr
+  locale: fr_FR
+  tagline: "Thèmes et extensions pour Apple Music sur Windows"
+  page_title: "%title% pour Apple Music sur Windows"
+  item_page: "Sa page (en anglais)"
+  guide: "Guide"
   skip: Aller au contenu
   language: Langue
   menu: Menu
@@ -93,6 +105,12 @@ it:
   docs: Documentazione
   name: Italiano
   root: /it/
+  hreflang: it
+  locale: it_IT
+  tagline: "Temi ed estensioni per Apple Music su Windows"
+  page_title: "%title% per Apple Music su Windows"
+  item_page: "Pagina dedicata (in inglese)"
+  guide: "Guida"
   skip: Vai al contenuto
   language: Lingua
   menu: Menu
@@ -133,6 +151,12 @@ ko:
   docs: 문서
   name: 한국어
   root: /ko/
+  hreflang: ko
+  locale: ko_KR
+  tagline: "Windows용 Apple Music 테마와 확장 기능"
+  page_title: "Windows용 Apple Music %title%"
+  item_page: "전용 페이지(영어)"
+  guide: "가이드"
   skip: 본문으로 건너뛰기
   language: 언어
   menu: 메뉴
@@ -173,6 +197,12 @@ de:
   docs: Dokumentation
   name: Deutsch
   root: /de/
+  hreflang: de
+  locale: de_DE
+  tagline: "Themes und Erweiterungen für Apple Music unter Windows"
+  page_title: "%title% für Apple Music unter Windows"
+  item_page: "Eigene Seite (Englisch)"
+  guide: "Ratgeber"
   skip: Zum Inhalt springen
   language: Sprache
   menu: Menü
@@ -213,6 +243,12 @@ es:
   docs: Documentación
   name: Español
   root: /es/
+  hreflang: es
+  locale: es_ES
+  tagline: "Temas y extensiones para Apple Music en Windows"
+  page_title: "%title% para Apple Music en Windows"
+  item_page: "Su página (en inglés)"
+  guide: "Guía"
   skip: Saltar al contenido
   language: Idioma
   menu: Menú
@@ -253,6 +289,12 @@ pt:
   docs: Documentação
   name: Português
   root: /pt/
+  hreflang: pt
+  locale: pt_BR
+  tagline: "Temas e extensões para o Apple Music no Windows"
+  page_title: "%title% para o Apple Music no Windows"
+  item_page: "Página própria (em inglês)"
+  guide: "Guia"
   skip: Ir para o conteúdo
   language: Idioma
   menu: Menu
@@ -293,6 +335,12 @@ ru:
   docs: Документация
   name: Русский
   root: /ru/
+  hreflang: ru
+  locale: ru_RU
+  tagline: "Темы и расширения для Apple Music в Windows"
+  page_title: "%title% для Apple Music в Windows"
+  item_page: "Отдельная страница (на английском)"
+  guide: "Руководство"
   skip: Перейти к содержимому
   language: Язык
   menu: Меню
@@ -333,6 +381,12 @@ ja:
   docs: ドキュメント
   name: 日本語
   root: /ja/
+  hreflang: ja
+  locale: ja_JP
+  tagline: "Windows 版 Apple Music のテーマと拡張機能"
+  page_title: "Windows 版 Apple Music の%title%"
+  item_page: "個別ページ（英語）"
+  guide: "ガイド"
   skip: 本文へ移動
   language: 言語
   menu: メニュー
@@ -373,6 +427,12 @@ zh:
   docs: 文档
   name: 简体中文
   root: /zh/
+  hreflang: zh-Hans
+  locale: zh_CN
+  tagline: "Windows 版 Apple Music 的主题与扩展"
+  page_title: "Windows 版 Apple Music 的%title%"
+  item_page: "单独页面（英文）"
+  guide: "指南"
   skip: 跳到正文
   language: 语言
   menu: 菜单

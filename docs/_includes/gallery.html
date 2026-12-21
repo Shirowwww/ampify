@@ -16,7 +16,33 @@
   data-kind-extension="{{ t.kind_extension }}" data-kind-app="{{ t.kind_app }}"
   data-plural-theme="{{ t.themes }}" data-plural-snippet="{{ t.snippets }}"
   data-plural-extension="{{ t.extensions }}" data-plural-app="{{ t.apps }}">
-  <p class="status" role="status">{{ t.gallery_loading }}
+  {%- comment -%} The catalog as it was when the site was built, readable without JavaScript and by search engines;
+  site.js puts the live catalog in its place. {%- endcomment -%}
+  {%- assign kinds = page.kinds | split: "," -%}
+  {%- capture cards -%}
+  {%- for item in site.items -%}{%- if kinds.size == 0 or kinds contains item.element %}
+    {%- assign kind_key = 'kind_' | append: item.element %}
+    <article class="item" data-kind="{{ item.element }}" data-id="{{ item.item_id }}">
+      {%- if item.preview != "" %}
+      <div class="shot loaded"><img src="{{ item.preview | escape }}" alt="" loading="lazy" decoding="async" width="1280" height="720"></div>
+      {%- else %}
+      <div class="shot glyph" aria-hidden="true"><span>{{ item.title | slice: 0 | escape }}</span></div>
+      {%- endif %}
+      <div class="item-body">
+        <p class="kind">{{ t[kind_key] }}</p>
+        <h3>{{ item.title | escape }}<small>v{{ item.version | escape }}</small></h3>
+        <p class="desc">{{ item.description | escape }}</p>
+        <div class="cmd"><code>ampify install {{ item.item_id }}</code></div>
+      </div>
+      <a class="item-open" href="{{ item.url | relative_url }}"><span class="sr">{{ t.details }}: {{ item.title | escape }}</span></a>
+    </article>
+  {%- endif -%}{%- endfor -%}
+  {%- endcapture -%}
+  <p class="status" role="status"{% if cards != "" %} hidden{% endif %}>{{ t.gallery_loading }}
     <a href="https://github.com/Shirowwww/ampify-catalog">github.com/Shirowwww/ampify-catalog</a></p>
+  {%- if cards != "" %}
+  <div class="grid" data-static data-page-label="{{ t.item_page }}">{{ cards }}
+  </div>
+  {%- endif %}
 </section>
 <noscript><p class="status">{{ t.gallery_error }}</p></noscript>

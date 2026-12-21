@@ -8,6 +8,7 @@ plugins:
   - jekyll-optional-front-matter
   - jekyll-relative-links
   - jekyll-titles-from-headings
+  - jekyll-sitemap
 relative_links:
   enabled: true
   collections: false
@@ -19,6 +20,11 @@ optional_front_matter:
 # README.md is what GitHub shows in docs/; documentation.md includes it for the site.
 exclude:
   - README.md
+# One page per catalog element, written by tools/site_catalog.py.
+collections:
+  items:
+    output: true
+    permalink: /market/:name.html
 markdown: kramdown
 kramdown:
   input: GFM
@@ -26,6 +32,8 @@ kramdown:
 defaults:
   - scope: { path: "" }
     values: { layout: doc, lang: en }
+  - scope: { path: "", type: items }
+    values: { layout: item, lang: en }
   - scope: { path: "fr" }
     values: { lang: fr }
   - scope: { path: "it" }

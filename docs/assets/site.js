@@ -278,6 +278,9 @@
           facts,
           el("p", { class: "how", text: texts.inApp }),
           installRow(item, texts),
+          texts.pages.has(item.id) ? el("p", { class: "page-link" }, [
+            el("a", { href: `${texts.base}market/${encodeURIComponent(item.id)}.html`, text: `${texts.itemPage} →` }),
+          ]) : null,
         ]),
       ]));
       history.replaceState(null, "", `#${encodeURIComponent(item.id)}`);
@@ -362,6 +365,12 @@
   async function initGallery(gallery) {
     const status = gallery.querySelector(".status");
     const texts = readTexts(gallery);
+    // The cards written when the site was built: shown until the live catalog answers, and the elements they list
+    // have a page of their own.
+    const staticGrid = gallery.querySelector("[data-static]");
+    texts.pages = new Set(staticGrid ? [...staticGrid.querySelectorAll("[data-id]")].map((n) => n.dataset.id) : []);
+    texts.itemPage = staticGrid ? staticGrid.dataset.pageLabel : "";
+    texts.base = document.body.dataset.base || "/";
     const fixedKinds = (gallery.dataset.kinds || "").split(",").filter((k) => KINDS.includes(k));
     const withTabs = gallery.hasAttribute("data-tabs");
     const state = { kinds: fixedKinds, tag: "", query: "" };
@@ -416,6 +425,7 @@
         if (tabs) tabs.counts(items);
         draw();
         if (first) {
+          if (staticGrid) staticGrid.remove();
           status.after(bar, grid);
           openFromHash();
         } else if (isRefresh) {

@@ -2,7 +2,9 @@
 <footer class="foot">
   <div class="foot-in">
     <p>{{ t.footer }}</p>
-    <p><a href="https://github.com/{{ site.repository }}">github.com/{{ site.repository }}</a></p>
+    {%- assign guide = '/guide.html' -%}{%- if page.lang == "fr" -%}{%- assign guide = '/fr/guide.html' -%}{%- endif %}
+    <p><a href="{{ guide | relative_url }}">{{ t.guide }}</a> ·
+      <a href="https://github.com/{{ site.repository }}">github.com/{{ site.repository }}</a></p>
   </div>
 </footer>
 <script src="https://cdn.jsdelivr.net/npm/lenis@1.1.13/dist/lenis.min.js" defer></script>

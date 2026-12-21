@@ -5,23 +5,96 @@ language's home. {%- endcomment -%}
 {%- assign translated = ",index.html,marketplace.html,themes.html,snippets.html,extensions.html,getting-started.html,create.html" | split: "," -%}
 {%- assign here = page.url | remove_first: root -%}{%- if page.url == root -%}{%- assign here = "" -%}{%- endif -%}
 {%- assign nav = "marketplace,themes,snippets,extensions,create" | split: "," -%}
+{%- comment -%} What search engines and link previews read: a title that says what the page is for, its one address
+(canonical), the same page in the other languages (hreflang), and on the home page and the element pages a
+description of the software as data (JSON-LD). {%- endcomment -%}
+{%- if page.collection == "items" -%}
+  {%- assign kind_key = 'kind_' | append: page.element -%}{%- assign kind_label = t[kind_key] -%}
+  {%- capture seo_title -%}{{ page.title }} · {{ t.page_title | replace: "%title%", kind_label }} · Ampify{%- endcapture -%}
+{%- elsif page.home -%}
+  {%- capture seo_title -%}Ampify · {{ t.tagline }}{%- endcapture -%}
+{%- elsif include.kind == "gallery" -%}
+  {%- capture seo_title -%}{{ t.page_title | replace: "%title%", page.title }} · Ampify{%- endcapture -%}
+{%- elsif page.title -%}
+  {%- capture seo_title -%}{{ page.title }} · Ampify{%- endcapture -%}
+{%- else -%}
+  {%- assign seo_title = "Ampify" -%}
+{%- endif -%}
+{%- assign seo_desc = page.description | default: page.lede | default: site.description | strip_html | normalize_whitespace -%}
+{%- if seo_desc.size > 160 -%}{%- assign seo_desc = seo_desc | truncate: 157 -%}{%- endif -%}
+{%- assign home_url = '/' | absolute_url -%}
+{%- if page.preview and page.preview != "" -%}
+  {%- assign og_image = page.preview -%}{%- assign og_w = "1280" -%}{%- assign og_h = "720" -%}
+  {%- capture og_alt -%}{{ page.title }} in Apple Music on Windows{%- endcapture -%}
+{%- else -%}
+  {%- assign og_image = '/assets/og.jpg' | absolute_url -%}{%- assign og_w = "1200" -%}{%- assign og_h = "630" -%}
+  {%- assign og_alt = "Apple Music on Windows with an Ampify theme" -%}
+{%- endif -%}
 <!doctype html>
-<html lang="{{ page.lang }}">
+<html lang="{{ t.hreflang | default: page.lang }}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% if page.title and page.home != true %}{{ page.title }} · {% endif %}Ampify</title>
-<meta name="description" content="{{ page.description | default: site.description }}">
-<meta property="og:title" content="{{ page.title | default: 'Ampify' }}">
-<meta property="og:description" content="{{ page.description | default: site.description }}">
+<title>{{ seo_title | escape }}</title>
+<meta name="description" content="{{ seo_desc | escape }}">
+<link rel="canonical" href="{{ page.url | absolute_url }}">
+{%- if translated contains here or page.alternates %}
+{%- assign alt_codes = page.alternates | default: site.data.site.languages -%}
+{%- for code in alt_codes -%}{%- assign l = site.data.site[code] %}
+<link rel="alternate" hreflang="{{ l.hreflang }}" href="{{ l.root | append: here | absolute_url }}">
+{%- endfor %}
+<link rel="alternate" hreflang="x-default" href="{{ '/' | append: here | absolute_url }}">
+{%- endif %}
+<meta property="og:title" content="{{ seo_title | escape }}">
+<meta property="og:description" content="{{ seo_desc | escape }}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Ampify">
+<meta property="og:locale" content="{{ t.locale }}">
 <meta property="og:url" content="{{ page.url | absolute_url }}">
-<meta property="og:image" content="{{ '/assets/og.jpg' | absolute_url }}">
-<meta property="og:image:width" content="1200">
-<meta property="og:image:height" content="630">
-<meta property="og:image:alt" content="Apple Music on Windows with an Ampify theme">
+<meta property="og:image" content="{{ og_image | escape }}">
+<meta property="og:image:width" content="{{ og_w }}">
+<meta property="og:image:height" content="{{ og_h }}">
+<meta property="og:image:alt" content="{{ og_alt | escape }}">
 <meta name="twitter:card" content="summary_large_image">
+{%- if page.home %}
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [
+  {"@type": "SoftwareApplication", "@id": "{{ home_url }}#app", "name": "Ampify", "alternateName": "Ampify for Apple Music",
+   "description": {{ seo_desc | jsonify }}, "url": "{{ home_url }}",
+   "applicationCategory": "MultimediaApplication", "applicationSubCategory": "Apple Music customization",
+   "operatingSystem": "Windows 10, Windows 11", "softwareRequirements": "Apple Music for Windows (Microsoft Store)",
+   {%- if site.github.latest_release.tag_name %} "softwareVersion": {{ site.github.latest_release.tag_name | remove_first: "v" | jsonify }},{% endif %}
+   "downloadUrl": "https://github.com/{{ site.repository }}/releases/latest",
+   "image": "{{ '/assets/og.jpg' | absolute_url }}", "screenshot": "{{ '/assets/banner.webp' | absolute_url }}",
+   "isAccessibleForFree": true, "license": "https://polyformproject.org/licenses/noncommercial/1.0.0/",
+   "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+   "author": {"@id": "{{ home_url }}#author"}, "sameAs": ["https://github.com/{{ site.repository }}"]},
+  {"@type": "SoftwareSourceCode", "@id": "{{ home_url }}#source", "name": "Ampify source code",
+   "codeRepository": "https://github.com/{{ site.repository }}", "programmingLanguage": ["C++", "JavaScript", "TypeScript"],
+   "license": "https://polyformproject.org/licenses/noncommercial/1.0.0/", "targetProduct": {"@id": "{{ home_url }}#app"},
+   "author": {"@id": "{{ home_url }}#author"}},
+  {"@type": "Person", "@id": "{{ home_url }}#author", "name": "Shirowwww", "url": "https://github.com/Shirowwww"},
+  {"@type": "WebSite", "@id": "{{ home_url }}#website", "url": "{{ home_url }}", "name": "Ampify",
+   "inLanguage": {{ t.hreflang | jsonify }}, "about": {"@id": "{{ home_url }}#app"}, "publisher": {"@id": "{{ home_url }}#author"}}
+]}
+</script>
+{%- elsif page.collection == "items" %}
+<script type="application/ld+json">
+{"@context": "https://schema.org", "@graph": [
+  {"@type": "SoftwareApplication", "name": {{ page.title | jsonify }}, "description": {{ page.description | jsonify }},
+   "url": "{{ page.url | absolute_url }}", "applicationCategory": "MultimediaApplication",
+   "applicationSuite": "Ampify", "operatingSystem": "Windows 10, Windows 11", "softwareVersion": {{ page.version | jsonify }},
+   {%- if page.preview != "" %} "image": {{ page.preview | jsonify }},{% endif %}
+   "isAccessibleForFree": true, "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+   "author": {"@type": "Person", "name": {{ page.author | jsonify }}}, "sameAs": [{{ page.source | jsonify }}]},
+  {"@type": "BreadcrumbList", "itemListElement": [
+    {"@type": "ListItem", "position": 1, "name": "Ampify", "item": "{{ home_url }}"},
+    {"@type": "ListItem", "position": 2, "name": "Marketplace", "item": "{{ '/marketplace.html' | absolute_url }}"},
+    {"@type": "ListItem", "position": 3, "name": {{ page.title | jsonify }}, "item": "{{ page.url | absolute_url }}"}
+  ]}
+]}
+</script>
+{%- endif %}
 <meta name="theme-color" content="#0f0d0e">
 <link rel="icon" href="{{ '/assets/logo.svg' | relative_url }}" type="image/svg+xml">
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
@@ -43,7 +116,7 @@ language's home. {%- endcomment -%}
       <summary aria-label="{{ t.language }}: {{ t.name }}">{{ t.name }}</summary>
       <ul>
       {%- for code in site.data.site.languages -%}{%- if code != page.lang -%}{%- assign l = site.data.site[code] -%}
-        {%- if translated contains here -%}{%- assign target = l.root | append: here -%}{%- else -%}{%- assign target = l.root -%}{%- endif %}
+        {%- if translated contains here or page.alternates contains code -%}{%- assign target = l.root | append: here -%}{%- else -%}{%- assign target = l.root -%}{%- endif %}
         <li><a href="{{ target | relative_url }}" hreflang="{{ code }}" lang="{{ code }}">{{ l.name }}</a></li>
       {%- endif -%}{%- endfor %}
       </ul>

@@ -1,0 +1,55 @@
+{%- comment -%} One element of the catalog on a page of its own (docs/_items, written by tools/site_catalog.py). Its
+text comes from the catalog: escaped here, never trusted as HTML. {%- endcomment -%}
+{%- assign t = site.data.site[page.lang] -%}
+{%- assign kind_key = 'kind_' | append: page.element -%}{%- assign kind_label = t[kind_key] -%}
+{%- assign plural_key = page.element | append: 's' -%}{%- assign plural = t[plural_key] -%}
+{%- assign gallery = page.element | append: 's.html' -%}
+{%- if page.element == "app" -%}{%- assign gallery = "extensions.html" -%}{%- endif -%}
+{% include head.html kind="item" %}
+<main id="main" class="doc-main item-page">
+  <article class="prose">
+    <nav class="crumbs" aria-label="Breadcrumb">
+      <a href="{{ '/marketplace.html' | relative_url }}">Marketplace</a> /
+      <a href="{{ '/' | append: gallery | relative_url }}">{{ plural }}</a>
+    </nav>
+    <p class="kind">{{ kind_label }} for Apple Music on Windows</p>
+    <h1>{{ page.title | escape }}</h1>
+    <p class="lede">{{ page.description | escape }}</p>
+    {%- if page.preview != "" %}
+    <figure class="shot loaded"><img src="{{ page.preview | escape }}" alt="{{ page.title | escape }} in Apple Music on Windows" width="1280" height="720" fetchpriority="high"></figure>
+    {%- endif %}
+    <h2>Install it</h2>
+    <p>In Apple Music, open <strong>Ampify</strong> at the bottom of the sidebar, then <strong>Marketplace</strong>, and
+      pick <strong>{{ page.title | escape }}</strong>. Or paste this line in PowerShell:</p>
+    <div class="cmd"><code id="item-cmd">ampify install {{ page.item_id }}</code>
+      <button type="button" class="copy" data-copy="item-cmd" data-done="{{ t.copied }}">{{ t.copy }}</button></div>
+    <p>No Ampify yet? It installs with one line and no administrator rights: see the
+      <a href="{{ '/' | relative_url }}">home page</a> or <a href="{{ '/getting-started.html' | relative_url }}">Getting started</a>.</p>
+    <dl class="facts">
+      <dt>{{ t.version }}</dt><dd>{{ page.version | escape }}{% if page.min_ampify != "" %} (Ampify {{ page.min_ampify | escape }} or later){% endif %}</dd>
+      <dt>{{ t.by }}</dt><dd>{{ page.author | escape }}</dd>
+      {%- if page.element == "extension" or page.element == "app" %}
+      <dt>{{ t.permissions }}</dt><dd>{% if page.permissions.size > 0 %}{{ page.permissions | join: ", " | escape }}{% else %}{{ t.no_permission }}{% endif %}</dd>
+      {%- endif %}
+      {%- if page.tags.size > 0 %}
+      <dt>Tags</dt><dd>{{ page.tags | join: ", " | escape }}</dd>
+      {%- endif %}
+      <dt>Source</dt><dd><a href="{{ page.source | escape }}">{{ page.source | remove_first: "https://" | escape }}</a></dd>
+    </dl>
+    {%- if content != "" %}
+    <section class="readme" aria-label="How it works">
+{{ content }}
+    </section>
+    {%- endif %}
+    {%- assign siblings = site.items | where: "element", page.element -%}
+    {%- if siblings.size > 1 %}
+    <h2>More {{ plural | downcase }}</h2>
+    <ul class="more">
+      {%- for other in siblings -%}{%- if other.item_id != page.item_id %}
+      <li><a href="{{ other.url | relative_url }}">{{ other.title | escape }}</a>: {{ other.description | escape | truncatewords: 18 }}</li>
+      {%- endif -%}{%- endfor %}
+    </ul>
+    {%- endif %}
+  </article>
+</main>
+{% include foot.html %}
