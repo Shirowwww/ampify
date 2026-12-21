@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The folded sidebar shows its icons whole when Apple Music opens in a narrow window and you had set the sidebar's width.
 - The installer no longer leaves the old programs beside the new ones.
 - `ampify publish` and the esbuild step no longer run a `gh`, `node` or `esbuild` lying in the current folder.
 

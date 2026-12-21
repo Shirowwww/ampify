@@ -61,6 +61,7 @@ struct State {
     double startX = 0;
     double startWidth = 0;
     bool told = false;
+    bool foldStale = false;  // the width changed: the folded pane's clip is worked out again (FoldAgain)
     // The page area, held at its width while the edge is dragged (HoldPages), and its own values to give back.
     winrt::weak_ref<controls::SplitView> pages;
     IInspectable pagesWidth{nullptr};
@@ -145,6 +146,32 @@ void EndDrag(const controls::Border& grip, const xaml::Input::PointerRoutedEvent
     const double x = args.GetCurrentPoint(nullptr).Position().X;
     navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX));
     Store(static_cast<int>(std::lround(navigation.OpenPaneLength())));
+}
+
+// Folded, the SplitView keeps the clip it worked out from the open width as the fold began: another width set since then
+// cut the column of icons (21 off its 48, a window opened narrow). Its state is entered again, without a transition.
+// False while the fold still runs: the next pass tries again.
+bool FoldAgain(const controls::NavigationView& navigation) {
+    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    if (!split || media::VisualTreeHelper::GetChildrenCount(split) == 0) return false;
+    if (split.IsPaneOpen()) return true;  // the next fold reads the new width
+    auto root = media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>();
+    if (!root) return false;
+    for (const xaml::VisualStateGroup& group : xaml::VisualStateManager::GetVisualStateGroups(root)) {
+        if (group.Name() != L"DisplayModeStates") continue;
+        const winrt::hstring state = group.CurrentState() ? group.CurrentState().Name() : winrt::hstring();
+        if (state == L"Closed") return true;
+        if (state != L"ClosedCompactLeft" && state != L"ClosedCompactRight") return false;
+        xaml::VisualStateManager::GoToState(split, L"Closed", false);
+        xaml::VisualStateManager::GoToState(split, state, false);
+        return true;
+    }
+    return true;
+}
+
+void SetOpenWidth(State& state, const controls::NavigationView& navigation, double width) {
+    navigation.OpenPaneLength(width);
+    state.foldStale = true;
 }
 
 void Handle(const xaml::Input::PointerRoutedEventArgs& args, void (*act)(const xaml::Input::PointerRoutedEventArgs&)) {
@@ -281,16 +308,17 @@ void KeepSidebarWidth(Journal& journal) noexcept {
         }
         KeepGrip(state, navigation);
         if (state.dragging) return;
+        if (state.foldStale) state.foldStale = !FoldAgain(navigation);
         const int wanted = g_width.load();
         if (wanted == kSidebarWidthApple) {
-            if (state.changed) navigation.OpenPaneLength(state.appleWidth);
+            if (state.changed) SetOpenWidth(state, navigation, state.appleWidth);
             state.changed = false;
             return;
         }
         if (std::abs(navigation.OpenPaneLength() - wanted) < 0.5) return;
         if (!state.changed) state.appleWidth = navigation.OpenPaneLength();
         state.changed = true;
-        navigation.OpenPaneLength(wanted);
+        SetOpenWidth(state, navigation, wanted);
         if (!state.told) journal.Write("Sidebar: " + std::to_string(wanted) + " pixels wide, as dragged");
         state.told = true;
     } catch (...) {
