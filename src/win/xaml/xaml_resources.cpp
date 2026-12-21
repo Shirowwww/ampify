@@ -191,6 +191,7 @@ bool XamlTreeBackend::WriteResource(std::string_view key, const theme::Value& va
     // app's light and dark values work again, instead of the one read under the theme staying for good.
     if (auto added = m_addedKeys.find(keyText); added != m_addedKeys.end() && added->second == value) {
         m_addedKeys.erase(added);
+        if (keyText == kAccentKey) GiveBackDots();
         std::optional<ColorValue> before = value.kind == theme::ValueKind::Color ? ColorFromText(value.text) : std::nullopt;
         if (auto own = m_ownBrushes.find(keyText); own != m_ownBrushes.end() && own->second && before) {
             own->second.Color(*before);  // what Apple painted with it takes Apple's colour back

@@ -393,6 +393,11 @@ private:
     std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_stateWatched;
     void TakeStates(const winrt::Microsoft::UI::Xaml::DependencyObject& object, theme::NodeInfo& node);
     void WatchDot(const winrt::Microsoft::UI::Xaml::FrameworkElement& dot, theme::NodeId id);
+    static constexpr const char* kAccentKey = "AccentFillColorDefaultBrush";
+    void TintDot(const winrt::Microsoft::UI::Xaml::FrameworkElement& dot);
+    void GiveBackDots();
+    // The brushes of Apple's lit dots TintDot recoloured, with Apple's colour.
+    std::vector<std::pair<winrt::Microsoft::UI::Xaml::Media::SolidColorBrush, winrt::Windows::UI::Color>> m_dotBrushes;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);  // the pointer handlers hold a weak pointer to it
     winrt::Microsoft::UI::Xaml::ResourceDictionary m_merged{nullptr};
     std::shared_ptr<bool> m_closed = std::make_shared<bool>(false);  // set by Window.Closed, on the interface thread

@@ -485,7 +485,10 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         }
         if (m_watchStates && node.name.size() > 3 && node.name.ends_with("Dot")) {
             if (auto dot = item.object.try_as<xaml::FrameworkElement>()) {
-                if (DotLit(dot)) litDots.push_back(index);
+                if (DotLit(dot)) {
+                    litDots.push_back(index);
+                    TintDot(dot);
+                }
                 WatchDot(dot, node.id);
             }
         }
@@ -633,6 +636,25 @@ void XamlTreeBackend::WatchDot(const xaml::FrameworkElement& dot, theme::NodeId 
     } catch (...) {
         // A dot being torn down refuses the callback: it is read again at the next pass.
     }
+}
+
+// A lit dot keeps the brush its visual state read before the theme's accent came. The brush itself takes the accent: a
+// Fill set on the dot would outlive the state and leave it lit once the mode is off.
+void XamlTreeBackend::TintDot(const xaml::FrameworkElement& dot) {
+    auto accent = m_ownBrushes.find(kAccentKey);
+    if (!m_addedKeys.count(kAccentKey) || accent == m_ownBrushes.end() || !accent->second) return;
+    auto shape = dot.try_as<xaml::Shapes::Shape>();
+    auto fill = shape ? shape.Fill().try_as<media::SolidColorBrush>() : nullptr;
+    if (!fill || fill == accent->second || fill.Color() == accent->second.Color()) return;
+    const bool known = std::any_of(m_dotBrushes.begin(), m_dotBrushes.end(), [&](const auto& kept) { return kept.first == fill; });
+    if (!known) m_dotBrushes.emplace_back(fill, fill.Color());
+    fill.Color(accent->second.Color());
+}
+
+// The theme's accent is gone: the dots' brushes take Apple's colour back.
+void XamlTreeBackend::GiveBackDots() {
+    for (const auto& [brush, colour] : m_dotBrushes) brush.Color(colour);
+    m_dotBrushes.clear();
 }
 
 void XamlTreeBackend::WatchChanges(std::function<void()> pass) {

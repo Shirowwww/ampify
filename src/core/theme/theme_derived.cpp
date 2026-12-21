@@ -157,12 +157,19 @@ std::string NowPlayingBarsInAccent(const Theme& theme) {
     return std::string(".now-playing-indicator { color: $") + kAccent + "; }\n";
 }
 
-// Apple Music's shuffle icon, while on, takes a blue of Apple's own (its button's ToggleButtonForegroundChecked keys),
-// while repeat and both dots take the accent: shuffle takes the accent too.
+// Apple Music's shuffle icon, while on, takes a blue of Apple's own (its button's ToggleButtonForegroundChecked keys).
 std::string ShuffleInAccent(const Theme& theme) {
     if (Sets(theme, ".shuffle-button", kCheckedForegroundProperty)) return {};
     if (!theme.palette.Find(kAccent)) return {};
     return std::string(".shuffle-button { checked-color: $") + kAccent + "; }\n";
+}
+
+// Repeat takes its colour from Apple's visual state, which read it once as the window was built, before the theme's: it
+// stayed Apple's blue beside a shuffle in the accent. Its dot and shuffle's follow in XamlTreeBackend::TintDot.
+std::string RepeatInAccent(const Theme& theme) {
+    if (Sets(theme, ".repeat-icon", "Foreground")) return {};
+    if (!theme.palette.Find(kAccent)) return {};
+    return std::string(".repeat-button:checked .repeat-icon { color: $") + kAccent + "; }\n";
 }
 
 // Lyrics and Up Next, while on, lay Apple's white icon on the accent: on a light accent (Cinema's silver) it vanished.
@@ -393,7 +400,8 @@ void AddDerivedRules(const ValueContext& context, Theme& theme, const ThemeParts
         LoadRuleText(room, context, theme, slots);
     }
     if (parts.colors) {
-        css += ScrubberInAccent(theme) + NowPlayingBarsInAccent(theme) + ShuffleInAccent(theme) + UpNextInAccent(theme) +
+        css += ScrubberInAccent(theme) + NowPlayingBarsInAccent(theme) + ShuffleInAccent(theme) + RepeatInAccent(theme) +
+               UpNextInAccent(theme) +
                PlaybarTogglesOnAccent(theme) +
                ArtistInLinkColour(theme) +
                CardLinksInSecondaryText(theme) + DisplayTextInThemeColours(theme) +

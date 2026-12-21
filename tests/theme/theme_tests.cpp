@@ -2082,6 +2082,21 @@ TEST_CASE(Theme_ShuffleIconTakesTheAccentWhileOn) {
     CHECK(Assigned(Load(own), ".shuffle-button", "CheckedForeground") == "#FF112233");
 }
 
+TEST_CASE(Theme_RepeatIconTakesTheAccentWhileOn) {
+    constexpr const char* kRepeatOn = ".repeat-button:checked .repeat-icon";
+    MemoryFiles accent;
+    accent.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 4FD1FF\n";
+    CHECK(Assigned(Load(accent), kRepeatOn, "Foreground") == "#FF4FD1FF");
+
+    // A theme's own colour wins, and a theme with no accent leaves Apple's.
+    MemoryFiles own = accent;
+    own.files["user.css"] = ".repeat-icon { color: #FF112233; }\n";
+    CHECK(Assigned(Load(own), kRepeatOn, "Foreground") == "ABSENT");
+    MemoryFiles none;
+    none.files["colors.ini"] = "[Base]\nTextFillColorPrimaryBrush = FFFFFF\n";
+    CHECK(Assigned(Load(none), kRepeatOn, "Foreground") == "ABSENT");
+}
+
 TEST_CASE(Theme_PlaybarTogglesReadOnALightAccent) {
     // Lyrics and Up Next, while on, sit on the accent with Apple's white icon: on a light accent it vanished (Cinema).
     MemoryFiles light;
@@ -4086,8 +4101,8 @@ TEST_CASE(Parts_ColoursResourcesAndAssetsCanBeSwitchedOff) {
     CHECK(!full.resourceDictionary.empty());
     // With the album's artist in the accent, in its two forms (ArtistInLinkColour), the progress line in the accent
     // (ScrubberInAccent), the now-playing bars (NowPlayingBarsInAccent), the shuffle icon while on (ShuffleInAccent),
-    // Up Next's Clear and autoplay (UpNextInAccent).
-    CHECK(OwnRules(full) == 9);
+    // Up Next's Clear and autoplay (UpNextInAccent), repeat while on (RepeatInAccent).
+    CHECK(OwnRules(full) == 10);
 
     th::LoadOptions none{"", &allowed, {false, false, false}};
     th::Theme off = Load(files, none);
@@ -4099,7 +4114,7 @@ TEST_CASE(Parts_ColoursResourcesAndAssetsCanBeSwitchedOff) {
 
     th::LoadOptions noAssets{"", &allowed, {true, true, false}};
     th::Theme withoutImages = Load(files, noAssets);
-    CHECK(OwnRules(withoutImages) == 8);  // the font and accent rules stay, not the image's
+    CHECK(OwnRules(withoutImages) == 9);  // the font and accent rules stay, not the image's
     CHECK(!ProblemContaining(withoutImages, "assets").empty());
 }
 
