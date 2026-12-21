@@ -641,6 +641,21 @@ bool OwnsKey(const xaml::ResourceDictionary& resources, const IInspectable& name
     return false;
 }
 
+// What a control's own resources hold for the key, null when they do not. HasKey and Lookup also find the application's
+// value: given back to the control as its own, it hid the one Apple sets on a parent (shuffle stayed white).
+IInspectable OwnValue(const xaml::ResourceDictionary& resources, const IInspectable& name) {
+    return OwnsKey(resources, name) ? resources.Lookup(name) : nullptr;
+}
+
+// Puts back what OwnValue gave before a theme wrote the key.
+void GiveBackKey(const xaml::ResourceDictionary& resources, const IInspectable& name, const IInspectable& original) {
+    if (original) {
+        resources.Insert(name, original);
+    } else if (OwnsKey(resources, name)) {
+        resources.Remove(name);
+    }
+}
+
 namespace {
 
 // What a state writes, as the element's property and, for a colour animation, the brush's own property:

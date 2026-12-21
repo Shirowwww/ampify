@@ -146,9 +146,7 @@ bool XamlTreeBackend::WriteCheckedForeground(theme::NodeId id, const xaml::Depen
     if (value == theme::kNoOwnValue) {
         if (known == m_checked.end()) return true;
         for (const auto& [key, original] : known->second.originals) {
-            IInspectable name = winrt::box_value(winrt::hstring(key));
-            if (original) resources.Insert(name, original);
-            else if (resources.HasKey(name)) resources.Remove(name);
+            GiveBackKey(resources, winrt::box_value(winrt::hstring(key)), original);
         }
         m_checked.erase(known);
         ReadThemeAgain(control);
@@ -163,7 +161,7 @@ bool XamlTreeBackend::WriteCheckedForeground(theme::NodeId id, const xaml::Depen
         saved.control = control;
         for (const std::wstring& key : kKeys) {
             IInspectable name = winrt::box_value(winrt::hstring(key));
-            saved.originals.emplace_back(key, resources.HasKey(name) ? resources.Lookup(name) : nullptr);
+            saved.originals.emplace_back(key, OwnValue(resources, name));
         }
         known = m_checked.emplace(id, std::move(saved)).first;
     }

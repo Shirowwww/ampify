@@ -658,14 +658,13 @@ void XamlTreeBackend::HoldThroughStates(theme::NodeId id, const xaml::Dependency
             if (!want) {
                 // No theme value for this state: Apple Music's own, given back if the theme held the key.
                 if (kept == held.keys.end()) continue;
-                if (kept->second) resources.Insert(name, kept->second);
-                else if (resources.HasKey(name)) resources.Remove(name);
+                GiveBackKey(resources, name, kept->second);
                 held.keys.erase(kept);
                 changed = true;
                 continue;
             }
             IInspectable before = resources.HasKey(name) ? resources.Lookup(name) : nullptr;
-            if (kept == held.keys.end()) held.keys.emplace_back(key, KeyOriginal(held.holder, key, entry).value_or(before));
+            if (kept == held.keys.end()) held.keys.emplace_back(key, KeyOriginal(held.holder, key, entry).value_or(OwnValue(resources, name)));
             if (SameBrush(before, want)) continue;
             resources.Insert(name, want);
             changed = true;
@@ -690,7 +689,7 @@ void XamlTreeBackend::HoldThroughStates(theme::NodeId id, const xaml::Dependency
             auto kept = std::find_if(held.keys.begin(), held.keys.end(),
                                      [&](const auto& item) { return item.first == rest; });
             if (kept == held.keys.end()) {
-                held.keys.emplace_back(rest, KeyOriginal(held.holder, rest, entry).value_or(before));
+                held.keys.emplace_back(rest, KeyOriginal(held.holder, rest, entry).value_or(OwnValue(resources, name)));
             }
             resources.Insert(name, media::SolidColorBrush(clear));
             changed = true;
@@ -756,9 +755,7 @@ void XamlTreeBackend::ReleaseStates(theme::NodeId id, std::string_view property)
         for (const auto& [key, original] : it->second.keys) {
             if (KeyOriginal(it->second.holder, key, it->first)) continue;  // another part holds it: the last gives it back
             try {
-                IInspectable name = winrt::box_value(winrt::hstring(key));
-                if (original) control.Resources().Insert(name, original);
-                else if (control.Resources().HasKey(name)) control.Resources().Remove(name);
+                GiveBackKey(control.Resources(), winrt::box_value(winrt::hstring(key)), original);
             } catch (...) {
                 // The element may be torn down already: nothing is left to put back.
             }

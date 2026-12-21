@@ -87,6 +87,8 @@ controls::Image DecorImageFrom(const std::string& text, th::PseudoElement slot);
 bool KeepDecorInPlace(const controls::UIElementCollection& children, const xaml::UIElement& image,
                       th::PseudoElement slot);
 bool OwnsKey(const xaml::ResourceDictionary& resources, const IInspectable& name);
+IInspectable OwnValue(const xaml::ResourceDictionary& resources, const IInspectable& name);
+void GiveBackKey(const xaml::ResourceDictionary& resources, const IInspectable& name, const IInspectable& original);
 std::string DescribeStates(const xaml::FrameworkElement& element);
 void ReadThemeAgain(const xaml::FrameworkElement& element);
 // Composition sprites of one colour under the control (its foreground drawn by hand) take the Foreground it has now.
