@@ -1,9 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.8.5 (2026-12-22)
 
-- Apple Music no longer crashes now and then when the song or its state changes: Ampify read the Windows media
-  controls at the very moment Windows was replacing them.
+Fixes a crash.
+
+- Apple Music could close by itself when a song started, paused or changed, because Ampify read the Windows media
+  controls while Windows was updating them. Ampify now waits for Windows to announce the change.
 
 ## 1.8.4 (2026-12-21)
 
