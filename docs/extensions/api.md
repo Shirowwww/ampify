@@ -325,6 +325,11 @@ Ampify.audio.sing.onChange(fn)           // fn(state) when the state moves (poll
   for `delay` seconds so that the lyrics stay in step. A pause keeps what Studio holds, so playing again goes on at
   once; a move in the song, another song or Studio turned on starts it again silent for `delay`. AutoMix mixes with
   either quality on: in Studio, both songs of a mix are held back alike.
+- Light takes the voice away only while someone sings (after Ampify 1.8.1): between the sung lines the centre of the
+  song is the music, and it plays as recorded. The audio process asks Apple's analysis of the song where its voice
+  is (one request per song, to Apple's catalog); the removal comes in over a quarter of a second from 0.3 s before
+  each sung line and stays 1.1 s after it, then fades over 0.6 s. A song Apple has not analysed (a file of your own,
+  no network) keeps the removal on all along, as before. Studio does not need this: its model hears the voice itself.
 - Studio runs one of two voice models. `standard` (the default) is UVR's MDX-Net Voc_FT: light, and its `delay` is
   short. `precise` is Kim's Mel-Band RoFormer: it leaves less of the voice, but its download is far larger (465 MB),
   its `delay` is 1.5 s longer and it wants a graphics card from the last few years (GeForce RTX 2060 or RTX 3050, Radeon RX 6600 or better;
@@ -390,7 +395,7 @@ Ampify.automix.preferStereo(want) // -> true once the wish reached Apple's playe
 - `mix`: `{ phase, next, reason, stepErrorDb, seeks }`. `phase` is `idle`, `waiting`, `preparing`, `aligning`,
   `ready`, `taking over`, `mixing`, `recovering`, `done` or `failed` (then `reason` says why); `stepErrorDb` is what
   is left when the second player's copy is taken from Apple's sound, in dB below it, `null` until measured.
-- A plan is `{ next, bStart, keys, rate, rateFrom, echo, loop, gate }`: `next` is the next song's `name`, `bStart` where
+- A plan is `{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut }`: `next` is the next song's `name`, `bStart` where
   that song starts (seconds into it), `keys` 2 to 64 points in time order, at most 60 s apart and before the end of
   both songs. The current song must go on for 3 s after the last key (3.3 s when it is stretched, and more when it is
   slowed: what the mix lasts times `1 - rate`), because the second player runs ahead of what is heard.
@@ -428,11 +433,16 @@ Ampify.automix.preferStereo(want) // -> true once the wish reached Apple's playe
   (0.02 to 2), its volume as the keys say, and not between them, until `until`, from where it plays on as the keys say.
   Under each stab the current song dips by `duck` (0 to 1 of its volume). Each stab opens 3 ms before its beat, so that
   the beat's attack is whole, and closes over 8 ms, before the next one opens.
+- `voiceOut` (optional): `{ from, to, keep }`. The current song's singer is turned down as it leaves, as Apple Music
+  does on the iPhone: from `from` to `to` (times in the current song, within the mix) the centre of its stereo image,
+  where the voice is, goes from all of it to `keep` (0 to 1) along a smoothstep, and stays there until the song is
+  gone. Sing's light filter does it on the second player's stream, so it costs no graphics card; Sing on already keeps
+  its own voice where that takes more. Not on a cut, nor on a song in Dolby Atmos (no stereo stream to filter).
 - `state().features` lists what the kernel takes beyond volumes, bass and speed: `cut`, `filter`, `echo`, `loop`
   (added after Ampify 1.5.4), `crossover` (the keys of nine numbers, after Ampify 1.5.7), `gate` and `roll` (after
-  Ampify 1.5.9), `atmos` (Ampify 1.8.0 and later: songs that play in Dolby Atmos are mixed out of and into, and one
+  Ampify 1.5.9), `voice-out` (after Ampify 1.8.1), `atmos` (Ampify 1.8.0 and later: songs that play in Dolby Atmos are mixed out of and into, and one
   in Dolby Atmos is not cut, as arming the switch silences it at once). An older one has no `features`, refuses the longer keys and the cuts, and ignores `echo`, `loop`,
-  `rolls` and `gate`: test the list first.
+  `rolls`, `gate` and `voiceOut`: test the list first.
 - `rate` (0.9 to 1.1, optional) is the speed the current song has during the mix, at its own pitch; it gets there
   evenly from `rateFrom` (seconds into the song, at most 30 s before the first key). Key times stay those of the song
   itself: a mix of 16 s at 1.05 lasts 15.2 s.

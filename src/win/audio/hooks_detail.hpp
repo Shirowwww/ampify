@@ -66,6 +66,10 @@ void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream
 // The second player's: its sound comes in (`silent`: none), the old song goes out. False when that is silence.
 bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
                  int channels = 2);
+// What the deck's last block of the old song was, for Sing: what is left of its voice (the plan's voiceOut, 1 without
+// one or without a mix) and its time there (-1 when the deck sent none of it).
+float AutoMixTailVoice();
+double AutoMixTailTime();
 
 // The second player's streams (audio_hooks.cpp). While they are expected, every new render client is the second
 // player's: what it writes goes to AutoMixTail, what AutoMixTail leaves is what Windows gets, and it does not
@@ -127,6 +131,16 @@ void HoldClockBack(double seconds);  // 0: Apple's own time again
 bool JumpInPlace(double back);       // to `back` seconds before where it is; false when the player is not known yet
 bool InAtmosNow();                   // the song playing goes out as Dolby Atmos objects
 const void* CurrentSong();           // the item Apple's queue plays, only to compare; null when not known
+// That item and its time (Apple's own, not held back), for Sing's voice gate; with `identify`, who it is too (a copy of
+// its asset's options: only when the song changed). False when Apple's player is not known or plays nothing.
+struct SongNow {
+    const void* item = nullptr;  // only to compare
+    double time = 0;             // seconds
+    double end = -1;             // where Apple's player leaves it: its end, or a mix's switch; -1 when not known
+    std::string catalogId;       // empty outside the catalog or when not asked
+    std::string storefront;      // Apple's number for the store, such as 143442
+};
+bool SongPlayingNow(SongNow& out, bool identify);
 // Sing on: Apple's player is to prefer the songs' stereo versions. Asked at once while the song there is known to be in
 // stereo or there is none, otherwise once one is or when Apple makes its next queue; Apple's choice comes back at once.
 void WantStereo(bool want);

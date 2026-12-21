@@ -72,6 +72,16 @@ struct Gate {
     double until = 0;
 };
 
+// A's singer turned down as A leaves, as Apple Music does on the iPhone: from `from` to `to` (A's time) the centre of
+// A's stereo image, where the voice is, goes from all of it to `keep` of it, and stays there until A is gone, so that
+// two singers do not overlap. Sing's light filter does it (src/win/audio/sing.cpp); Sing already on keeps its own
+// setting where that takes more of the voice. `to` == `from`: none.
+struct VoiceOut {
+    double from = 0;
+    double to = 0;
+    double keep = 1;
+};
+
 // Apple's player moves on to B when A reaches the first key, B at bStart; Ampify's deck carries A's end until the last.
 struct MixPlan {
     std::string next;           // the next song the plan is for, as MixDecks::NextItem names it
@@ -84,6 +94,7 @@ struct MixPlan {
     Echo echo;
     Loop loop;
     Gate gate;
+    VoiceOut voiceOut;
 };
 
 struct Gains {
@@ -136,6 +147,11 @@ bool Cuts(const MixPlan& plan);
 bool Echoes(const MixPlan& plan);
 bool Loops(const MixPlan& plan);
 bool Gates(const MixPlan& plan);
+bool VoicesOut(const MixPlan& plan);
+
+// What is left of A's voice at A's time `aTime`, 0..1: 1 before the plan's voiceOut, `keep` after it, along a
+// smoothstep between (no corner as it starts or stops). 1 without one.
+double VoiceOutAt(const VoiceOut& voiceOut, double aTime);
 
 // 1 while B is in stabs, from the first stab's rise to the gate's end, at A's time `aTime`; else 0.
 double GateAt(const MixPlan& plan, double aTime);
@@ -173,7 +189,7 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration);
 // The plan from the object Ampify.automix.schedule takes: {next, bStart, keys: [[at, a, b], [at, a, b, aLow, bLow],
 // [at, a, b, aLow, bLow, aFilter, bFilter] or [at, a, b, aLow, bLow, aFilter, bFilter, aMuffle, bThin], ...], rate,
 // rateFrom, echo: {from, to, delay, feedback}, loop: {from, length, rolls: [[at, length], ...]}, gate: {beats: [...],
-// on, duck, until}}, the last five optional (and a loop's rolls).
+// on, duck, until}, voiceOut: {from, to, keep}}, the last six optional (and a loop's rolls).
 std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error);
 
 }  // namespace ampify::automix

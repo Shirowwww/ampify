@@ -6,19 +6,25 @@
 #include <fstream>
 #include <memory>
 #include <numbers>
+#include <optional>
+#include <string>
+#include <string_view>
 #include <vector>
 
+#include "../src/core/json.hpp"
 #include "../src/core/sing/light_filter.hpp"
 #include "../src/core/sing/pace_watch.hpp"
 #include "../src/core/sing/real_fft.hpp"
 #include "../src/core/sing/resampler.hpp"
 #include "../src/core/sing/studio_stream.hpp"
 #include "../src/core/sing/vocal_splitter.hpp"
+#include "../src/core/sing/voice_gate.hpp"
 #include "../src/core/sing_pack.hpp"
 #include "support.hpp"
 #include "test.hpp"
 
 using namespace ampify::sing;
+using ampify::Json;
 
 namespace {
 
@@ -856,6 +862,99 @@ TEST_CASE(Sing_LightFilterResetForgetsTheLastSong) {
     Light(filter, quiet, kRate, 0.0, 441);
 
     CHECK(std::all_of(quiet.begin(), quiet.end(), [](float sample) { return sample == 0.0f; }));
+}
+
+// ---- the light filter's gate: only while someone sings
+
+namespace {
+
+Json Analysis(std::string_view spans) {
+    const std::string text = std::string(R"({"vocalActivity":[)") + std::string(spans) + "]}";
+    std::optional<Json> json = Json::Parse(text);
+    return json ? *json : Json();
+}
+
+}  // namespace
+
+TEST_CASE(Sing_GateTakesTheSungSpansOfApplesAnalysisWidenedAndMerged) {
+    const std::vector<SungSpan> spans = SungSpans(Analysis(R"(
+        {"startInMilliseconds":0,"endInMilliseconds":4000,"strength":"very-low"},
+        {"startInMilliseconds":4000,"endInMilliseconds":9000,"strength":"high"},
+        {"startInMilliseconds":9500,"endInMilliseconds":12000,"strength":"low"},
+        {"startInMilliseconds":20000,"endInMilliseconds":25000,"strength":"medium"},
+        {"startInMilliseconds":30000,"endInMilliseconds":31000,"strength":"loud"},
+        {"startInMilliseconds":41000,"endInMilliseconds":40000,"strength":"high"},
+        {"startInMilliseconds":"x","endInMilliseconds":50000,"strength":"high"},
+        {"startInMilliseconds":60000,"endInMilliseconds":61000})"));
+
+    // The gaps' very-low and every span not that shape left out; 4-9 s and 9.5-12 s held into one.
+    REQUIRE(spans.size() == 2);
+    CHECK_NEAR(spans[0].from, 4 - kOpenBefore, 1e-9);
+    CHECK_NEAR(spans[0].to, 12 + kHoldAfter, 1e-9);
+    CHECK_NEAR(spans[1].from, 20 - kOpenBefore, 1e-9);
+    CHECK_NEAR(spans[1].to, 25 + kHoldAfter, 1e-9);
+    CHECK(!SungAt(spans, 3.6));
+    CHECK(SungAt(spans, 3.75));
+    CHECK(SungAt(spans, 13.0));
+    CHECK(!SungAt(spans, 13.2));
+    CHECK(SungAt(spans, 22));
+    CHECK(!SungAt(spans, 40));
+}
+
+TEST_CASE(Sing_GateHasNoSpansWithoutAnalysis) {
+    CHECK(SungSpans(Json()).empty());
+    CHECK(SungSpans(*Json::Parse(R"({"vocalActivity":"none"})")).empty());
+    CHECK(SungSpans(Analysis(R"({"startInMilliseconds":0,"endInMilliseconds":9000,"strength":"very-low"})")).empty());
+    CHECK(!SungAt({}, 1.0));
+}
+
+TEST_CASE(Sing_GateRampComesInAndGoesInAStraightLine) {
+    constexpr int kRate = 48000;
+    GateRamp ramp;
+    CHECK(ramp.Depth() == 1);
+    CHECK_NEAR(ramp.Step(false, static_cast<size_t>(kRate * kGateRelease / 2), kRate), 0.5, 1e-9);
+    CHECK(ramp.Step(false, kRate, kRate) == 0);
+    CHECK_NEAR(ramp.Step(true, static_cast<size_t>(kRate * kGateAttack / 2), kRate), 0.5, 1e-9);
+    CHECK(ramp.Step(true, kRate, kRate) == 1);
+    CHECK(ramp.Step(false, 480, 0) == 1);  // no rate: stays where it is
+    CHECK(GatedVoice(0.1, 0) == 1);
+    CHECK_NEAR(GatedVoice(0.1, 1), 0.1, 1e-12);
+    CHECK_NEAR(GatedVoice(0.1, 0.5), 0.55, 1e-12);
+}
+
+// A centred tone sung from 1 s to 2 s: the light filter leaves it before and long after, takes it while sung, and
+// comes and goes without a click.
+TEST_CASE(Sing_GatedLightFilterTakesTheCentreOnlyWhileSung) {
+    constexpr int kRate = 44100;
+    constexpr size_t kBlock = 441;
+    const std::vector<SungSpan> spans =
+        SungSpans(Analysis(R"({"startInMilliseconds":1000,"endInMilliseconds":2000,"strength":"high"})"));
+    LightFilter filter;
+    GateRamp ramp;
+    ramp.Reset(0);
+    std::vector<float> song = Sine(kRate, 5.0, 1000, 0.5, 0.5);
+    AddSides(song, kRate);  // not a mono song, which the filter leaves alone
+    const std::vector<float> dry = song;
+
+    for (size_t at = 0; at < song.size() / 2; at += kBlock) {
+        const double depth = ramp.Step(SungAt(spans, static_cast<double>(at) / kRate), kBlock, kRate);
+        filter.Process(song.data() + at * 2, kBlock, kRate, GatedVoice(0.0, depth));
+    }
+
+    auto level = [&](double from, double to) {
+        return Db(ToneLevel(song, 0, static_cast<size_t>(from * kRate), static_cast<size_t>(to * kRate), 1000, kRate) /
+                  0.5);
+    };
+    CHECK(std::fabs(level(0.1, 0.6)) < 0.1);   // before: the song as it is
+    CHECK(level(1.3, 2.9) < -40);              // sung, and held after
+    CHECK(std::fabs(level(4.0, 4.9)) < 0.1);   // let go: as it is again
+    // No sample steps further than the song's own steps do, past the filter's own start (a crossfade of 6 ms).
+    double own = 0, worst = 0;
+    for (size_t i = kRate / 20; i < dry.size() / 2; i++) {
+        own = std::max(own, static_cast<double>(std::fabs(dry[i * 2] - dry[(i - 1) * 2])));
+        worst = std::max(worst, static_cast<double>(std::fabs(song[i * 2] - song[(i - 1) * 2])));
+    }
+    CHECK(worst < 1.05 * own);
 }
 
 // ---- the studio files

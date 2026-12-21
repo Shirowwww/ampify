@@ -64,6 +64,15 @@ bool Loops(const MixPlan& plan) { return plan.loop.length != 0; }
 
 bool Gates(const MixPlan& plan) { return !plan.gate.beats.empty(); }
 
+bool VoicesOut(const MixPlan& plan) { return plan.voiceOut.to != plan.voiceOut.from; }
+
+double VoiceOutAt(const VoiceOut& voiceOut, double aTime) {
+    if (!(voiceOut.to > voiceOut.from) || !(aTime > voiceOut.from)) return 1;
+    const double x = std::min(1.0, (aTime - voiceOut.from) / (voiceOut.to - voiceOut.from));
+    const double smooth = x * x * (3 - 2 * x);
+    return 1 - smooth * (1 - voiceOut.keep);
+}
+
 double GateAt(const MixPlan& plan, double aTime) {
     if (!Gates(plan)) return 0;
     return aTime >= plan.gate.beats.front() - kStabRise && aTime < plan.gate.until ? 1 : 0;
@@ -249,7 +258,16 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
         }
     }
     if (const std::string why = CheckRolls(plan); !why.empty()) return why;
-    return CheckGate(plan);
+    if (const std::string why = CheckGate(plan); !why.empty()) return why;
+    if (VoicesOut(plan)) {
+        const VoiceOut& voice = plan.voiceOut;
+        if (cut) return "a cut has no voice to turn down";
+        if (!(voice.from >= first.at && voice.from < voice.to && voice.to <= last.at)) {
+            return "the voice must start and end turning down within the mix";
+        }
+        if (!InUnit(voice.keep)) return "the voice kept must be between 0 and 1";
+    }
+    return {};
 }
 
 std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
@@ -298,6 +316,11 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
     }
     if (!readNumbers("loop", {{"from", &plan.loop.from}, {"length", &plan.loop.length}})) {
         return fail("loop must be {from, length}, both numbers");
+    }
+    if (!readNumbers("voiceOut", {{"from", &plan.voiceOut.from},
+                                  {"to", &plan.voiceOut.to},
+                                  {"keep", &plan.voiceOut.keep}})) {
+        return fail("voiceOut must be {from, to, keep}, all numbers");
     }
     auto numberAt = [](const Json::Array& list, size_t i) { return *list[i].AsNumber(); };
     auto allNumbers = [](const Json::Array& list) {

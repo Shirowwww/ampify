@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+### Sing and AutoMix
+
+- Sing's Light quality takes the voice away only while someone sings. Between the lines the centre of a song is the
+  music (a lead guitar, a pad, the snare), and it now plays as recorded instead of sounding hollow. Ampify asks Apple's
+  analysis of each song where its voice is; a song without one keeps the removal on all along, as before.
+- AutoMix turns the outgoing singer down over the first third of a mix, as Apple Music does on the iPhone, so two
+  voices do not sing over each other. It uses Sing's light filter on the outgoing song, with or without Sing on, and
+  leaves songs in Dolby Atmos alone. Plans ask for it with `voiceOut`; the kernel lists `voice-out` in its features.
+- Sing no longer has an `automix-mixing` reason: only Ampify 1.5.0 ever gave it.
+
 ## 1.8.1 (2026-12-21)
 
 Fixes from the first days of 1.8.0, most of them sent in by people using it: profile folders with letters beyond

@@ -48,7 +48,7 @@ std::string StateJson(const AutoMixState& state) {
                          {"seeks", Json(static_cast<double>(mix.seeks))}};
     // What a plan may ask for beyond volumes, lows and speed: an older kernel refuses or ignores these.
     Json::Array features{Json("cut"), Json("filter"), Json("echo"), Json("loop"),
-                         Json("crossover"), Json("gate"), Json("roll"), Json("atmos")};
+                         Json("crossover"), Json("gate"), Json("roll"), Json("atmos"), Json("voice-out")};
     Json::Object out{{"available", Json(state.available)},
                      {"playing", Json(state.playing)},
                      {"current", SongJson(state.current)},

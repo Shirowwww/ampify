@@ -544,6 +544,11 @@ bool WinHost::OpenInBrowser(const std::string& url) {
 
 HttpResponse WinHost::Send(const wchar_t* verb, const std::string& url, const std::string& body,
                            const HttpHeaders& headers) {
+    return win::SendHttps(verb, url, body, headers);
+}
+
+HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const std::string& body,
+                            const HttpHeaders& headers) {
     std::wstring wide = win::FromUtf8(url);
     wchar_t host[256] = {};
     wchar_t path[2048] = {};

@@ -4,6 +4,9 @@
 // one, UVR's Voc_FT, or the precise one, Kim's Mel-Band RoFormer. Either needs the sound held back a moment: Apple's
 // player is told that much earlier a time (automix.cpp), so its lyrics stay on what is heard. While AutoMix mixes, the
 // old song plays in a stream of its own (the deck's), which gets the same treatment and the same delay.
+// Light mode only takes the voice out where Apple's analysis of the song hears one (core_sing::SungSpans, fetched
+// here), and the light filter also turns the old song's singer down during a mix when the plan asks (voiceOut), with
+// Sing off as well.
 //
 // Threads: the audio threads call SingMain and SingTail for each block and never wait; Sing's own thread follows the
 // request the interface writes in the shared block, prepares studio mode (download, model) and runs the model.
@@ -23,15 +26,19 @@
 #include <thread>
 #include <vector>
 
+#include "../../core/apple_web.hpp"
 #include "../../core/audio/audio_share.hpp"
+#include "../../core/json.hpp"
 #include "../../core/sing/engine_choice.hpp"
 #include "../../core/sing/light_filter.hpp"
 #include "../../core/sing/pace_watch.hpp"
 #include "../../core/sing/studio_stream.hpp"
 #include "../../core/sing/vocal_splitter.hpp"
+#include "../../core/sing/voice_gate.hpp"
 #include "../../core/sing_pack.hpp"
 #include "../kit_command.hpp"
 #include "../win_common.hpp"
+#include "../win_host.hpp"
 #include "audio_sharing.hpp"
 #include "hooks_detail.hpp"
 #include "nvidia_card.hpp"
@@ -95,6 +102,16 @@ std::int64_t g_tailQuiet = 0;        // the deck's audio thread only: frames fed
 // cancelled, a song that ended) leaves that in the deck's studio stream: the next mix must not play it.
 std::atomic<std::uint32_t> g_tailMix{0};
 std::uint32_t g_tailMixSeen = 0;     // the deck's audio thread only
+
+// Light mode's voice gate (core_sing::SungSpans): whether someone sings in what Apple's stream and the deck's play now,
+// as Sing's thread reads it from Apple's analysis; -1 while not known, and the voice is then taken out everywhere.
+std::atomic<int> g_sung{-1};
+std::atomic<int> g_tailSung{-1};
+core_sing::GateRamp g_gate;      // Apple's audio thread only
+core_sing::GateRamp g_tailGate;  // the deck's audio thread only
+// AutoMix's voiceOut on with Sing off: the light filter runs on the deck's stream for the rest of the mix, so that it
+// does not come and go (each start crossfades from the song as it is, a few ms earlier).
+bool g_tailDucking = false;      // the deck's audio thread only
 
 // Studio mode on and off (Sing's thread) and Apple's player paused and playing (the thread that sets its rate) both
 // move Apple's clock: under one lock.
@@ -163,15 +180,30 @@ bool LocalPlayerMoved(core_sing::StudioStream& studio, const float* samples, uns
 
 namespace detail {
 
+// The gate's depth for the next block from what Sing's thread last said (g_sung): not known (a new song, a seek, the
+// switch of a mix near) puts the removal back at once, which the filter's own 50 ms slew keeps from clicking.
+double GateDepth(core_sing::GateRamp& ramp, int sung, unsigned frames, int rate) {
+    if (sung < 0) {
+        ramp.Reset(1);
+        return 1;
+    }
+    return ramp.Step(sung != 0, frames, rate);
+}
+
 void SingMain(float* samples, unsigned frames, int rate) {
     const auto mode = static_cast<Mode>(g_mode.load(std::memory_order_relaxed));
-    if (mode == Mode::Light && !g_lightOn) g_light.Reset();
+    const int sung = g_sung.load(std::memory_order_relaxed);
+    if (mode == Mode::Light && !g_lightOn) {
+        g_light.Reset();
+        g_gate.Reset(sung != 0 ? 1 : 0);
+    }
     g_lightOn = mode == Mode::Light;
     if (mode == Mode::Off) return;
     const double voice = g_voice.load(std::memory_order_relaxed);
     const double music = g_music.load(std::memory_order_relaxed);
     if (mode == Mode::Light) {
-        g_light.Process(samples, frames, rate, voice, music);
+        const double depth = GateDepth(g_gate, sung, frames, rate);
+        g_light.Process(samples, frames, rate, core_sing::GatedVoice(voice, depth), music);
         return;
     }
     if (RateIndex(rate) < 0) return;  // a rate studio mode does not run at: the song as it is
@@ -193,18 +225,35 @@ void SingMain(float* samples, unsigned frames, int rate) {
 bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
     if (const std::uint32_t mix = g_tailMix.load(std::memory_order_relaxed); mix != g_tailMixSeen) {
         g_tailMixSeen = mix;
-        g_tailOn = g_tailLightOn = false;  // the next sound the deck gives starts a flushed stream
+        g_tailOn = g_tailLightOn = g_tailDucking = false;  // the next sound the deck gives starts a flushed stream
         g_tailQuiet = 0;
     }
     const auto mode = static_cast<Mode>(g_mode.load(std::memory_order_relaxed));
     if (mode != Mode::Studio) {
         g_tailOn = false;
-        const bool light = mode == Mode::Light && heard;
-        if (light && !g_tailLightOn) g_tailLight.Reset();
+        // The plan's voiceOut, for the block the deck just gave: with Sing off, the light filter alone turns A's
+        // singer down from its start to the end of the mix.
+        const float out = detail::AutoMixTailVoice();
+        g_tailDucking = mode == Mode::Off && (g_tailDucking || out < 1.0f);
+        const bool light = (mode == Mode::Light || g_tailDucking) && heard;
+        const int sung = g_tailSung.load(std::memory_order_relaxed);
+        if (light && !g_tailLightOn) {
+            g_tailLight.Reset();
+            g_tailGate.Reset(sung != 0 ? 1 : 0);
+        }
         g_tailLightOn = light;
-        if (light) g_tailLight.Process(samples, frames, rate, g_voice.load(), g_music.load());
+        if (!light) return heard;
+        double voice = out;
+        double music = 1;
+        if (mode == Mode::Light) {
+            const double depth = GateDepth(g_tailGate, sung, frames, rate);
+            voice = std::min(core_sing::GatedVoice(g_voice.load(std::memory_order_relaxed), depth), voice);
+            music = g_music.load(std::memory_order_relaxed);
+        }
+        g_tailLight.Process(samples, frames, rate, voice, music);
         return heard;
     }
+    g_tailLightOn = false;  // so that the light filter starts afresh if Studio gives way within this mix
     if (RateIndex(rate) < 0) return heard;
     core_sing::StudioStream* studio = StudioFor(TailStudios(), rate);
     if (!studio) {
@@ -231,6 +280,7 @@ bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
 }
 
 void SingSeeked() {
+    g_sung.store(-1, std::memory_order_relaxed);  // the voice gate does not know the new place yet
     FlushAll(MainStudios(), Fade::Held);
     std::lock_guard lock(g_transition);
     if (g_holding) HoldClockBack(Spec().delaySeconds);  // what a flushed stream lags by
@@ -410,6 +460,154 @@ audio::SingReason ReasonCode(const std::string& reason) {
     return audio::SingReason::ModelFailed;
 }
 
+// Apple's stores as its assets number them (StorefrontID) and as its web API names them, the same table as the automix
+// extension's; another store is asked in "us".
+std::string StoreCode(const std::string& number) {
+    static constexpr std::pair<std::string_view, std::string_view> kStores[] = {
+        {"143441", "us"}, {"143442", "fr"}, {"143443", "de"}, {"143444", "gb"}, {"143445", "at"}, {"143446", "be"},
+        {"143447", "fi"}, {"143448", "gr"}, {"143449", "ie"}, {"143450", "it"}, {"143451", "lu"}, {"143452", "nl"},
+        {"143453", "pt"}, {"143454", "es"}, {"143455", "ca"}, {"143456", "se"}, {"143457", "no"}, {"143458", "dk"},
+        {"143459", "ch"}, {"143460", "au"}, {"143461", "nz"}, {"143462", "jp"}, {"143463", "hk"}, {"143464", "sg"},
+        {"143465", "cn"}, {"143466", "kr"}, {"143467", "in"}, {"143468", "mx"}, {"143469", "ru"}, {"143470", "tw"},
+        {"143478", "pl"}, {"143480", "tr"}, {"143503", "br"}, {"143505", "ar"}};
+    for (const auto& [store, code] : kStores) {
+        if (store == number) return std::string(code);
+    }
+    return "us";
+}
+
+// Apple's clock runs about 150 ms behind the samples it writes (knowledge/apple-music-playback.md) and the gate is
+// looked at every tenth of a second or a little more: it reads the song that far ahead, with 0.1 s to spare, so that
+// it opens before the voice, never after.
+constexpr double kGateLead = 0.35;
+constexpr double kTailGateLead = 0.2;  // the deck says the time of what it just sent: the tick and the spare alone
+// Apple's player leaves a song (its end, or the switch of a mix) before Sing's thread sees the next one: the removal
+// is back on this long before, so that the next song cannot start on its voice.
+constexpr double kEndGuard = 0.3;
+const wchar_t* const kGateOffFile = L"sing-gate.off";  // in the kit: the gate stays out, to compare by ear
+
+// Apple's analysis of one song, fetched on a thread of its own: the web API answers in a second or ten.
+struct GateFetch {
+    std::string catalogId;
+    std::string store;
+    std::atomic<bool> done{false};
+    std::vector<core_sing::SungSpan> spans;
+    std::string why;  // why there are none
+};
+
+// Light mode's voice gate, on Sing's thread: the song Apple plays and its sung spans (g_sung), and the spans of the song
+// AutoMix mixes out, which the deck plays on (g_tailSung).
+class VoiceGate {
+public:
+    void Follow(bool on) {
+        if (!on) {
+            if (m_item) Forget();
+            return;
+        }
+        detail::SongNow now;
+        if (!detail::SongPlayingNow(now, false)) {
+            g_sung.store(-1, std::memory_order_relaxed);
+            g_tailSung.store(-1, std::memory_order_relaxed);
+            return;
+        }
+        if (now.item != m_item) {
+            detail::SongNow who;
+            if (!detail::SongPlayingNow(who, true) || who.item != now.item) {  // moved on again: next pass
+                g_sung.store(-1, std::memory_order_relaxed);
+                g_tailSung.store(-1, std::memory_order_relaxed);
+                return;
+            }
+            NewSong(who);
+        }
+        TakeFetch();
+        const auto state = [](const std::vector<core_sing::SungSpan>& spans, double at) {
+            return spans.empty() || at < 0 ? -1 : core_sing::SungAt(spans, at) ? 1 : 0;
+        };
+        const double ahead = now.time + kGateLead;
+        const bool leaving = now.end > 0 && ahead >= now.end - kEndGuard;
+        g_sung.store(leaving ? -1 : state(m_spans, ahead), std::memory_order_relaxed);
+        const double tail = detail::AutoMixTailTime();
+        g_tailSung.store(state(m_outSpans, tail < 0 ? tail : tail + kTailGateLead), std::memory_order_relaxed);
+    }
+
+private:
+    void Forget() {
+        m_item = nullptr;
+        m_catalogId.clear();
+        m_spans.clear();
+        m_outSpans.clear();
+        g_sung.store(-1, std::memory_order_relaxed);
+        g_tailSung.store(-1, std::memory_order_relaxed);
+    }
+
+    void NewSong(const detail::SongNow& who) {
+        // The song AutoMix mixes out leaves Apple's player as the next one comes in: the deck plays its end on.
+        m_outSpans = detail::AutoMixOpen() ? std::move(m_spans) : std::vector<core_sing::SungSpan>{};
+        m_spans.clear();
+        m_item = who.item;
+        m_catalogId = who.catalogId;
+        m_store = StoreCode(who.storefront);
+        std::error_code error;
+        if (std::filesystem::exists(KitDirectory() / kGateOffFile, error)) {
+            Note("Sing: the voice gate is off (sing-gate.off), the voice is taken out everywhere");
+            m_catalogId.clear();
+            return;
+        }
+        if (m_catalogId.empty() || m_catalogId == "0") {
+            Note("Sing: a song outside Apple's catalog has no voice analysis, the voice is taken out everywhere");
+            m_catalogId.clear();
+            return;
+        }
+        if (!m_fetch) StartFetch();  // else once the one under way ends (TakeFetch)
+    }
+
+    void StartFetch() {
+        auto job = std::make_shared<GateFetch>();
+        job->catalogId = m_catalogId;
+        job->store = m_store;
+        m_fetch = job;
+        std::thread([job] {
+            const appleweb::Fetch fetch{
+                [](const std::string& url) { return win::SendHttps(L"GET", url, {}, {}); },
+                [](const std::string& url, const HttpHeaders& headers) {
+                    return win::SendHttps(L"GET", url, {}, headers);
+                }};
+            const std::vector<std::string> ids = appleweb::CatalogIds({job->catalogId});
+            const HttpResponse answer = appleweb::Analysis(fetch, appleweb::Storefront(job->store), ids);
+            const std::optional<Json> json = answer.status == 200 ? Json::Parse(answer.text) : std::nullopt;
+            const Json* items = json ? json->Find("items") : nullptr;
+            const Json* song = items ? items->Find(job->catalogId) : nullptr;
+            if (song) job->spans = core_sing::SungSpans(*song);
+            job->why = answer.status != 200 ? answer.text
+                       : !song              ? "Apple has not analysed it"
+                       : job->spans.empty() ? "no part of it is sung"
+                                            : "";
+            job->done.store(true, std::memory_order_release);
+        }).detach();
+    }
+
+    void TakeFetch() {
+        if (!m_fetch || !m_fetch->done.load(std::memory_order_acquire)) return;
+        const std::shared_ptr<GateFetch> job = std::move(m_fetch);
+        m_fetch.reset();
+        if (job->catalogId != m_catalogId) {  // the song changed meanwhile
+            if (!m_catalogId.empty()) StartFetch();
+            return;
+        }
+        m_spans = job->spans;
+        Note(m_spans.empty() ? "Sing: no voice analysis for this song (" + job->why + "), the voice is taken out everywhere"
+                             : "Sing: the voice is taken out only where Apple's analysis hears a singer (" +
+                                   std::to_string(m_spans.size()) + " part(s))");
+    }
+
+    const void* m_item = nullptr;
+    std::string m_catalogId;  // empty: nothing to fetch for this song
+    std::string m_store;
+    std::vector<core_sing::SungSpan> m_spans;     // of m_item, empty while not known
+    std::vector<core_sing::SungSpan> m_outSpans;  // of the song AutoMix mixes out
+    std::shared_ptr<GateFetch> m_fetch;           // the one fetch under way, or done and not taken yet
+};
+
 // The stream an audio thread asked for, made here for the model being run.
 void Build(Studios& studios, std::atomic<int>& wanted) {
     const int rate = wanted.exchange(0, std::memory_order_relaxed);
@@ -438,6 +636,7 @@ public:
 
 private:
     Studio m_studio;
+    VoiceGate m_voiceGate;
     bool m_studioOn = false;
     Mode m_reported = Mode::Off;
     Mode m_wished = Mode::Off;
@@ -483,6 +682,7 @@ private:
         if (effective != Mode::Studio) g_mode.store(static_cast<int>(effective), std::memory_order_relaxed);
         if (effective != m_reported) Note("Sing: " + ModeName(effective) + (reason.empty() ? "" : " (" + reason + ")"));
         m_reported = effective;
+        m_voiceGate.Follow(effective == Mode::Light);
         RestModel(wish.mode == Mode::Studio);
         NoteMisses();
         PublishState(wish, effective, reason);

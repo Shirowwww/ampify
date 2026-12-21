@@ -1011,6 +1011,30 @@ TEST_CASE(AutoMixDeck_TheGateLetsTheNextSongInOnItsStabsOnly) {
     }
 }
 
+// What is left of A's voice follows A's time as the deck plays it, for Sing to turn the voice down; closed, none.
+TEST_CASE(AutoMixDeck_TellsSingHowMuchOfTheOutgoingVoiceIsLeft) {
+    Rig rig(Song(12, 9));
+    CHECK(rig.deck.TailVoice() == 1);
+    CHECK(rig.deck.TailTime() < 0);
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    rig.deck.SetVoiceOut({4.0, 5.0, 0.3});
+    rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+    rig.Run(0.5);  // A at 3.5
+    CHECK_NEAR(rig.deck.TailTime(), 3.5, 0.02);
+    CHECK(rig.deck.TailVoice() == 1);
+    rig.Run(1.0);  // A at 4.5: half way
+    CHECK_NEAR(rig.deck.TailTime(), 4.5, 0.02);
+    CHECK_NEAR(rig.deck.TailVoice(), VoiceOutAt({4.0, 5.0, 0.3}, rig.deck.TailTime()), 1e-6);
+    CHECK(rig.deck.TailVoice() < 0.7);
+    CHECK(rig.deck.TailVoice() > 0.6);
+    rig.Run(1.0);
+    CHECK_NEAR(rig.deck.TailVoice(), 0.3, 1e-6);
+    rig.deck.Close();
+    CHECK(rig.deck.TailVoice() == 1);
+    CHECK(rig.deck.TailTime() < 0);
+}
+
 TEST_CASE(AutoMixDeck_StandsStillWhenTheSecondPlayerStops) {
     Rig rig(Song(12, 6));
     rig.Run(3.0);

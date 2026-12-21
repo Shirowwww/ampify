@@ -1480,3 +1480,21 @@ test("songs that cannot share a tempo roll or leave on an echo, by pair", () => 
   // Heard as a fade (24/11 series: 6 echoes in 12 mixes): about one pair in ten.
   assert.ok(kinds.echo <= 15, "the echo, like a fade, now and then only: " + JSON.stringify(kinds));
 });
+
+test("a kernel that turns voices down has the current singer go down over the first third of the mix", () => {
+  const voice = { ...CAN, can: new Set([...CAN.can, "voice-out"]) };
+  const b = song({ attributes: { albumName: "Other" } });
+  const sung = song({ vocals: [[20, 199]] });
+  const result = planMix(sung, b, voice);
+  assert.notEqual(result.kind, "none");
+  const keys = result.plan.keys;
+  const [first, last] = [keys[0][0], keys[keys.length - 1][0]];
+  assert.equal(result.plan.voiceOut.from, first);
+  assert.ok(Math.abs(result.plan.voiceOut.to - (first + (last - first) / 3)) < 1e-9);
+  assert.equal(result.plan.voiceOut.keep, 0.3);
+  // Nothing to turn down: no singer there, an older kernel, or a song in Dolby Atmos.
+  assert.equal(planMix(song(), b, voice).plan.voiceOut, undefined);
+  assert.equal(planMix(sung, b, CAN).plan.voiceOut, undefined);
+  const atmos = { ...voice, can: new Set([...voice.can, "atmos"]) };
+  assert.equal(planMix({ ...sung, atmos: true }, b, atmos).plan?.voiceOut, undefined);
+});

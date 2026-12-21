@@ -18,6 +18,7 @@
 // the two streams (ProcessMain, ProcessTail). Pure C++.
 
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -103,6 +104,8 @@ public:
     void SetLoop(double from, double length, const std::vector<LoopRoll>& rolls = {});
     // B's stabs and A's dip under them, in A's time, wherever the gains' `gate` is up. After Open.
     void SetGate(const Gate& gate);
+    // A's singer turned down from voiceOut.from to voiceOut.to (A's time): TailVoice follows it. After Open.
+    void SetVoiceOut(const VoiceOut& voiceOut);
     bool LoopHeld() const;  // all of the loop came in: nothing more of the second player's sound is needed
 
     // Reached in a straight line a fiftieth of a second from now, at the same instant in both streams. `volume` is
@@ -139,6 +142,11 @@ public:
     // out. False when what goes out is silence.
     bool ProcessTail(float* samples, size_t frames, int sampleRate, bool silent, const DeckBlock& block,
                      int channels = 2);
+    // What the last block ProcessTail sent out was, for Sing (src/win/audio/sing.cpp), which works on it next: what is
+    // left of A's voice there (VoiceOutAt, 1 without a voiceOut), and A's time at its end, or -1 when the deck sent no
+    // copy of A. Any thread.
+    float TailVoice() const { return m_tailVoice.load(std::memory_order_relaxed); }
+    double TailTime() const { return m_tailTime.load(std::memory_order_relaxed); }
 
 private:
     enum class Stretch { Off, Warming, On };
@@ -284,6 +292,9 @@ private:
     };
     std::vector<Roll> m_rolls;
     Gate m_gate;
+    VoiceOut m_voiceOut;
+    std::atomic<float> m_tailVoice{1};
+    std::atomic<double> m_tailTime{-1};
     // A's time heard with the second player's stream frame m_heardFrame, and how far it moves for each frame after
     // it, as the deck's copy last went out: Apple's stream reads A's time there, for the gate.
     std::int64_t m_heardFrame = 0;

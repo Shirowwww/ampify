@@ -555,6 +555,12 @@ public:
         return time && *time >= m_switchEnd.load() - kAdvanceAtEnd;
     }
 
+    // From any thread: where Apple's player is to leave `item` for the next song, or -1 when no switch is armed on it.
+    double SwitchEndOf(const void* item) const {
+        const void* armed = m_switchItem.load();
+        return armed && armed == item ? m_switchEnd.load() : -1;
+    }
+
     double SoundHeldBack() override { return detail::SingLag(); }
 
     bool StartGhost(const automix::MixPlan& plan) override {
@@ -599,6 +605,7 @@ public:
         if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level);
         if (automix::Loops(plan)) g_deck.SetLoop(plan.loop.from, plan.loop.length, plan.loop.rolls);
         if (automix::Gates(plan)) g_deck.SetGate(plan.gate);
+        if (automix::VoicesOut(plan)) g_deck.SetVoiceOut(plan.voiceOut);
         g_feed.start = 0;
         g_feed.live = false;
         g_feed.quiet = false;
@@ -885,6 +892,7 @@ public:
     }
 
     bool AtSwitch() const { return m_decks.AtArmedEnd(); }  // from Apple's threads too
+    double SwitchEndOf(const void* item) const { return m_decks.SwitchEndOf(item); }  // any thread
 
     // From Apple's threads, after the user sought, skipped or changed the queue: a switch kept by a failed mix is taken
     // back. Like Interrupt, it never waits for the mix thread: with the decks busy (a new plan), that plan's own
@@ -1580,6 +1588,29 @@ const void* CurrentSong() {
     if (!A().ready || !queue) return nullptr;
     Ref item(A().copyCurrentItem(queue));
     return item.get();  // released here: only its address is kept, to compare
+}
+
+float AutoMixTailVoice() { return g_deckOpen.load(std::memory_order_relaxed) ? g_deck.TailVoice() : 1.0f; }
+
+double AutoMixTailTime() { return g_deckOpen.load(std::memory_order_relaxed) ? g_deck.TailTime() : -1; }
+
+bool SongPlayingNow(SongNow& out, bool identify) {
+    void* queue = g_queue.load();
+    if (!A().ready || !queue) return false;
+    Ref item(A().copyCurrentItem(queue));
+    const std::optional<double> time = item ? ToSeconds(A().itemTime(item.item())) : std::nullopt;
+    if (!time || !std::isfinite(*time)) return false;
+    const std::optional<double> duration = ToSeconds(A().itemDuration(item.item()));
+    const double switchEnd = Instance().SwitchEndOf(item.get());
+    double end = duration && std::isfinite(*duration) && *duration > 0 ? *duration : -1;
+    if (switchEnd >= 0 && (end < 0 || switchEnd < end)) end = switchEnd;
+    out = SongNow{item.get(), *time, end, {}, {}};
+    if (identify) {
+        const SongIdentity who = IdentityOf(item.item());
+        out.catalogId = who.catalogId;
+        out.storefront = who.storefront;
+    }
+    return true;
 }
 
 void WantStereo(bool want) {

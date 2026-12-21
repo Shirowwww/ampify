@@ -31,6 +31,10 @@ namespace win {
 class PlayerBridge;
 class Services;
 class KitCommandRunner;
+
+// One HTTPS request through WinHTTP, from any thread. WinHost's requests go through it, and so does what the kernel
+// asks on its own where no element does (Sing's voice gate, src/win/audio/sing.cpp).
+HttpResponse SendHttps(const wchar_t* verb, const std::string& url, const std::string& body, const HttpHeaders& headers);
 }
 
 class WinHost : public Host, public HttpPostHost, public BrowserHost, public ImageHost, public ArtworkHost,

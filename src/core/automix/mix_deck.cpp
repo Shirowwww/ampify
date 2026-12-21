@@ -326,6 +326,9 @@ void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
         m_loopHeld = false;
         m_rolls.swap(oldRolls);
         std::swap(m_gate, oldGate);
+        m_voiceOut = VoiceOut{};
+        m_tailVoice.store(1, std::memory_order_relaxed);
+        m_tailTime.store(-1, std::memory_order_relaxed);
         m_heardFrame = 0;
         m_heardTime = 0;
         m_heardStep = sampleRate > 0 ? 1.0 / static_cast<double>(sampleRate) : 0;
@@ -380,6 +383,9 @@ void MixDeck::Close() {
         m_loop.swap(loop);
         m_rolls.swap(rolls);
         std::swap(m_gate, gate);
+        m_voiceOut = VoiceOut{};
+        m_tailVoice.store(1, std::memory_order_relaxed);
+        m_tailTime.store(-1, std::memory_order_relaxed);
         m_loopFrames = 0;
         m_loopAt = -1;
         m_loopHeld = false;
@@ -627,6 +633,11 @@ void MixDeck::SetGate(const Gate& gate) {
     std::lock_guard<std::mutex> guard(m_lock);
     if (!m_open) return;
     std::swap(m_gate, copy);
+}
+
+void MixDeck::SetVoiceOut(const VoiceOut& voiceOut) {
+    std::lock_guard<std::mutex> guard(m_lock);
+    if (m_open) m_voiceOut = voiceOut;
 }
 
 bool MixDeck::LoopHeld() const {
@@ -1086,6 +1097,7 @@ bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool si
     const auto width = static_cast<size_t>(std::max(channels, 0));
     auto nothing = [&] {
         if (samples) std::fill_n(samples, frames * width, 0.0f);
+        m_tailTime.store(-1, std::memory_order_relaxed);
         return false;
     };
     if (!m_open || frames == 0 || sampleRate != m_rate || channels != m_channels || m_hold == 0) return nothing();
@@ -1150,6 +1162,8 @@ bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool si
         if (m_echo.Run(m_dry.data(), chunk, count, channels, from, to, scale, m_rate)) heard = true;
         done += count;
     }
+    m_tailVoice.store(static_cast<float>(VoiceOutAt(m_voiceOut, m_pos)), std::memory_order_relaxed);
+    m_tailTime.store(m_pos, std::memory_order_relaxed);
     return heard;
 }
 

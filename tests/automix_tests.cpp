@@ -1525,6 +1525,60 @@ TEST_CASE(AutoMix_CheckKeepsTheGateAndTheRollsWithinWhatCanBePlayed) {
     CHECK(!Check(plan, 200, 200).empty());  // nothing to roll
 }
 
+TEST_CASE(AutoMix_TheOutgoingVoiceGoesDownSmoothlyThenStaysDown) {
+    const VoiceOut voice{100, 104, 0.3};
+    CHECK(VoiceOutAt(voice, 90) == 1);
+    CHECK(VoiceOutAt(voice, 100) == 1);
+    CHECK_NEAR(VoiceOutAt(voice, 102), 0.65, 1e-12);  // half way down at half time
+    CHECK_NEAR(VoiceOutAt(voice, 104), 0.3, 1e-12);
+    CHECK_NEAR(VoiceOutAt(voice, 107), 0.3, 1e-12);
+    // No corner where it starts or stops: its first and last tenth move far less than its middle tenth.
+    const double middle = VoiceOutAt(voice, 101.8) - VoiceOutAt(voice, 102.2);
+    CHECK(1 - VoiceOutAt(voice, 100.4) < 0.25 * middle);
+    CHECK(VoiceOutAt(voice, 103.6) - 0.3 < 0.25 * middle);
+    double before = 1;
+    for (double at = 99; at <= 105; at += 0.05) {
+        CHECK(VoiceOutAt(voice, at) <= before);
+        before = VoiceOutAt(voice, at);
+    }
+    CHECK(!VoicesOut(Plan()));
+    CHECK(VoiceOutAt(VoiceOut{}, 50) == 1);
+}
+
+TEST_CASE(AutoMix_CheckKeepsTheVoiceOutWithinTheMix) {
+    MixPlan plan = Plan();
+    plan.voiceOut = {100, 102.7, 0.3};
+    CHECK(VoicesOut(plan));
+    CHECK(Check(plan, 200, 200).empty());
+    plan.voiceOut = {99, 102, 0.3};
+    CHECK(!Check(plan, 200, 200).empty());  // before the mix
+    plan.voiceOut = {104, 109, 0.3};
+    CHECK(!Check(plan, 200, 200).empty());  // past it
+    plan.voiceOut = {103, 101, 0.3};
+    CHECK(!Check(plan, 200, 200).empty());  // backwards
+    plan.voiceOut = {100, 102, 1.5};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan.voiceOut = {100, 102, -0.1};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan = CutPlan();
+    plan.voiceOut = {110, 111, 0.3};
+    CHECK(!Check(plan, 200, 200).empty());  // a cut has no fade to sing over
+}
+
+TEST_CASE(AutoMix_ThePlanReadsAVoiceOut) {
+    std::string error;
+    std::optional<MixPlan> plan = PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"voiceOut":{"from":100,"to":102.5,"keep":0.3}})"),
+        &error);
+    REQUIRE(plan.has_value());
+    CHECK(VoicesOut(*plan));
+    CHECK(plan->voiceOut.from == 100 && plan->voiceOut.to == 102.5 && plan->voiceOut.keep == 0.3);
+    CHECK(!PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"voiceOut":{"from":100,"to":"x","keep":0.3}})"),
+        &error));
+    CHECK(error.find("voiceOut") != std::string::npos);
+}
+
 TEST_CASE(AutoMix_TheGateIsOnFromItsFirstStabToItsEnd) {
     const MixPlan plan = GatePlan();
     CHECK(GateAt(plan, 100.5) == 0);
