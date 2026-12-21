@@ -1,11 +1,31 @@
 # Changelog
 
-## Unreleased
+## 1.8.3 (2026-12-21)
+
+A sidebar that stays full, updates that cannot leave Ampify half installed, and documentation you can read in one go.
 
 ### Themes
 
 - Changing the theme, or the sidebar's order, no longer empties Library and Playlists in a sidebar you put in your own
   order.
+
+### Extensions
+
+- Sing notices the next song every time, even when Apple Music hands it over in a way that looks like the last one.
+- Playback speed 1.1.1 no longer opens its popup by itself when Apple Music starts.
+- Last.fm scrobbler 1.0.3 counts each turn of a repeated song and songs whose length arrives late, and tells you when
+  Last.fm needs you to sign in again, keeping your plays until then.
+- Listening stats 1.1.2 makes room when its storage is full instead of losing what you play next.
+
+### Other
+
+- An update or a repair that cannot replace every file now puts the old ones back, so Apple Music always starts.
+- Uninstalling stops with a message when Windows still starts Apple Music through Ampify, instead of removing the
+  files it needs.
+- A full disk no longer empties the settings file, an odd character in it no longer hides the settings that follow, and
+  switching profile while Apple Music runs keeps the new settings.
+- The command line only starts Windows' own copies of the tools it uses, wherever you run it from.
+- The documentation is rewritten: about half as long, one subject per page, with the list of guides beside each one.
 
 ## 1.8.2 (2026-12-21)
 
