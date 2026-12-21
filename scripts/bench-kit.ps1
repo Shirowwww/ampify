@@ -1,4 +1,4 @@
-# Lays out the kit folder of the Windows bench from MSVC builds. The only place that knows the layout: the CI jobs
+# Lays out the kit folder of the Windows bench from MSVC builds. The only place that knows the layout: the bench
 # call it too, and scripts/package.sh and bench/windows/run-bench.ps1 read what it writes.
 #   release\    ampify_launcher, ampify_kernel, ampify_setup, ampify (shipping build)
 #   cli\        ampify.exe
@@ -8,7 +8,7 @@
 #   pwsh -File scripts\build-msvc.ps1 -Bench; pwsh -File scripts\build-msvc.ps1; pwsh -File scripts\bench-kit.ps1
 #   pwsh -File bench\windows\run-bench.ps1 -KitRoot build-msvc\kit -Only ui-surfaces -SkipInstall
 #
-# CI builds each variant in its own job: -Variant release -ReleaseBuild build, then -Variant bench -BenchBuild build,
+# Each variant can be laid out alone: -Variant release -ReleaseBuild build, then -Variant bench -BenchBuild build,
 # both into one -Out folder (the artifacts are merged). The bench build accepts any Apple Music version: never ship it.
 param(
     [ValidateSet('all', 'release', 'bench')][string]$Variant = 'all',

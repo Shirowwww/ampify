@@ -48,7 +48,7 @@ set(CMAKE_CXX_EXTENSIONS OFF)
 
 option(AMPIFY_BUILD_TESTS "Build the portable unit tests" ON)
 
-# Bench build, used only by the Windows test bench in CI (.github/workflows/ci.yml). It accepts any
+# Bench build, used only by the Windows test bench (bench/windows). It accepts any
 # installed Apple Music build, so the bench can check the injection on the version the runner has. Never ship it.
 option(AMPIFY_BENCH "Bench build: accepts any Apple Music build. Never distribute." OFF)
 if(AMPIFY_BENCH)
@@ -135,8 +135,8 @@ target_include_directories(atmos_leveler PUBLIC extensions src)
 target_link_libraries(atmos_leveler PUBLIC ampify_core)
 target_compile_options(atmos_leveler PRIVATE ${AMPIFY_WARNINGS})
 
-# Off by default: the XAML backend needs the C++/WinRT projection of WinUI, which scripts/build-msvc.ps1 and CI
-# (ci.yml) generate.
+# Off by default: the XAML backend needs the C++/WinRT projection of WinUI, which scripts/build-msvc.ps1
+# generates.
 option(AMPIFY_XAML "Build the XAML theme backend and native interface in the kernel (needs the Windows App SDK C++/WinRT headers)" OFF)
 set(AMPIFY_WINAPPSDK_INCLUDE "" CACHE PATH "Folder that holds winrt/Microsoft.UI.Xaml.h, from the Windows App SDK NuGet package")
 

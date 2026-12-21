@@ -57,7 +57,7 @@ The catalog tests run only when a clone of `ampify-catalog` sits next to this on
 `%USERPROFILE%\Ampify\logs\`: `launcher.log` or `background.log`, `attach.log`, `AppleMusic.log`,
 `AMPLibraryAgent.log`.
 
-To lay out the kit as CI does and run one bench case ([Testing](testing.md)):
+To lay out the kit and run one bench case ([Testing](testing.md)):
 
 ```powershell
 pwsh -File scripts\bench-kit.ps1
@@ -106,5 +106,4 @@ It needs `python3` and refuses a bench build. It writes `dist/ampify-<version>-w
 `dist/SHA256SUMS.txt`, the two files a GitHub release must have for `ampify update` and `scripts/install.ps1`.
 Options: `--out <dir>`, `--commit <sha>`.
 
-The workflow `package.yml`, run by hand, packages a green CI run as an artifact, never as a release. The install line
-reads `scripts/install.ps1` from `main` and installs the latest GitHub release. Binaries are not code-signed.
+The install line reads `scripts/install.ps1` from `main` and installs the latest GitHub release. Binaries are not code-signed.

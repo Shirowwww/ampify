@@ -49,7 +49,7 @@ New here? Read [Getting started](getting-started.md): five minutes, from the ins
 | [Contributing](../CONTRIBUTING.md) | Project rules, and how to send a change |
 | [Building](development/building.md) | Folders, builds, tests, packaging |
 | [How it works](development/how-it-works.md) | Launcher, kernel, theme engine, JavaScript |
-| [Testing](development/testing.md) | CI, the Windows bench, debugging |
+| [Testing](development/testing.md) | Unit tests, the Windows bench, debugging |
 | [Offline bench](development/offline-bench.md) | Try a theme on a saved interface tree |
 | [Changelog](../CHANGELOG.md) · [Credits](../CREDITS.md) | Version history, and the projects Ampify builds on |
 

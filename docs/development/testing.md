@@ -8,21 +8,10 @@ description: Ampify's unit tests, the Windows bench that runs inside Apple Music
 Unit tests cover the portable code ([commands](building.md#tests)). What happens inside Apple Music needs the Windows
 bench, and sound and looks need a real PC.
 
-## CI
+## Before a push
 
-`.github/workflows/ci.yml` runs on each push to `dev` that touches code, docs, scripts or the bench, and by hand. A new
-push cancels the run in progress.
-
-| Job | What it does |
-|---|---|
-| What changed | A push of only `docs/`, `tools/` or top-level `.md` files skips the Windows jobs |
-| Unit tests (Linux) | `ampify_tests`, Python and Node tests, linter |
-| Unit tests (Windows, MSVC) | `ampify_tests` |
-| Build the release and bench kits | The two MSVC kits with XAML |
-| Bench (groups 1 to 6) | The bench cases, dealt over six runners by `bench/windows/shards.sh` |
-
-The bench results are in the job summary and an artifact: `report.md`, `results.json`, `winget.log`, logs and
-screenshots.
+Everything runs on your own PC: the build, `ampify_tests`, the Node and Python tests and `npm run lint:js`
+([commands](building.md#tests)). Then open Apple Music with the build and look at what you changed.
 
 ## Write a unit test
 
@@ -54,9 +43,9 @@ Options: `-Only <id>,...`, `-SkipInstall`, `-CasesDir` (another case folder, rel
 | Status | Meaning |
 |---|---|
 | `PASS` | Verified |
-| `FAIL` | Does not work; the job fails |
+| `FAIL` | Does not work; the run fails |
 | `INFO` | A finding with no verdict |
-| `SKIP` | Impossible on this runner, with the reason |
+| `SKIP` | Impossible on this PC, with the reason |
 
 - If Apple Music does not install, its cases are skipped and the job stays green: read the summary and `winget.log`.
 - Six cases of `65-ui-features.ps1` and `66-ui-release.ps1` need no Apple Music. They check settings and elements, not

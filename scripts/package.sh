@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
 # Builds the package: dist/ampify-<version>-windows-x64.zip and dist/SHA256SUMS.txt, the two names `ampify update`
 # and scripts/install.ps1 look for in a release (src/cli/marketplace.cpp). Nothing is published: the zip is attached to a
-# release by hand, or uploaded as a workflow artifact by .github/workflows/package.yml. The version, the file names and
+# release by hand. The version, the file names and
 # the elements that ship with the kit come from facts/release.json.
 #
 # Usage:
-#   scripts/package.sh --msvc <dir>      the ampify-msvc-kit artifacts of ci.yml, or an MSVC build folder
+#   scripts/package.sh --msvc <dir>      a kit of scripts/bench-kit.ps1, or an MSVC build folder
 #   options: --out <dir> (default dist), --commit <sha> (written to BUILD_INFO.txt)
 #
 # Only the release build is taken (any Apple Music version whose player has what Ampify needs). A bench build
@@ -69,7 +69,7 @@ for element in json.load(open(sys.argv[1], encoding="utf-8"))["elements"]:
 PY
 )
 
-# Where each binary is, for the two layouts: a kit (release/ and cli/, the CI artifacts) or a build folder.
+# Where each binary is, for the two layouts: a kit (release/ and cli/) or a build folder.
 if [[ -f "$source_dir/release/$setup_file" ]]; then
     layout=kit
     bin_dir="$source_dir/release"

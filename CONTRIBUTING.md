@@ -32,7 +32,7 @@ Details: [docs/development/building.md](docs/development/building.md).
 
 - Add or update tests with the change: C++ tests in `tests/`, CLI and validator tests in `tools/`, example extensions
   in `tools/test_examples.mjs`. How to run them: [building.md](docs/development/building.md#tests).
-- JavaScript is linted with oxlint (`.oxlintrc.json`): run `npm run lint:js` before you push. CI runs it too.
+- JavaScript is linted with oxlint (`.oxlintrc.json`): run `npm run lint:js` before you push.
 - A bug fix comes with a test that fails before the fix. When a test fails, fix the code, unless the test itself is
   wrong.
 - What touches Apple Music itself (injection, XAML, audio) needs the Windows bench or a check on a PC
