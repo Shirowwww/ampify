@@ -24,6 +24,11 @@ KINDS = ("theme", "snippet", "extension", "app")
 HEADER = "# Written by tools/site_catalog.py from the public catalog: edit the catalog, then run it again.\n"
 
 
+# What would let a contributed README run code on the site: HTML (not <https://...>), kramdown's {: } and {:: }, the
+# end of the raw block, script links and entities that could spell one.
+UNSAFE_README = re.compile(r"<(?!https?://)[a-z/!?]|\{:|\{%-?\s*endraw|(?:javascript|vbscript|data)\s*:|&#", re.IGNORECASE)
+
+
 def retired_ids(site_js: str) -> set[str]:
     """The ids the site hides, read from site.js so the two lists cannot drift apart."""
     found = re.search(r"const RETIRED = new Set\(\[(.*?)\]\)", site_js, re.DOTALL)
@@ -45,6 +50,9 @@ def readme_body(text: str) -> str:
     if lines and lines[0].startswith("# "):
         lines = lines[1:]
     body = "\n".join(lines).strip()
+    if unsafe := UNSAFE_README.search(body):
+        print(f"README left out, it contains {unsafe.group()!r}: {text[:40]!r}", file=sys.stderr)
+        return ""
     return f"{{% raw %}}\n{body}\n{{% endraw %}}\n" if body else ""
 
 
@@ -80,6 +88,8 @@ def elements(catalog: dict, retired: set[str]) -> list[dict]:
 def write_pages(catalog_dir: Path, out_dir: Path) -> int:
     catalog = json.loads((catalog_dir / CATALOG_FILE).read_text(encoding="utf-8"))
     items = elements(catalog, retired_ids(SITE_JS.read_text(encoding="utf-8")))
+    if not items:
+        raise ValueError(f"no element in {CATALOG_FILE}: pages left as they are")
     out_dir.mkdir(parents=True, exist_ok=True)
     wanted = set()
     for item in items:

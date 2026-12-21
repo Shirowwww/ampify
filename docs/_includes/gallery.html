@@ -45,4 +45,6 @@
   </div>
   {%- endif %}
 </section>
+{%- if cards == "" %}
 <noscript><p class="status">{{ t.gallery_error }}</p></noscript>
+{%- endif %}

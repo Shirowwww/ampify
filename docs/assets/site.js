@@ -434,7 +434,10 @@
           setTimeout(() => { if (status.textContent === texts.updated) status.hidden = true; }, 4000);
         }
       } catch {
-        if (!lastText) status.textContent = texts.error;
+        if (!lastText) {
+          status.textContent = texts.error;
+          status.hidden = false;
+        }
       }
     }
 
