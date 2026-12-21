@@ -54,17 +54,25 @@ void MountPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
     if (!context->pageClosed && ShowPageHost(*context, true)) CoverApplePage(shared, context, view.leave);
 }
 
-// The dialog's frame, its template's BackgroundElement, a few levels down; null before the template is applied.
-xaml::FrameworkElement DialogFrame(const xaml::DependencyObject& node, int depth) {
+// A part of the dialog's template (BackgroundElement, ContentScrollViewer), a few levels down; null before the template
+// is applied.
+xaml::FrameworkElement DialogPart(const xaml::DependencyObject& node, const wchar_t* name, int depth) {
     constexpr int kFrameDepth = 12;
-    if (auto element = node.try_as<xaml::FrameworkElement>(); element && element.Name() == L"BackgroundElement") {
-        return element;
-    }
+    if (auto element = node.try_as<xaml::FrameworkElement>(); element && element.Name() == name) return element;
     if (depth >= kFrameDepth) return nullptr;
     for (int i = 0, count = media::VisualTreeHelper::GetChildrenCount(node); i < count; ++i) {
-        if (auto found = DialogFrame(media::VisualTreeHelper::GetChild(node, i), depth + 1)) return found;
+        if (auto found = DialogPart(media::VisualTreeHelper::GetChild(node, i), name, depth + 1)) return found;
     }
     return nullptr;
+}
+
+// WinUI's template sets VerticalScrollBarVisibility="Disabled" on ContentScrollViewer (generic.xaml, ContentDialog):
+// the content is then measured at the viewport's height and clipped, never scrolled. Auto measures it at its full
+// height and scrolls what passes the frame's MaxHeight.
+void LetDialogContentScroll(const controls::ContentDialog& dialog) {
+    if (auto scroller = DialogPart(dialog, L"ContentScrollViewer", 0).try_as<controls::ScrollViewer>()) {
+        scroller.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
+    }
 }
 
 // A dialog as tall as the window reaches the title bar's strip, and one opened before Ampify's strip (the panel of
@@ -73,7 +81,7 @@ xaml::FrameworkElement DialogFrame(const xaml::DependencyObject& node, int depth
 void KeepDialogOffTopStrip(const controls::ContentDialog& dialog) {
     constexpr double kTemplateMaxHeight = 756;  // ContentDialogMaxHeight of WinUI's theme
     xaml::XamlRoot root = dialog.XamlRoot();
-    xaml::FrameworkElement frame = DialogFrame(dialog, 0);
+    xaml::FrameworkElement frame = DialogPart(dialog, L"BackgroundElement", 0);
     if (!root || !frame) return;
     const double room = root.Size().Height - 2 * kTopbarHeight;
     if (room > 0) frame.MaxHeight(std::min(kTemplateMaxHeight, room));
@@ -100,6 +108,7 @@ controls::ContentDialog MakePopupDialog(UiService::Shared& shared, const Surface
     dialog.Opened([](controls::ContentDialog const& sender, controls::ContentDialogOpenedEventArgs const&) noexcept {
         try {
             GiveDialogButtonsTextFont(sender);
+            LetDialogContentScroll(sender);
             KeepDialogOffTopStrip(sender);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.

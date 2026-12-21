@@ -11,6 +11,7 @@
 - The thumb on the progress line shows whole again when a theme makes the line thicker.
 - Themes can give a property back to Apple Music with `revert`, and know when Ampify's top bar takes the window's top
   (`--topbar-room`).
+- Long popups, such as What's new, now scroll instead of being cut off at the bottom.
 
 ## 1.8.0 (2026-12-19)
 
