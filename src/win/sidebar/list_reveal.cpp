@@ -41,7 +41,8 @@ constexpr double kMiddle = 0.5;        // the row is brought to the middle of th
 // A card (an album, a playlist: SquareLockup, posters) is "now playing" too when the song plays from it: Home showed
 // the card of the playlist playing, and goTo("song") scrolled to it. Only a song's row counts (TrackLockup).
 bool IsCard(const IInspectable& item) {
-    const std::wstring_view kind = winrt::get_class_name(item);
+    const winrt::hstring name = winrt::get_class_name(item);  // kept: a view of the temporary would outlive it
+    const std::wstring_view kind = name;
     return kind.find(L"Lockup") != std::wstring_view::npos && kind.find(L"Track") == std::wstring_view::npos;
 }
 

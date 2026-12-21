@@ -30,6 +30,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/kit/reload.cpp
     src/core/kit/package_watch.cpp
     src/core/kit/kit_layout.cpp
+    src/core/kit/program_files.cpp
     src/core/base/text_util.cpp
     src/core/kit/address_order.cpp
     src/core/ui/ui_watchdog.cpp

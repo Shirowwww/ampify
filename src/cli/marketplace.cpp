@@ -11,6 +11,7 @@
 
 #include "../core/base/json.hpp"
 #include "../core/kit/kit_layout.hpp"
+#include "../core/kit/program_files.hpp"
 #include "apple_facts.hpp"
 #include "../core/base/settings.hpp"
 #include "../core/base/settings_catalog.hpp"
@@ -364,21 +365,6 @@ std::optional<ReleaseInfo> FetchRelease(Context& ctx, const std::string& source,
 
 namespace {
 
-// The first of file.old, file.1.old ... file.9.old that is free once the stale ones were removed.
-std::filesystem::path OldFileName(const std::filesystem::path& file) {
-    constexpr int kOldNames = 10;
-    std::error_code ec;
-    for (int i = 0; i < kOldNames; i++) {
-        std::filesystem::path old = file;
-        old += i == 0 ? ".old" : "." + std::to_string(i) + ".old";
-        RemoveQuietly(old);
-        if (!std::filesystem::exists(old, ec)) return old;
-    }
-    std::filesystem::path last = file;
-    last += ".last.old";
-    return last;
-}
-
 }  // namespace
 
 namespace {
@@ -431,22 +417,14 @@ std::string StageRelease(Context& ctx, const std::string& archiveUrl, const std:
     return {};
 }
 
-// Copies the staged programs into the install folder. A running program can be renamed on Windows, not overwritten:
-// the old file is kept as *.old, or *.1.old and so on while an older *.old still runs (a launcher started before the
-// last update). Returns the reason it stopped, or an empty text.
-std::string ReplaceProgramFiles(const std::filesystem::path& staged, const std::filesystem::path& installDir) {
+// Every file of the staged release, with its place in the install folder.
+std::vector<ProgramFile> StagedFiles(const std::filesystem::path& staged, const std::filesystem::path& installDir) {
     std::error_code ec;
+    std::vector<ProgramFile> files;
     for (const auto& file : std::filesystem::directory_iterator(staged, ec)) {
-        if (!file.is_regular_file(ec)) continue;
-        std::filesystem::path destination = installDir / file.path().filename();
-        if (std::filesystem::exists(destination, ec)) {
-            std::filesystem::rename(destination, OldFileName(destination), ec);
-            if (ec) return "cannot replace " + Utf8(destination);
-        }
-        std::filesystem::copy_file(file.path(), destination, std::filesystem::copy_options::overwrite_existing, ec);
-        if (ec) return "cannot copy to " + Utf8(destination);
+        if (file.is_regular_file(ec)) files.push_back({file.path(), installDir / file.path().filename()});
     }
-    return {};
+    return files;
 }
 
 }  // namespace
@@ -523,7 +501,7 @@ int InstallKitRelease(Context& ctx, const std::string& source, const std::string
     std::filesystem::path installDir = ctx.options.installDir ? Utf8ToPath(*ctx.options.installDir)
                                                               : platform::ExecutableDirectory();
     Working installing(ctx, "Installing version " + release->version, false);
-    error = ReplaceProgramFiles(staged, installDir);
+    error = ReplaceProgramFiles(StagedFiles(staged, installDir));
     installing.Finish(error.empty(), "Version " + release->version + " installed in " + Utf8(installDir));
     if (!error.empty()) return Failure(ctx, error);
     // The Marketplace and the playback guard ship with the kit (src/core/kit/kit_layout.hpp): an update replaces them too.

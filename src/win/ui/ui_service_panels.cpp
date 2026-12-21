@@ -48,7 +48,7 @@ void HideArrows(const xaml::DependencyObject& bar) {
     for (const auto& item : TemplateBelow(bar)) {
         auto button = item.try_as<primitives::RepeatButton>();
         if (!button) continue;
-        std::wstring_view name = button.Name();
+        const winrt::hstring name = button.Name();
         if (name != L"VerticalSmallDecrease" && name != L"VerticalSmallIncrease") continue;
         button.Height(0);
         button.Opacity(0);

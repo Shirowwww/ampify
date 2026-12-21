@@ -4,7 +4,10 @@
 #include <string>
 #include <vector>
 
+#include "../../src/core/base/settings.hpp"
+#include "../../src/core/base/text_util.hpp"
 #include "../../src/core/kit/kit_layout.hpp"
+#include "../../src/core/kit/program_files.hpp"
 #include "../../src/core/natives/kit.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
@@ -194,4 +197,78 @@ TEST_CASE(KitCommands_SizeLimitsAreEnforced) {
     CHECK(!ampify::IsKitCommandAllowed({"list", ""}));                                   // empty argument
     CHECK(ampify::IsKitCommandAllowed({"list", std::string(200, 'x')}));
     CHECK(!ampify::IsKitCommandAllowed({"list", std::string(201, 'x')}));
+}
+
+namespace {
+
+using ampify::test::ScratchDir;
+
+void Put(const std::filesystem::path& file, const std::string& text) {
+    std::ofstream(file, std::ios::binary) << text;
+}
+
+std::string TextOf(const std::filesystem::path& file) { return ampify::ReadWholeFile(file).value_or("(missing)"); }
+
+std::size_t FilesIn(const std::filesystem::path& folder) {
+    return static_cast<std::size_t>(std::distance(std::filesystem::directory_iterator(folder), {}));
+}
+
+}  // namespace
+
+TEST_CASE(ProgramFiles_AreReplacedAndTheOldOnesKept) {
+    ScratchDir staged("staged"), installed("installed");
+    Put(staged.path() / "a.exe", "new a");
+    Put(staged.path() / "b.dll", "new b");
+    Put(installed.path() / "a.exe", "old a");
+
+    const std::string stopped = ampify::ReplaceProgramFiles({{staged.path() / "a.exe", installed.path() / "a.exe"},
+                                                             {staged.path() / "b.dll", installed.path() / "b.dll"}});
+    CHECK(stopped.empty());
+    CHECK(TextOf(installed.path() / "a.exe") == "new a");
+    CHECK(TextOf(installed.path() / "a.exe.old") == "old a");
+    CHECK(TextOf(installed.path() / "b.dll") == "new b");
+    CHECK(FilesIn(installed.path()) == 3);
+}
+
+TEST_CASE(ProgramFiles_StayAsTheyWereWhenOneCannotBeCopied) {
+    ScratchDir staged("staged"), installed("installed");
+    Put(staged.path() / "a.exe", "new a");
+    Put(installed.path() / "a.exe", "old a");
+    Put(installed.path() / "b.dll", "old b");
+
+    const std::string stopped = ampify::ReplaceProgramFiles({{staged.path() / "a.exe", installed.path() / "a.exe"},
+                                                             {staged.path() / "missing.dll", installed.path() / "b.dll"}});
+    CHECK(!stopped.empty());
+    CHECK(TextOf(installed.path() / "a.exe") == "old a");
+    CHECK(TextOf(installed.path() / "b.dll") == "old b");
+    CHECK(FilesIn(installed.path()) == 2);
+}
+
+#ifdef _WIN32
+TEST_CASE(ProgramFiles_ArePutBackWhenOneCannotBeReplaced) {
+    ScratchDir staged("staged"), installed("installed");
+    Put(staged.path() / "a.exe", "new a");
+    Put(staged.path() / "b.dll", "new b");
+    Put(installed.path() / "a.exe", "old a");
+    Put(installed.path() / "b.dll", "old b");
+    std::string stopped;
+    {
+        std::ifstream held(installed.path() / "b.dll");  // open without the right to rename it, as an antivirus does
+        stopped = ampify::ReplaceProgramFiles({{staged.path() / "a.exe", installed.path() / "a.exe"},
+                                               {staged.path() / "b.dll", installed.path() / "b.dll"}});
+    }
+    CHECK(!stopped.empty());
+    CHECK(TextOf(installed.path() / "a.exe") == "old a");
+    CHECK(TextOf(installed.path() / "b.dll") == "old b");
+    CHECK(FilesIn(installed.path()) == 2);
+}
+#endif
+
+TEST_CASE(Settings_ReadPastAnEndOfFileCharacter) {
+    ScratchDir folder("settings");
+    const std::filesystem::path file = folder.path() / "settings.txt";
+    Put(file, "extensions.a.text = one\x1atwo\r\ntheme.active = glass\r\n");
+    ampify::Settings settings;
+    CHECK(settings.Load(file));
+    CHECK(settings.GetString("theme.active", "") == "glass");
 }

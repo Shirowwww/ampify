@@ -31,14 +31,15 @@ bool IsMissing(const std::filesystem::path& path) {
     return std::filesystem::status(path, ignored).type() == std::filesystem::file_type::not_found;
 }
 
-// The file opened for reading. Windows refuses for a moment while another process puts a new content in place.
+// The file opened for reading, in binary: in text mode Windows' runtime ends a file at the first 0x1A character, and
+// the next save lost every setting after it. Windows refuses for a moment while another process puts a new content in place.
 std::ifstream OpenToRead(const std::filesystem::path& path) {
     constexpr int kTries = 10;
     constexpr std::chrono::milliseconds kPause{5};
-    std::ifstream in(path);
+    std::ifstream in(path, std::ios::binary);
     for (int tries = 1; !in && tries < kTries && !IsMissing(path); tries++) {
         std::this_thread::sleep_for(kPause);
-        in = std::ifstream(path);
+        in = std::ifstream(path, std::ios::binary);
     }
     return in;
 }

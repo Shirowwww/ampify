@@ -54,8 +54,8 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
     {
         std::ofstream out(temporary, std::ios::binary | std::ios::trunc);
         out.write(bytes.data(), static_cast<std::streamsize>(bytes.size()));
+        out.close();  // a small text only reaches the disk here: a full one says so now, not at the write
         if (!out) {
-            out.close();
             std::filesystem::remove(temporary, ec);
             return WriteResult::CannotWrite;
         }

@@ -933,6 +933,46 @@ test("scrobbler does not queue a play Last.fm would refuse for good", async () =
   assert.equal(fake.storage.get("pending"), undefined);
 });
 
+test("scrobbler counts a play whose length comes after the change of song", async () => {
+  const { manifest, source } = load("scrobbler");
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" } });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Title", "Artist"), 0));
+  fake.emit("statechange", playing(song("1", "Title", "Artist"), 180_000));
+  fake.tick(105_000);
+  await settle();
+  assert.equal(fake.storage.get("total"), 1);
+});
+
+test("scrobbler counts each turn of a repeated song", async () => {
+  const { manifest, source } = load("scrobbler");
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" } });
+  runIn(source, fake.context);
+  const at = (positionMs) => ({ ...playing(song("1", "Title", "Artist"), 180_000), positionMs });
+  fake.emit("trackchange", at(0));
+  fake.tick(105_000);
+  fake.emit("statechange", at(175_000));
+  assert.equal(fake.storage.get("total"), 1);
+  fake.emit("statechange", at(2_000));  // no change of song: Apple starts it again
+  fake.tick(105_000);
+  await settle();
+  assert.equal(fake.storage.get("total"), 2);
+});
+
+test("scrobbler says when Last.fm no longer allows it, and keeps the play", async () => {
+  const { manifest, source } = load("scrobbler");
+  const storage = new Map([["session", { name: "lea", key: "sk1" }]]);
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s" }, storage });
+  fake.world.answers = { "track.scrobble": [{ status: 403, text: JSON.stringify({ error: 9 }) }] };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Title", "Artist"), 180_000));
+  fake.tick(105_000);
+  await settle();
+  assert.equal(storage.has("session"), false);
+  assert.equal(storage.get("pending").length, 1);
+  assert.match(fake.world.notes.at(-1).text, /not connected/);
+});
+
 const lastfm = (value) => ({ status: 200, text: JSON.stringify(value) });
 
 test("scrobbler connects a Last.fm account from the page it opens", async () => {
@@ -1183,6 +1223,39 @@ test("listening-stats counts a play after 30 seconds of listening, once, and the
   assert.equal(hours.reduce((sum, ms) => sum + ms, 0), stored.get("all").songs["t-1"].ms, "each 5 s goes to its hour");
   const count = (node) => (!node || typeof node !== "object" ? 0 : 1 + node.children.reduce((sum, child) => sum + count(child), 0));
   assert.ok(count(page) < 300, "the interface takes 300 nodes at most");
+});
+
+test("listening-stats makes room when its storage is full, keeping the song playing", () => {
+  const { source } = load("listening-stats");
+  const songs = Object.fromEntries(Array.from({ length: 3000 }, (_, i) => ["old-" + i,
+    { title: "Song " + i, artist: "Artist", album: "Album", plays: 1 + (i % 7), ms: 1000, first: 1, last: 1 + i }]));
+  const stored = new Map([["all", { songs }]]);
+  const full = JSON.stringify({ songs }).length;
+  let tick = null;
+  const Ampify = {
+    React: { h: () => null, useState: (v) => [v, () => {}], useEffect: () => {} },
+    ReactDOM: { render: () => {} },
+    components: {},
+    i18n: fakeI18n("en"),
+    storage: {
+      get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback),
+      set: (key, value) => {
+        const others = [...stored].filter(([name]) => name !== key).map(([, kept]) => JSON.stringify(kept).length);
+        if (others.reduce((sum, size) => sum + size, JSON.stringify(value).length) > full) {
+          throw Object.assign(new Error("storage full"), { name: "QuotaExceeded" });
+        }
+        stored.set(key, structuredClone(value));
+      },
+    },
+    player: { state: () => ({ playing: true, track: { id: "now", title: "Now", artist: "Artist" } }), on: () => {} },
+    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
+    onStop: () => {},
+  };
+  runIn(source, { Ampify, setInterval: (fn) => { tick = tick ?? fn; return 1; }, clearInterval: () => {} });
+  for (let i = 0; i < 6; i++) tick();
+  assert.equal(stored.get("all").songs.now.plays, 1);
+  assert.ok(Object.keys(stored.get("all").songs).length > 2000, "only what it takes goes");
+  assert.equal(stored.get("all").songs["old-0"], undefined, "the least played and oldest first");
 });
 
 test("listening-stats keeps the album, and stays under 300 nodes with a full month", () => {

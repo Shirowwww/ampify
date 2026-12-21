@@ -7,6 +7,8 @@
 #include <system_error>
 
 #include "../core/base/settings_catalog.hpp"
+#include "../core/base/shared_file.hpp"
+#include "../core/base/text_util.hpp"
 #include "archive.hpp"
 #include "backup.hpp"
 #include "element.hpp"
@@ -105,6 +107,17 @@ int ProfileList(Context& ctx) {
     return 0;
 }
 
+// Puts `text` in place of the settings, keeping their secrets. A running Apple Music saves its own changes to that file:
+// without this turn, it could write its older copy over the new one.
+bool ReplaceSettings(Context& ctx, const std::string& text, std::string& error) {
+    const FileTurn turn(ctx.kit.Settings());
+    if (!turn.Taken()) {
+        error = "in use by another program: " + PathToUtf8(ctx.kit.Settings());
+        return false;
+    }
+    return WriteTextFile(ctx.kit.Settings(), WithSecretsOf(text, ctx.kit.Settings()), error);
+}
+
 int ProfileSave(Context& ctx, const std::string& name) {
     std::string text;
     if (!ReadWholeFile(ctx.kit.Settings(), text)) text.clear();  // no settings yet: the profile starts empty
@@ -122,7 +135,7 @@ int ProfileUse(Context& ctx, const std::string& name) {
     std::string error;
     std::optional<std::string> snapshot = CreateBackup(ctx.kit, error);
     if (!snapshot) return Failure(ctx, error);
-    if (!WriteTextFile(ctx.kit.Settings(), WithSecretsOf(text, ctx.kit.Settings()), error)) return Failure(ctx, error);
+    if (!ReplaceSettings(ctx, text, error)) return Failure(ctx, error);
     ctx.out << "Profile " << name << " loaded. Previous state backed up: " << *snapshot << ". Run ampify apply.\n";
     return 0;
 }
@@ -291,7 +304,7 @@ int CmdImport(Context& ctx) {
     }
     if (hasSettings) {
         std::string text;
-        if (!ReadWholeFile(staging / "settings.txt", text) || !WriteTextFile(ctx.kit.Settings(), WithSecretsOf(text, ctx.kit.Settings()), error)) {
+        if (!ReadWholeFile(staging / "settings.txt", text) || !ReplaceSettings(ctx, text, error)) {
             std::filesystem::remove_all(staging, ec);
             return Failure(ctx, "settings not imported (previous state backed up: " + *snapshot + ")");
         }

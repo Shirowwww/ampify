@@ -26,7 +26,7 @@ HEADER = "# Written by tools/site_catalog.py from the public catalog: edit the c
 
 # What would let a contributed README run code on the site: HTML (not <https://...>), kramdown's {: } and {:: }, the
 # end of the raw block, script links and entities that could spell one.
-UNSAFE_README = re.compile(r"<(?!https?://)[a-z/!?]|\{:|\{%-?\s*endraw|(?:javascript|vbscript|data)\s*:|&#", re.IGNORECASE)
+UNSAFE_README = re.compile(r"<(?!https?://)[a-z/!?]|\{:|\{%-?\s*endraw|(?:javascript|vbscript|data)\s*:|&#|&(?:colon|tab|newline);", re.IGNORECASE)
 
 
 def retired_ids(site_js: str) -> set[str]:

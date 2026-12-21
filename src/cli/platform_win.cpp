@@ -19,6 +19,7 @@
 #include <system_error>
 #include <vector>
 
+#include "../core/base/text_util.hpp"
 #include "../core/kit/apple_music.hpp"
 #include "../core/kit/kit_layout.hpp"
 #include "../win/system/background.hpp"
@@ -70,6 +71,25 @@ std::filesystem::path ExecutableDirectory() {
     return std::filesystem::path(std::wstring(buffer, length)).parent_path();
 }
 
+namespace {
+
+// The command with the full path of a program of Windows (curl.exe, tar.exe, explorer.exe): by its bare name, Windows
+// would first take one of that name from the folder the user is in, such as a theme just downloaded.
+std::vector<std::string> WithWindowsProgram(std::vector<std::string> command) {
+    const std::filesystem::path program = Utf8ToPath(command.front());
+    if (program.has_parent_path()) return command;
+    for (const KNOWNFOLDERID& id : {FOLDERID_System, FOLDERID_Windows}) {
+        const std::filesystem::path folder = win::KnownFolder(id);
+        std::error_code ec;
+        if (folder.empty() || !std::filesystem::is_regular_file(folder / program, ec)) continue;
+        command.front() = ToUtf8((folder / program).wstring());
+        break;
+    }
+    return command;
+}
+
+}  // namespace
+
 int Run(const std::vector<std::string>& command, const std::filesystem::path& stdoutFile,
         const std::filesystem::path& folder, const std::filesystem::path& stdinFile) {
     if (command.empty()) return -1;
@@ -101,7 +121,7 @@ int Run(const std::vector<std::string>& command, const std::filesystem::path& st
         startup.hStdOutput = output;
     }
 
-    std::wstring line = CommandLineOf(command);
+    std::wstring line = CommandLineOf(WithWindowsProgram(command));
     std::vector<wchar_t> buffer(line.begin(), line.end());
     buffer.push_back(L'\0');
 
@@ -122,7 +142,7 @@ int Run(const std::vector<std::string>& command, const std::filesystem::path& st
 
 bool StartDetached(const std::vector<std::string>& command) {
     if (command.empty()) return false;
-    return win::StartProcess(nullptr, CommandLineOf(command), CREATE_NEW_PROCESS_GROUP);
+    return win::StartProcess(nullptr, CommandLineOf(WithWindowsProgram(command)), CREATE_NEW_PROCESS_GROUP);
 }
 
 std::optional<std::filesystem::path> AppPackageFolder() {

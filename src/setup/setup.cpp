@@ -39,6 +39,7 @@
 #include "../core/base/i18n.hpp"
 #include "../core/base/journal.hpp"
 #include "../core/kit/kit_layout.hpp"
+#include "../core/kit/program_files.hpp"
 #include "../core/kit/version_gate.hpp"
 #include "../core/kit/version_list.hpp"
 #include "../win/system/background.hpp"
@@ -364,19 +365,6 @@ DWORD InstalledSizeKb(const fs::path& directory) {
 }
 
 // Skips the copy when the source already is the destination.
-bool CopyKitFile(const fs::path& source, const fs::path& destination, Log& log) {
-    std::error_code error;
-    if (fs::exists(destination, error) && fs::equivalent(source, destination, error)) return true;
-
-    fs::copy_file(source, destination, fs::copy_options::overwrite_existing, error);
-    if (error) {
-        log.Write("Could not copy " + ampify::win::ToUtf8(destination.wstring()) + ": " + error.message() +
-                  ". If the file is in use, close Apple Music and run the install again.");
-        return false;
-    }
-    return true;
-}
-
 using ampify::setup::Choice;
 using ampify::setup::Page;
 using ampify::setup::Progress;
@@ -542,11 +530,16 @@ Outcome CopyProgramFiles(const fs::path& source, const fs::path& target, Log& lo
         log.Write("Could not create the folder: " + error.message());
         return stopHere(kExitError, Tr("setup.folderFailed"));
     }
+    std::vector<ampify::ProgramFile> files;
     for (std::string_view name : ampify::InstalledFiles()) {
-        std::wstring wideName = ampify::win::FromUtf8(name);
-        if (!CopyKitFile(source / wideName, target / wideName, log)) {
-            return stopHere(kExitRefused, Tr("setup.copyFailed", {{"name", name}}));
-        }
+        const std::wstring wideName = ampify::win::FromUtf8(name);
+        // The installed copy run again to repair: it is its own source.
+        if (fs::exists(target / wideName, error) && fs::equivalent(source / wideName, target / wideName, error)) continue;
+        files.push_back({source / wideName, target / wideName});
+    }
+    if (const std::string stopped = ampify::ReplaceProgramFiles(files); !stopped.empty()) {
+        log.Write("Files left as they were: " + stopped);
+        return stopHere(kExitRefused, Tr("setup.copyFailed", {{"name", "Ampify"}}));
     }
     return {};
 }
@@ -779,8 +772,9 @@ UninstallRun RunUninstall(const fs::path& target, Steps<UninstallStep>& steps, b
     steps.Begin(UninstallStep::Stop);
     log.Write(ampify::win::UnregisterBackground() ? "Background launcher removed from sign-in"
                                                   : "Could not remove the background launcher from sign-in");
-    if (!ampify::win::StopBackground()) {
-        log.Write("The background launcher did not stop");
+    // Still registered with Windows, the launcher must stay: Apple Music does not start without it.
+    if (!ampify::win::StopBackground() || ampify::win::BackgroundRunning()) {
+        log.Write("The background launcher did not stop, or Windows still starts it with Apple Music");
         steps.End(UninstallStep::Stop, false);
         run.outcome = {kExitRefused, Tr("setup.stopFailed")};
         return run;

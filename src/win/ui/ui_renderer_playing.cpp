@@ -57,7 +57,7 @@ controls::Image FindPlayingArtwork(const xaml::XamlRoot& root) {
         auto [object, inDisplay] = pending.back();
         pending.pop_back();
         auto element = object.try_as<xaml::FrameworkElement>();
-        std::wstring_view name = element ? std::wstring_view(element.Name()) : std::wstring_view();
+        const winrt::hstring name = element ? element.Name() : winrt::hstring();
         if (element && name == L"LCD" && object.try_as<controls::Control>()) inDisplay = true;
         if (inDisplay && name == L"StaticArtwork") {
             if (auto image = object.try_as<controls::Image>()) return image;

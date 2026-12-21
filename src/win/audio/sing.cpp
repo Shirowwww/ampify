@@ -484,6 +484,7 @@ constexpr double kTailGateLead = 0.2;  // the deck says the time of what it just
 // Apple's player leaves a song (its end, or the switch of a mix) before Sing's thread sees the next one: the removal
 // is back on this long before, so that the next song cannot start on its voice.
 constexpr double kEndGuard = 0.3;
+constexpr double kBackJump = 0.5;  // seconds: Apple's clock may step back a little by itself
 const wchar_t* const kGateOffFile = L"sing-gate.off";  // in the kit: the gate stays out, to compare by ear
 
 // Apple's analysis of one song, fetched on a thread of its own: the web API answers in a second or ten.
@@ -510,15 +511,19 @@ public:
             g_tailSung.store(-1, std::memory_order_relaxed);
             return;
         }
-        if (now.item != m_item) {
+        // The address alone is not enough: Apple may give the next song the one it just freed. Time going back tells it
+        // too, or a jump back in the same song, which its catalog id then says.
+        const bool back = now.time + kBackJump < m_time;
+        if (now.item != m_item || back) {
             detail::SongNow who;
             if (!detail::SongPlayingNow(who, true) || who.item != now.item) {  // moved on again: next pass
                 g_sung.store(-1, std::memory_order_relaxed);
                 g_tailSung.store(-1, std::memory_order_relaxed);
                 return;
             }
-            NewSong(who);
+            if (now.item != m_item || who.catalogId != m_playing) NewSong(who);
         }
+        m_time = now.time;
         TakeFetch();
         const auto state = [](const std::vector<core_sing::SungSpan>& spans, double at) {
             return spans.empty() || at < 0 ? -1 : core_sing::SungAt(spans, at) ? 1 : 0;
@@ -533,6 +538,8 @@ public:
 private:
     void Forget() {
         m_item = nullptr;
+        m_playing.clear();
+        m_time = 0;
         m_catalogId.clear();
         m_spans.clear();
         m_outSpans.clear();
@@ -545,6 +552,7 @@ private:
         m_outSpans = detail::AutoMixOpen() ? std::move(m_spans) : std::vector<core_sing::SungSpan>{};
         m_spans.clear();
         m_item = who.item;
+        m_playing = who.catalogId;
         m_catalogId = who.catalogId;
         m_store = StoreCode(who.storefront);
         std::error_code error;
@@ -601,6 +609,8 @@ private:
     }
 
     const void* m_item = nullptr;
+    std::string m_playing;  // the catalog id Apple gives for it
+    double m_time = 0;      // where it was at the last look, in seconds
     std::string m_catalogId;  // empty: nothing to fetch for this song
     std::string m_store;
     std::vector<core_sing::SungSpan> m_spans;     // of m_item, empty while not known
