@@ -39,11 +39,17 @@ Argb LegibleAccent(Argb color) {
     return Argb{color.a, mix(color.r), mix(color.g), mix(color.b)};
 }
 
+// A black and white cover's most vivid colour is still a grey: controls that are on looked greyed out.
+static bool HasHue(Argb color) {
+    constexpr int kLeastSpread = 30;  // between the strongest and the weakest channel, of 255
+    return std::max({color.r, color.g, color.b}) - std::min({color.r, color.g, color.b}) >= kLeastSpread;
+}
+
 std::optional<Argb> ArtworkAccent(const std::map<std::string, std::string>& artwork) {
     auto vibrant = artwork.find("art-2");
     if (vibrant == artwork.end()) return std::nullopt;
     std::optional<Argb> color = ParseAccent(vibrant->second);
-    if (!color) return std::nullopt;
+    if (!color || !HasHue(*color)) return std::nullopt;
     return LegibleAccent(*color);
 }
 

@@ -7307,6 +7307,9 @@ TEST_CASE(Accent_ArtworkValueIsRecognisedAndKeptLegible) {
     CHECK(th::LegibleAccent(red) == red);         // a mid tone stays as the artwork gave it
     CHECK(th::ArtworkAccent({{"art-2", "#c82828"}}) == red);
     CHECK(!th::ArtworkAccent({{"art-1", "#c82828"}}));  // the accent is the vibrant colour
+    // A black and white cover's grey is no accent: the theme's own stays.
+    CHECK(!th::ArtworkAccent({{"art-2", "#818877"}}));
+    CHECK(th::ArtworkAccent({{"art-2", "#8a7a62"}}).has_value());  // a faded sepia is one
 }
 
 TEST_CASE(Worker_AccentArtworkFollowsTheSongAndReloadsOnlyWhenItMoves) {

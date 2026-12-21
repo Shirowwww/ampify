@@ -19,7 +19,7 @@ inline constexpr std::string_view kArtworkAccent = "artwork";
 bool IsArtworkAccent(std::string_view text);
 
 // The accent of the artwork playing: its art-2 colour, kept within lightness limits so it reads on either page mode.
-// Nothing before the first artwork, so the theme keeps its own accent until then.
+// Nothing before the first artwork or on a cover without colour (black and white): the theme keeps its own accent.
 std::optional<Argb> ArtworkAccent(const std::map<std::string, std::string>& artwork);
 Argb LegibleAccent(Argb color);
 
