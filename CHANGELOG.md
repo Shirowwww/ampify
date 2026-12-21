@@ -1,19 +1,30 @@
 # Changelog
 
-## Unreleased
+## 1.8.1 (2026-12-21)
+
+Fixes from the first days of 1.8.0, most of them sent in by people using it: profile folders with letters beyond
+ASCII, readable album pages under every theme, Cupertino's capsule, and popups that cut their text off.
+
+### Themes
+
+- Album and playlist pages stay readable under themes that hide Apple's tint, and the settings page lost its stray
+  frame. Cupertino's "Colour of the page" has a new Apple choice that keeps Apple's own tint and mode.
+- Cupertino 1.2.1: the capsule floats over the pages, so lists and settings run under it to the window's foot, and the
+  song sits between the buttons with its progress line under the title.
+- The thumb on the progress line shows whole again when a theme makes the line thicker.
+- Theme makers can give a property back to Apple Music with `revert`, and know when Ampify's top bar takes the
+  window's top (`--topbar-room`). A theme reloaded with `order: revert` now puts the item back in its place.
+
+### Extensions
+
+- "Show in list" in the Song panel opens the album or playlist the song plays from when the page on screen does not
+  have it, instead of doing nothing (on Home it scrolled to the playlist's card).
+
+### Other
 
 - Ampify works again when the Windows profile folder has letters beyond ASCII, such as a Korean name: the Marketplace
   read and installed nothing there.
-- Album and playlist pages stay readable under themes that hide Apple's tint, and the settings page lost its stray
-  frame. Cupertino's "Colour of the page" has a new Apple choice that keeps Apple's own tint and mode.
-- Cupertino's capsule floats over the pages: lists and settings run under it to the window's foot, and the song sits
-  between the buttons with its progress line under the title.
-- The thumb on the progress line shows whole again when a theme makes the line thicker.
-- Themes can give a property back to Apple Music with `revert`, and know when Ampify's top bar takes the window's top
-  (`--topbar-room`).
 - Long popups, such as What's new, now scroll instead of being cut off at the bottom.
-- "Show in list" in the Song panel opens the album or playlist the song plays from when the page on screen does not
-  have it, instead of doing nothing.
 
 ## 1.8.0 (2026-12-19)
 
