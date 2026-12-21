@@ -148,7 +148,7 @@ const std::vector<ClassEntry> kClasses{
     {"page-top-spacer",
      {"Grid#FixedGridPageContent > Grid:first-child", "Grid#FixedListPageContent > Grid:first-child",
       "Grid#SideBySidePageContent > Grid:first-child", "Grid#SingleSectionPageContent > Grid:first-child",
-      "Grid#DataGridPageContent > Grid:first-child"}},
+      "Grid#DataGridPageContent > Grid:first-child", "SettingsPage > Grid > Grid:first-child"}},
     {"stacked-list", {"Grid#StackedPageContent > ListView"}},
     {"page-header", {"Grid#PageHeaderBar"}},
     {"page-title", {"TextBlock#PageHeaderTitle"}},

@@ -330,6 +330,7 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     winrt::hstring pageFrom;
     bool pageOverSettings = false;
     double pageInset = 0;
+    double pageRoom = 0;  // under a page that runs on under a bar at the foot, for the bar (PlacePageHost)
     // The pages under the header, each in a Page of its own that this Frame navigates to (EnterPage), with WinUI's
     // transitions from one Ampify page to another, as Apple Music's frames do, and with none over Apple's page, where
     // SwapApplePage plays them. Its body is the scroll of the page on screen and the slot within it.
@@ -629,6 +630,7 @@ void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate
 
 // ui_service_panels.cpp
 void QuietScrollBar(const controls::ScrollViewer& scroll);
+void KeepScrollBarAbove(const controls::ScrollViewer& scroll, double room);
 ContentArea FindContentArea(const WindowContext& context, double windowHeight);
 std::optional<winrt::Windows::Foundation::Rect> NamedBounds(const WindowContext& context, std::string_view name);
 void OpenOverlay(WindowContext& context, const primitives::Popup& popup);

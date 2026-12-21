@@ -263,6 +263,14 @@ The Atmos measurements in [atmos-loudness.md](atmos-loudness.md) were taken on `
 - Apple's own layout and a theme's top bar put `Grid#TransportBar` in the strip: the strip shows only when the bar
   starts lower than 40 pixels. The window's passthrough regions (`InputNonClientPointerSource`) are Apple's plus
   Ampify's, merged every quarter second, since Apple sets its own again as its layout changes.
+- Apple's caption region is the window's top 64 pixels whatever the layout, its bar at the bottom included (1.1795,
+  read 2026-12-20 from Ampify's "Window regions" log line). Its passthrough regions are the bounds of its own controls
+  as they are drawn, a theme's margins included: the sidebar's back arrow, "···" and search field, the bar's buttons,
+  artwork and toggles. Ampify's buttons in the sidebar's header (the Marketplace's entry, the pin) are not among them:
+  in Apple's own layout the entry stood at 8 to 36, and its top fell to the caption, until Ampify gave the part of its
+  buttons above the pane's region (which starts at 32) a region of its own (`ButtonsInStrip`). `WM_NCHITTEST` sent to
+  the window or to its `InputNonClientPointerSource` child answers the caption (2) over every passthrough region too:
+  it tells nothing of them.
 
 ## Reliability: freezes, stuck library, error 9039 (research and code audit, 2026-11-05)
 

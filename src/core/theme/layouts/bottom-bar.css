@@ -168,9 +168,10 @@ HoverGrid#ThumbnailHoverGrid > Grid {
 }
 
 /* Nothing playing: Apple centres its logo in the display, which with the title at the left floated alone in the middle
-   of the bar. Apple collapses it itself once a song plays. */
+   of the bar. Its opacity, not its visibility, which Apple sets from what plays: given back when the bar went to the
+   top, the visibility Apple had before the first song came back and laid the logo over the playing song's artist. */
 NowPlayingControl#LCD Image#Apple {
-    visibility: collapsed;
+    opacity: 0;
 }
 
 /* The window's buttons are square, drawn by the system: astride a panel's rounded corner, their hover spilled over it.

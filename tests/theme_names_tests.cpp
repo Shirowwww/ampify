@@ -221,6 +221,17 @@ TEST_CASE(Names_AnAlbumOfSeveralDiscsIsAListPage) {
     CHECK(SelectorFinds(".list-page > .page-background", playlist, 3));
 }
 
+// Apple's Settings keep 64 empty pixels over their pages for a bar at the top, as the other pages do: the bottom bar
+// takes that space back through .page-top-spacer there too.
+TEST_CASE(Names_TheSettingsTopSpaceIsAPageTopSpacer) {
+    const std::vector<th::NodeInfo> settings = TreeNodes({{0, "SettingsPage"}, {1, "Grid"}, {2, "Grid"},
+                                                          {2, "NavigationView#SettingsNavView"}, {3, "Grid#RootGrid"},
+                                                          {4, "Grid"}});
+    CHECK(SelectorFinds(".page-top-spacer", settings, 2));
+    CHECK(!SelectorFinds(".page-top-spacer", settings, 1));
+    CHECK(!SelectorFinds(".page-top-spacer", settings, 5));  // a grid of its navigation
+}
+
 TEST_CASE(Names_MoreButtonIsTheSidebarsAndKeepsItsOldName) {
     const std::string more = kSidebar + " Border Grid#PaneContentGrid Grid#PaneHeaderGrid " +
                              "ContentControl#PaneHeaderContentBorder ContentPresenter Grid MenuButton#MoreButton";

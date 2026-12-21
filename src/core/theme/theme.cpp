@@ -119,6 +119,13 @@ void SetSongRoom(const LoadOptions& options, Theme& theme) {
     if (room == "widest") theme.variables["song-scale"] = "1.5";
 }
 
+// topbar-room, the strip Ampify's top bar draws its search field and back arrow in while it is on (apple.topbar =
+// search), as high as the strip the bar layouts leave (--caption-room): a theme whose panels reach into the window's top
+// band keeps them below it then. Unset otherwise.
+void SetTopbarRoom(const LoadOptions& options, Theme& theme) {
+    if (ToLowerAscii(options.topbar) == "search") theme.variables["topbar-room"] = "40";
+}
+
 // The settings manifest.json declares, with their value now: variables setting-<key>, and the @setting conditions.
 void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     std::optional<std::string> text = files.Read("manifest.json");
@@ -139,6 +146,7 @@ void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     }
     SetPlaybarPlace(options, theirs, theme);
     SetSongRoom(options, theme);
+    SetTopbarRoom(options, theme);
 }
 
 // The declarations of the :root blocks, in file order. A variable can use the ones defined before it.
@@ -197,10 +205,16 @@ std::vector<std::string_view> SelectedRowBrushes(const Selector& selector, std::
 }
 
 void AddAssignment(const Rule& rule, const PropertySpec& spec, const Value& value, const Declaration& declaration,
-                   int order, const RuleSource& source, Theme& theme) {
+                   int order, const RuleSource& source, Theme& theme, bool revert = false) {
     for (const Selector& selector : rule.selectors) {
         if (std::optional<std::string> problem = MisplacedProperty(selector, spec, declaration)) {
             theme.problems.push_back(AtLine(source.file, declaration.line) + ": " + *problem + ", ignored");
+            continue;
+        }
+        // A state's value or an image's comes and goes over the element's own: there is no Apple's value to show.
+        if (revert && (selector.trigger != Trigger::Always || selector.pseudo != PseudoElement::None)) {
+            theme.problems.push_back(AtLine(source.file, declaration.line) + ": \"revert\" gives Apple Music's value back " +
+                                     "only in a rule without a state or ::before/::after (" + selector.text + "), ignored");
             continue;
         }
         std::vector<std::string_view> properties = SelectedRowBrushes(selector, spec.xaml);
@@ -211,6 +225,7 @@ void AddAssignment(const Rule& rule, const PropertySpec& spec, const Value& valu
             assignment.source = source.file;
             assignment.layer = source.layer;
             assignment.media = rule.media;
+            assignment.revert = revert;
             theme.assignments.push_back(std::move(assignment));
         }
     }
@@ -400,6 +415,14 @@ void LoadRuleText(const std::string& css, const ValueContext& context, Theme& th
                 theme.problems.push_back(AtLine(from.file, declaration.line) + ": property \"" +
                                          declaration.property + "\" is unknown, ignored" +
                                          (hint.empty() ? std::string() : " (" + std::string(hint) + ")"));
+                continue;
+            }
+
+            // `revert` takes the property back from the rules before it, as in CSS: when it wins, the element keeps
+            // Apple Music's own value (a rule of an imported layout undone, say).
+            if (ToLowerAscii(TrimSpace(*raw)) == "revert") {
+                if (from.applied) AddAssignment(rule, *spec, {ValueKind::Text, ""}, declaration, order, from, theme, true);
+                order++;
                 continue;
             }
 

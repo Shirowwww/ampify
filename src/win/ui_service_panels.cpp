@@ -98,6 +98,22 @@ void QuietScrollBar(const controls::ScrollViewer& scroll) {
     });
 }
 
+// A page that runs on under a bar at the foot ends its content above the bar: its scroll bar stops there too, or its end
+// lay under the bar, out of the pointer's reach. A scroll whose template is not applied yet has no bar: its Loaded calls
+// again.
+void KeepScrollBarAbove(const controls::ScrollViewer& scroll, double room) {
+    for (const auto& item : TemplateBelow(scroll)) {
+        auto bar = item.try_as<primitives::ScrollBar>();
+        if (!bar || bar.Orientation() != controls::Orientation::Vertical) continue;
+        xaml::Thickness margin = bar.Margin();
+        if (margin.Bottom != room) {
+            margin.Bottom = room;
+            bar.Margin(margin);
+        }
+        return;
+    }
+}
+
 namespace {
 
 // The frame of a panel: a flyout-like surface with a title and a close button, and a slot for the rendered tree.
@@ -164,6 +180,14 @@ std::optional<winrt::Windows::Foundation::Rect> NamedBounds(const WindowContext&
 
 namespace {
 
+constexpr double kMaxFootGap = 32;  // the most of that gap kept above a bar, however high it stands
+
+// How far above a play bar at the window's foot what runs beside it stops: as far as the bar stands above the foot,
+// which is the theme's own gap (Cupertino's floating player, whose pages run on under it), up to kMaxFootGap.
+double GapAboveFootBar(const winrt::Windows::Foundation::Rect& bar, double windowHeight) noexcept {
+    return std::clamp(windowHeight - (bar.Y + bar.Height), 0.0, kMaxFootGap);
+}
+
 // The bottom of the strip at the window's top that holds its buttons and takes the drags, 0 when it is not found.
 double TitlebarBottom(const WindowContext& context) noexcept {
     try {
@@ -196,7 +220,9 @@ ContentArea FindContentArea(const WindowContext& context, double windowHeight) {
             }
         } else if (bar) {
             double pagesBottom = area.height > 0 ? area.top + area.height : windowHeight;
-            if (pagesBottom > bar->Y) area.height = std::max(0.0, static_cast<double>(bar->Y) - area.top);
+            if (pagesBottom > bar->Y) {
+                area.height = std::max(0.0, bar->Y - GapAboveFootBar(*bar, windowHeight) - area.top);
+            }
         }
     } catch (...) {
         // An element leaving the tree while it is measured: the defaults hold until the next refresh.
@@ -280,6 +306,11 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
             bounds.Height = std::max(0.0f, bounds.Height - (top - bounds.Y) - barGap);
             bounds.Y = top;
         }
+    } else if (bar && bounds.Y + bounds.Height > bar->Y) {
+        // Pages that run on under a bar at the foot (Cupertino's floating player): the column, drawn over everything,
+        // ran over the bar's right end and its toggles. It stops above the bar, as the lyrics pane does.
+        float bottom = bar->Y - static_cast<float>(GapAboveFootBar(*bar, size.Height));
+        bounds.Height = std::max(0.0f, bottom - bounds.Y);
     }
     // A theme's room is the pages' margin: Apple's lyrics and queue pane, when open, starts right after it, and the
     // pages' parent runs under that pane, so measuring up to the parent's edge would put the column over the pane.

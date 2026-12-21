@@ -233,3 +233,30 @@ TEST_CASE(Topbar_VeilFadesOutWhereThePanelsStart) {
     CHECK(TopbarVeilShare(kTopbarHeight) == 0);
     CHECK(TopbarVeilShare(kTopbarHeight + 10) == 0);
 }
+
+// A button in the sidebar's header that the pane brings up into the caption strip (Cupertino's sidebar a gap from the
+// window's top) gets a region for its part there; the pane's own region takes the rest, and one below the strip needs
+// none.
+TEST_CASE(Topbar_OnlyThePartOfAPaneButtonInTheCaptionStripNeedsARegion) {
+    std::optional<TopbarRect> part = PartInCaptionStrip(TopbarRect{217, 18, 32, 28}, 1500);
+    CHECK(part.has_value());
+    if (part) {
+        CHECK(part->x == 217 && part->y == 18 && part->width == 32);
+        CHECK(part->height == kTopbarCaptionHeight - 18);
+    }
+    std::optional<TopbarRect> inside = PartInCaptionStrip(TopbarRect{100, 4, 32, 20}, 1500);  // wholly in the strip
+    CHECK(inside.has_value() && inside->height == 20);
+    CHECK(!PartInCaptionStrip(TopbarRect{217, 48, 32, 28}, 1500).has_value());  // below it, the sidebar 40 down
+    CHECK(!PartInCaptionStrip(TopbarRect{217, kTopbarCaptionHeight, 32, 28}, 1500).has_value());
+    CHECK(!PartInCaptionStrip(TopbarRect{217, 18, 0, 0}, 1500).has_value());  // collapsed
+    // Partly outside the 1500-wide window, the pane sliding in from either side: only what lies inside it.
+    std::optional<TopbarRect> sliding = PartInCaptionStrip(TopbarRect{-20, -6, 32, 28}, 1500);
+    CHECK(sliding.has_value());
+    if (sliding) CHECK(sliding->x == 0 && sliding->y == 0 && sliding->width == 12 && sliding->height == 22);
+    CHECK(!PartInCaptionStrip(TopbarRect{-40, 18, 32, 28}, 1500).has_value());  // wholly left of the window
+    CHECK(!PartInCaptionStrip(TopbarRect{217, -30, 32, 28}, 1500).has_value());  // wholly above it
+    std::optional<TopbarRect> right = PartInCaptionStrip(TopbarRect{1490, 18, 32, 28}, 1500);
+    CHECK(right.has_value());
+    if (right) CHECK(right->x == 1490 && right->width == 10 && right->height == 14);
+    CHECK(!PartInCaptionStrip(TopbarRect{1510, 18, 32, 28}, 1500).has_value());  // wholly right of it
+}

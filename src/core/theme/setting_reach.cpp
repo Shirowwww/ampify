@@ -225,6 +225,7 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
     LoadOptions options;
     options.playbar = ChoiceOf(settings, kPlaybarKey);
     options.songRoom = ChoiceOf(settings, kSongRoomKey);
+    options.topbar = ChoiceOf(settings, kTopbarKey);
 
     std::vector<Layer> layers;  // the theme first when there is one, then the snippets
     std::optional<Theme> theme;

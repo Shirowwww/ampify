@@ -155,6 +155,7 @@ ThemeEngine::Report ThemeEngine::Apply(const Theme& theme, TreeBackend& tree) {
     Report report;
     m_detailed = m_passes == 0;
     m_passes++;
+    m_written.clear();
     std::vector<NodeInfo> nodes = tree.Snapshot();
 
     // What the engine must give back to an element stays while the element exists, in the interface or out of it (the
@@ -242,6 +243,9 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
         std::optional<Assignment> fittedWidth;  // `winners` may point to it until the end of this element
         std::optional<Assignment> reachedMargin;  // the same
         InheritTextValues(node, position, winners, inherited, tree);
+        // A winning `revert` takes its property off, as it came down to a text too: GiveBack puts Apple's value back
+        // where the theme had written one.
+        std::erase_if(winners, [](const auto& winner) { return winner.second->revert; });
         PlacePane(nodes, position, winners, fittedWidth, tree, report);
         ReachWindow(nodes, position, winners, reachedMargin, size, tree, placed);
         sidebarDimmed = KeepSidebarOpaque(nodes, position, winners, size) || sidebarDimmed;
@@ -613,6 +617,8 @@ bool ThemeEngine::WriteValue(const NodeInfo& node, const Assignment& assignment,
     }
     if (!keep) m_moves.push_back({node.id, *current});
     report.applied++;
+    constexpr size_t kNamedWrites = 4;
+    if (m_written.size() < kNamedWrites) m_written.push_back(Describe(node) + " " + property);
     if (m_detailed) m_journal.Write("Applied: " + Describe(node) + " " + property + " = " + ShownText(property, *value) + " (" +
                     assignment.source + " line " + std::to_string(assignment.line) + ")");
     return true;

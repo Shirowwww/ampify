@@ -116,6 +116,11 @@ specificity. Within a source, `#name` beats a type, a type beats `*`, and the la
 weighs what the path it stands for weighs, without the covers `.artwork` leaves out: `.lcd-artwork-image` beats
 `.artwork` wherever each is written.
 
+`revert` gives a property back to Apple Music, as in CSS: the declaration ranks like any other, and when it wins, the
+element keeps Apple's own value. It undoes a rule of an imported layout, or a snippet undoes one of the theme
+(`.now-playing { margin: revert; }`). It works in rules without a state, not under `:hover` and the like or on
+`::before` and `::after`.
+
 ### Variables and `calc()`
 
 ```css
@@ -526,6 +531,7 @@ For a whole layout whose edges line up, import a ready-made one, then add your o
 | `--sidebar-top` | `var(--caption-room)` | `bottom-bar`: where the sidebar starts. The back arrow and the folded menu button follow it |
 | `--song-width` | `560` | `bottom-bar`: width of the song (artwork, title, progress line), a clear space short of the buttons |
 | `--song-scale` | `1` | Set by Ampify from "Song on the playback bar" (`apple.songRoom`): 1.25 or 1.5. Both bar layouts multiply every song width above by it; a theme that lays its bar out itself can do the same |
+| `--topbar-room` | unset | Set by Ampify to `40` while its top bar is on (`apple.topbar = search`), the strip it draws Apple's search field and a back arrow in. A theme whose sidebar reaches into the window's top band keeps it below then: `var(--topbar-room, var(--gap))` |
 | `--song-width-medium`, `-folded`, `-narrow`, `-small` | `460`, `380`, `340`, `270` | The same in a window 1600, 1323, 1100 and 960 pixels wide (1323: the window's width, whether the sidebar is folded or not) or less |
 
 `@import url(ampify:bottom-bar);` works too, in a theme or in a snippet. Other `@import` targets (files, URLs) are ignored.
@@ -548,7 +554,7 @@ work with Ampify's own code: keep them in a copy, or the matching behaviour stop
 
 | Rule | What Ampify's code does with it |
 |---|---|
-| `.now-playing { grid-column-span: 2; }` (`floating-panels`) | The song spans the toggles' column, and Ampify ends it a clear space short of the first toggle, whatever their number. A `width` instead (`bottom-bar`) keeps the song's own size, kept clear of the buttons |
+| `.now-playing { grid-column-span: 2; }` (`floating-panels`) | The song spans the toggles' column, and Ampify ends it a clear space short of the first toggle, whatever their number. Spanning the buttons' column too (Cupertino's capsule), it also starts a clear space after the buttons. Ampify gives it these margins: with `bottom-bar`, whose song has a margin of its own, leave it with `margin: revert`. A `width` instead (`bottom-bar`) keeps the song's own size, kept clear of the buttons |
 | `@media (max-width: 1324px)` and `(min-width: 1325px)` | The width where Apple Music folds its sidebar. With `apple.sidebar = hover`, Ampify keeps it folded and these bounds follow that, not the window |
 | `--caption-room` of `40` (`bottom-bar`) | The strip the top search bar and its veil are drawn in |
 | `Grid#ShadowCaster { visibility: collapsed; }` (`floating-panels`) | Without Apple's square shadow, Ampify draws a hairline round the sidebar opened over the pages, where nothing else draws an edge |

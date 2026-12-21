@@ -108,7 +108,7 @@ that takes no input). `.list-item:selected` and `.next-button:disabled` work as 
 | `.songs-page` | The Songs page |
 | `.settings-page` | Every settings page: the main one and General, Playback, Restrictions, Files, Advanced, Import |
 | `.settings-card` | A card of the settings pages, and a row of the main settings page |
-| `.page-top-spacer` | The empty space at the top of a page, 64 pixels high, that keeps it below the playback bar |
+| `.page-top-spacer` | The empty space at the top of a page, and of Apple's Settings, 64 pixels high, that keeps it below the playback bar |
 | `.stacked-list` | The list of Home and Search, whose top padding plays the same part |
 | `.stacked-page-header` | The header at the top of a stacked page, above its first shelf |
 | `.page-scroll` | The scroller of a page made of a list: Home, an album, a playlist, the Songs table. A shelf's sideways scroller is not one |

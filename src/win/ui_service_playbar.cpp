@@ -266,9 +266,11 @@ xaml::Thickness ThicknessOf(const Edges& edges) {
 
 // A layout that spans the song over the toggles' column (floating-panels) leaves its end to Ampify: Apple's columns
 // left the song a third of the bar, with an empty stretch before the volume, and the title cut in a narrow window. The
-// song ends a clear space short of the toggles, whatever their number. A layout that sizes the song itself (a width,
-// or another alignment) keeps it; a single column gets the layout's margin back (SongMargin tells the two apart).
-// True when it gave the song a new margin, which the next layout pass lays out.
+// song ends a clear space short of the toggles, whatever their number. One that spans it over the buttons' column too
+// (Cupertino's capsule) leaves its start as well: it starts a clear space after the buttons, where centred in Apple's
+// middle column it ran under them. A layout that sizes the song itself (a width, or another alignment) keeps it; a
+// single column gets the layout's margin back (SongMargin tells the two apart).
+// True when it gave the song a new size, which the next layout pass lays out.
 bool FitSongRoom(WindowContext& context) {
     xaml::FrameworkElement song = context.songColumn.get();
     xaml::FrameworkElement toggles = context.songToggles.get();
@@ -293,12 +295,26 @@ bool FitSongRoom(WindowContext& context) {
     winrt::Windows::Foundation::Rect slot = primitives::LayoutInformation::GetLayoutSlot(song);
     double slotRight = slot.X + slot.Width;
     double right = std::max(base.right, slotRight - (togglesLeft - kSongClearance));
-    if (std::abs(right - margin.right) < 0.5) return false;
+    double left = base.left;
+    xaml::FrameworkElement transport = context.transport.get();
+    if (transport && transport.ActualWidth() > 0) {
+        double transportLeft = transport.TransformToVisual(parent).TransformPoint({0, 0}).X;
+        double transportRight = transportLeft + transport.ActualWidth();
+        // Inside the song's slot, before the toggles: the slot takes in the buttons' column.
+        if (transportLeft >= slot.X && transportRight < togglesLeft) {
+            left = std::max(base.left, transportRight + kSongClearance - slot.X);
+        }
+    }
+    if (std::abs(right - margin.right) < 0.5 && std::abs(left - margin.left) < 0.5) return false;
     Edges fitted = margin;
+    fitted.left = left;
     fitted.right = right;
     song.Margin(ThicknessOf(fitted));
     context.songMargin.Wrote(fitted);
-    return true;
+    // A song held at its maximum width (Cupertino's) only moves: no SizeChanged comes to queue the next pass, and the
+    // widths read now stay true.
+    double width = std::max(song.MinWidth(), std::min(song.MaxWidth(), slot.Width - left - right));
+    return std::abs(width - song.ActualWidth()) >= 0.5;
 }
 
 constexpr double kPlaybarClearance = 16;       // Ampify's buttons stay that far from what stands left of them

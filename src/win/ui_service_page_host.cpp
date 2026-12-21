@@ -66,8 +66,8 @@ bool AttachPageHost(WindowContext& context) {
 
 // The header's row and the pages' edges, where Apple's Settings has its trail and its list: nothing moves when a page of
 // the host takes Settings' place, or another page of the host the first one's.
-void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top) {
-    const xaml::Thickness padding{place.listX, std::max(0.0, place.trailY - top), std::max(0.0, place.listRight), kHostBottom};
+void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top, double bottom) {
+    const xaml::Thickness padding{place.listX, std::max(0.0, place.trailY - top), std::max(0.0, place.listRight), bottom};
     const xaml::Thickness margin{std::max(0.0, place.trailX - place.listX), 0, 0, 0};
     // Least sizes, not fixed ones: with a larger Windows text size the trail grows past the sizes of 1.1792 (kSettingsPlace)
     // and was cut. Grown, it moves the page down a little rather than overlap it.
@@ -83,7 +83,8 @@ void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top)
 
 }  // namespace
 
-// Keeps the host clear of Apple Music's see-through play bar, which the frame runs under, above or below it.
+// Keeps the host clear of Apple Music's see-through play bar, which the frame runs under, above or below it, and of a
+// theme's bar at the foot that the pages run under.
 void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
     if (!context.pageHost || !media::VisualTreeHelper::GetParent(context.pageHost)) return;
     std::optional<winrt::Windows::Foundation::Rect> frame = NamedBounds(context, "ContentFrame");
@@ -92,7 +93,10 @@ void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
     // With the bar at the bottom, the pages run under the window's caption and the search strip (Cosy): the page's
     // header went under them. It starts below that strip, as Apple's pages do with their top spacer.
     double top = std::max(0.0, std::max(area.top, kTopbarHeight) - frame->Y);
-    double bottom = area.height > 0 ? std::max(0.0, frame->Y + frame->Height - (area.top + area.height)) : 0.0;
+    // The frame's foot in double, as FindContentArea adds it: a float sum rounds differently, and left a hair of room
+    // under the pages of a window whose bar runs over none of them, which dropped the host's padding there.
+    const double frameBottom = static_cast<double>(frame->Y) + frame->Height;
+    double bottom = area.height > 0 ? std::max(0.0, frameBottom - (area.top + area.height)) : 0.0;
     std::optional<SettingsPlace> place = PlaceOfSettings(context);
     if (place) {
         top = std::min(top, place->trailY);
@@ -101,8 +105,27 @@ void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
         place->trailY += top;
         place->listY += top;
     }
-    if (place) PlaceHeader(context, *place, top);  // else Settings is being laid out: the header stays where it was
-    xaml::Thickness margin{0, top, 0, bottom};
+    // Pages that run on under a bar at the foot (Cupertino's floating player): the host runs on with them to the foot,
+    // and its page ends with room for the bar inside what scrolls instead, so its last row still scrolls clear of the
+    // bar and no band of the window shows under it.
+    const double room = bottom;
+    const double hostBottom = room > 0 ? 0 : kHostBottom;
+    if (place) {
+        PlaceHeader(context, *place, top, hostBottom);
+    } else if (xaml::Thickness padding = context.pageHost.Padding(); padding.Bottom != hostBottom) {
+        padding.Bottom = hostBottom;  // Settings is being laid out: the header stays where it was
+        context.pageHost.Padding(padding);
+    }
+    context.pageRoom = room;
+    if (context.pageSlot) {
+        xaml::Thickness slot = context.pageSlot.Margin();
+        if (slot.Bottom != room) {
+            slot.Bottom = room;
+            context.pageSlot.Margin(slot);
+        }
+    }
+    if (context.pageScroll) KeepScrollBarAbove(context.pageScroll, room);
+    xaml::Thickness margin{0, top, 0, 0};
     if (context.pageHost.Margin() != margin) context.pageHost.Margin(margin);
 }
 
@@ -304,14 +327,25 @@ namespace {
 // A page's body: its scroll and the slot of its content. Apple Music's style lets a ScrollViewer scroll sideways,
 // which measured the page wider than the panel and cut its right column. The right margin keeps the content clear of
 // the scroll bar, which Windows draws over it.
-controls::ScrollViewer MakePageBody(WindowContext& context) {
+controls::ScrollViewer MakePageBody(const std::shared_ptr<WindowContext>& owner) {
+    WindowContext& context = *owner;
     controls::ScrollViewer scroll;
+    scroll.Name(L"AMPIFY_PageScroll");
     scroll.HorizontalScrollMode(controls::ScrollMode::Disabled);
     scroll.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
     controls::Border slot;
-    slot.Margin(xaml::Thickness{context.pageInset, 0, std::max(kScrollBarRoom, context.pageInset), 0});
+    slot.Margin(xaml::Thickness{context.pageInset, 0, std::max(kScrollBarRoom, context.pageInset), context.pageRoom});
     scroll.Content(slot);
     QuietScrollBar(scroll);
+    // Its bar comes with its template, after the PlacePageHost of the refresh that made it: the room as it is then.
+    WeakContext weakContext = owner;
+    scroll.Loaded([weakContext](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+        try {
+            if (auto live = weakContext.lock()) KeepScrollBarAbove(sender.as<controls::ScrollViewer>(), live->pageRoom);
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
     context.pageScroll = scroll;
     context.pageSlot = slot;
     return scroll;
@@ -367,7 +401,7 @@ PageView EnterPage(UiService::Shared& shared, const std::shared_ptr<WindowContex
     }
     // The host is see-through over the theme's panel: the Page paints nothing, whatever an app-wide style gives it.
     shown.Background(nullptr);
-    shown.Content(MakePageBody(context));
+    shown.Content(MakePageBody(owner));
     view.slot = context.pageSlot;
     return view;
 }

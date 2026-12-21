@@ -20,6 +20,7 @@
 #include <string_view>
 #include <vector>
 
+#include "../core/artwork_shade.hpp"
 #include "../core/journal.hpp"
 #include "../core/topbar.hpp"
 #include "xaml_chrome.hpp"
@@ -93,6 +94,38 @@ std::vector<DeviceRect> PaneOf(const xaml::FrameworkElement& pane) {
     return {ToDeviceRect(TopbarRect{bounds.X, top, bounds.Width, height}, root.RasterizationScale())};
 }
 
+// True when nothing from `element` up to the window's content is collapsed: a button in a hidden part of the pane keeps
+// the size and place it had last.
+bool ShownToTheTop(const xaml::FrameworkElement& element) {
+    for (xaml::DependencyObject at = element; at; at = xaml::Media::VisualTreeHelper::GetParent(at)) {
+        if (auto shown = at.try_as<xaml::UIElement>(); shown && shown.Visibility() != xaml::Visibility::Visible) {
+            return false;
+        }
+    }
+    return true;
+}
+
+// The parts of Ampify's own buttons in the pane (the Marketplace's entry in its header, the pin) that lie in the caption
+// strip, in device pixels. Apple lets the pointer through there over its own buttons only, from where they are drawn:
+// with the header in the strip (Apple's own layout, or a sidebar a gap from the window's top), a click on the top of
+// Ampify's fell to the caption and dragged the window. The pane's own region takes the part below the strip.
+std::vector<DeviceRect> ButtonsInStrip(const std::vector<xaml::FrameworkElement>& buttons) {
+    std::vector<DeviceRect> rects;
+    for (const xaml::FrameworkElement& button : buttons) {
+        xaml::XamlRoot root = button ? button.XamlRoot() : nullptr;
+        if (!root || !root.Content() || button.ActualWidth() <= 0 || button.ActualHeight() <= 0) continue;
+        if (!ShownToTheTop(button)) continue;
+        const winrt::Windows::Foundation::Rect own{0, 0, static_cast<float>(button.ActualWidth()),
+                                                   static_cast<float>(button.ActualHeight())};
+        winrt::Windows::Foundation::Rect bounds = button.TransformToVisual(root.Content()).TransformBounds(own);
+        if (auto part = PartInCaptionStrip(TopbarRect{bounds.X, bounds.Y, bounds.Width, bounds.Height},
+                                           root.Size().Width)) {
+            rects.push_back(ToDeviceRect(*part, root.RasterizationScale()));
+        }
+    }
+    return rects;
+}
+
 // Ampify's region among the window's passthrough regions, Apple's kept as they are. Writes only when it is missing or
 // moved, so the RegionsChanged this write raises finds nothing to do.
 void Apply(const InputNonClientPointerSource& source, const std::vector<DeviceRect>& now) {
@@ -118,12 +151,14 @@ void Apply(const InputNonClientPointerSource& source, const std::vector<DeviceRe
 
 }  // namespace
 
-void KeepArtworkPassthrough(const xaml::FrameworkElement& artwork, const xaml::FrameworkElement& pane) noexcept {
+void KeepArtworkPassthrough(const xaml::FrameworkElement& artwork, const xaml::FrameworkElement& pane,
+                            const std::vector<xaml::FrameworkElement>& paneButtons) noexcept {
     try {
         xaml::Window window = AppWindowOf(WindowRole::Main);
         if (!window) return;
         g_wanted = SlotOf(artwork);
         for (const DeviceRect& rect : PaneOf(pane)) g_wanted.push_back(rect);
+        for (const DeviceRect& rect : ButtonsInStrip(paneButtons)) g_wanted.push_back(rect);
         const winrt::Microsoft::UI::WindowId id = window.AppWindow().Id();
         auto source = InputNonClientPointerSource::GetForWindowId(id);
         // Apple sets its regions again as its layout moves, which dropped Ampify's until the next theme pass: the
@@ -210,8 +245,7 @@ std::string PictureParts(const xaml::DependencyObject& picture, int depth) {
 // shade takes the picture's box and radius as they stand, whichever rule gave them (a theme's @media, a snippet).
 void FitShadeToPicture(const xaml::Shapes::Rectangle& shade, const xaml::FrameworkElement& veil,
                        const xaml::FrameworkElement& picture, const xaml::FrameworkElement& slot) {
-    // Half a pixel past the picture on each side: a picture centred in a slot one pixel wider stands half a pixel off,
-    // and its edge showed as a dark line beside the shade (Artwork, grown on hover).
+    // Half a pixel past the picture on each side (ShadeOverPicture): a round artwork's radius can reach that far.
     constexpr double kOverlap = 0.5;
     const double width = picture.ActualWidth();
     const double height = picture.ActualHeight();
@@ -238,9 +272,10 @@ void FitShadeToPicture(const xaml::Shapes::Rectangle& shade, const xaml::Framewo
     }
     if (at != slot) return;  // the picture left the slot: the next pass
     const xaml::Thickness veilMargin = veil.Margin();
-    const xaml::Thickness margin{x - veilMargin.Left - kOverlap, y - veilMargin.Top - kOverlap, 0, 0};
-    if (shade.Width() != width + 2 * kOverlap) shade.Width(width + 2 * kOverlap);
-    if (shade.Height() != height + 2 * kOverlap) shade.Height(height + 2 * kOverlap);
+    const ampify::ShadeBox box = ampify::ShadeOverPicture(x, y, width, height, veilMargin.Left, veilMargin.Top);
+    const xaml::Thickness margin{box.left, box.top, box.right, box.bottom};
+    if (shade.Width() != box.width) shade.Width(box.width);
+    if (shade.Height() != box.height) shade.Height(box.height);
     if (shade.HorizontalAlignment() != xaml::HorizontalAlignment::Left) {
         shade.HorizontalAlignment(xaml::HorizontalAlignment::Left);
     }

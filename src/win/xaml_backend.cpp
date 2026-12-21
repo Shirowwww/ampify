@@ -415,6 +415,8 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     int lcdDepth = -1;
     xaml::FrameworkElement lcdArtwork{nullptr};  // the play bar's HoverGrid#ThumbnailHoverGrid (KeepArtworkPassthrough)
     xaml::FrameworkElement paneRoot{nullptr};    // the sidebar's Grid#PaneRoot, for the same
+    int paneDepth = -1;                          // its depth while the walk is inside it
+    std::vector<xaml::FrameworkElement> paneButtons;  // Ampify's own buttons in it (header entry, pin), for the same
     int headerDepth = -1;
     media::ImageSource artwork{nullptr};
     controls::Image artworkImage{nullptr};
@@ -458,7 +460,13 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         if (lcdDepth >= 0 && !lcdArtwork && !item.player && node.name == "ThumbnailHoverGrid") {
             lcdArtwork = item.object.try_as<xaml::FrameworkElement>();
         }
-        if (!paneRoot && !item.player && node.name == "PaneRoot") paneRoot = item.object.try_as<xaml::FrameworkElement>();
+        if (paneDepth >= 0 && item.depth <= paneDepth) paneDepth = -1;
+        if (!paneRoot && !item.player && node.name == "PaneRoot") {
+            paneRoot = item.object.try_as<xaml::FrameworkElement>();
+            if (paneRoot) paneDepth = item.depth;
+        } else if (paneDepth >= 0 && node.name.starts_with("AMPIFY_")) {
+            if (auto button = item.object.try_as<primitives::ButtonBase>()) paneButtons.push_back(button);
+        }
         if (lcdDepth >= 0 && !artwork && node.name == "StaticArtwork") {
             if (auto image = item.object.try_as<controls::Image>()) {
                 artwork = image.Source();
@@ -514,7 +522,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     if (m_watchStates) theme::MarkCheckedByDot(nodes, litDots);
     if (m_role == WindowRole::Main) {
         KeepArtworkCaps();  // its map belongs to the main window's thread
-        KeepArtworkPassthrough(lcdArtwork, paneRoot);
+        KeepArtworkPassthrough(lcdArtwork, paneRoot, paneButtons);
         KeepVeilOnArtwork(lcdArtwork);
     }
 
