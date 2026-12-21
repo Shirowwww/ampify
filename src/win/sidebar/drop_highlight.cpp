@@ -51,8 +51,7 @@ struct State {
     winrt::weak_ref<xaml::UIElement> content;  // the window's; Apple's own: a weak reference resolves
     winrt::weak_ref<controls::NavigationViewItem> group;  // Playlists
     ElementMap<controls::NavigationViewItem, bool> heard;  // its entries that have the handlers
-    // The lit entry and its row, held strong while lit: a weak reference to a part of a template that nobody else holds
-    // stops resolving at once, and the light then stayed on.
+    // The lit entry, its row and the light on it, held until PutOut.
     controls::NavigationViewItem lit{nullptr};
     controls::Grid pill{nullptr};
     comp::Visual light{nullptr};
