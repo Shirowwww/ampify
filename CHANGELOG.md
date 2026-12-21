@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.8.2 (2026-12-21)
+
+Sing and AutoMix share the voice better: Sing's Light quality leaves the music alone between the sung lines,
+and AutoMix turns the outgoing singer down so two voices do not clash.
 
 ### Sing and AutoMix
 
@@ -11,6 +14,11 @@
   voices do not sing over each other. It uses Sing's light filter on the outgoing song, with or without Sing on, and
   leaves songs in Dolby Atmos alone. Plans ask for it with `voiceOut`; the kernel lists `voice-out` in its features.
 - Sing no longer has an `automix-mixing` reason: only Ampify 1.5.0 ever gave it.
+
+### Other
+
+- For contributors: the source and test files sit in one folder per area (`src/core/player/`, `src/win/xaml/`,
+  `tests/theme/`...), and the repository keeps the code and the docs written for users and contributors.
 
 ## 1.8.1 (2026-12-21)
 
