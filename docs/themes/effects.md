@@ -39,8 +39,36 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 
 It rests while the music is paused, and stays still with Windows' animation effects off. In the bar, grow up to
 `scale(1)`: past it, the bar cuts the artwork's edges. In the full-screen player, use
-`.fullscreen-artwork > AspectRatioGrid`, which has room to grow. On `.window::before`, it can join another animation:
-`animation: drift 90s linear infinite, pulse on-beat`.
+`.fullscreen-artwork > AspectRatioGrid`, which has room to grow.
+
+A cover behind the window can do more: up to four animations add up on one element.
+
+```css
+.window::before {
+    content: artwork cover;
+    animation: drift 40s ease-in-out infinite alternate playing,
+               pulse on-beat 700ms,
+               sway on-beat 1200ms alternate;
+}
+
+@keyframes pulse { to { transform: scale(1.04); } }
+
+@keyframes sway {
+    from { transform: rotate(-1deg); }
+    to { transform: rotate(1deg); }
+}
+
+@keyframes drift {
+    from { transform: scale(1.12) translate(-20px, -10px); }
+    to { transform: scale(1.12) translate(20px, 10px); }
+}
+```
+
+- `pulse on-beat 700ms` grows on each beat, then falls back over 700 ms. Longer is softer.
+- `sway on-beat 1200ms alternate` goes from one side to the other, 1200 ms each way. Faster beats do not hurry it: it
+  turns on every second or fourth one. It stops halfway once the beats do.
+- `drift` moves slowly on its own, and holds still in pause with `playing`.
+- Keep one of the scales large enough to cover the window's corners while the artwork turns or moves.
 
 ## The cover's colors
 

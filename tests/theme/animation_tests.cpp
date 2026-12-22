@@ -143,9 +143,17 @@ TEST_CASE(Animation_OnBeatTakesItsTimeFromTheMusic) {
     std::vector<th::Animation> both = Animations("spin 24s linear infinite playing, fade ease-out on-beat");
     CHECK(both.size() == 2 && both[0].whilePlaying && !both[0].onBeat && both[1].onBeat && !both[1].whilePlaying);
 
-    CHECK(Problem("fade 2s on-beat").find("without a duration") != std::string::npos);
-    CHECK(Problem("fade on-beat infinite").find("without a duration") != std::string::npos);
-    CHECK(Problem("fade on-beat alternate").find("without a duration") != std::string::npos);
+    std::vector<th::Animation> slow = Animations("fade on-beat 900ms");
+    CHECK(slow.size() == 1 && slow[0].durationMs == 900 && slow[0].iterations == 0);
+    std::vector<th::Animation> swing = Animations("spin on-beat alternate");
+    CHECK(swing.size() == 1 && swing[0].onBeat && swing[0].direction == th::Animation::Direction::Alternate);
+    CHECK(swing.size() == 1 && pulse.size() == 1 && swing[0].durationMs > pulse[0].durationMs);
+
+    for (const char* refused : {"fade on-beat 1s 2s", "fade on-beat infinite", "fade on-beat reverse",
+                                "fade on-beat alternate-reverse", "fade on-beat forwards"}) {
+        CHECK(Problem(refused).find("follows the music") != std::string::npos);
+    }
+    CHECK(Problem("fade on-beat 0s").find("above 0") != std::string::npos);
     CHECK(Problem("fade on-beat playing").find("two play states") != std::string::npos);
     CHECK(Problem("on-beat").find("name") != std::string::npos);
 }

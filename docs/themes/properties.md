@@ -143,8 +143,9 @@ Three things to know:
   delay.
 - `playing`, with `infinite`, runs only while a song plays, like a turntable: `spin 20s linear infinite playing`.
 - `on-beat` follows the bass instead of a clock: the element moves to the last stop on each kick or bass note, then falls
-  back to the first. It takes an easing and nothing else: `pulse on-beat`. See
-  [an example](effects.md#artwork-that-moves-with-the-beat).
+  back to the first. A duration says how long it takes to fall back (`500ms` without one), and `alternate` makes it swing
+  from one stop to the other instead. Nothing else but an easing. See
+  [examples](effects.md#artwork-that-moves-with-the-beat).
 - An endless animation runs at 30 frames a second (`on-beat` at 60 or more), and stops while Apple Music is hidden.
 - Apple moves some elements itself, such as `.lcd-artwork-image`: animate their parent.
 - With Windows' animation effects off, nothing moves.

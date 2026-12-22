@@ -5,6 +5,7 @@
 #include <charconv>
 #include <cmath>
 
+#include "../audio/beat_pulse.hpp"
 #include "../base/text_util.hpp"
 #include "color.hpp"
 #include "css_values.hpp"
@@ -19,7 +20,6 @@ using Channel = AnimationTrack::Channel;
 constexpr size_t kMaxAnimations = 4;
 constexpr double kMaxMs = 120000;
 constexpr int kMaxCount = 1000;
-constexpr double kBeatMs = 1000;  // on-beat has no duration of its own: the encoded text needs one above 0
 constexpr std::array<std::string_view, 5> kChannels{"opacity", "scale", "rotation", "translation", "background"};
 constexpr std::array<std::string_view, 4> kDirections{"normal", "reverse", "alternate", "alternate-reverse"};
 
@@ -155,18 +155,21 @@ bool ReadWord(std::string_view word, std::string_view text, Item& item, std::str
     return true;
 }
 
-// `on-beat` takes an easing and nothing else: the music gives the time.
+// `on-beat` takes how long one move lasts, an easing and `alternate`: the music gives the rest.
 bool CompleteOnBeat(Item& item, const std::string& quoted, std::string& problem) {
     const auto has = [&](std::string_view kind) {
         return std::find(item.seen.begin(), item.seen.end(), kind) != item.seen.end();
     };
-    if (!item.times.empty() || has("count") || has("direction") || has("fill mode")) {
-        problem = "on-beat follows the music, without a duration, count, direction or fill mode: " + quoted;
+    Animation& animation = item.animation;
+    const bool swings = animation.direction == Animation::Direction::Alternate;
+    if (item.times.size() > 1 || has("count") || has("fill mode") || (has("direction") && !swings)) {
+        problem = "on-beat follows the music: it takes a duration, an easing and alternate, no delay, count, fill mode "
+                  "or other direction: " + quoted;
         return false;
     }
-    if (!has("easing")) item.animation.easing = {0, 0, 1, 1};
-    item.animation.iterations = 0;
-    item.animation.durationMs = kBeatMs;
+    if (!has("easing")) animation.easing = {0, 0, 1, 1};
+    animation.iterations = 0;
+    if (item.times.empty()) item.times.push_back(swings ? audio::kSwingMs : audio::kPulseMs);
     return true;
 }
 
@@ -185,7 +188,7 @@ bool Complete(Item& item, std::string_view text, const KeyframeSets& sets, std::
         return false;
     }
     Animation& animation = item.animation;
-    if (!animation.onBeat) animation.durationMs = item.times[0];
+    animation.durationMs = item.times[0];
     animation.delayMs = item.times.size() > 1 ? item.times[1] : 0;
     if (animation.durationMs <= 0) problem = "the duration of " + quoted + " must be above 0";
     else if (animation.durationMs > kMaxMs) problem = "durations above 120 s are not supported: " + quoted;

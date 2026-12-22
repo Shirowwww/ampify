@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <chrono>
 #include <optional>
+#include <set>
 
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
@@ -189,6 +190,11 @@ void Apply(const xaml::UIElement& element, const std::vector<th::ChannelValue>& 
     }
 }
 
+// The `on-beat` loops of the same length that move the same way share one beat.
+std::pair<double, bool> BeatKey(const th::Animation& loop) {
+    return {loop.durationMs, loop.direction == th::Animation::Direction::Alternate};
+}
+
 bool Turns(const std::vector<th::Animation>& animations) {
     for (const th::Animation& animation : animations) {
         for (const th::AnimationTrack& track : animation.tracks) {
@@ -292,19 +298,29 @@ void ThemeAnimations::StartLoops(Running& running, std::vector<th::Animation> lo
 bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
     const double elapsed = std::chrono::duration<double>(now - m_beatAt).count();
     m_beatAt = now;
-    const bool wanted = shown && std::any_of(m_running.begin(), m_running.end(), [](const auto& entry) {
-        const auto& loops = entry.second.loops;
-        return std::any_of(loops.begin(), loops.end(), [](const th::Animation& loop) { return loop.onBeat; });
-    });
-    audio::SharedAudio* block = wanted ? SharedAudioBlock() : nullptr;
+    std::set<std::pair<double, bool>> wanted;
+    for (const auto& [id, running] : m_running) {
+        for (const th::Animation& loop : running.loops) {
+            if (shown && loop.onBeat) wanted.insert(BeatKey(loop));
+        }
+    }
+    audio::SharedAudio* block = wanted.empty() ? nullptr : SharedAudioBlock();
     if (!block) {
-        m_beat = {};
+        m_beats.clear();
         return false;
     }
+    std::erase_if(m_beats, [&](const auto& entry) { return !wanted.contains(entry.first); });
     const int64_t nowMs = SharedAudioNowMs();
     audio::DemandShared(*block, nowMs);
-    m_beat.Update(audio::ReadSharedBeat(*block), nowMs, elapsed);
+    const audio::BeatHit hit = audio::ReadSharedBeat(*block);
+    for (const auto& key : wanted) m_beats.try_emplace(key, key.first, key.second).first->second.Update(hit, nowMs, elapsed);
     return true;
+}
+
+audio::BeatPulse ThemeAnimations::BeatOf(const th::Animation& loop) const {
+    const auto key = BeatKey(loop);
+    const auto known = m_beats.find(key);
+    return known == m_beats.end() ? audio::BeatPulse(key.first, key.second) : known->second;
 }
 
 void ThemeAnimations::FollowFrames(bool follow) {
@@ -334,10 +350,9 @@ void ThemeAnimations::StepLoops() {
     const auto now = std::chrono::steady_clock::now();
     m_stepAt = now;
     const bool onBeat = FollowBeat(shown, now);
-    const double beat = m_beat.Level();
     // Paused, an `on-beat` loop goes back to rest first.
     const auto waits = [&](const th::Animation& loop) {
-        return !playing && (loop.whilePlaying || (loop.onBeat && beat == 0));
+        return !playing && (loop.whilePlaying || (loop.onBeat && BeatOf(loop).Rests()));
     };
     // Paused, the timer ticks every kHiddenCheckMs: the stretch since the last tick was still a pause.
     const bool resumed = playing && !m_wasPlaying;
@@ -386,7 +401,7 @@ void ThemeAnimations::StepLoops() {
             else i++;
         }
         for (const th::Animation& loop : running.loops) {
-            if (loop.onBeat) th::AddBeat(loop, beat, running.own, values);
+            if (loop.onBeat) th::AddBeat(loop, BeatOf(loop).Level(), running.own, values);
         }
         try {
             if (running.stepCentre) {

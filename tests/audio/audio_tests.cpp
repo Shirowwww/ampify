@@ -824,6 +824,67 @@ TEST_CASE(BeatPulse_AHitReadTooLateIsNotShown) {
     CHECK(beat.Update({2, 1.0f, 1000}, 2000, 0.016) == 0);
 }
 
+TEST_CASE(BeatPulse_ALongerPulseFallsBackMoreSlowly) {
+    ampify::audio::BeatPulse usual;
+    ampify::audio::BeatPulse soft(1000);
+    for (auto* beat : {&usual, &soft}) {
+        beat->Update({1, 1.0f, 0}, 0, 0.01);
+        for (int i = 1; i <= 40; i++) beat->Update({2, 1.0f, 0}, i * 10, 0.01);
+    }
+    CHECK(soft.Level() > usual.Level() + 0.2);
+}
+
+namespace {
+
+// A swing on hits `every` ms apart for `seconds`: the times it was past the middle on each side, and its reach.
+struct Swung {
+    int turns = 0;
+    double low = 1;
+    double high = 0;
+    double jump = 0;  // the longest step in 10 ms
+};
+Swung Swing(ampify::audio::BeatPulse& beat, int every, int seconds) {
+    Swung swung;
+    beat.Update({0, 1.0f, 0}, 0, 0.01);
+    double before = beat.Level();
+    for (int ms = 10; ms <= seconds * 1000; ms += 10) {
+        const auto count = static_cast<std::uint32_t>(ms / every);
+        const double level = beat.Update({count, 1.0f, count * every}, ms, 0.01);
+        if ((before - 0.5) * (level - 0.5) < 0) swung.turns++;
+        swung.low = std::min(swung.low, level);
+        swung.high = std::max(swung.high, level);
+        swung.jump = std::max(swung.jump, std::abs(level - before));
+        before = level;
+    }
+    return swung;
+}
+
+}  // namespace
+
+TEST_CASE(BeatPulse_ASwingGoesFromSideToSideWithTheHits) {
+    ampify::audio::BeatPulse beat(1000, true);
+    CHECK(beat.Level() == 0.5 && beat.Rests());
+    const Swung slow = Swing(beat, 1000, 10);
+    CHECK(slow.turns >= 8 && slow.turns <= 10);
+    CHECK(slow.low < 0.1 && slow.high > 0.9 && slow.low >= 0 && slow.high <= 1);
+    CHECK(slow.jump < 0.05);
+    CHECK(!beat.Rests());
+}
+
+TEST_CASE(BeatPulse_FastHitsDoNotHurryASwing) {
+    ampify::audio::BeatPulse beat(1000, true);
+    const Swung fast = Swing(beat, 250, 10);
+    CHECK(fast.turns >= 8 && fast.turns <= 10);
+    CHECK(fast.low < 0.1 && fast.high > 0.9);
+}
+
+TEST_CASE(BeatPulse_ASwingSettlesHalfwayOnceTheHitsStop) {
+    ampify::audio::BeatPulse beat(1000, true);
+    Swing(beat, 1000, 4);
+    for (int i = 1; i <= 800; i++) beat.Update({4, 1.0f, 4000}, 4000 + i * 10, 0.01);
+    CHECK(beat.Level() == 0.5 && beat.Rests());
+}
+
 TEST_CASE(SharedAudio_TheBeatCrossesTheBlock) {
     auto block = std::make_unique<ampify::audio::SharedAudio>();
     CHECK(ampify::audio::ClaimShared(*block));
