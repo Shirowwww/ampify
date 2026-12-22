@@ -33,7 +33,7 @@ using Channel = th::AnimationTrack::Channel;
 constexpr wchar_t kStartingValue[] = L"this.StartingValue";
 // Steps a second of an endless animation: smooth for a slow turn or a pulse, a fraction of what a 240 Hz screen draws.
 constexpr double kLoopFps = 30;
-constexpr double kBeatStepMs = 12;  // at least, between two steps on the screen's frames: 60 to 80 a second
+constexpr double kBeatStepMs = 9.5;  // at least, between two steps on the screen's frames: 60 to 100 a second, evenly
 constexpr double kHiddenCheckMs = 500;  // how often a hidden or minimized window is looked at again
 
 winrt::Windows::Foundation::TimeSpan Span(double ms) {
