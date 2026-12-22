@@ -87,6 +87,7 @@ public:
 
     std::vector<NodeInfo> Snapshot() override;
     bool Alive(NodeId id) override;
+    bool DrawsDark(NodeId id) override { return ModeOf(IndexOf(id)).value_or(false); }
     std::optional<Value> Read(NodeId id, std::string_view property) override;
     bool Write(NodeId id, std::string_view property, const Value& value) override;
     bool Reparent(NodeId id, NodeId parent, int index) override;

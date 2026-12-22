@@ -954,6 +954,15 @@ bool XamlTreeBackend::Write(theme::NodeId id, std::string_view property, const t
     }
 }
 
+bool XamlTreeBackend::DrawsDark(theme::NodeId id) {
+    try {
+        auto element = Resolve(id).try_as<xaml::FrameworkElement>();
+        return element && element.ActualTheme() == xaml::ElementTheme::Dark;
+    } catch (...) {
+        return false;
+    }
+}
+
 bool XamlTreeBackend::Alive(theme::NodeId id) {
     try {
         return static_cast<bool>(Resolve(id));

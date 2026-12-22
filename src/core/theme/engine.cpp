@@ -38,8 +38,13 @@ bool IsInheritedTextProperty(std::string_view property) {
 bool IsText(const NodeInfo& node) { return node.type == "TextBlock" || node.type == "RichTextBlock"; }
 
 // A Fluent colour key the theme leaves to Apple Music ($Key that its [colors] do not define): the colour the app holds
-// for it now. Any other value passes as it is; nothing when the app has no such colour.
-std::optional<Value> AppColour(const Value& value, TreeBackend& tree) {
+// for it now. light-dark(): the colour of the element's mode. Any other value passes as it is; nothing when the app has
+// no such colour.
+std::optional<Value> AppColour(const Value& value, NodeId id, TreeBackend& tree) {
+    if (value.kind == ValueKind::ModeColor) {
+        const size_t middle = value.text.find(';');
+        return Value{ValueKind::Color, tree.DrawsDark(id) ? value.text.substr(middle + 1) : value.text.substr(0, middle)};
+    }
     if (value.kind != ValueKind::ColorKey) return value;
     std::optional<Value> colour = tree.ReadResource(value.text);
     if (!colour || colour->kind != ValueKind::Color) return std::nullopt;
@@ -359,7 +364,7 @@ void ThemeEngine::ApplyDecors(const NodeInfo& node, const DecorWinners& allWinne
         Decor decor{content->second->value.text, {}};
         for (const auto& [key, assignment] : winners) {
             if (key.first != slot || key.second == kContentProperty) continue;
-            std::optional<Value> given = AppColour(assignment->value, tree);
+            std::optional<Value> given = AppColour(assignment->value, node.id, tree);
             if (!given) {
                 Refuse(Describe(node) + PseudoElementName(slot) + " " + key.second,
                        "Apple Music has no colour " + assignment->value.text, report, node.id);
@@ -445,7 +450,7 @@ std::vector<HoverValue> ThemeEngine::StateValues(const NodeInfo& node, const Sta
             }
             continue;
         }
-        std::optional<Value> given = AppColour(assignment->value, tree);
+        std::optional<Value> given = AppColour(assignment->value, node.id, tree);
         if (!given) {
             Refuse(Describe(node) + " " + property, "Apple Music has no colour " + assignment->value.text, report, node.id);
             continue;
@@ -586,7 +591,7 @@ bool ThemeEngine::WriteValue(const NodeInfo& node, const Assignment& assignment,
         }
         return false;
     }
-    std::optional<Value> given = AppColour(assignment.value, tree);
+    std::optional<Value> given = AppColour(assignment.value, node.id, tree);
     if (!given) {
         Refuse(Describe(node) + " " + property, "Apple Music has no colour " + assignment.value.text, report, node.id);
         return false;

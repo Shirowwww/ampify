@@ -24,6 +24,9 @@ every value comes back as it was.
 `own(0.4, dark)` darkens it until white text reads on it, and `own(0.4, #1E1E1E)` lays it over a color. It works on grids and borders, without `:hover`, and is
 transparent where Apple paints an image, a gradient or nothing.
 
+`light-dark(#000000, #FFFFFF)` is the first color where the element draws in light mode, the second in dark. The element's
+own mode counts, not the theme's scheme: Apple Music draws an album's page light or dark to suit its cover.
+
 `linear-gradient` takes an angle or `to right`, then two colors or more. A background from one opaque color to another
 has no visible steps, and may start from Apple's: `linear-gradient(own(0.4, #1E1E1E), #1E1E1E 45%)`. Image fits are `cover`, `contain` and `fill`.
 

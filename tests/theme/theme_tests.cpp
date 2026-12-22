@@ -129,6 +129,8 @@ public:
     }
 
     bool Alive(th::NodeId id) override { return Find(id) != nullptr; }
+    bool DrawsDark(th::NodeId id) override { return dark.count(id) > 0; }
+    std::set<th::NodeId> dark;  // elements drawn in the dark mode
 
     // The children keep the order of the list, so a moved element is listed where it was: the index is not kept.
     bool Reparent(th::NodeId id, th::NodeId parent, int index) override {
@@ -2614,6 +2616,32 @@ TEST_CASE(Engine_KeepsRefusedElementsOnlyWhenAskedTo) {
     }
 }
 
+// light-dark() follows the mode of the element, not the theme's scheme: Apple draws an album's page dark or light for its
+// colour, and the artist's name was the same red on both.
+TEST_CASE(Properties_LightDarkFollowsTheElementsMode) {
+    MemoryFiles files;
+    files.files["user.css"] = "#Artist { color: light-dark(#D8000000, #FFFFFF); }\n";
+    th::Theme theme = Load(files);
+    FakeTree tree;
+    th::NodeId artist = tree.Add(-1, "TextBlock", "Artist", {{"Foreground", Brush("#FFFA2D48")}});
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(theme, tree);
+    CHECK(tree.Read(artist, "Foreground")->text == "#D8000000");
+    tree.dark.insert(artist);
+    engine.Apply(theme, tree);
+    CHECK(tree.Read(artist, "Foreground")->text == "#FFFFFFFF");
+    engine.Restore(tree);
+    CHECK(tree.Read(artist, "Foreground")->text == "#FFFA2D48");
+
+    for (const char* wrong : {"light-dark(#000)", "light-dark(#000, #FFF, #000)", "light-dark(#000, blurple)",
+                              "light-dark(#000, $TextFillColorPrimaryBrush)"}) {
+        files.files["user.css"] = std::string("#Artist { color: ") + wrong + "; }\n";
+        CHECK(AssignmentFor(Load(files), "#Artist", "Foreground") == nullptr);
+    }
+}
+
 TEST_CASE(Properties_OwnColour) {
     auto value = [](const std::string& text) {
         MemoryFiles files;
@@ -3692,24 +3720,39 @@ TEST_CASE(Examples_LoadWithEverySettingChanged) {
     }
 }
 
-// Cupertino's Apple choice for the page's colour leaves an album's page to Apple: its tint, its mode, its row light (#30).
+// Cupertino's Apple choice for the page's colour leaves an album's page to Apple: its tint, its mode, its row light
+// (#30). Cover carries the colour on to the window around it: the dark scheme paints the page with it too, darkened for
+// white words, and the light one keeps Apple's page. None is the plain page.
 TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "cupertino";
     th::FolderFiles files(folder);
-    auto load = [&](const char* wash) {
+    auto load = [&](const char* wash, const char* scheme = "Light") {
         th::LoadOptions options;
-        options.scheme = "Light";
+        options.scheme = scheme;
         options.settings["wash"] = wash;
         return th::LoadTheme("cupertino", folder.generic_string(), files, options);
     };
-    th::Theme mac = load("Cover");
-    CHECK(AssignmentFor(mac, ".list-page > .page-background", "Opacity") != nullptr);
-    CHECK(AssignmentFor(mac, "#SidebarTintPanel", "Background") != nullptr);
-    CHECK(AssignmentFor(mac, ".list-page", "RequestedTheme") != nullptr);
-    CHECK(AssignmentFor(mac, ".track-row:hover", "Background") != nullptr);
-    CHECK(AssignmentFor(mac, ".track-list-item", "PointerOverBackground") != nullptr);
-    CHECK(AssignmentFor(mac, ".list-page > .page-background", "Margin") == nullptr);
-    CHECK(AssignmentFor(mac, ".list-page .list-item", "SelectedBackground") == nullptr);
+    th::Theme dark = load("Cover", "Dark");
+    const th::Assignment* window = AssignmentFor(dark, "#SidebarTintPanel", "Background");
+    CHECK(window && window->value.text == "own(1, dark, #FF1E1E1E)");
+    CHECK(AssignmentFor(dark, ".list-page > .page-background", "Opacity") != nullptr);
+    CHECK(AssignmentFor(dark, ".list-page", "RequestedTheme") != nullptr);
+
+    th::Theme light = load("Cover");
+    CHECK(AssignmentFor(light, "#SidebarTintPanel", "Background") != nullptr);
+    const th::Assignment* page = AssignmentFor(light, ".list-page > .page-background", "Opacity");
+    CHECK(page && page->media && page->media->dark == true);  // the dark scheme's alone
+    const th::Assignment* mode = AssignmentFor(light, ".list-page", "RequestedTheme");
+    CHECK(mode && mode->media && mode->media->dark == true);  // the dark scheme's alone
+
+    th::Theme plain = load("None");
+    CHECK(AssignmentFor(plain, ".list-page > .page-background", "Opacity") != nullptr);
+    CHECK(AssignmentFor(plain, "#SidebarTintPanel", "Background") == nullptr);
+    CHECK(AssignmentFor(plain, ".list-page", "RequestedTheme") != nullptr);
+    CHECK(AssignmentFor(plain, ".track-row:hover", "Background") != nullptr);
+    CHECK(AssignmentFor(plain, ".track-list-item", "PointerOverBackground") != nullptr);
+    CHECK(AssignmentFor(plain, ".list-page > .page-background", "Margin") == nullptr);
+    CHECK(AssignmentFor(plain, ".list-page .list-item", "SelectedBackground") == nullptr);
 
     th::Theme apple = load("Apple");
     CHECK(apple.usable);

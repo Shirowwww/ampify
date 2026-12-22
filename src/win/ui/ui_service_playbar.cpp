@@ -577,6 +577,9 @@ void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowConte
     if (auto bar = media::VisualTreeHelper::GetParent(togglesElement).try_as<xaml::FrameworkElement>()) {
         bar.SizeChanged(sized);
     }
+    // That parent may be sized to the toggles (bottom-bar): the song, held short of the buttons, kept its narrow width in
+    // a bar grown wider. The cell the song stands in grows with the bar.
+    if (auto cell = media::VisualTreeHelper::GetParent(song).try_as<xaml::FrameworkElement>()) cell.SizeChanged(sized);
     for (const xaml::DependencyProperty& property : {controls::Grid::ColumnSpanProperty(),
                                                      xaml::FrameworkElement::WidthProperty(),
                                                      xaml::FrameworkElement::HorizontalAlignmentProperty()}) {

@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+### Themes
+
+- Cupertino 1.3.0: an album's or a playlist's page takes its cover's colour from top to bottom, with the sidebar and
+  the player in a shade of it, as on the Mac since macOS 27.3. The player is shorter,
+  centred on the pages, and with the bar centred its progress line is longer.
+- Cupertino: the page's colour eases from one album to the next instead of flickering.
+- Cupertino: with the bar centred, long song titles have about two thirds more room, and the quality badge sits under the star.
+  The artist's name is white or black to suit the page, no longer red.
+- Themes can write `light-dark(#000000, #FFFFFF)`, a color for each mode an element draws in.
+- Slow gradients no longer show steps.
+- Album and playlist pages no longer start with an empty strip in Cosy, Cupertino, Fluent, Glass and Greenroom.
+
+### Player
+
+- The song gets its room back when the bar grows wider.
+- The icon an extension adds to the quality badge follows the light and dark modes.
+
 ## 1.8.5 (2026-12-22)
 
 Fixes a crash.

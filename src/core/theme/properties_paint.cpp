@@ -205,6 +205,19 @@ Conversion ConvertArtwork(std::string_view text, const ValueContext& context) {
     return Ok(ValueKind::Image, EncodeImage({std::string(kArtworkImage), *chosen}));
 }
 
+// light-dark(<light>, <dark>), as in CSS: one colour for the elements drawn in the light mode, one for the dark ones.
+Conversion ConvertModeColor(std::string_view inside, const ValueContext& context) {
+    std::vector<std::string_view> pieces = SplitArguments(inside);
+    if (pieces.size() != 2) return Fail("light-dark(light, dark) takes two colors");
+    Conversion light = ConvertColor(pieces[0], context);
+    if (!light.value) return light;
+    Conversion dark = ConvertColor(pieces[1], context);
+    if (!dark.value) return dark;
+    if (light.value->kind == ValueKind::ColorKey) return FailOnAppColour(pieces[0], "light-dark()");
+    if (dark.value->kind == ValueKind::ColorKey) return FailOnAppColour(pieces[1], "light-dark()");
+    return Ok(ValueKind::ModeColor, light.value->text + ";" + dark.value->text);
+}
+
 Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
     std::string_view text = TrimSpace(raw);
     if (text.empty()) return Fail("empty color");
@@ -215,6 +228,7 @@ Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
         return ConvertGradient(*inside, context);
     }
     if (std::optional<std::string_view> inside = FunctionArguments(text, "own")) return ConvertOwnColour(*inside, context);
+    if (std::optional<std::string_view> inside = FunctionArguments(text, "light-dark")) return ConvertModeColor(*inside, context);
     return ConvertColor(text, context);
 }
 

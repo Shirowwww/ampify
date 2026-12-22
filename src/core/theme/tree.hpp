@@ -52,6 +52,8 @@ enum class ValueKind {
     Opaque,      // a token that Read gave back for an object the engine cannot express as text; Write restores it
     ColorKey,    // a Fluent colour key the theme's [colors] do not define, such as "AccentFillColorDefaultBrush": the
                  // engine writes Apple Music's own colour for it (ReadResource), so a backend never receives one
+    ModeColor,   // light-dark(): "#light;#dark", the engine writes the one of the element's own mode (DrawsDark), so a
+                 // backend never receives one either
 };
 
 struct Value {
@@ -243,6 +245,12 @@ public:
         return false;
     }
 
+    // True when the element draws in the dark mode: its own or its nearest parent's, not always the window's (Apple gives
+    // an album's page the mode of its colour).
+    virtual bool DrawsDark(NodeId id) {
+        (void)id;
+        return false;
+    }
     // The value to put back when the theme comes off, read before the first write. kNoOwnValue when the element had
     // no value of its own (it showed its template's, its style's or its parent's): writing kNoOwnValue then clears the
     // property, and the element follows them again. Writing back the value it showed would freeze it there.

@@ -11,6 +11,7 @@
 
 #include <cmath>
 
+#include <winrt/Microsoft.UI.Xaml.Data.h>
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
 
 namespace ampify::win::ui_service_detail {
@@ -178,7 +179,11 @@ void AddIcon(AudioBadgeState& state, const controls::Canvas& canvas, bool inFlyo
     double width = svg.width * height / svg.height;
     shapes::Path icon;
     icon.Name(kIconName);
-    icon.Fill(ApplePathOf(canvas).Fill());
+    // Bound, not copied: Apple's fill turns light or dark with the window's mode.
+    xaml::Data::Binding fill;
+    fill.Source(ApplePathOf(canvas));
+    fill.Path(xaml::PropertyPath(L"Fill"));
+    icon.SetBinding(shapes::Shape::FillProperty(), fill);
     icon.Stretch(media::Stretch::None);
     icon.Width(width);
     icon.Height(height);
