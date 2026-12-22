@@ -524,7 +524,7 @@ TEST_CASE(Css_ClassesStandForThePathsToApplesZones) {
 TEST_CASE(Css_AClassWithSeveralFormsGivesOneSelectorEach) {
     th::Stylesheet sheet = th::ParseThemeStylesheet(".page-top-spacer { height: 8 }\n");
     CHECK(sheet.problems.empty());
-    CHECK(sheet.rules.size() == 1 && sheet.rules[0].selectors.size() == 6);  // five page layouts and Apple's Settings
+    CHECK(sheet.rules.size() == 1 && sheet.rules[0].selectors.size() == 7);  // five page layouts, one of them in two forms, and Apple's Settings
 }
 
 TEST_CASE(Css_ScrollbarStandsForBothScrollBarsOfEveryList) {
