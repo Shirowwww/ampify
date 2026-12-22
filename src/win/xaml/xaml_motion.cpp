@@ -51,6 +51,25 @@ void SetBackgroundTransition(const xaml::DependencyObject& host, const xaml::Bru
 
 }  // namespace
 
+namespace xaml_detail {
+
+StillBackground::StillBackground(const xaml::DependencyObject& object) {
+    m_host = BackgroundHost(object);
+    m_transition = m_host ? BackgroundTransitionOf(m_host) : nullptr;
+    if (m_transition) SetBackgroundTransition(m_host, nullptr);
+}
+
+StillBackground::~StillBackground() {
+    if (!m_transition) return;
+    try {
+        SetBackgroundTransition(m_host, m_transition);
+    } catch (...) {
+        // Torn down meanwhile: nothing left to ease.
+    }
+}
+
+}  // namespace xaml_detail
+
 bool XamlTreeBackend::WriteTransition(theme::NodeId id, const xaml::DependencyObject& object, const theme::Value& value) {
     auto element = object.try_as<xaml::UIElement>();
     if (!element) return false;

@@ -44,6 +44,13 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 Always give a fallback: they do not exist before the first song.
 
 The album or playlist on screen gives the same with `--page-art-1` and the others, for `.list-page` and what it holds.
+They come a moment after the page. Apple's own color for the page is there at once, on a panel behind the whole window
+that stays from one page to the next:
+
+```css
+#SidebarTintPanel { opacity: 1; background: own(0.4, dark); transition: background 250ms; }
+```
+
 Apple writes that page for its own tint. If you hide the tint, set the page's mode too:
 
 ```css

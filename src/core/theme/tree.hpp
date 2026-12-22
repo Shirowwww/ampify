@@ -19,7 +19,8 @@ namespace ampify::theme {
 using NodeId = std::uint64_t;
 
 enum class ValueKind {
-    Color,       // "#AARRGGBB", upper case
+    Color,       // "#AARRGGBB", upper case; or "own(0.4)", "own(0.4, dark)": the element's own colour (OwnColour in
+                 // properties.hpp), which the backend follows
     Image,       // absolute path of an image file, with '/' separators, then "|Fill", "|Uniform" or "|UniformToFill"
                  // when the theme chose how the image fills the element; kArtworkImage instead of a path for the
                  // artwork of the song playing

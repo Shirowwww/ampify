@@ -176,6 +176,15 @@ bool XamlTreeBackend::WriteCheckedForeground(theme::NodeId id, const xaml::Depen
 // Background, Foreground, BorderBrush and the selection brushes: a colour, a gradient, an image or acrylic.
 std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::DependencyObject& object, std::string_view property, const theme::Value& value) {
     if (property == "Background" || property == "Foreground" || property == "BorderBrush" || IsSelectionBrush(property)) {
+        if (std::optional<theme::OwnColour> own = theme::ReadOwnColour(value)) {
+            return property == "Background" && m_ownColours.Follow(id, object, *own, [this, id, value](const media::Brush& brush) {
+                Remember(id, "Background", value, brush);
+            });
+        }
+        // Under another value of the theme (a :hover one) Apple's colour is kept; its original ends the following.
+        media::Brush apple{nullptr};
+        const bool followed = property == "Background" && value.kind == theme::ValueKind::Opaque && m_ownColours.Drop(id, apple);
+        if (property == "Background") m_ownColours.Pause(id);
         std::optional<media::Brush> target;
         bool made = false;  // an object made from the value, remembered so that it reads back as the value
         if (value.kind == theme::ValueKind::Color) {
@@ -197,7 +206,8 @@ std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::De
             target = acrylic;
             made = true;
         } else if (value.kind == theme::ValueKind::Opaque) {
-            target = Restore(value).try_as<media::Brush>();  // null too: an element that had no brush gets none again
+            // Null too: an element that had no brush gets none again. Apple Music may have changed it under `own()`.
+            target = followed ? apple : Restore(value).try_as<media::Brush>();
         }
         if (!target) return false;
 
@@ -673,6 +683,7 @@ bool XamlTreeBackend::ClearOwnValue(theme::NodeId id, const xaml::DependencyObje
     xaml::DependencyProperty own = OwnProperty(object, property);
     if (!own) return false;
     if (property == "Visibility") ReleaseVisible(id);
+    if (media::Brush apple{nullptr}; property == "Background") m_ownColours.Drop(id, apple);
     object.ClearValue(own);
     if (auto control = object.try_as<controls::Control>(); control && property == "Foreground") {
         FollowForegroundInSprites(control);

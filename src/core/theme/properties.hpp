@@ -104,6 +104,17 @@ std::string FormatNumber(double number);
 // top-right, bottom-right, bottom-left. Any other value shows its text.
 std::string ShownText(std::string_view property, const Value& value);
 
+// `background: own(0.4)`: the colour Apple Music gives the element, at that opacity. With `dark`, darkened first until
+// white text reads on it at 7:1, as --art-3 is.
+struct OwnColour {
+    double opacity = 1;
+    bool dark = false;
+
+    bool operator==(const OwnColour&) const = default;
+};
+std::optional<OwnColour> ReadOwnColour(const Value& value);
+Argb ShowOwnColour(Argb apple, const OwnColour& own);
+
 // A font size relative to the element's own: "120%" or "1.2em" in user.css, kept as "120%" in the Length value. The
 // engine scales each element's size with it, and the backend only ever sees pixels.
 bool IsRelativeSize(const Value& value);

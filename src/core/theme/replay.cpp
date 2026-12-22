@@ -188,7 +188,7 @@ std::string KindRefusal(std::string_view property, const Value& value) {
     const ValueKind kind = value.kind;
     const std::string where = "value " + value.text + " for " + std::string(property);
     if (IsBrushProperty(property)) {
-        if (kind == ValueKind::Color && !IsColourText(value.text)) return where + ": not a #AARRGGBB colour";
+        if (kind == ValueKind::Color && !IsColourText(value.text) && !ReadOwnColour(value)) return where + ": not a #AARRGGBB colour";
         if (kind != ValueKind::Color && kind != ValueKind::Image && kind != ValueKind::Gradient &&
             kind != ValueKind::Acrylic) {
             return where + ": not a brush";

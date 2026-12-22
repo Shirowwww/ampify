@@ -12,13 +12,17 @@ every value comes back as it was.
 
 | Property | Values |
 |---|---|
-| `background` | A color, `$name`, `transparent`, `linear-gradient(...)`, `url(images/x.png) cover`, `artwork` |
+| `background` | A color, `$name`, `transparent`, `linear-gradient(...)`, `url(images/x.png) cover`, `artwork`, `own(0.4)` |
 | `backdrop` | `acrylic(tint, opacity)` or `liquid-glass(tint, opacity[, blur[, saturation]])` ([glass](effects.md#glass)) |
-| `color` | Text and icons. Same values as `background` |
+| `color` | Text and icons. Same values as `background`, except `own()` |
 | `border-color`, `border-width` | A color; 1 to 4 lengths |
 | `border-radius` | 1 to 4 lengths. Past half the height, a button becomes a pill |
 | `opacity` | 0 to 1 |
 | `color-scheme` | `light`, `dark` or `normal`: the mode this element and its children draw in |
+
+`background: own(0.4)` is the color Apple Music gives the element, at that opacity, and follows it from page to page.
+`own(0.4, dark)` darkens it until white text reads on it. It works on grids and borders, without `:hover`, and is
+transparent where Apple paints an image, a gradient or nothing.
 
 `linear-gradient` takes an angle or `to right`, then two colors or more. Image fits are `cover`, `contain` and `fill`.
 

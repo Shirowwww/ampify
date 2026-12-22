@@ -2614,6 +2614,72 @@ TEST_CASE(Engine_KeepsRefusedElementsOnlyWhenAskedTo) {
     }
 }
 
+TEST_CASE(Properties_OwnColour) {
+    auto value = [](const std::string& text) {
+        MemoryFiles files;
+        files.files["user.css"] = "#Tint { background: " + text + "; }\n";
+        th::Theme theme = Load(files);
+        const th::Assignment* tint = AssignmentFor(theme, "#Tint", "Background");
+        return tint ? tint->value.text : "refused";
+    };
+    CHECK(value("own(0.4)") == "own(0.4)");
+    CHECK(value("OWN( .25 , Dark )") == "own(0.25, dark)");
+    for (const char* wrong : {"own()", "own(2)", "own(0.4, light)", "own(0.4, dark, 1)"}) CHECK(value(wrong) == "refused");
+
+    using Own = th::OwnColour;
+    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(0.25, dark)"}) == (Own{0.25, true}));
+    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(1)"}) == (Own{1, false}));
+    CHECK(!th::ReadOwnColour({th::ValueKind::Color, "#FF000000"}));
+    CHECK(!th::ReadOwnColour({th::ValueKind::Text, "own(1)"}));
+
+    // The opacity multiplies Apple's; `dark` darkens a light colour until white reads on it and leaves a dark one alone.
+    CHECK(th::ShowOwnColour({0x80, 0x40, 0x20, 0x10}, {0.5, false}) == (th::Argb{0x40, 0x40, 0x20, 0x10}));
+    CHECK(th::ShowOwnColour({0xFF, 0x00, 0x26, 0x3F}, {0.4, true}) == (th::Argb{0x66, 0x00, 0x26, 0x3F}));
+    const th::Argb darkened = th::ShowOwnColour({0xFF, 0xFF, 0xFF, 0xFF}, {1, true});
+    CHECK(th::ContrastRatio({0xFF, 0xFF, 0xFF, 0xFF}, darkened) >= 7);
+}
+
+// `own()` starts from Apple Music's colour: a value of the theme before it is taken off first.
+TEST_CASE(Engine_OwnColourStartsFromTheOriginal) {
+    MemoryFiles plain, own;
+    plain.files["user.css"] = "#Tint { background: #FF0000; }\n";
+    own.files["user.css"] = "#Tint { background: own(0.4); }\n";
+    th::Theme red = Load(plain), tinted = Load(own);
+    FakeTree tree;
+    th::NodeId tint = tree.Add(-1, "Border", "Tint", {{"Background", Brush("#FF00263F")}});
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(red, tree);
+    const int before = tree.writes;
+    engine.Apply(tinted, tree);
+    CHECK(tree.writes == before + 2);  // the original, then the theme's
+    CHECK(tree.Shown(tint, "Background").text == "own(0.4)");
+    CHECK(engine.Apply(tinted, tree).applied == 0);
+    engine.Restore(tree);
+    CHECK(tree.Shown(tint, "Background").text == "#FF00263F");
+}
+
+// An element that cannot take `own()` (a control) keeps Apple Music's value, also one set later.
+TEST_CASE(Engine_RefusedOwnColourLeavesAppleAlone) {
+    MemoryFiles files;
+    files.files["user.css"] = "#Tint { background: own(0.4); }\n#Name { color: own(0.4); }\n";
+    th::Theme theme = Load(files);
+    CHECK(theme.problems.size() == 1);  // color: own()
+    FakeTree tree;
+    tree.refusedProperties.insert("Background");
+    th::NodeId tint = tree.Add(-1, "Button", "Tint", {{"Background", Brush("#FF00263F")}});
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(theme, tree);
+    CHECK(engine.Originals().empty());
+    tree.elements[0].properties["Background"] = Brush("#FF182469");
+    engine.Apply(theme, tree);
+    engine.Restore(tree);
+    CHECK(tree.Shown(tint, "Background").text == "#FF182469");
+}
+
 TEST_CASE(Engine_ScalesEachTextFromItsOwnSize) {
     MemoryFiles files;
     files.files["user.css"] = "TextBlock { font-size: 120%; }\nTextBlock:hover { font-size: 1.5em; }\n";
@@ -3620,6 +3686,7 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     };
     th::Theme mac = load("Cover");
     CHECK(AssignmentFor(mac, ".list-page > .page-background", "Opacity") != nullptr);
+    CHECK(AssignmentFor(mac, "#SidebarTintPanel", "Background") != nullptr);
     CHECK(AssignmentFor(mac, ".list-page", "RequestedTheme") != nullptr);
     CHECK(AssignmentFor(mac, ".track-row:hover", "Background") != nullptr);
     CHECK(AssignmentFor(mac, ".track-list-item", "PointerOverBackground") != nullptr);
@@ -3630,6 +3697,7 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     CHECK(apple.usable);
     for (const std::string& problem : apple.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
     CHECK(AssignmentFor(apple, ".list-page > .page-background", "Opacity") == nullptr);
+    CHECK(AssignmentFor(apple, "#SidebarTintPanel", "Background") == nullptr);
     CHECK(AssignmentFor(apple, ".list-page", "RequestedTheme") == nullptr);
     CHECK(AssignmentFor(apple, ".track-row:hover", "Background") == nullptr);
     CHECK(AssignmentFor(apple, ".track-list-item", "PointerOverBackground") == nullptr);  // Apple's own row light

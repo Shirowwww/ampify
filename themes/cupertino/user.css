@@ -141,9 +141,11 @@
 /* The Mac's album and playlist pages sit on the plain window. Apple Music for Windows tints them with the cover's
    colour and picks its words light or dark for that tint, which left a dark title on a dark tint in light mode. With
    the page's colour on Apple, the page stays as Apple draws it, its words, buttons and row light: what stands under
-   "wash != Apple" is the Mac's page. The sidebar keeps the scheme's colour either way. */
-#SidebarTintPanel {
-    opacity: 0;
+   "wash != Apple" is the Mac's page. */
+@setting wash != Cover {
+    #SidebarTintPanel {
+        opacity: 0;
+    }
 }
 
 @setting wash = Apple {
@@ -185,19 +187,38 @@
     }
 }
 
-/* What the Mac keeps of that tint: the cover's colour, fading out down an album's or a playlist's page. */
-@media (prefers-color-scheme: dark) {
-    @setting wash = Cover {
-        .list-page {
-            background: linear-gradient(to bottom, #66var(--page-art-3-hex, 1E1E1E) 0%, #00var(--page-art-3-hex, 1E1E1E) 45%);
+/* What the Mac keeps of that tint: the page's colour at the window's top, under the sidebar's glass too, fading out
+   downwards. Apple paints a panel behind the whole window in it, which stays from one page to the next: the colour
+   eases into the next page's instead of going out and coming back with each page. The dark scheme keeps it dark enough
+   for its words under a white cover. */
+@setting wash = Cover {
+    #SidebarTintPanel {
+        opacity: 1;
+        transition: background 250ms;
+    }
+
+    /* Apple's grey over it on the pages without a colour. */
+    #SidebarUntintedPanel {
+        opacity: 0;
+    }
+
+    @media (prefers-color-scheme: dark) {
+        #SidebarTintPanel {
+            background: own(0.4, dark);
+        }
+
+        .navigation {
+            background: linear-gradient(to bottom, #001E1E1E 0%, $mac-window 45%);
         }
     }
-}
 
-@media (prefers-color-scheme: light) {
-    @setting wash = Cover {
-        .list-page {
-            background: linear-gradient(to bottom, #40var(--page-art-2-hex, FA2D48) 0%, #00var(--page-art-2-hex, FA2D48) 55%);
+    @media (prefers-color-scheme: light) {
+        #SidebarTintPanel {
+            background: own(0.25);
+        }
+
+        .navigation {
+            background: linear-gradient(to bottom, #00FFFFFF 0%, $mac-window 55%);
         }
     }
 }
