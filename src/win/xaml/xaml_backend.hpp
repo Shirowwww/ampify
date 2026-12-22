@@ -264,8 +264,12 @@ private:
     theme::DecorChange PlaceDecor(theme::NodeId id, theme::PseudoElement slot, const theme::Decor& decor);
     theme::DecorChange RemoveDecor(theme::NodeId id, theme::PseudoElement slot);
     void ForgetDecorMotion(theme::NodeId imageId);
-    void WriteDecor(theme::NodeId imageId, const winrt::Microsoft::UI::Xaml::Controls::Panel& panel,
-                    const theme::Decor& decor);
+    double FilterTransition(theme::NodeId id) const;
+    struct DecorImage;
+    std::optional<DecorImage> MakeDecor(const winrt::Microsoft::UI::Xaml::Controls::Panel& panel,
+                                        theme::PseudoElement slot, const theme::Decor& decor);
+    void WriteDecor(const DecorImage& held, const winrt::Microsoft::UI::Xaml::Controls::Panel& panel);
+    void BlurDecor(const DecorImage& held);
     void SchedulePass(int followUps) noexcept;
     // Themes the page a frame has just opened as soon as it is built, before its first frame shows.
     void WatchPageBuild(const winrt::Microsoft::UI::Xaml::Controls::Frame& frame,
@@ -521,7 +525,10 @@ private:
     // image Ampify's: held strongly, and released here, on the interface thread.
     struct DecorImage {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Panel> panel;
-        winrt::Microsoft::UI::Xaml::FrameworkElement image{nullptr};  // an Image, or the Grid of bars(n)
+        // What stands in the panel: the picture itself, or the grid around it when it is blurred.
+        winrt::Microsoft::UI::Xaml::FrameworkElement image{nullptr};
+        winrt::Microsoft::UI::Xaml::FrameworkElement picture{nullptr};  // an Image, a Border or the Grid of bars(n)
+        winrt::Microsoft::UI::Xaml::Controls::Border blurred{nullptr};  // holds the picture alone, for ElementBlur
         theme::NodeId imageId = 0;  // what Resolve answers to, so WriteRaw sets the image's size, place and animation
         theme::Decor decor;
     };

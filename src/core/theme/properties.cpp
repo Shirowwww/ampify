@@ -95,11 +95,11 @@ constexpr std::array<PropertySpec, 62> kProperties{{
 // What a decor takes (AppliesToDecor). Image has no CornerRadius, Padding or brush of its own; Foreground is the
 // colour of bars(n), and an image ignores it. A transition animates a decor whose values change while its picture
 // stays (a setting switched).
-constexpr std::array<std::string_view, 22> kDecorProperties{
+constexpr std::array<std::string_view, 23> kDecorProperties{
     kContentProperty, "Width", "Height", "MinWidth", "MaxWidth", "MinHeight", "MaxHeight", "Margin", "Opacity",
     "Visibility", "HorizontalAlignment", "VerticalAlignment", "Grid.Row", "Grid.Column", "Grid.RowSpan",
     "Grid.ColumnSpan", "Canvas.ZIndex", "RenderTransform", "RenderTransformOrigin", "Animation", "Foreground",
-    "Transition",
+    "Transition", "Blur",
 };
 
 // The words of the Keyword properties and the XAML member each one becomes. XAML aligns `Left` to the start of the
@@ -522,7 +522,6 @@ Conversion ConvertThickness(std::string_view raw, bool allowNegative) {
 
 // Reads one function of `filter` into `parts`; the problem when it does not read.
 std::optional<std::string> ReadFilterItem(std::string_view item, const ValueContext& context, FilterParts& parts) {
-    constexpr double kMaxBlur = 20;
     constexpr double kMaxEdge = 0.5;
     const size_t open = item.find('(');
     const std::string name = open == std::string_view::npos ? "" : ToLowerAscii(TrimSpace(item.substr(0, open)));
@@ -531,7 +530,7 @@ std::optional<std::string> ReadFilterItem(std::string_view item, const ValueCont
     const std::vector<std::string_view> args = SplitArguments(*inside);
     if (name == "blur" && args.size() == 1 && !parts.radius) {
         parts.radius = ParsePixels(TrimSpace(args[0]));
-        if (!parts.radius || *parts.radius < 0 || *parts.radius > kMaxBlur) return "blur outside 0 to 20 px";
+        if (!parts.radius || *parts.radius < 0 || *parts.radius > kMaxDecorBlur) return "blur outside 0 to 35 px";
         return std::nullopt;
     }
     if (name == "edges") {

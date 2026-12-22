@@ -159,11 +159,18 @@ Three things to know:
 
 | Filter | What it does |
 |---|---|
-| `blur(3px)` | Up to 20px |
+| `blur(3px)` | Up to 20px, or 35px on `::before` and `::after` (since 1.8.8) |
 | `blur(9px) edges(10% 50%)` | Blurs only towards the top and the bottom |
 | `saturate()`, `grayscale()`, `sepia()`, `brightness()`, `contrast()`, `invert()`, `hue-rotate(90deg)` | As in CSS |
 | `tint(color[, amount])` | Multiplies the colors by one |
 | `duotone(dark, light)` | Prints the image in two inks |
+
+On `::before` and `::after` (since 1.8.8), the filter takes the layer's own picture and nothing around it, before its
+`opacity`: `blur(0)` is the untouched picture.
+
+```css
+.window::before { content: artwork cover; opacity: 0.6; filter: blur(30px); }
+```
 
 Filter a column or one artwork, not each row of a long list: it is drawn again at every change. What Apple paints
 outside XAML, such as the picture behind an artist's page, cannot be filtered: put a `backdrop` on the layer above, as

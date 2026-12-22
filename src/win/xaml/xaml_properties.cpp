@@ -566,18 +566,24 @@ std::optional<bool> XamlTreeBackend::WriteTransform(theme::NodeId id, const xaml
     return std::nullopt;
 }
 
+// How long a change of `filter` takes on the element, from its `transition` (0: at once).
+double XamlTreeBackend::FilterTransition(theme::NodeId id) const {
+    constexpr std::string_view kFilter = "filter:";
+    auto transition = m_transitions.find(id);
+    if (transition == m_transitions.end()) return 0;
+    double ms = 0;
+    for (const std::string& item : Split(transition->second, ';')) {
+        if (item.starts_with(kFilter)) ms = std::atof(item.c_str() + kFilter.size());
+    }
+    return ms;
+}
+
 // Blur and Shadow, drawn by composition.
 std::optional<bool> XamlTreeBackend::WriteEffect(theme::NodeId id, const xaml::DependencyObject& object, std::string_view property, const theme::Value& value) {
     if (property == "Blur" && value.kind == theme::ValueKind::Blur) {
         auto element = object.try_as<xaml::UIElement>();
         if (!element) return false;
-        double ms = 0;
-        if (auto transition = m_transitions.find(id); transition != m_transitions.end()) {
-            for (const std::string& item : Split(transition->second, ';')) {
-                constexpr std::string_view kFilter = "filter:";
-                if (item.starts_with(kFilter)) ms = std::atof(item.c_str() + kFilter.size());
-            }
-        }
+        const double ms = FilterTransition(id);
         const bool written = m_blur.Write(id, element, value.text, ms);
         NoteArtworkFilter(std::to_string(id % 100000) + " " + value.text.substr(0, 24) + " ms " +
                           std::to_string(static_cast<int>(ms)) + (written ? "" : " refused"));

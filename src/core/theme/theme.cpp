@@ -225,9 +225,17 @@ std::optional<std::string> MisplacedProperty(const Selector& selector, const Pro
     }
     if (selector.pseudo != PseudoElement::None && !AppliesToDecor(spec.xaml)) {
         return name + " does not apply to " + PseudoElementName(selector.pseudo) + " (" + selector.text +
-               "): content, size, margin, alignment, grid cell, z-index, opacity, visibility, transform and animation do";
+               "): content, size, margin, alignment, grid cell, z-index, opacity, visibility, transform, animation "
+               "and filter do";
     }
     return std::nullopt;
+}
+
+// An element holds text and controls, so its blur stops lower than that of a layer that is only a picture.
+std::optional<std::string> TooBlurred(const Selector& selector, const PropertySpec& spec, const Value& value) {
+    if (selector.pseudo != PseudoElement::None || spec.kind != PropertyKind::Filter) return std::nullopt;
+    if (std::atof(value.text.c_str()) <= kMaxElementBlur) return std::nullopt;
+    return "blur outside 0 to 20 px (" + selector.text + "): up to 35 px is for ::before and ::after";
 }
 
 // A list row draws its selection over its background, from brushes of its own: `background` on a selected row
@@ -246,6 +254,10 @@ void AddAssignment(const Rule& rule, const PropertySpec& spec, const Value& valu
                    int order, const RuleSource& source, Theme& theme, bool revert = false) {
     for (const Selector& selector : rule.selectors) {
         if (std::optional<std::string> problem = MisplacedProperty(selector, spec, declaration)) {
+            theme.problems.push_back(AtLine(source.file, declaration.line) + ": " + *problem + ", ignored");
+            continue;
+        }
+        if (std::optional<std::string> problem = TooBlurred(selector, spec, value)) {
             theme.problems.push_back(AtLine(source.file, declaration.line) + ": " + *problem + ", ignored");
             continue;
         }

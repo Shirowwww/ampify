@@ -103,6 +103,18 @@ bool SameDecorPicture(const theme::Decor& before, const theme::Decor& after) {
     return true;
 }
 
+bool Blurs(const theme::Decor& decor) {
+    return std::any_of(decor.properties.begin(), decor.properties.end(),
+                       [](const auto& property) { return property.first == "Blur"; });
+}
+
+controls::Grid DecorGrid() {
+    controls::Grid grid;
+    grid.IsHitTestVisible(false);
+    xaml::Automation::AutomationProperties::SetAccessibilityView(grid, xaml::Automation::Peers::AccessibilityView::Raw);
+    return grid;
+}
+
 }  // namespace
 
 // A panel that refuses a child (a sealed collection, a decode the app refuses) costs only its own image.
@@ -132,57 +144,97 @@ theme::DecorChange XamlTreeBackend::PlaceDecor(theme::NodeId id, theme::PseudoEl
         KeepDecorInPlace(children, known->second.image, slot)) {
         std::optional<theme::BarsContent> bars = theme::ReadBarsContent(decor.image);
         if (bars && *bars != theme::ReadBarsContent(known->second.decor.image)) {
-            m_bars.SetThick(known->second.image, bars->thick);
+            m_bars.SetThick(known->second.picture, bars->thick);
         }
         known->second.decor = decor;
-        WriteDecor(known->second.imageId, panel, decor);
+        WriteDecor(known->second, panel);
+        BlurDecor(known->second);
         return theme::DecorChange::Applied;
     }
-    xaml::FrameworkElement old{nullptr};  // held until it leaves the panel
+    DecorImage old;  // held until it leaves the panel
     if (known != m_decors.end()) {
-        old = known->second.image;
-        m_animations.Forget(known->second.imageId);
-        ForgetDecorMotion(known->second.imageId);
+        old = known->second;
+        m_animations.Forget(old.imageId);
+        ForgetDecorMotion(old.imageId);
     }
-    xaml::FrameworkElement image{nullptr};
-    const wchar_t* name = slot == theme::PseudoElement::Before ? L"AmpifyDecorBefore" : L"AmpifyDecorAfter";
-    if (std::optional<theme::BarsContent> bars = theme::ReadBarsContent(decor.image)) {
-        image = m_bars.Make(*bars, name);
-    } else if (decor.image.starts_with(theme::kArtworkImage)) {
-        // The song's artwork, painted by a brush FollowArtwork keeps up to date: a Border, so it moves and turns.
-        image = ArtworkDecor(decor.image, name);
-        if (DecorTurns(decor)) KeepSquareOnDiagonal(image);
-    } else if (decor.image.starts_with(theme::kImmersionContent)) {
-        image = m_immersion.Make(name);
-        if (!image) return theme::DecorChange::Refused;  // no compositor to draw it with
-    } else {
-        image = DecorImageFrom(decor.image, slot);
-    }
-    // Decorative only: a click goes through to what lies under it. Spinning artwork's record over the play bar's
-    // artwork took the click that opens Apple's mini player.
-    image.IsHitTestVisible(false);
-    auto imageId = reinterpret_cast<std::uint64_t>(winrt::get_abi(image.as<xaml::DependencyObject>()));
-    m_decors[key] = DecorImage{winrt::make_weak(panel), image, imageId, decor};
-    WriteDecor(imageId, panel, decor);
+    std::optional<DecorImage> made = MakeDecor(panel, slot, decor);
+    if (!made) return theme::DecorChange::Refused;
+    const DecorImage& held = m_decors[key] = *std::move(made);
+    WriteDecor(held, panel);
     std::uint32_t index = 0;
-    if (old && children.IndexOf(old, index)) {
-        children.SetAt(index, image);
+    if (old.image && children.IndexOf(old.image, index)) {
+        children.SetAt(index, held.image);
     } else if (slot == theme::PseudoElement::Before) {
-        children.InsertAt(0, image);
+        children.InsertAt(0, held.image);
     } else {
-        children.Append(image);
+        children.Append(held.image);
     }
-    m_bars.Drop(old);
+    m_bars.Drop(old.picture);
     // In the tree first: the compositor animates an element that has its visual.
     for (const auto& [property, value] : decor.properties) {
-        if (property == "Animation") WriteRaw(imageId, property, value);
+        if (property == "Animation") WriteRaw(held.imageId, property, value);
     }
+    BlurDecor(held);
     return theme::DecorChange::Applied;
+}
+
+// The picture `decor` names, and what stands in the panel for it; nothing when there is no compositor to draw it with.
+std::optional<XamlTreeBackend::DecorImage> XamlTreeBackend::MakeDecor(const controls::Panel& panel,
+                                                                      theme::PseudoElement slot,
+                                                                      const theme::Decor& decor) {
+    DecorImage made{winrt::make_weak(panel)};
+    made.decor = decor;
+    const wchar_t* name = slot == theme::PseudoElement::Before ? L"AmpifyDecorBefore" : L"AmpifyDecorAfter";
+    if (std::optional<theme::BarsContent> bars = theme::ReadBarsContent(decor.image)) {
+        made.picture = m_bars.Make(*bars, name);
+    } else if (decor.image.starts_with(theme::kArtworkImage)) {
+        // The song's artwork, painted by a brush FollowArtwork keeps up to date: a Border, so it moves and turns.
+        made.picture = ArtworkDecor(decor.image, name);
+    } else if (decor.image.starts_with(theme::kImmersionContent)) {
+        made.picture = m_immersion.Make(name);
+        if (!made.picture) return std::nullopt;
+    } else {
+        made.picture = DecorImageFrom(decor.image, slot);
+    }
+    made.image = made.picture;
+    const auto wrap = [&made] {
+        controls::Grid around = DecorGrid();
+        around.Children().Append(made.image);
+        made.image = around;
+        return around;
+    };
+    if (Blurs(decor)) {
+        // ElementBlur draws an only child in place of its parent, itself in a parent whose child visual is free. The
+        // grid takes the size, opacity and transform, so they apply to the blurred picture.
+        made.blurred = controls::Border();
+        made.blurred.Child(made.picture);
+        made.image = made.blurred;
+        wrap();
+    }
+    if (made.image != made.picture) made.image.Name(name);
+    if (decor.image.starts_with(theme::kArtworkImage) && DecorTurns(decor)) KeepSquareOnDiagonal(made.image);
+    // Decorative only: a click goes through to what lies under it. Spinning artwork's record over the play bar's
+    // artwork took the click that opens Apple's mini player.
+    made.image.IsHitTestVisible(false);
+    made.imageId = reinterpret_cast<std::uint64_t>(winrt::get_abi(made.image.as<xaml::DependencyObject>()));
+    return made;
+}
+
+// `filter` goes to the picture alone, once it is in the tree; the transition is that of the layer.
+void XamlTreeBackend::BlurDecor(const DecorImage& held) {
+    if (!held.blurred) return;
+    for (const auto& [property, value] : held.decor.properties) {
+        if (property == "Blur" && value.kind == theme::ValueKind::Blur && m_blur.Read(held.imageId) != value.text) {
+            m_blur.Write(held.imageId, held.blurred, value.text, FilterTransition(held.imageId));
+        }
+    }
 }
 
 // Size, margin, alignment, cell, opacity, transform: the values AppliesToDecor lets through, written as on any element.
 // Over the whole Grid unless the theme names a row or a column, so the image lies over the panel.
-void XamlTreeBackend::WriteDecor(theme::NodeId imageId, const controls::Panel& panel, const theme::Decor& decor) {
+void XamlTreeBackend::WriteDecor(const DecorImage& held, const controls::Panel& panel) {
+    const theme::NodeId imageId = held.imageId;
+    const theme::Decor& decor = held.decor;
     bool row = false;
     bool column = false;
     // The transition first: the transform written after it eases (WriteTransform reads it).
@@ -192,14 +244,14 @@ void XamlTreeBackend::WriteDecor(theme::NodeId imageId, const controls::Panel& p
     for (const auto& [property, value] : decor.properties) {
         row = row || property == "Grid.Row" || property == "Grid.RowSpan";
         column = column || property == "Grid.Column" || property == "Grid.ColumnSpan";
-        if (property != "Animation" && property != "Foreground" && property != "Transition") {
+        // The animation and the blur come once the layer is in the tree (PlaceDecor).
+        if (property != "Animation" && property != "Foreground" && property != "Transition" && property != "Blur") {
             WriteRaw(imageId, property, value);
         }
     }
-    xaml::FrameworkElement element{nullptr};
-    if (xaml::DependencyObject object = Resolve(imageId)) element = object.try_as<xaml::FrameworkElement>();
+    const xaml::FrameworkElement& element = held.image;
     // `color` paints the bars of bars(n); an image has no colour of its own.
-    auto bars = decor.image.starts_with(theme::kBarsContent) && element ? element.try_as<controls::Grid>() : nullptr;
+    auto bars = decor.image.starts_with(theme::kBarsContent) ? held.picture.try_as<controls::Grid>() : nullptr;
     for (const auto& [property, value] : decor.properties) {
         if (property != "Foreground" || !bars) continue;
         media::Brush brush{nullptr};
@@ -211,17 +263,19 @@ void XamlTreeBackend::WriteDecor(theme::NodeId imageId, const controls::Panel& p
         if (brush) m_bars.SetBrush(bars, brush);
     }
     auto grid = panel.try_as<controls::Grid>();
-    if (!grid || !element) return;
+    if (!grid) return;
     auto span = [](std::uint32_t count) { return std::max<std::int32_t>(1, static_cast<std::int32_t>(count)); };
     if (!row) controls::Grid::SetRowSpan(element, span(grid.RowDefinitions().Size()));
     if (!column) controls::Grid::SetColumnSpan(element, span(grid.ColumnDefinitions().Size()));
 }
 
-// A decor's transition goes with it: a new element at the same address must not ease a transform it never asked to.
+// A decor's transition and blur go with it: a new element at the same address must not ease a transform it
+// never asked to.
 void XamlTreeBackend::ForgetDecorMotion(theme::NodeId imageId) {
     m_transitions.erase(imageId);
     m_transitionOriginals.erase(imageId);
     m_storyDurations.erase(imageId);
+    m_blur.Forget(imageId);
 }
 
 theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoElement slot) {
@@ -229,7 +283,7 @@ theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoE
     if (known == m_decors.end()) return theme::DecorChange::Unchanged;
     DecorImage held = std::move(known->second);  // released at the end of this call, on the interface thread
     m_decors.erase(known);
-    m_bars.Drop(held.image);
+    m_bars.Drop(held.picture);
     m_animations.Forget(held.imageId);
     ForgetDecorMotion(held.imageId);
     controls::Panel panel = held.panel.get();

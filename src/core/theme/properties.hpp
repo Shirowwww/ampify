@@ -14,6 +14,10 @@
 
 namespace ampify::theme {
 
+// How far `filter: blur()` goes, in pixels: on an element, and on the picture of a ::before or ::after.
+inline constexpr double kMaxElementBlur = 20;
+inline constexpr double kMaxDecorBlur = 35;
+
 // The CSS properties a theme may set, and the XAML property each one maps to.
 enum class PropertyKind {
     Brush,       // a colour, `#hex`, `$palette` name, `transparent`, `url(image) [cover|contain|fill]`, or
@@ -38,8 +42,8 @@ enum class PropertyKind {
     Transform,   // scale(x[, y]) rotate(<deg>) translate(x[, y]) and their X / Y forms, or none
     TransformOrigin,  // one or two percentages or keywords (left, center, right, top, bottom)
     Shadow,      // a depth in pixels from 0 to 100 (ThemeShadow and Translation Z), or none
-    Filter,      // `blur(<px>) [edges(<%> [<%>])]`, from 0 to 20 px, and the colour filters (saturate, grayscale, sepia,
-                 // brightness, contrast, invert, hue-rotate, tint, duotone), or none: the element drawn filtered
+    Filter,      // `blur(<px>) [edges(<%> [<%>])]`, 0 to 20 px (35 on a decor), and the colour filters (saturate, grayscale,
+                 // sepia, brightness, contrast, invert, hue-rotate, tint, duotone), or none: the element drawn filtered
                  // (ValueKind::Blur)
     Transition,  // `<property> <duration> [easing], ...` for transform, opacity, background, filter or all; or none
     Animation,   // `<name> <duration> [easing] [delay] [count] [direction] [fill], ...` running @keyframes blocks of

@@ -71,7 +71,7 @@ controls::Border XamlTreeBackend::ArtworkDecor(const std::string& text, const wc
 
 bool XamlTreeBackend::DecorHolds(const xaml::FrameworkElement& owner) const {
     for (const auto& [key, decor] : m_decors) {
-        if (decor.image && ComIdentity(decor.image) == ComIdentity(owner)) return true;
+        if (decor.picture && ComIdentity(decor.picture) == ComIdentity(owner)) return true;
     }
     return false;
 }

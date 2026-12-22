@@ -2913,6 +2913,25 @@ TEST_CASE(Theme_ContentAndDecorPropertiesStayOnBeforeAndAfter) {
     CHECK(!AssignmentFor(theme, "Grid", "Content"));
 }
 
+TEST_CASE(Theme_ALayerOfBeforeOrAfterTakesABlurUpTo35Pixels) {
+    MemoryFiles files;
+    files.files["user.css"] =
+        "Grid::before { content: artwork cover; filter: blur(35px); opacity: 0.5; }\n"
+        "Border { filter: blur(20px); }\n"
+        "Border#Pane { filter: blur(20.5px); }\n"
+        "Grid::after { content: artwork; filter: blur(35.5px); }\n";
+    th::Theme theme = Load(files);
+
+    const th::Assignment* layer = AssignmentFor(theme, "Grid::before", "Blur");
+    CHECK(layer && layer->value.text == "35");
+    CHECK(AssignmentFor(theme, "Grid::before", "Opacity"));
+    CHECK(AssignmentFor(theme, "Border", "Blur"));
+    CHECK(!AssignmentFor(theme, "Border#Pane", "Blur"));
+    CHECK(!ProblemContaining(theme, "line 3: blur outside 0 to 20 px").empty());
+    CHECK(!AssignmentFor(theme, "Grid::after", "Blur"));
+    CHECK(!ProblemContaining(theme, "line 4:").empty());
+}
+
 namespace {
 
 // Page > Grid#Bar (a panel) and Border#Hide (not a panel), with a GIF in the theme folder.
@@ -6350,7 +6369,8 @@ TEST_CASE(Properties_LayoutTransformsShadowsAndFonts) {
     CHECK(Converted("filter", "blur(2.5)", palette, files) == "2.5");
     CHECK(Converted("filter", "none", palette, files) == "0");
     CHECK(Converted("filter", "blur(0)", palette, files) == "0");
-    CHECK(Converted("filter", "blur(40px)", palette, files).find("0 to 20") != std::string::npos);
+    CHECK(Converted("filter", "blur(35px)", palette, files) == "35");
+    CHECK(Converted("filter", "blur(36px)", palette, files).find("0 to 35") != std::string::npos);
     // edges(): only towards the top and bottom, over that share of the height each, or top then bottom.
     CHECK(Converted("filter", "blur(10px) edges(30%)", palette, files) == "10,0.3,0.3");
     CHECK(Converted("filter", "Blur(8PX)  Edges( 50% )", palette, files) == "8,0.5,0.5");

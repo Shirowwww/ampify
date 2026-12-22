@@ -23,6 +23,7 @@
 
 #include "../../core/theme/color_matrix.hpp"
 #include "../../core/theme/tree.hpp"
+#include "../xaml/xaml_chrome.hpp"
 
 namespace ampify::win {
 
@@ -65,6 +66,10 @@ public:
     // What was last written for `id`: "0" when none.
     std::string Read(theme::NodeId id) const;
 
+    // Gives back and forgets the element of `id`: one Ampify made (a ::before or ::after layer) is held strongly, so
+    // Sweep never sees it go. Interface thread only.
+    void Forget(theme::NodeId id) noexcept;
+
     // Forgets the elements that are gone. Interface thread only.
     void Sweep() noexcept;
 
@@ -83,14 +88,15 @@ private:
         winrt::Microsoft::UI::Composition::CompositionEffectBrush blurBrush{nullptr};   // and blurred, when it blurs
     };
 
+    // Held by HeldElement: the layers of ::before and ::after are Ampify's, and so are the grids around them.
     struct Entry {
-        winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> element;
-        winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> clipped;   // cut away on screen: the element or its child
-        winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> parent;    // the element's visual parent
+        HeldElement<winrt::Microsoft::UI::Xaml::FrameworkElement> element;
+        HeldElement<winrt::Microsoft::UI::Xaml::UIElement> clipped;   // cut away on screen: the element or its child
+        HeldElement<winrt::Microsoft::UI::Xaml::UIElement> parent;    // the element's visual parent
         // Holds the copies as its child visual: the parent, or Ampify's grid beside the element (ownHost).
-        winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> host;
+        HeldElement<winrt::Microsoft::UI::Xaml::UIElement> host;
         bool ownHost = false;
-        winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> content;   // the element's child, drawn into the surface
+        HeldElement<winrt::Microsoft::UI::Xaml::UIElement> content;   // the element's child, drawn into the surface
         winrt::Microsoft::UI::Composition::CompositionClip clipBefore{nullptr};  // the element's clip before Ampify's
         winrt::Microsoft::UI::Composition::CompositionVisualSurface surface{nullptr};
         winrt::Microsoft::UI::Composition::CompositionSurfaceBrush copy{nullptr};   // the content, as it is
@@ -104,7 +110,7 @@ private:
         // The footer's top in the scrolled content is the place's "Footer".
         winrt::Microsoft::UI::Composition::CompositionPropertySet scroll{nullptr};
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> footer;
-        winrt::Microsoft::UI::Xaml::FrameworkElement::LayoutUpdated_revoker laidOut;
+        winrt::event_token laidOut{};  // LayoutUpdated: a revoker holds the element weakly
         ImageFilter filter;   // the last written
         std::string text;     // as written, for Read
         std::uint64_t generation = 0;  // the write a finished easing belongs to

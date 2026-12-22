@@ -339,6 +339,15 @@ void ElementBlur::ClipAway(Entry& entry) {
     own.Clip(clip);
 }
 
+void ElementBlur::Forget(theme::NodeId id) noexcept {
+    m_pending.erase(id);
+    m_seen.erase(id);
+    auto found = m_entries.find(id);
+    if (found == m_entries.end()) return;
+    Drop(found->second);
+    m_entries.erase(found);
+}
+
 void ElementBlur::Sweep() noexcept {
     std::erase_if(m_pending, [](const auto& item) { return !item.second.element.get(); });
     for (auto it = m_entries.begin(); it != m_entries.end();) {
@@ -415,12 +424,12 @@ ElementBlur::Entry* ElementBlur::Start(theme::NodeId id, const xaml::FrameworkEl
         m_compositor = compositor;
     }
     Entry entry;
-    entry.element = winrt::make_weak(element);
-    entry.clipped = winrt::make_weak(pair->clipped);
-    entry.parent = winrt::make_weak(parent);
-    entry.host = winrt::make_weak(host);
+    entry.element = HeldElement(element);
+    entry.clipped = HeldElement(pair->clipped);
+    entry.parent = HeldElement(parent);
+    entry.host = HeldElement(host);
     entry.ownHost = ownHost;
-    entry.content = winrt::make_weak(content);
+    entry.content = HeldElement(content);
     entry.surface = compositor.CreateVisualSurface();
     entry.surface.SourceVisual(xaml::Hosting::ElementCompositionPreview::GetElementVisual(content));
     entry.copy = compositor.CreateSurfaceBrush(entry.surface);
@@ -459,7 +468,7 @@ ElementBlur::Entry* ElementBlur::Start(theme::NodeId id, const xaml::FrameworkEl
     else kept.clipPending = true;
     Place(kept);
     std::weak_ptr<bool> alive = m_alive;
-    kept.laidOut = element.LayoutUpdated(winrt::auto_revoke, [this, alive, id](const IInspectable&, const IInspectable&) {
+    kept.laidOut = element.LayoutUpdated([this, alive, id](const IInspectable&, const IInspectable&) {
         if (alive.expired()) return;
         try {
             if (auto found = m_entries.find(id); found != m_entries.end()) Place(found->second);
@@ -696,7 +705,11 @@ void ElementBlur::Settle(theme::NodeId id, Entry& entry) {
 
 // Each step on its own: one that fails (an element already torn down) leaves the others to run.
 void ElementBlur::Drop(Entry& entry) noexcept {
-    entry.laidOut.revoke();
+    try {
+        if (auto element = entry.element.get()) element.LayoutUpdated(entry.laidOut);
+    } catch (...) {
+        // The element may be torn down already: nothing is left to put back.
+    }
     try {
         if (auto clipped = entry.clipped.get(); clipped && entry.xamlClip) {
             clipped.Clip(entry.xamlClipBefore);
