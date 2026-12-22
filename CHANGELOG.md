@@ -5,8 +5,9 @@
 ### Themes
 
 - New snippet, Artwork on the beat: the cover in the bar, in the full-screen player and behind the window moves with the
-  music. You choose how much, and where.
-- Themes can write `on-beat` in `animation` to move any element with the music.
+  bass. You choose how much, and where.
+- Themes can write `on-beat` in `animation` to move any element with the bass.
+- Cupertino: the artist, the times and the quality badge stay readable in the full-screen player over a grey cover.
 
 ## 1.8.6 (2026-12-22)
 
