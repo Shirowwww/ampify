@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.8.7 (2026-12-22)
+
+Covers can move with the beat, and the full-screen player opens in your theme's colors.
 
 ### Themes
 
@@ -8,7 +10,7 @@
   bass. You choose how much, how smoothly, and whether it sways.
 - Themes can write `on-beat` in `animation` to move any element with the bass: a pulse as long as they like, or a swing
   from one side to the other. It adds to a slow drift on the same element.
-- Cupertino: the artist, the times and the quality badge stay readable in the full-screen player over a grey cover.
+- Cupertino 1.3.1: the artist, the times and the quality badge stay readable in the full-screen player over a grey cover.
 
 ### Player
 
