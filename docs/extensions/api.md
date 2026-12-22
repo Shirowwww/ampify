@@ -78,7 +78,7 @@ No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `
 |---|---|---|
 | `storage` | `Ampify.storage` and `Ampify.cache` | Stable |
 | `notifications` | `Ampify.notify` | Stable |
-| `player.read` | State, events, lyrics, queue, artwork, `audio.volume` | Stable |
+| `player.read` | State, events, lyrics, queue, artwork, the beat, `audio.volume` | Stable |
 | `player.control` | Playback commands, volume, queue changes | Stable |
 | `library.read` | `Ampify.library.tracks` | Preview |
 | `audio.analyze` | Spectrum, levels, tempo, loudness | Preview |

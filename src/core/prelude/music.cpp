@@ -1,5 +1,6 @@
 // Module music: Ampify.music, what Apple knows about catalog songs. analysis gives Apple's own audio analysis (tempo,
-// key, beat and bar grid, loudness, vocal activity, energy, valence...), mood reads a mood from it.
+// key, beat and bar grid, loudness, vocal activity, energy, valence...), mood reads a mood from it, beat says
+// where the song is between two beats.
 // Natives: src/core/natives/music.cpp. Permission player.read.
 
 namespace ampify::prelude {
@@ -44,6 +45,9 @@ const char kMusic[] = R"AMPIFYJS(
     },
     // "happy", "calm", "sad" or "tense", or null without valence and energy; part: "beginning", "main", "ending".
     mood: (analysis, part) => moodOf(analysis, part),
+    // The beat now and those of the next seconds, in ms from now: from Apple's analysis of the song and the playback
+    // position ("song"), else from the bass ("sound", with audio.analyze), else "none".
+    beat: () => JSON.parse(native.musicBeat()),
   });
 )AMPIFYJS";
 

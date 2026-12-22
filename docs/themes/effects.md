@@ -67,6 +67,7 @@ A cover behind the window can do more: up to four animations add up on one eleme
 - `pulse on-beat 700ms` grows on each beat, then falls back over 700 ms. Longer is softer.
 - `sway on-beat 1200ms alternate` goes from one side to the other, 1200 ms each way. Faster beats do not hurry it: it
   turns on every second or fourth one. It stops halfway once the beats do.
+- `on-song-beat` instead of `on-beat` counts the song's own beats, even where no bass plays (since 1.8.8).
 - `drift` moves slowly on its own, and holds still in pause with `playing`.
 - Keep one of the scales large enough to cover the window's corners while the artwork turns or moves.
 

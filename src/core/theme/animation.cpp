@@ -114,8 +114,9 @@ std::optional<bool> ReadKeyword(std::string_view lowered, std::string_view text,
         animation.whilePlaying = true;
         return Once(item, "play state", text, problem);
     }
-    if (lowered == "on-beat") {
+    if (lowered == "on-beat" || lowered == "on-song-beat") {
         animation.onBeat = true;
+        animation.songBeat = lowered == "on-song-beat";
         return Once(item, "play state", text, problem);
     }
     if (lowered == "paused") {
@@ -155,7 +156,7 @@ bool ReadWord(std::string_view word, std::string_view text, Item& item, std::str
     return true;
 }
 
-// `on-beat` takes how long one move lasts, an easing and `alternate`: the music gives the rest.
+// `on-beat` and `on-song-beat` take how long one move lasts, an easing and `alternate`: the music gives the rest.
 bool CompleteOnBeat(Item& item, const std::string& quoted, std::string& problem) {
     const auto has = [&](std::string_view kind) {
         return std::find(item.seen.begin(), item.seen.end(), kind) != item.seen.end();
@@ -163,8 +164,9 @@ bool CompleteOnBeat(Item& item, const std::string& quoted, std::string& problem)
     Animation& animation = item.animation;
     const bool swings = animation.direction == Animation::Direction::Alternate;
     if (item.times.size() > 1 || has("count") || has("fill mode") || (has("direction") && !swings)) {
-        problem = "on-beat follows the music: it takes a duration, an easing and alternate, no delay, count, fill mode "
-                  "or other direction: " + quoted;
+        problem = std::string(animation.songBeat ? "on-song-beat" : "on-beat") +
+                  " follows the music: it takes a duration, an easing and alternate, no delay, "
+                  "count, fill mode or other direction: " + quoted;
         return false;
     }
     if (!has("easing")) animation.easing = {0, 0, 1, 1};
@@ -331,9 +333,8 @@ std::optional<AnimationTrack> DecodeTrack(std::string_view text) {
 
 std::optional<Animation> DecodeAnimation(std::string_view text) {
     std::vector<std::string_view> fields = SplitArguments(text, ';');
-    if (fields.size() != 7 && !(fields.size() == 8 && (fields[7] == "playing" || fields[7] == "on-beat"))) {
-        return std::nullopt;
-    }
+    const std::string_view state = fields.size() == 8 ? fields[7] : std::string_view();
+    if (fields.size() != 7 && state != "playing" && state != "on-beat" && state != "on-song-beat") return std::nullopt;
     Animation animation;
     std::optional<double> duration = ParseNumber(fields[0]), delay = ParseNumber(fields[1]);
     std::optional<double> count = ParseNumber(fields[2]);
@@ -360,8 +361,9 @@ std::optional<Animation> DecodeAnimation(std::string_view text) {
         if (!track) return std::nullopt;
         animation.tracks.push_back(std::move(*track));
     }
-    animation.whilePlaying = fields.size() == 8 && fields[7] == "playing";
-    animation.onBeat = fields.size() == 8 && fields[7] == "on-beat";
+    animation.whilePlaying = state == "playing";
+    animation.songBeat = state == "on-song-beat";
+    animation.onBeat = animation.songBeat || state == "on-beat";
     return animation;
 }
 
@@ -425,7 +427,7 @@ std::string EncodeAnimations(const std::vector<Animation>& animations) {
         text += ';';
         for (size_t i = 0; i < animation.tracks.size(); i++) text += (i ? " " : "") + EncodeTrack(animation.tracks[i]);
         if (animation.whilePlaying) text += ";playing";
-        if (animation.onBeat) text += ";on-beat";
+        if (animation.onBeat) text += animation.songBeat ? ";on-song-beat" : ";on-beat";
     }
     return text;
 }

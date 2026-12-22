@@ -146,7 +146,10 @@ Three things to know:
   back to the first. A duration says how long it takes to fall back (`500ms` without one), and `alternate` makes it swing
   from one stop to the other instead. Nothing else but an easing. See
   [examples](effects.md#artwork-that-moves-with-the-beat).
-- An endless animation runs at 30 frames a second (`on-beat` at 60 or more), and stops while Apple Music is hidden.
+- `on-song-beat` (since 1.8.8) is `on-beat` on the beats Apple's analysis gives the song: one move on every beat, a
+  stronger one on the first of each bar, right again at once after a seek. It follows the bass in a song without
+  analysis. Take `on-beat` for the kick itself, whose force it follows.
+- An endless animation runs at 30 frames a second (`on-beat` and `on-song-beat` at 60 or more), and stops while Apple Music is hidden.
 - Apple moves some elements itself, such as `.lcd-artwork-image`: animate their parent.
 - With Windows' animation effects off, nothing moves.
 

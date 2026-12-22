@@ -225,6 +225,7 @@ void PlayerBridge::PublishFeed(const PlayerSnapshot& snapshot) {
     if (snapshot.track) {
         now.title = snapshot.track->title;
         now.album = snapshot.track->album;
+        now.catalogId = snapshot.track->catalogId;
     }
     now.playing = snapshot.playing;
     now.positionMs = snapshot.positionMs;

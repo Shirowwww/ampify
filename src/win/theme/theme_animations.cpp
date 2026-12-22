@@ -17,6 +17,7 @@
 #include "../../core/player/now_playing.hpp"
 #include "../../core/theme/animation.hpp"
 #include "../audio/audio_sharing.hpp"
+#include "../player/beat_source.hpp"
 
 namespace ampify::win {
 
@@ -190,11 +191,6 @@ void Apply(const xaml::UIElement& element, const std::vector<th::ChannelValue>& 
     }
 }
 
-// The `on-beat` loops of the same length that move the same way share one beat.
-std::pair<double, bool> BeatKey(const th::Animation& loop) {
-    return {loop.durationMs, loop.direction == th::Animation::Direction::Alternate};
-}
-
 bool Turns(const std::vector<th::Animation>& animations) {
     for (const th::Animation& animation : animations) {
         for (const th::AnimationTrack& track : animation.tracks) {
@@ -295,13 +291,18 @@ void ThemeAnimations::StartLoops(Running& running, std::vector<th::Animation> lo
     });
 }
 
+// The loops of the same length that move the same way on the same beats share one.
+ThemeAnimations::BeatKey ThemeAnimations::KeyOf(const th::Animation& loop) {
+    return {loop.durationMs, loop.direction == th::Animation::Direction::Alternate, loop.songBeat};
+}
+
 bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
     const double elapsed = std::chrono::duration<double>(now - m_beatAt).count();
     m_beatAt = now;
-    std::set<std::pair<double, bool>> wanted;
+    std::set<BeatKey> wanted;
     for (const auto& [id, running] : m_running) {
         for (const th::Animation& loop : running.loops) {
-            if (shown && loop.onBeat) wanted.insert(BeatKey(loop));
+            if (shown && loop.onBeat) wanted.insert(KeyOf(loop));
         }
     }
     audio::SharedAudio* block = wanted.empty() ? nullptr : SharedAudioBlock();
@@ -311,16 +312,23 @@ bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_poi
     }
     std::erase_if(m_beats, [&](const auto& entry) { return !wanted.contains(entry.first); });
     const int64_t nowMs = SharedAudioNowMs();
-    audio::DemandShared(*block, nowMs);
-    const audio::BeatHit hit = audio::ReadSharedBeat(*block);
-    for (const auto& key : wanted) m_beats.try_emplace(key, key.first, key.second).first->second.Update(hit, nowMs, elapsed);
+    const audio::BeatHit live = audio::ReadSharedBeat(*block);
+    const auto onSong = [](const BeatKey& key) { return key.song; };
+    std::optional<BeatSource::SongHit> song;
+    if (std::any_of(wanted.begin(), wanted.end(), onSong)) song = InterfaceBeat().Hit(live, nowMs);
+    // The song's beats alone, once placed against the sound, need no analysis of it.
+    if (!song || !song->settled || !std::all_of(wanted.begin(), wanted.end(), onSong)) audio::DemandShared(*block, nowMs);
+    for (const BeatKey& key : wanted) {
+        audio::BeatPulse& beat = m_beats.try_emplace(key, key.lengthMs, key.swings).first->second;
+        beat.Update(key.song && song ? song->hit : live, nowMs, elapsed);
+    }
     return true;
 }
 
 audio::BeatPulse ThemeAnimations::BeatOf(const th::Animation& loop) const {
-    const auto key = BeatKey(loop);
+    const BeatKey key = KeyOf(loop);
     const auto known = m_beats.find(key);
-    return known == m_beats.end() ? audio::BeatPulse(key.first, key.second) : known->second;
+    return known == m_beats.end() ? audio::BeatPulse(key.lengthMs, key.swings) : known->second;
 }
 
 void ThemeAnimations::FollowFrames(bool follow) {

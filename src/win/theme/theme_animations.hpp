@@ -107,14 +107,21 @@ private:
     void StepLoops();
     // Steps the loops with the frames of the screen while `follow`: a timer's uneven ticks showed on a pulse.
     void FollowFrames(bool follow);
-    // Moves the beats to this step for the `on-beat` loops; asks for the analysis only while one is on screen, and says
-    // whether one is.
+    // Moves the beats to this step for the `on-beat` and `on-song-beat` loops; asks for the analysis only while one is
+    // on screen, and says whether one is.
     bool FollowBeat(bool shown, std::chrono::steady_clock::time_point now);
     // Where the beat of this loop is: at rest when it does not follow one.
     audio::BeatPulse BeatOf(const theme::Animation& loop) const;
 
     bool m_wasPlaying = true;  // at the previous step of the loops
-    std::map<std::pair<double, bool>, audio::BeatPulse> m_beats;  // by length (ms) and whether it swings
+    struct BeatKey {
+        double lengthMs = 0;
+        bool swings = false;
+        bool song = false;  // on the song's own beats, not on the bass heard
+        auto operator<=>(const BeatKey&) const = default;
+    };
+    static BeatKey KeyOf(const theme::Animation& loop);
+    std::map<BeatKey, audio::BeatPulse> m_beats;
     std::chrono::steady_clock::time_point m_beatAt{};
     std::map<theme::NodeId, Running> m_running;
     std::function<bool()> m_shown;

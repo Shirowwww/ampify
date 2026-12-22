@@ -1,5 +1,6 @@
 // Natives of the module music (src/core/prelude/music.cpp). Permission player.read: the script learns about songs,
-// as the player tells it about the one playing. The kernel talks to Apple's public web API itself (src/core/player/apple_web.*),
+// as the player tells it about the one playing; the beat also listens to the sound with audio.analyze.
+// The kernel talks to Apple's public web API itself (src/core/player/apple_web.*),
 // so the element needs no network permission and never sees the token.
 
 #include <string>
@@ -8,6 +9,7 @@
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../player/apple_web.hpp"
+#include "../player/beat_reading.hpp"
 #include "http.hpp"
 
 namespace ampify::natives {
@@ -50,10 +52,22 @@ struct MusicNatives : ScriptBridge {
         });
         return RequestStarted(ctx, id);
     }
+
+    // native.musicBeat(): the BeatReading as JSON text; "none" in a process that does not follow the player.
+    AMPIFY_NATIVE(MusicBeat) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        BeatHost* host = HostOf(ext).Capability<BeatHost>();
+        const BeatReading reading = host ? host->Beat(ext->manifest().HasPermission("audio.analyze")) : BeatReading{};
+        const std::string text = BeatJson(reading).Dump();
+        return JS_NewStringLen(ctx, text.data(), text.size());
+    }
 };
 
 void DefineMusic(api::NativeScope& scope) {
     scope.Function("musicAnalysis", MusicNatives::MusicAnalysis, 2);
+    scope.Function("musicBeat", MusicNatives::MusicBeat, 0);
 }
 
 }  // namespace ampify::natives

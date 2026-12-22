@@ -32,6 +32,7 @@
 #include "../audio/automix.hpp"
 #include "clipboard.hpp"
 #include "kit_command.hpp"
+#include "../player/beat_source.hpp"
 #include "../player/player_bridge.hpp"
 #include "../player/player_buttons.hpp"
 #include "../player/smtc_session.hpp"
@@ -271,6 +272,8 @@ void* WinHost::QueryCapability(std::string_view name) {
         return static_cast<AudioHost*>(&engine);
     }
     if (m_process == "ui" && name == AudioHost::kCapabilityName) return static_cast<AudioHost*>(&win::InterfaceAudio());
+    // Ampify.music.beat, where the player's position is read four times a second (PublishNowPlaying).
+    if (m_process == "ui" && name == BeatHost::kCapabilityName) return static_cast<BeatHost*>(&win::InterfaceBeat());
     // Ampify.audio.sing, in both processes: the request and the status cross through the shared block.
     if (name == SingHost::kCapabilityName) return static_cast<SingHost*>(&win::SharedSing());
     // Ampify.automix: Apple's queue player and Ampify's second player live in the audio process only.

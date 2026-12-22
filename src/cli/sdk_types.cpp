@@ -183,6 +183,18 @@ type ExtractedColors = {
   VIBRANT_NON_ALARMING: string;
   palette: { color: string; population: number }[];
 };
+// Where the song is between two beats: from Apple's analysis ("song"), the bass heard ("sound"), or neither
+type SongBeat = {
+  source: "song" | "sound" | "none";
+  playing: boolean;
+  positionMs: number;
+  bpm: number | null;
+  phase: number;  // 0 on the beat, towards 1 at the next
+  confidence: number;
+  barPhase: number | null;
+  beat: number | null;  // in the bar, from 1
+  beats: Array<{ at: number; bar: boolean }>;  // the last one and those of the next 4 s; at: ms from now
+};
 type Mood = "happy" | "calm" | "sad" | "tense";
 type SongParts<T> = { beginning: T; main: T; ending: T };
 type SongAnalysis = {
@@ -492,6 +504,7 @@ declare const Ampify: {
   music: {
     analysis(catalogIds: string | string[], options?: { storefront?: string }): Promise<Record<string, SongAnalysis>>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
+    beat(): SongBeat;  // since 1.8.8; with audio.analyze it also listens to the sound
   };
   fonts: {
     roles(): Record<string, FontRole>;

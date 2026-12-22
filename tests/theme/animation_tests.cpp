@@ -158,6 +158,14 @@ TEST_CASE(Animation_OnBeatTakesItsTimeFromTheMusic) {
     CHECK(Problem("on-beat").find("name") != std::string::npos);
 }
 
+TEST_CASE(Animation_OnSongBeatIsAnOnBeatThatFollowsTheSongsOwnBeats) {
+    std::vector<th::Animation> pulse = Animations("fade on-song-beat 700ms, spin on-beat alternate");
+    CHECK(pulse.size() == 2 && pulse[0].onBeat && pulse[0].songBeat && pulse[0].durationMs == 700);
+    CHECK(pulse.size() == 2 && pulse[1].onBeat && !pulse[1].songBeat);
+    CHECK(Problem("fade on-song-beat infinite").find("on-song-beat follows the music") != std::string::npos);
+    CHECK(Problem("fade on-beat on-song-beat").find("two play states") != std::string::npos);
+}
+
 TEST_CASE(Animation_TheBeatGoesOnTopOfTheOtherAnimations) {
     th::Animation pulse;
     pulse.onBeat = true;

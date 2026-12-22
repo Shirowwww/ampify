@@ -18,6 +18,7 @@
 #include "../src/core/automix/automix_host.hpp"
 #include "../src/core/extensions/host.hpp"
 #include "../src/core/extensions/image_host.hpp"
+#include "../src/core/player/beat_reading.hpp"
 
 namespace ampify::test {
 
@@ -142,6 +143,8 @@ struct FakeHost : Host, KeyUnbindHost {
     KitCommandHost* kit = nullptr;
     // Optional mixer of Apple's queue, for Ampify.automix.
     AutoMixHost* automix = nullptr;
+    // Optional beat of the song playing, for Ampify.music.beat.
+    BeatHost* beat = nullptr;
 
     void* QueryCapability(std::string_view name) override {
         if (audio && name == AudioHost::kCapabilityName) return audio;
@@ -150,6 +153,7 @@ struct FakeHost : Host, KeyUnbindHost {
         if (artwork && name == ArtworkHost::kCapabilityName) return artwork;
         if (kit && name == KitCommandHost::kCapabilityName) return kit;
         if (automix && name == AutoMixHost::kCapabilityName) return automix;
+        if (beat && name == BeatHost::kCapabilityName) return beat;
         if (void* found = Offer<KeyUnbindHost>(name, this)) return found;
         return Host::QueryCapability(name);
     }

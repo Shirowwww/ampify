@@ -179,6 +179,29 @@ storefront follows `Ampify.locale`, then the US one.
 
 A song without analysis is absent from the answer. The promise rejects when Apple cannot be reached.
 
+## The beat
+
+```js
+Ampify.music.beat()   // the beat now and the next ones (since 1.8.8)
+```
+
+| Field | Content |
+|---|---|
+| `source` | `"song"`: Apple's analysis and the playback position; `"sound"`: the bass heard; `"none"` |
+| `playing` | `true` while the song moves on |
+| `positionMs` | Where the song is |
+| `bpm` | The tempo there, `null` when unknown |
+| `phase` | 0 on the beat, towards 1 at the next |
+| `barPhase`, `beat` | The same over the bar, and the beat's number in it from 1; `null` without bars |
+| `confidence` | 0 to 1 |
+| `beats` | `[{ at, bar }]`: the last beat and those of the next 4 seconds. `at` is in ms from now, `bar` is `true` on the first beat of a bar. Empty in pause |
+
+- It answers at once. The first call for a song asks Apple for its analysis, so `"song"` comes a moment later.
+- After a seek, the next call is right. No need to call it more than once or twice a second: `beats` says what comes.
+- With `audio.analyze` as well, the bass tells how late the song is heard, and `confidence` goes from 0.9 to 1. It also
+  takes over, at 0.6 at most, in a song without analysis and during an AutoMix mix.
+- It runs in the interface process. In the audio process, `source` is `"none"`.
+
 ## Library
 
 *Preview*, permission `library.read`.
