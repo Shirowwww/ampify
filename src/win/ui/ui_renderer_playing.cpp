@@ -230,9 +230,28 @@ void StopArtwork(ArtworkFollow& follow) {
     follow.apple = nullptr;
 }
 
+namespace {
+
+// Never destroyed: the thread ends after its XAML.
+std::vector<controls::Border>& ShownArtworks() {
+    thread_local auto& shown = *new std::vector<controls::Border>;
+    return shown;
+}
+
+void ShowPanelArtwork(const controls::Border& frame, bool shown) {
+    std::vector<controls::Border>& all = ShownArtworks();
+    std::erase(all, frame);
+    if (shown) all.push_back(frame);
+}
+
+}  // namespace
+
+const std::vector<controls::Border>& PanelArtworks() { return ShownArtworks(); }
+
 // The image shows something else now: what it followed stops, and its fade layer leaves the frame.
 void DropFollow(const controls::Border& frame, ArtworkFollow& follow) {
     follow.off = true;
+    ShowPanelArtwork(frame, false);
     StopArtwork(follow);
     if (follow.loadedToken.value) frame.Loaded(follow.loadedToken);
     if (follow.unloadedToken.value) frame.Unloaded(follow.unloadedToken);
@@ -253,14 +272,17 @@ std::shared_ptr<ArtworkFollow> FollowPlayingArtwork(const controls::Border& fram
     follow->corner = frame.CornerRadius();
     if (auto layers = frame.Child().try_as<controls::Grid>()) layers.Children().Append(follow->fade.layer);
     if (frame.XamlRoot()) StartArtwork(follow, frame.XamlRoot());
+    if (frame.IsLoaded()) ShowPanelArtwork(frame, true);
     follow->loadedToken = frame.Loaded([follow](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
+            ShowPanelArtwork(sender.as<controls::Border>(), true);
             StartArtwork(follow, sender.as<controls::Border>().XamlRoot());
         } catch (...) {
         }
     });
-    follow->unloadedToken = frame.Unloaded([follow](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+    follow->unloadedToken = frame.Unloaded([follow](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
+            ShowPanelArtwork(sender.as<controls::Border>(), false);
             StopArtwork(*follow);
         } catch (...) {
         }
@@ -521,6 +543,20 @@ controls::Button MakeLyricsBack(const std::shared_ptr<LyricsView>& view) {
     return back;
 }
 
+// The app's own resources answer for the app's scheme, not for the one of the element: white lines on a light window.
+void ColourLyrics(LyricsView& view, std::optional<winrt::Windows::UI::Color> own) {
+    view.themeColor = !own;
+    winrt::Windows::UI::Color color = own.value_or(view.color);
+    if (!own) {
+        if (auto ink = view.plain.Foreground().try_as<media::SolidColorBrush>()) color = ink.Color();
+        color.A = 255;  // the line lit is drawn whole; the others take their own alpha from it
+    }
+    if (color == view.color) return;
+    view.color = color;
+    view.backIcon.Foreground(media::SolidColorBrush(color));
+    view.stale = true;
+}
+
 xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view) {
     controls::Grid root;
     view->self = view;
@@ -539,6 +575,9 @@ xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view) {
     view->placeholder = controls::TextBlock();
     view->placeholder.TextWrapping(xaml::TextWrapping::Wrap);
     view->placeholder.FontSize(16);
+    view->plain = controls::TextBlock();
+    view->plain.Visibility(xaml::Visibility::Collapsed);
+    root.Children().Append(view->plain);
     root.Children().Append(view->viewport);
     root.Children().Append(view->placeholder);
     root.Children().Append(MakeLyricsBack(view));
@@ -580,7 +619,17 @@ xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view) {
     });
     root.Loaded([weak](auto&&, auto&&) noexcept {
         try {
-            if (std::shared_ptr<LyricsView> alive = weak.lock()) RunLyrics(alive, true);
+            std::shared_ptr<LyricsView> alive = weak.lock();
+            if (!alive) return;
+            if (alive->themeColor) ColourLyrics(*alive, std::nullopt);
+            RunLyrics(alive, true);
+        } catch (...) {
+        }
+    });
+    root.ActualThemeChanged([weak](auto&&, auto&&) noexcept {
+        try {
+            std::shared_ptr<LyricsView> alive = weak.lock();
+            if (alive && alive->themeColor) ColourLyrics(*alive, std::nullopt);
         } catch (...) {
         }
     });

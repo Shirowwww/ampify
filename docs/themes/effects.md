@@ -39,7 +39,7 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 
 It rests while the music is paused, and stays still with Windows' animation effects off. In the bar, grow up to
 `scale(1)`: past it, the bar cuts the artwork's edges. In the full-screen player, use
-`.fullscreen-artwork > AspectRatioGrid`, which has room to grow.
+`.fullscreen-artwork > AspectRatioGrid`, and in the Song panel `.panel-artwork`: both have room to grow.
 
 A cover behind the window can do more: up to four animations add up on one element.
 
@@ -117,9 +117,11 @@ Apple writes that page for its own tint. If you hide the tint, set the page's mo
 | Value | What it does |
 |---|---|
 | `acrylic(tint, opacity)` | Windows' blur of what is behind, inside the window |
-| `liquid-glass(tint, opacity[, blur[, saturation]])` | A lighter glass: blur up to 40px (12 by default), more vivid colors (1.8 by default), a light along the top edge |
+| `liquid-glass(tint, opacity[, blur[, saturation[, radius]]])` | A lighter glass: blur up to 40px (12 by default), more vivid colors (1.8 by default), a light along the top edge |
 
-A pale border finishes the glass: `border-color: rgba(255, 255, 255, 0.25)`. Avoid it over Apple's full-screen
+Give `liquid-glass` the element's corner radius, at most half its height, and it lights the whole outline, brighter where
+the light falls: `liquid-glass(#000000, 0.35, 12px, 1.8, var(--panel-radius))`. Leave the border out then. Any other glass
+is finished by a pale border: `border-color: rgba(255, 255, 255, 0.25)`. Avoid glass over Apple's full-screen
 background, which is already blurred.
 
 ## The window's material

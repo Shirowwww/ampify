@@ -72,6 +72,7 @@ struct LyricsView {
     controls::Grid viewport{nullptr};
     controls::StackPanel lines{nullptr};
     controls::TextBlock placeholder{nullptr};
+    controls::TextBlock plain{nullptr};  // never shown: its ink is the text colour where the view stands
     controls::Button back{nullptr};
     controls::FontIcon backIcon{nullptr};
     double offset = 0;    // how far the lines are moved up
@@ -84,6 +85,7 @@ struct LyricsView {
     int current = -2;                                        // the line drawn as current; -2 before the first frame
     double size = kLyricsSize;
     winrt::Windows::UI::Color color{255, 255, 255, 255};
+    bool themeColor = false;  // the node gives no colour: the lines take the one of `plain`
     bool stale = true;  // the look changed: build the lines again
     std::weak_ptr<LyricsView> self;
     std::function<void(int64_t)> pick;  // a line clicked: its start, for the element's onChange
@@ -102,7 +104,14 @@ void DropFollow(const controls::Border& frame, ArtworkFollow& follow);
 std::shared_ptr<ArtworkFollow> FollowPlayingArtwork(const controls::Border& frame, const media::ImageBrush& brush,
                                                     const controls::Image& sizer);
 
+// The frames of those images that are in a window of this thread. Themes stay out of Ampify's panels, except for these,
+// which they reach as `.panel-artwork` (XamlTreeBackend::Snapshot).
+const std::vector<controls::Border>& PanelArtworks();
+
 void PaintLyrics(LyricsView& view);
+
+// Draws the lines in that colour, or in the text colour around the view without one.
+void ColourLyrics(LyricsView& view, std::optional<winrt::Windows::UI::Color> own);
 
 xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view);
 

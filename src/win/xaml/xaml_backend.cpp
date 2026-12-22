@@ -47,6 +47,7 @@
 #include "../artwork/artwork_passthrough.hpp"
 #include "../theme/mix_glow.hpp"
 #include "../player/player_controls.hpp"
+#include "../ui/ui_renderer_playing.hpp"
 #include "../sidebar/sidebar_hover.hpp"
 #include "xaml_host.hpp"
 #include "xaml_backend_detail.hpp"
@@ -401,9 +402,13 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         int depth;
         int position;
         int siblings;
-        bool player = false;  // in one of Apple's player windows
+        bool player = false;        // in one of Apple's player windows
+        bool panelArtwork = false;  // the song's cover in a panel of Ampify's, alone: its panel is not a theme's
     };
     std::vector<Pending> stack;
+    if (m_role == WindowRole::Main) {
+        for (const controls::Border& frame : playing_views::PanelArtworks()) stack.push_back({frame, -1, 0, 0, 1, false, true});
+    }
     for (auto it = m_popups.rbegin(); it != m_popups.rend(); ++it) {
         if (primitives::Popup popup = it->get()) stack.push_back({popup, -1, 0, 0, 1});
     }
@@ -454,6 +459,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         if (node.name.empty() && item.object.try_as<controls::NavigationViewItemBase>()) {
             node.name = Utf8(xaml::Automation::AutomationProperties::GetAutomationId(item.object));
         }
+        if (item.panelArtwork) node.name = uirender::kPanelArtworkName;
         // Ampify's app pages sit beside Apple's frame but stay out of themes, as when they lived in a popup: the kit
         // renderer owns their values.
         if (node.name == "AMPIFY_PageHost" || node.name == kLargeArtworkLoaderName || node.name == kEffectHostName ||
@@ -511,6 +517,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         if (added && !kept->second.get()) m_held.insert_or_assign(node.id, item.object);
         if (m_pass) Watch(item.object, node.id, node.type);
 
+        if (item.panelArtwork) continue;
         int count = media::VisualTreeHelper::GetChildrenCount(item.object);
         if (decorPanels.count(node.id)) {
             std::vector<xaml::DependencyObject> own;

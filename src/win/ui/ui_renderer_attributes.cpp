@@ -207,18 +207,12 @@ void XamlRenderer::Setters::Lyrics(Mounted& mounted, const RenderNode& node, con
     LyricsView& view = *mounted.lyrics;
     double size = node.Number("size", kLyricsSize);
     // Without a colour, the theme's text colour, as a text node: white vanished on a light theme (Paper light).
-    winrt::Windows::UI::Color color{255, 255, 255, 255};
-    if (std::optional<uirender::Rgba> parsed = uirender::ParseColor(node.Text("color"))) {
-        color = ToColor(*parsed);
-    } else if (auto text = BrushResource(L"TextFillColorPrimaryBrush").try_as<media::SolidColorBrush>()) {
-        color = text.Color();
-        color.A = 255;  // the line lit is drawn whole; the others take their own alpha from it
-    }
-    if (size != view.size || color != view.color) {
+    std::optional<winrt::Windows::UI::Color> color;
+    if (std::optional<uirender::Rgba> parsed = uirender::ParseColor(node.Text("color"))) color = ToColor(*parsed);
+    ColourLyrics(view, color);
+    if (size != view.size) {
         view.size = size;
-        view.color = color;
         view.lines.Spacing(size * 0.6);
-        view.backIcon.Foreground(media::SolidColorBrush(color));
         view.stale = true;
     }
     SetText(view.placeholder, Wide(node.Text("placeholder")));

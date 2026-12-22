@@ -249,6 +249,7 @@ Both are separate windows: only rules that name them reach them (`.mini-lcd`, `M
 | `.lcd-artwork-picture` | Picture inside the frame: `transform` it to zoom |
 | `.lcd-artwork-hover` | Apple's hover layer |
 | `.lcd-loading` | Loading line |
+| `.panel-artwork` | The playing song's artwork in an extension's panel, such as Song panel |
 | `.track-text` | Title and artist |
 | `.track-lines`, `.track-line` | The two lines, each line |
 | `.track-title`, `.track-artist` | Each of them |

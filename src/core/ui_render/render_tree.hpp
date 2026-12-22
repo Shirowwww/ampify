@@ -43,6 +43,10 @@ RenderNode BuildRenderTree(const Json& tree, const std::string& rootId);
 // name are replaced by '_'. The bench and UI Automation find the elements by this name.
 std::string ElementName(std::string_view elementId, std::string_view nodeId);
 
+// What themes read as the name of an image that shows the song playing (`.panel-artwork`): the name its panel gives it
+// differs in every extension.
+inline constexpr char kPanelArtworkName[] = "AMPIFY_PanelArtwork";
+
 // True for a name that Ampify gave (prefix "AMPIFY_", or "Ampify" for the older theme section): the discovery never
 // walks into those, and the anchors never choose them.
 bool IsOwnName(std::string_view name);
