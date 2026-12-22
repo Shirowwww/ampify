@@ -232,6 +232,19 @@ TEST_CASE(Names_TheSettingsTopSpaceIsAPageTopSpacer) {
     CHECK(!SelectorFinds(".page-top-spacer", settings, 5));  // a grid of its navigation
 }
 
+// An album's or a playlist's page has its coloured backdrop before that space since Apple Music 1.1795.
+TEST_CASE(Names_TheListPagesTopSpaceIsAPageTopSpacer) {
+    const std::vector<th::NodeInfo> now = TreeNodes({{0, "Grid#FixedListPageContent"}, {1, "ContentPresenter#PageBackground"},
+                                                     {2, "Grid"}, {1, "Grid"}, {1, "ContentControl#PageHeaderBar"},
+                                                     {2, "Grid"}, {1, "ListView"}});
+    CHECK(SelectorFinds(".page-top-spacer", now, 3));
+    CHECK(!SelectorFinds(".page-top-spacer", now, 2));  // the backdrop's own grid
+    CHECK(!SelectorFinds(".page-top-spacer", now, 5));  // the header's
+
+    const std::vector<th::NodeInfo> before = TreeNodes({{0, "Grid#FixedListPageContent"}, {1, "Grid"}, {1, "ListView"}});
+    CHECK(SelectorFinds(".page-top-spacer", before, 1));
+}
+
 TEST_CASE(Names_MoreButtonIsTheSidebarsAndKeepsItsOldName) {
     const std::string more = kSidebar + " Border Grid#PaneContentGrid Grid#PaneHeaderGrid " +
                              "ContentControl#PaneHeaderContentBorder ContentPresenter Grid MenuButton#MoreButton";
