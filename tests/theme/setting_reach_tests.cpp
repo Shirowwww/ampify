@@ -69,6 +69,15 @@ TEST_CASE(SettingReach_TheSongRoomBlamesTheBarOnlyWhenMovingItHelps) {
     CHECK(th::ReadSettingReach(kit).songRoom == (th::IdleReason{}));
 }
 
+TEST_CASE(SettingReach_AThemeThatOnlyRoundsItsPanelsLeavesTheGapIdle) {
+    ScratchDir kit("setting-reach-panels");
+    WriteTheme(kit, ".content { corner-radius: var(--panel-radius); }\n");
+    WriteFile(kit / "settings.txt", "theme.active = other\n");
+    const th::KitSettingReach reach = th::ReadSettingReach(kit);
+    CHECK(reach.panelGap == (th::IdleReason{}));
+    CHECK(!reach.panelCorners.has_value());
+}
+
 TEST_CASE(SettingReach_AVariableUsedOnlyUnderAnotherPlaceOfTheBarIsIdle) {
     th::Stylesheet sheet = th::ParseThemeStylesheet(kCapsuleCss);
     auto top = Values({{"bar-position", "Top"}, {"capsule", "true"}, {"tint", "Cold"}});

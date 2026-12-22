@@ -21,6 +21,7 @@ namespace {
 constexpr std::string_view kBarPosition = "bar-position";
 constexpr std::string_view kSongScale = "song-scale";
 constexpr std::string_view kGap = "gap";
+constexpr std::string_view kPanelRadius = "panel-radius";
 
 // Variables Ampify reads from the composed theme itself, outside any rule (panel_radius.hpp, mini_layout.hpp,
 // Theme::Material, theme_service.cpp), and the font roles (fonts.hpp).
@@ -288,9 +289,14 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
         const bool moving = songRoomActsAt("Bottom") || songRoomActsAt("Centred");
         reach.songRoom = moving ? IdleReason{std::string(kBarPosition), place} : IdleReason{};
     }
-    // Apple's own look has no panels, nor has a theme that keeps its layout.
-    const bool panels = hasThemeLayer && (layers[0].scripted || VariableReaches(layers[0].sheet, kGap, layers[0].values));
-    if (!panels) reach.panels = IdleReason{};
+    // Apple's own look has no panels, nor has a theme that keeps its layout. A theme or a snippet may read one alone.
+    auto read = [&](std::string_view variable) {
+        return std::any_of(layers.begin(), layers.end(), [&](const Layer& layer) {
+            return layer.scripted || VariableReaches(layer.sheet, variable, layer.values);
+        });
+    };
+    if (!read(kGap)) reach.panelGap = IdleReason{};
+    if (!read(kPanelRadius)) reach.panelCorners = IdleReason{};
     return reach;
 }
 

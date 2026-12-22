@@ -43,7 +43,8 @@ struct KitSettingReach {
     std::map<std::string, IdleReason> theme;                            // by the theme's setting key
     std::map<std::string, std::map<std::string, IdleReason>> snippets;  // by snippet id, then key
     std::optional<IdleReason> songRoom;                                 // apple.songRoom
-    std::optional<IdleReason> panels;                                   // apple.panelGap and apple.panelCorners
+    std::optional<IdleReason> panelGap;                                 // apple.panelGap
+    std::optional<IdleReason> panelCorners;                             // apple.panelCorners
 
     bool operator==(const KitSettingReach&) const = default;
 };

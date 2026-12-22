@@ -128,9 +128,9 @@ void RefreshReach(UiService::Shared& shared) {
     if (auto room = shared.tweakReach.find(kSongRoomKey); room != shared.tweakReach.end()) {
         ShowReach(room->second, reach.songRoom ? std::optional(ReasonText(*reach.songRoom, nullptr)) : std::nullopt);
     }
-    for (const char* key : {kPanelGapKey, kPanelCornersKey}) {
+    for (const auto& [key, idle] : {std::pair{kPanelGapKey, reach.panelGap}, std::pair{kPanelCornersKey, reach.panelCorners}}) {
         if (auto row = shared.tweakReach.find(key); row != shared.tweakReach.end()) {
-            ShowReach(row->second, reach.panels ? std::optional(ReasonText(*reach.panels, nullptr)) : std::nullopt);
+            ShowReach(row->second, idle ? std::optional(ReasonText(*idle, nullptr)) : std::nullopt);
         }
     }
 }
