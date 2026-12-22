@@ -1,7 +1,5 @@
 #include <windows.h>
 #include <unknwn.h>
-#include <shcore.h>
-#include <shlwapi.h>
 #ifdef GetCurrentTime
 #undef GetCurrentTime
 #endif
@@ -18,19 +16,14 @@
 #include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Windows.Foundation.h>
-#include <winrt/Windows.Storage.Streams.h>
 
 #include "../../core/theme/dither.hpp"
 #include "../artwork/image_effects.hpp"
-
-#pragma comment(lib, "shcore.lib")
-#pragma comment(lib, "shlwapi.lib")
 
 namespace ampify::win {
 
 namespace media = winrt::Microsoft::UI::Xaml::Media;
 namespace comp = winrt::Microsoft::UI::Composition;
-namespace streams = winrt::Windows::Storage::Streams;
 
 namespace {
 
@@ -58,15 +51,8 @@ struct Shared {
 const Shared& SharedFor(const comp::Compositor& compositor) {
     thread_local Shared& shared = *new Shared;
     if (shared.owner == compositor) return shared;
-    const std::vector<std::uint8_t> file = theme::DitherBitmap();
-    winrt::com_ptr<::IStream> bytes;
-    bytes.attach(::SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
-    if (!bytes) throw winrt::hresult_error(E_OUTOFMEMORY);
-    streams::IRandomAccessStream stream{nullptr};
-    winrt::check_hresult(::CreateRandomAccessStreamOverStream(bytes.get(), BSOS_DEFAULT, winrt::guid_of<streams::IRandomAccessStream>(),
-                                                              winrt::put_abi(stream)));
     Shared made;
-    made.noise = media::LoadedImageSurface::StartLoadFromStream(stream);
+    made.noise = effects::SurfaceFrom(theme::DitherBitmap());
     auto input = [](const wchar_t* name) -> effects::Source { return comp::CompositionEffectSourceParameter(name); };
     effects::Effect mixed = effects::SourceOver({input(kFrom), effects::Masked(input(kTo), input(kShare)).as<effects::Source>()});
     made.factory = compositor.CreateEffectFactory(effects::WithNoise(mixed.as<effects::Source>(), input(kNoise), kNoiseSpan));

@@ -1,5 +1,7 @@
 #include <windows.h>
 #include <unknwn.h>
+#include <shcore.h>
+#include <shlwapi.h>
 #ifdef GetCurrentTime
 #undef GetCurrentTime
 #endif
@@ -17,6 +19,10 @@
 #include <utility>
 
 #include <winrt/Windows.Foundation.Numerics.h>
+#include <winrt/Windows.Storage.Streams.h>
+
+#pragma comment(lib, "shcore.lib")
+#pragma comment(lib, "shlwapi.lib")
 
 namespace ampify::win::effects {
 
@@ -150,6 +156,17 @@ Effect SourceOver(std::vector<Source> sources) {
     return winrt::make<D2DEffect>(kCompositeId, L"Over",
                                   std::vector<IInspectable>{PropertyValue::CreateUInt32(kCompositeOver)},
                                   std::vector<Named>{}, std::move(sources));
+}
+
+winrt::Microsoft::UI::Xaml::Media::LoadedImageSurface SurfaceFrom(const std::vector<std::uint8_t>& file) {
+    namespace streams = winrt::Windows::Storage::Streams;
+    winrt::com_ptr<::IStream> bytes;
+    bytes.attach(::SHCreateMemStream(file.data(), static_cast<UINT>(file.size())));
+    if (!bytes) throw winrt::hresult_error(E_OUTOFMEMORY);
+    streams::IRandomAccessStream stream{nullptr};
+    winrt::check_hresult(::CreateRandomAccessStreamOverStream(
+        bytes.get(), BSOS_DEFAULT, winrt::guid_of<streams::IRandomAccessStream>(), winrt::put_abi(stream)));
+    return winrt::Microsoft::UI::Xaml::Media::LoadedImageSurface::StartLoadFromStream(stream);
 }
 
 winrt::Microsoft::UI::Composition::CompositionEasingFunction EaseOut(

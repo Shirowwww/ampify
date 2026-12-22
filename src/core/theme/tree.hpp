@@ -114,7 +114,8 @@ inline constexpr std::string_view kTemplateProperty = "Template";
 // The path of an Image value that stands for the artwork of the song playing (`background: artwork` in user.css).
 inline constexpr std::string_view kArtworkImage = "artwork:";
 
-// The third part of an Acrylic value that makes it Ampify's liquid glass: "#AARRGGBB;opacity;glass,blur,saturation".
+// The third part of an Acrylic value that makes it Ampify's liquid glass: "#AARRGGBB;opacity;glass,blur,saturation", then
+// ",radius" when the glass draws its edge.
 inline constexpr std::string_view kLiquidGlass = "glass";
 
 // The original of a property the element had no value of its own for (TreeBackend::ReadOriginal).

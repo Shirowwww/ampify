@@ -6,9 +6,11 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include <cstdint>
 #include <vector>
 
 #include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Graphics.Effects.h>
 
@@ -38,6 +40,10 @@ Effect WithNoise(Source picture, Source noise, float strength);
 
 // `source` where `mask` is opaque, fading with it.
 Effect Masked(Source source, Source mask);
+
+// A picture file held in memory (theme::DitherBitmap, theme::GlassEdgeBitmap), as a surface a brush can draw. It loads
+// in the background and shows nothing until then.
+winrt::Microsoft::UI::Xaml::Media::LoadedImageSurface SurfaceFrom(const std::vector<std::uint8_t>& file);
 
 // The curve of every easing of an image effect, the same as Ampify's other transitions start fast and settle.
 winrt::Microsoft::UI::Composition::CompositionEasingFunction EaseOut(const winrt::Microsoft::UI::Composition::Compositor& compositor);

@@ -2,6 +2,7 @@
 
 #include "properties.hpp"
 #include "properties_detail.hpp"
+#include "glass_edge.hpp"
 
 namespace ampify::theme {
 
@@ -233,8 +234,9 @@ Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
 }
 
 // acrylic(<tint>, <opacity>): the in-app acrylic of WinUI, a tint over a blur of what lies behind the element.
-// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/theme/glass_brush.*), a lighter blur
-// of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge.
+// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>[, <radius>]]]): Ampify's glass (src/win/theme/glass_brush.*), a
+// lighter blur of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge. With the
+// element's corner radius, the light runs along its outline.
 Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context) {
     constexpr double kGlassBlur = 12;
     constexpr double kGlassSaturation = 1.8;
@@ -243,10 +245,10 @@ Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context) {
     std::optional<std::string_view> inside = FunctionArguments(raw, "acrylic");
     const bool glass = !inside;
     if (glass) inside = FunctionArguments(raw, "liquid-glass");
-    if (!inside) return Fail("a backdrop is written acrylic(tint, opacity) or liquid-glass(tint, opacity[, blur[, saturation]])");
+    if (!inside) return Fail("a backdrop is written acrylic(tint, opacity) or liquid-glass(tint, opacity[, blur[, saturation[, radius]]])");
     std::vector<std::string_view> pieces = SplitArguments(*inside);
-    if (glass ? pieces.size() < 2 || pieces.size() > 4 : pieces.size() != 2) {
-        return Fail(glass ? "liquid-glass(tint, opacity[, blur[, saturation]]) takes two to four values"
+    if (glass ? pieces.size() < 2 || pieces.size() > 5 : pieces.size() != 2) {
+        return Fail(glass ? "liquid-glass(tint, opacity[, blur[, saturation[, radius]]]) takes two to five values"
                           : "acrylic(tint, opacity) takes two values");
     }
 
@@ -267,8 +269,15 @@ Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context) {
     if (!saturation || *saturation < 0 || *saturation > kMaxGlassSaturation) {
         return Fail("liquid-glass saturation outside 0 to 4: \"" + std::string(pieces[3]) + "\"");
     }
-    return Ok(ValueKind::Acrylic, text + ";" + std::string(kLiquidGlass) + "," + FormatNumber(*blur) + "," +
-                                      FormatNumber(*saturation));
+    text += ";" + std::string(kLiquidGlass) + "," + FormatNumber(*blur) + "," + FormatNumber(*saturation);
+    if (pieces.size() > 4) {
+        std::optional<double> radius = ParsePixels(pieces[4]);
+        if (!radius || *radius < 0 || *radius > kMaxGlassRadius) {
+            return Fail("liquid-glass radius outside 0 to 100 px: \"" + std::string(pieces[4]) + "\"");
+        }
+        text += "," + FormatNumber(*radius);
+    }
+    return Ok(ValueKind::Acrylic, text);
 }
 
 }  // namespace detail

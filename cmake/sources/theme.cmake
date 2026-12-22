@@ -2,7 +2,7 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/animation.cpp
     src/core/theme/builtins.cpp
     src/core/theme/color.cpp
-    src/core/theme/color_matrix.cpp src/core/theme/dither.cpp
+    src/core/theme/color_matrix.cpp src/core/theme/dither.cpp src/core/theme/glass_edge.cpp
     src/core/theme/colour_keys.cpp
     src/core/theme/css.cpp
     src/core/theme/css_values.cpp

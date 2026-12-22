@@ -62,8 +62,9 @@ Conversion ConvertArtwork(std::string_view text, const ValueContext& context);
 Conversion ConvertBrush(std::string_view raw, const ValueContext& context);
 
 // acrylic(<tint>, <opacity>): the in-app acrylic of WinUI, a tint over a blur of what lies behind the element.
-// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>]]): Ampify's glass (src/win/theme/glass_brush.*), a lighter blur
-// of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge.
+// liquid-glass(<tint>, <opacity>[, <blur>[, <saturation>[, <radius>]]]): Ampify's glass (src/win/theme/glass_brush.*), a
+// lighter blur of what lies behind, its colours made more vivid, the tint, and a sheen from the top edge. With the
+// element's corner radius, the light runs along its outline.
 Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context);
 
 // As in CSS, only a margin goes below zero. A negative padding, border or corner reaches a template's Border, which

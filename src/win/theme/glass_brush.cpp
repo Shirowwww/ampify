@@ -17,6 +17,7 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 
 #include "../../core/theme/color_matrix.hpp"
+#include "../../core/theme/glass_edge.hpp"
 #include "../../core/theme/properties.hpp"
 #include "../artwork/image_effects.hpp"
 
@@ -30,6 +31,8 @@ namespace {
 constexpr wchar_t kBackdrop[] = L"backdrop";
 constexpr wchar_t kTint[] = L"tint";
 constexpr wchar_t kSheen[] = L"sheen";
+constexpr wchar_t kEdgeLight[] = L"edgeLight";
+constexpr wchar_t kEdgeTint[] = L"edgeTint";
 constexpr double kEaseInMs = 320;  // a pane turning to glass, like Ampify's other entrances
 constexpr size_t kMaxFactories = 16;
 
@@ -44,23 +47,44 @@ std::map<std::string, comp::CompositionEffectFactory>& Factories() {
     return factories;
 }
 
-comp::CompositionEffectFactory GlassFactory(const comp::Compositor& compositor, double saturation) {
+comp::CompositionEffectFactory GlassFactory(const comp::Compositor& compositor, double saturation, bool edge) {
     thread_local comp::Compositor owner{nullptr};
     auto& factories = Factories();
     if (owner != compositor || factories.size() >= kMaxFactories) {
         factories.clear();
         owner = compositor;
     }
-    const std::string key = theme::FormatNumber(saturation);
+    const std::string key = theme::FormatNumber(saturation) + (edge ? ",edge" : "");
     if (auto found = factories.find(key); found != factories.end()) return found->second;
     effects::Source behind = comp::CompositionEffectSourceParameter(kBackdrop);
     effects::Source vivid = effects::ColorMatrixOf(behind, theme::SaturateMatrix(saturation)).as<effects::Source>();
-    effects::Effect graph = effects::SourceOver({effects::GaussianBlur(vivid).as<effects::Source>(),
-                                                 comp::CompositionEffectSourceParameter(kTint),
-                                                 comp::CompositionEffectSourceParameter(kSheen)});
-    comp::CompositionEffectFactory factory = compositor.CreateEffectFactory(graph, {effects::kBlurAmount});
+    auto input = [](const wchar_t* name) -> effects::Source { return comp::CompositionEffectSourceParameter(name); };
+    std::vector<effects::Source> layers{effects::GaussianBlur(vivid).as<effects::Source>()};
+    // Thinner near the outline, the tint lets the colours behind light the edge, as a thick pane gathers them there.
+    layers.push_back(edge ? effects::Masked(input(kTint), input(kEdgeTint)).as<effects::Source>() : input(kTint));
+    // The light on the outline takes the place of the sheen: an effect reads four pictures at most.
+    layers.push_back(input(edge ? kEdgeLight : kSheen));
+    comp::CompositionEffectFactory factory =
+        compositor.CreateEffectFactory(effects::SourceOver(std::move(layers)), {effects::kBlurAmount});
     factories.emplace(key, factory);
     return factory;
+}
+
+// One part of the edge for a corner radius, its corners kept whole and its sides stretched to the pane. The pictures stay
+// for the thread's life: a theme has two or three radii.
+comp::CompositionNineGridBrush Edge(const comp::Compositor& compositor, double radius, theme::GlassEdgePart part) {
+    thread_local auto& pictures = *new std::map<std::pair<double, theme::GlassEdgePart>, media::LoadedImageSurface>;
+    auto found = pictures.find({radius, part});
+    if (found == pictures.end()) {
+        found = pictures.emplace(std::pair{radius, part}, effects::SurfaceFrom(theme::GlassEdgeBitmap(radius, part))).first;
+    }
+    comp::CompositionSurfaceBrush picture = compositor.CreateSurfaceBrush(found->second);
+    picture.Stretch(comp::CompositionStretch::Fill);
+    comp::CompositionNineGridBrush grid = compositor.CreateNineGridBrush();
+    grid.Source(picture);
+    grid.SetInsets(static_cast<float>(theme::GlassEdgeInset(radius) * theme::kGlassEdgeScale));
+    grid.SetInsetScales(1.0f / theme::kGlassEdgeScale);
+    return grid;
 }
 
 // Light from above: bright along the top edge, gone by the middle, a faint rim at the bottom.
@@ -89,7 +113,7 @@ struct GlassBrush : media::XamlCompositionBrushBaseT<GlassBrush, IGlassText> {
         if (CompositionBrush()) return;
         try {
             comp::Compositor compositor = media::CompositionTarget::GetCompositorForCurrentThread();
-            comp::CompositionEffectBrush brush = GlassFactory(compositor, m_look.saturation).CreateBrush();
+            comp::CompositionEffectBrush brush = GlassFactory(compositor, m_look.saturation, m_look.radius.has_value()).CreateBrush();
             brush.SetSourceParameter(kBackdrop, compositor.CreateBackdropBrush());
             winrt::Windows::UI::Color tint = m_look.tint;
             tint.A = static_cast<std::uint8_t>(tint.A * m_look.opacity);
@@ -97,7 +121,12 @@ struct GlassBrush : media::XamlCompositionBrushBaseT<GlassBrush, IGlassText> {
             clear.A = 0;
             comp::CompositionColorBrush tinted = compositor.CreateColorBrush(clear);
             brush.SetSourceParameter(kTint, tinted);
-            brush.SetSourceParameter(kSheen, Sheen(compositor));
+            if (m_look.radius) {
+                brush.SetSourceParameter(kEdgeLight, Edge(compositor, *m_look.radius, theme::GlassEdgePart::Light));
+                brush.SetSourceParameter(kEdgeTint, Edge(compositor, *m_look.radius, theme::GlassEdgePart::Tint));
+            } else {
+                brush.SetSourceParameter(kSheen, Sheen(compositor));
+            }
             brush.Properties().InsertScalar(effects::kBlurAmount, 0.0f);
             Ease(compositor, brush, tinted, tint);
             CompositionBrush(brush);

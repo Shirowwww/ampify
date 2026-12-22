@@ -430,10 +430,12 @@ media::Brush AcrylicFrom(const std::string& text) {
     std::optional<ColorValue> tint = ColorFromText(parts[0]);
     if (!tint) return nullptr;
     if (parts.size() == 3) {
-        // "glass,blur,saturation" (theme::kLiquidGlass): Ampify's liquid glass.
+        // "glass,blur,saturation[,radius]" (theme::kLiquidGlass): Ampify's liquid glass.
         std::vector<std::string> glass = Split(parts[2], ',');
-        if (glass.size() != 3 || glass[0] != th::kLiquidGlass) return nullptr;
-        return LiquidGlassBrush({*tint, std::stod(parts[1]), std::stod(glass[1]), std::stod(glass[2])}, text);
+        if ((glass.size() != 3 && glass.size() != 4) || glass[0] != th::kLiquidGlass) return nullptr;
+        GlassLook look{*tint, std::stod(parts[1]), std::stod(glass[1]), std::stod(glass[2])};
+        if (glass.size() == 4) look.radius = std::stod(glass[3]);
+        return LiquidGlassBrush(look, text);
     }
     media::AcrylicBrush acrylic;
     acrylic.TintColor(*tint);
