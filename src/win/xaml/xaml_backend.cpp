@@ -587,6 +587,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         m_bars.Drop(entry.second.picture);
         m_animations.Forget(entry.second.imageId);
         m_blur.Forget(entry.second.imageId);
+        m_mover.Forget(entry.second.imageId);
         return true;
     });
     for (auto it = m_hoverHandlers.begin(); it != m_hoverHandlers.end();) {

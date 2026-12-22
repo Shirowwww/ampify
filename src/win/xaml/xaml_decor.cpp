@@ -175,6 +175,7 @@ theme::DecorChange XamlTreeBackend::PlaceDecor(theme::NodeId id, theme::PseudoEl
         if (property == "Animation") WriteRaw(held.imageId, property, value);
     }
     BlurDecor(held);
+    if (held.mover) m_mover.Attach(held.imageId, held.mover);
     return theme::DecorChange::Applied;
 }
 
@@ -209,6 +210,11 @@ std::optional<XamlTreeBackend::DecorImage> XamlTreeBackend::MakeDecor(const cont
         made.blurred = controls::Border();
         made.blurred.Child(made.picture);
         made.image = made.blurred;
+        wrap();
+    }
+    if (slot == theme::PseudoElement::Before && decor.image.starts_with(theme::kArtworkImage)) {
+        // The script's move has a grid of its own, under the one the theme's transform and animations write to.
+        made.mover = wrap();
         wrap();
     }
     if (made.image != made.picture) made.image.Name(name);
@@ -269,13 +275,14 @@ void XamlTreeBackend::WriteDecor(const DecorImage& held, const controls::Panel& 
     if (!column) controls::Grid::SetColumnSpan(element, span(grid.ColumnDefinitions().Size()));
 }
 
-// A decor's transition and blur go with it: a new element at the same address must not ease a transform it
+// A decor's transition, blur and move go with it: a new element at the same address must not ease a transform it
 // never asked to.
 void XamlTreeBackend::ForgetDecorMotion(theme::NodeId imageId) {
     m_transitions.erase(imageId);
     m_transitionOriginals.erase(imageId);
     m_storyDurations.erase(imageId);
     m_blur.Forget(imageId);
+    m_mover.Forget(imageId);
 }
 
 theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoElement slot) {

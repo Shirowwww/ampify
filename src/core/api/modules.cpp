@@ -89,6 +89,8 @@ namespace prelude { extern const char kClipboard[]; }
 namespace natives { void DefineClipboard(api::NativeScope& scope); }
 namespace prelude { extern const char kAirPlay[]; }
 namespace natives { void DefineAirPlay(api::NativeScope& scope); void StopAirPlay(ScriptExtension& extension); }
+namespace prelude { extern const char kArtwork[]; }
+namespace natives { void DefineArtwork(api::NativeScope& scope); void StopArtwork(ScriptExtension& extension); }
 
 namespace api {
 
@@ -111,6 +113,7 @@ const ApiModule kModules[] = {
     {"uri", prelude::kUri, nullptr, nullptr, nullptr},
     {"color", prelude::kColor, natives::DefineColor, nullptr, nullptr},
     {"music", prelude::kMusic, natives::DefineMusic, nullptr, nullptr},
+    {"artwork", prelude::kArtwork, natives::DefineArtwork, nullptr, natives::StopArtwork},
     {"fonts", prelude::kFonts, natives::DefineFonts, nullptr, nullptr},
     {"timers", prelude::kTimers, natives::DefineTimers, nullptr, nullptr},
     {"console", prelude::kConsole, nullptr, nullptr, nullptr},

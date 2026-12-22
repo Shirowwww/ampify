@@ -72,7 +72,7 @@ Declare them in the manifest; the user sees them before switching the element on
 `PermissionDenied` and does nothing.
 
 No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `i18n`, `icons`, `crypto`, `color`
-(except `color.playing`), `fonts`, `link` and `remote`.
+(except `color.playing`), `fonts`, `link` and `remote`, nor for a theme's own `artwork`.
 
 | Permission | What it gives | Status |
 |---|---|---|

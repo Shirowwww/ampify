@@ -71,6 +71,29 @@ A cover behind the window can do more: up to four animations add up on one eleme
 - `drift` moves slowly on its own, and holds still in pause with `playing`.
 - Keep one of the scales large enough to cover the window's corners while the artwork turns or moves.
 
+## Moving the artwork from a script
+
+A theme's `main.js` can lead the layer itself (since 1.8.8), with `"main": "main.js"` in the manifest, and `player.read` for the beat:
+
+```css
+.window::before { content: artwork cover; filter: blur(30px); transform: scale(1.1); }
+```
+
+```js
+setInterval(() => {
+  const poses = [];
+  for (const { at, bar } of Ampify.music.beat().beats) {
+    poses.push({ at: at - 60 }, { at, scale: bar ? 1.06 : 1.03, rotate: bar ? 0.6 : 0, easing: "ease-out" });
+    poses.push({ at: at + 260, easing: "ease-in-out" });
+  }
+  if (poses.length) Ampify.artwork.play(poses);
+}, 2000);
+```
+
+The script wakes up every two seconds and gives the next four; Windows does the rest. All the values are in
+[the API](../extensions/api-interface.md#a-themes-artwork). While it moves, the window is drawn again at each frame of the
+screen, so leave some rest between beats when you can.
+
 ## The cover's colors
 
 ```css

@@ -124,6 +124,31 @@ Ampify.ui.animatedCover.set({ video, playbar, fullscreen, mini, panel })  // nul
 `animatedCover` needs `ui.playbar` for the play bar, `ui.fullscreen` for `fullscreen` and `mini`. Videos are muted, looped, and off
 when Windows animations are off. The last element to ask wins.
 
+## A theme's artwork
+
+```js
+Ampify.artwork.play([{ at, scale, x, y, rotate, easing }])   // true when there is a layer to move (since 1.8.8)
+Ampify.artwork.rest()                                        // back to rest
+```
+
+For the script of a theme only, without a permission. It moves the layers the theme draws with `content: artwork` on
+`::before`, on top of their own `transform` and animations. See
+[an example](../themes/effects.md#moving-the-artwork-from-a-script).
+
+| Key | Value |
+|---|---|
+| `at` | When, in ms from now: -5000 to 10000. Negative for a pose already passed |
+| `scale` | 0.5 to 2, 1 by default |
+| `x`, `y` | -200 to 200 pixels |
+| `rotate` | -45 to 45 degrees |
+| `easing` | How it gets there: `linear` (by default), `ease`, `ease-in`, `ease-out`, `ease-in-out` |
+
+- Up to 128 poses. Values past the limits are brought back to them; anything but a number throws.
+- Windows plays the poses by itself, at the screen's rate. Give one or two bars ahead and call again before the end: a
+  new list takes over from the pose on screen.
+- After the last pose, on a pause, on a seek and when the script stops, the artwork goes back to rest.
+- It stays still in pause, with Windows' animation effects off and at the Eco glass level.
+
 ## Nodes
 
 A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 nodes, 500 characters per text. Use

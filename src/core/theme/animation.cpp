@@ -9,6 +9,7 @@
 #include "../base/text_util.hpp"
 #include "color.hpp"
 #include "css_values.hpp"
+#include "easing.hpp"
 #include "properties.hpp"
 
 namespace ampify::theme {
@@ -22,18 +23,6 @@ constexpr double kMaxMs = 120000;
 constexpr int kMaxCount = 1000;
 constexpr std::array<std::string_view, 5> kChannels{"opacity", "scale", "rotation", "translation", "background"};
 constexpr std::array<std::string_view, 4> kDirections{"normal", "reverse", "alternate", "alternate-reverse"};
-
-struct NamedEasing {
-    std::string_view name;
-    std::array<double, 4> curve;
-};
-constexpr std::array<NamedEasing, 5> kEasings{{
-    {"linear", {0, 0, 1, 1}},
-    {"ease", {0.25, 0.1, 0.25, 1}},
-    {"ease-in", {0.42, 0, 1, 1}},
-    {"ease-out", {0, 0, 0.58, 1}},
-    {"ease-in-out", {0.42, 0, 0.58, 1}},
-}};
 
 // `2s` or `150ms`, in milliseconds. Nothing for another word.
 std::optional<double> Milliseconds(std::string_view word) {
@@ -81,9 +70,8 @@ bool Once(Item& item, std::string_view kind, std::string_view text, std::string&
 // The keywords of the shorthand: easing, count, direction, fill mode, play state. Nothing for another word.
 std::optional<bool> ReadKeyword(std::string_view lowered, std::string_view text, Item& item, std::string& problem) {
     Animation& animation = item.animation;
-    for (const NamedEasing& easing : kEasings) {
-        if (lowered != easing.name) continue;
-        animation.easing = easing.curve;
+    if (std::optional<EasingCurve> curve = NamedCurve(lowered)) {
+        animation.easing = *curve;
         return Once(item, "easing", text, problem);
     }
     if (lowered.starts_with("cubic-bezier(")) {
@@ -445,17 +433,6 @@ std::optional<std::vector<Animation>> DecodeAnimations(std::string_view text) {
 
 namespace {
 
-// y of cubic-bezier(x1, y1, x2, y2) at x, as CSS eases: t is found from x by halving, close enough for a screen.
-double Ease(const std::array<double, 4>& curve, double x) {
-    auto at = [](double a, double b, double t) { return 3 * a * t * (1 - t) * (1 - t) + 3 * b * t * t * (1 - t) + t * t * t; };
-    double low = 0, high = 1, t = x;
-    for (int i = 0; i < 40; i++) {
-        t = (low + high) / 2;
-        (at(curve[0], curve[2], t) < x ? low : high) = t;
-    }
-    return at(curve[1], curve[3], t);
-}
-
 ChannelValue OwnValue(AnimationTrack::Channel channel, const std::vector<ChannelValue>& own) {
     for (const ChannelValue& value : own) {
         if (value.channel == channel) return value;
@@ -477,7 +454,7 @@ ChannelValue TrackAt(const AnimationTrack& track, double progress, const std::ar
     const AnimationTrack::Point& a = points[next - 1];
     const AnimationTrack::Point& b = points[next];
     const double span = b.offset - a.offset;
-    const double eased = span > 0 ? Ease(easing, std::clamp((progress - a.offset) / span, 0.0, 1.0)) : 1;
+    const double eased = span > 0 ? EaseAt(easing, std::clamp((progress - a.offset) / span, 0.0, 1.0)) : 1;
     if (track.channel == Channel::Background) return {track.channel, MixColor(a.x, b.x, eased), 0};
     return {track.channel, a.x + (b.x - a.x) * eased, a.y + (b.y - a.y) * eased};
 }

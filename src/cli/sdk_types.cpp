@@ -195,6 +195,15 @@ type SongBeat = {
   beat: number | null;  // in the bar, from 1
   beats: Array<{ at: number; bar: boolean }>;  // the last one and those of the next 4 s; at: ms from now
 };
+// at: ms from now (-5000 to 10000); scale 0.5 to 2, x and y up to 200 pixels, rotate up to 45 degrees
+type ArtworkKeyframe = {
+  at: number;
+  scale?: number;
+  x?: number;
+  y?: number;
+  rotate?: number;
+  easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
+};
 type Mood = "happy" | "calm" | "sad" | "tense";
 type SongParts<T> = { beginning: T; main: T; ending: T };
 type SongAnalysis = {
@@ -505,6 +514,11 @@ declare const Ampify: {
     analysis(catalogIds: string | string[], options?: { storefront?: string }): Promise<Record<string, SongAnalysis>>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
     beat(): SongBeat;  // since 1.8.8; with audio.analyze it also listens to the sound
+  };
+  // Moves the `content: artwork` layers of a theme's ::before; for the script of a theme only. Since 1.8.8
+  artwork: {
+    play(keyframes: ArtworkKeyframe[]): boolean;  // true when the theme has a layer to move
+    rest(): void;
   };
   fonts: {
     roles(): Record<string, FontRole>;

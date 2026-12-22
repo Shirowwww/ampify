@@ -99,6 +99,7 @@ const Expected kMembers[] = {
             "isArtist:f1=isArtist,isStation:f1=isStation}"},  // the predicates added in kitApi 1.x
     {"color", "object!{extract:f3=extract,fromArtwork:f1=fromArtwork,playing:f0=playing}"},
     {"music", "object!{analysis:f1=analysis,mood:f2=mood,beat:f0=beat}"},
+    {"artwork", "object!{play:f1=play,rest:f0=rest}"},
     {"fonts", "object!{roles:f0=roles,style:f1=style}"},
     // setLabel, setActive, setDisabled, playbar.mark, readout and onHover, panel.onClose, the removes, popup.show and
     // close, title.get and reset, miniPlayer, animatedCover added in kitApi 1.x, compatible additions

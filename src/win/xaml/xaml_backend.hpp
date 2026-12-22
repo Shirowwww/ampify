@@ -42,6 +42,7 @@
 #include "../artwork/artwork_large.hpp"
 #include "../artwork/moving_artwork.hpp"
 #include "../theme/audio_bars.hpp"
+#include "../theme/artwork_mover.hpp"
 #include "../theme/element_blur.hpp"
 #include "../theme/gradient_fit.hpp"
 #include "../theme/own_colour.hpp"
@@ -525,9 +526,10 @@ private:
     // image Ampify's: held strongly, and released here, on the interface thread.
     struct DecorImage {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Panel> panel;
-        // What stands in the panel: the picture itself, or the grid around it when it is blurred.
+        // What stands in the panel: the picture itself, or the grid around it when it is blurred or can be moved.
         winrt::Microsoft::UI::Xaml::FrameworkElement image{nullptr};
         winrt::Microsoft::UI::Xaml::FrameworkElement picture{nullptr};  // an Image, a Border or the Grid of bars(n)
+        winrt::Microsoft::UI::Xaml::Controls::Grid mover{nullptr};      // what Ampify.artwork moves
         winrt::Microsoft::UI::Xaml::Controls::Border blurred{nullptr};  // holds the picture alone, for ElementBlur
         theme::NodeId imageId = 0;  // what Resolve answers to, so WriteRaw sets the image's size, place and animation
         theme::Decor decor;
@@ -537,6 +539,7 @@ private:
     PaneCorners m_paneCorners;  // what a rounded SplitView pane holds, clipped to its corners
     OwnColours m_ownColours;    // the backgrounds in Apple Music's own colour (`own()`)
     GradientFit m_gradientFit;  // the theme's gradients, fitted to the shape of what they paint
+    ArtworkMover m_mover;       // the artwork layers a theme's script moves
     ElementBlur m_blur;         // the elements a theme blurs (`filter: blur()`)
     WidthGlides m_widthGlides;  // the elements whose widths glide (`transition: width`)
 };
