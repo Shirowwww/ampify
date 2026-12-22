@@ -26,7 +26,7 @@ public:
     GradientFit& operator=(const GradientFit&) = delete;
     ~GradientFit();
 
-    // After `brush` went into `property` of `object`: a LinearGradientBrush of the theme (`made`) is fitted to the
+    // After `brush` went into `property` of `object`: a linear gradient of the theme (`made`) is fitted to the
     // element now and at each of its size changes; anything else ends what the property followed. Interface thread.
     void Follow(theme::NodeId id, const std::string& property, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                 const winrt::Microsoft::UI::Xaml::Media::Brush& brush, bool made) noexcept;
@@ -37,7 +37,7 @@ public:
 private:
     struct Entry {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> element;  // Apple's: a weak reference resolves
-        winrt::Microsoft::UI::Xaml::Media::LinearGradientBrush brush{nullptr};  // Ampify's: held, released here
+        winrt::Microsoft::UI::Xaml::Media::Brush brush{nullptr};  // Ampify's: held, released here
         theme::GradientLine square;
         winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker sized;
     };

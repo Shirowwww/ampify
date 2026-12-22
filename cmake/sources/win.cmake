@@ -19,7 +19,7 @@ list(APPEND AMPIFY_XAML_SOURCES src/win/xaml/xaml_backend.cpp src/win/xaml/xaml_
     src/win/artwork/sharp_artwork.cpp src/win/theme/text_marquee.cpp src/win/theme/mix_glow.cpp src/win/sidebar/sidebar_hover.cpp src/win/theme/scroll_stop.cpp src/win/theme/selection_pill.cpp src/win/sidebar/sidebar_pane_dress.cpp src/win/theme/dialog_fonts.cpp
     src/win/artwork/artwork_fade.cpp src/win/artwork/artwork_large.cpp src/win/artwork/larger_cover.cpp src/win/artwork/moving_artwork.cpp src/win/artwork/artwork_cap.cpp src/win/artwork/artwork_passthrough.cpp src/win/player/apple_properties.cpp src/win/theme/hosted_text_align.cpp src/win/lyrics/lyrics_fill.cpp src/win/lyrics/lyrics_emphasis.cpp src/win/apple/album_panel.cpp src/win/apple/album_expand.cpp
     src/win/apple/topbar_search.cpp src/win/theme/pane_corners.cpp src/win/theme/gradient_fit.cpp src/win/theme/own_colour.cpp
-    src/win/theme/element_blur.cpp src/win/artwork/image_effects.cpp src/win/theme/glass_brush.cpp src/win/theme/width_glide.cpp src/win/player/presence_watch.cpp)
+    src/win/theme/element_blur.cpp src/win/artwork/image_effects.cpp src/win/theme/glass_brush.cpp src/win/theme/gradient_brush.cpp src/win/theme/width_glide.cpp src/win/player/presence_watch.cpp)
 
 list(APPEND AMPIFY_LAUNCHER_SOURCES
     src/launcher/launcher.cpp

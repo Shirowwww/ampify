@@ -10,6 +10,7 @@
 
 #include <windows.graphics.effects.interop.h>
 
+#include <array>
 #include <chrono>
 #include <cwchar>
 #include <string>
@@ -29,10 +30,14 @@ namespace {
 constexpr GUID kGaussianBlurId{0x1feb6d69, 0x2fe6, 0x4ac9, {0x8c, 0x58, 0x1d, 0x7f, 0x93, 0xe7, 0xa6, 0xa5}};
 constexpr GUID kColorMatrixId{0x921f03d6, 0x641c, 0x47df, {0x85, 0x2d, 0xb4, 0xbb, 0x61, 0x53, 0xae, 0x11}};
 constexpr GUID kCompositeId{0x48fc9f51, 0xf6ac, 0x48f1, {0x8b, 0x58, 0x3b, 0x28, 0xac, 0x46, 0xf7, 0x6d}};
+constexpr GUID kBorderId{0x2a2d49c0, 0x4acf, 0x43c7, {0x8c, 0x6a, 0x7c, 0x4a, 0x27, 0x87, 0x4d, 0x27}};
+constexpr GUID kArithmeticId{0xfc151437, 0x049a, 0x4784, {0xa2, 0x4a, 0xf1, 0xc4, 0xda, 0xf2, 0x09, 0x87}};
 constexpr std::uint32_t kBlurBalanced = 1;      // D2D1_GAUSSIANBLUR_OPTIMIZATION_BALANCED
 constexpr std::uint32_t kBorderHard = 1;        // D2D1_BORDER_MODE_HARD: the edges never fade out
 constexpr std::uint32_t kPremultiplied = 1;     // D2D1_COLORMATRIX_ALPHA_MODE_PREMULTIPLIED
 constexpr std::uint32_t kCompositeOver = 0;     // D2D1_COMPOSITE_MODE_SOURCE_OVER
+constexpr std::uint32_t kCompositeIn = 3;       // D2D1_COMPOSITE_MODE_DESTINATION_IN
+constexpr std::uint32_t kEdgeWrap = 1;          // D2D1_BORDER_EDGE_MODE_WRAP
 
 struct Named {
     const wchar_t* name;
@@ -120,6 +125,25 @@ Effect ColorMatrixOf(Source source, const theme::ColorMatrix& matrix) {
                                                             PropertyValue::CreateUInt32(kPremultiplied),
                                                             PropertyValue::CreateBoolean(true)},
                                   std::vector<Named>{}, std::vector<Source>{std::move(source)});
+}
+
+Effect WithNoise(Source picture, Source noise, float strength) {
+    Effect tiled = winrt::make<D2DEffect>(kBorderId, L"Tiles",
+                                          std::vector<IInspectable>{PropertyValue::CreateUInt32(kEdgeWrap),
+                                                                    PropertyValue::CreateUInt32(kEdgeWrap)},
+                                          std::vector<Named>{}, std::vector<Source>{std::move(noise)});
+    // k1 to k4: k1 times both, k2 the picture, k3 the noise, k4 a constant.
+    const std::array<float, 4> weights{0, 1, strength, -strength / 2};
+    return winrt::make<D2DEffect>(kArithmeticId, L"Noise",
+                                  std::vector<IInspectable>{PropertyValue::CreateSingleArray(weights),
+                                                            PropertyValue::CreateBoolean(true)},
+                                  std::vector<Named>{}, std::vector<Source>{std::move(picture), tiled.as<Source>()});
+}
+
+Effect Masked(Source source, Source mask) {
+    return winrt::make<D2DEffect>(kCompositeId, L"Masked",
+                                  std::vector<IInspectable>{PropertyValue::CreateUInt32(kCompositeIn)},
+                                  std::vector<Named>{}, std::vector<Source>{std::move(source), std::move(mask)});
 }
 
 Effect SourceOver(std::vector<Source> sources) {

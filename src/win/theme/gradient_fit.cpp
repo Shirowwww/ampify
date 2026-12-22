@@ -1,5 +1,7 @@
 #include "gradient_fit.hpp"
 
+#include "gradient_brush.hpp"
+
 #if defined(AMPIFY_WITH_XAML)
 
 #include <winrt/Windows.Foundation.h>
@@ -16,8 +18,14 @@ GradientFit::~GradientFit() {
 
 void GradientFit::Fit(const Entry& entry, double width, double height) {
     const theme::GradientLine line = theme::FitGradient(entry.square, width, height);
-    entry.brush.StartPoint(Point{static_cast<float>(line.x1), static_cast<float>(line.y1)});
-    entry.brush.EndPoint(Point{static_cast<float>(line.x2), static_cast<float>(line.y2)});
+    if (auto gradient = entry.brush.try_as<media::LinearGradientBrush>()) {
+        gradient.StartPoint(Point{static_cast<float>(line.x1), static_cast<float>(line.y1)});
+        gradient.EndPoint(Point{static_cast<float>(line.x2), static_cast<float>(line.y2)});
+    } else {
+        auto element = entry.element.get();
+        auto root = element ? element.XamlRoot() : nullptr;
+        PlaceSmoothGradient(entry.brush, line, root ? root.RasterizationScale() : 1);
+    }
 }
 
 void GradientFit::Follow(theme::NodeId id, const std::string& property, const xaml::DependencyObject& object,
@@ -30,13 +38,19 @@ void GradientFit::Follow(theme::NodeId id, const std::string& property, const xa
         }
         auto gradient = made ? brush.try_as<media::LinearGradientBrush>() : nullptr;
         auto element = object.try_as<xaml::FrameworkElement>();
-        if (!gradient || !element || gradient.MappingMode() != media::BrushMappingMode::RelativeToBoundingBox) return;
+        const std::optional<theme::GradientLine> smooth = made ? SmoothGradientLine(brush) : std::nullopt;
+        if (!element || (!gradient && !smooth)) return;
+        if (gradient && gradient.MappingMode() != media::BrushMappingMode::RelativeToBoundingBox) return;
 
         Entry entry;
         entry.element = winrt::make_weak(element);
-        entry.brush = gradient;
-        const Point start = gradient.StartPoint(), end = gradient.EndPoint();
-        entry.square = {start.X, start.Y, end.X, end.Y};
+        entry.brush = brush;
+        if (smooth) {
+            entry.square = *smooth;
+        } else {
+            const Point start = gradient.StartPoint(), end = gradient.EndPoint();
+            entry.square = {start.X, start.Y, end.X, end.Y};
+        }
         std::weak_ptr<bool> alive = m_alive;
         entry.sized = element.SizeChanged(winrt::auto_revoke, [this, alive, key](auto const&, xaml::SizeChangedEventArgs const& args) noexcept {
             try {

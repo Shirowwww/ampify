@@ -27,9 +27,9 @@ public:
     OwnColours& operator=(const OwnColours&) = delete;
     ~OwnColours();
 
-    // Paints the background of `object` (a Panel or a Border, else false) and follows it. `painted` gets each brush put
-    // there, this first one too. Interface thread, as everything here.
-    bool Follow(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object, const theme::OwnColour& own,
+    // Paints the background of `object` (a Panel or a Border, else false) with `value` (theme::FollowsOwnColour) and
+    // follows it. `painted` gets each brush put there, this first one too. Interface thread, as everything here.
+    bool Follow(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object, const theme::Value& value,
                 std::function<void(const Brush&)> painted);
 
     // Another value of the theme takes the background: Apple's colour is kept for the next Follow.
@@ -44,7 +44,9 @@ public:
 private:
     struct Entry {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> element;  // Apple's: a weak reference resolves
-        theme::OwnColour own;
+        theme::Value value;
+        theme::Argb shown;    // the element's colour as the theme shows it
+        bool clear = false;  // Apple Music gave none
         Brush apple{nullptr};
         Brush ours{nullptr};
         std::int64_t token = 0;

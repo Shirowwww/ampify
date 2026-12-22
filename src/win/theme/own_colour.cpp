@@ -11,6 +11,7 @@
 #include <winrt/Windows.UI.h>
 
 #include "../xaml/xaml_ending.hpp"
+#include "gradient_brush.hpp"
 
 namespace ampify::win {
 
@@ -28,6 +29,18 @@ xaml::DependencyProperty BackgroundOf(const xaml::FrameworkElement& element) {
     if (element.try_as<controls::Panel>()) return controls::Panel::BackgroundProperty();
     if (element.try_as<controls::Border>()) return controls::Border::BackgroundProperty();
     return nullptr;
+}
+
+winrt::Windows::UI::Color ColourFrom(theme::Argb colour) {
+    return {colour.a, colour.r, colour.g, colour.b};
+}
+
+// The length of the element's background transition, 0 for none.
+double TransitionMs(const xaml::FrameworkElement& element) {
+    xaml::BrushTransition transition{nullptr};
+    if (auto panel = element.try_as<controls::Panel>()) transition = panel.BackgroundTransition();
+    if (auto border = element.try_as<controls::Border>()) transition = border.BackgroundTransition();
+    return transition ? std::chrono::duration<double, std::milli>(transition.Duration()).count() : 0;
 }
 
 theme::Argb ColourOf(const media::Brush& brush) {
@@ -53,20 +66,30 @@ void OwnColours::Stop(Entry& entry) noexcept {
 }
 
 void OwnColours::Paint(Entry& entry, const xaml::FrameworkElement& element) {
-    theme::Argb colour = theme::ShowOwnColour(ColourOf(entry.apple), entry.own);
+    const std::optional<theme::OwnGradient> gradient = theme::ReadOwnGradient(entry.value);
+    const theme::Argb apple = ColourOf(entry.apple);
+    theme::Argb colour = theme::ShowOwnColour(apple, gradient ? gradient->from : *theme::ReadOwnColour(entry.value));
+    entry.clear = apple.a == 0;
     if (colour.a == 0 && entry.ours) {  // the last colour, faded: eased to a transparent black, a light one went darker first
-        colour = ColourOf(entry.ours);
+        colour = entry.shown;
         colour.a = 0;
     }
-    if (!entry.ours || ColourOf(entry.ours) != colour) {
-        // A new brush, not another colour in this one: the background's transition eases from brush to brush.
-        entry.ours = media::SolidColorBrush(winrt::Windows::UI::Color{colour.a, colour.r, colour.g, colour.b});
+    const winrt::Windows::UI::Color shown = ColourFrom(colour);
+    if (!entry.ours && gradient) {
+        entry.ours = SmoothGradientBrush(gradient->line, {shown, static_cast<float>(gradient->fromOffset)},
+                                         {ColourFrom(gradient->to), static_cast<float>(gradient->toOffset)}, entry.value.text);
+    } else if (!entry.ours || colour != entry.shown) {
+        // A new brush, not another colour in this one: the background's transition eases from brush to brush. It eases
+        // plain colours only, so a gradient eases its own.
+        if (!gradient) entry.ours = media::SolidColorBrush(shown);
+        else RecolourSmoothGradient(entry.ours, shown, TransitionMs(element));
     }
+    entry.shown = colour;
     element.SetValue(BackgroundOf(element), entry.ours);
     entry.painted(entry.ours);
 }
 
-bool OwnColours::Follow(theme::NodeId id, const xaml::DependencyObject& object, const theme::OwnColour& own,
+bool OwnColours::Follow(theme::NodeId id, const xaml::DependencyObject& object, const theme::Value& value,
                         std::function<void(const Brush&)> painted) {
     auto element = object.try_as<xaml::FrameworkElement>();
     xaml::DependencyProperty background = element ? BackgroundOf(element) : nullptr;
@@ -91,7 +114,8 @@ bool OwnColours::Follow(theme::NodeId id, const xaml::DependencyObject& object, 
         });
         known = m_entries.emplace(id, std::move(entry)).first;
     }
-    known->second.own = own;
+    if (known->second.value != value) known->second.ours = nullptr;
+    known->second.value = value;
     known->second.paused = false;
     known->second.painted = std::move(painted);
     Paint(known->second, element);
@@ -107,7 +131,7 @@ void OwnColours::OnChanged(theme::NodeId id) {
     auto now = element.GetValue(BackgroundOf(element)).try_as<media::Brush>();
     if (now == entry.ours) return;
     entry.apple = now;
-    if (ColourOf(now).a > 0 || ColourOf(entry.ours).a == 0) {
+    if (ColourOf(now).a > 0 || entry.clear) {
         if (entry.cleared) entry.cleared.Stop();
         Paint(entry, element);
         return;

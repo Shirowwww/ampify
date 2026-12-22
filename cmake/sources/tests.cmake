@@ -16,7 +16,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/extensions/script_extension_tests.cpp
     tests/extensions/loader_tests.cpp
     tests/audio/pipeline_tests.cpp
-    tests/theme/theme_tests.cpp
+    tests/theme/theme_tests.cpp tests/theme/dither_tests.cpp
     tests/theme/replay_tests.cpp
     tests/theme/theme_names_tests.cpp
     tests/theme/replay_report_tests.cpp

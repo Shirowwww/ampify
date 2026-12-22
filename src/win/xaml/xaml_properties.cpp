@@ -176,9 +176,10 @@ bool XamlTreeBackend::WriteCheckedForeground(theme::NodeId id, const xaml::Depen
 // Background, Foreground, BorderBrush and the selection brushes: a colour, a gradient, an image or acrylic.
 std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::DependencyObject& object, std::string_view property, const theme::Value& value) {
     if (property == "Background" || property == "Foreground" || property == "BorderBrush" || IsSelectionBrush(property)) {
-        if (std::optional<theme::OwnColour> own = theme::ReadOwnColour(value)) {
-            return property == "Background" && m_ownColours.Follow(id, object, *own, [this, id, value](const media::Brush& brush) {
+        if (theme::FollowsOwnColour(value)) {
+            return property == "Background" && m_ownColours.Follow(id, object, value, [this, id, value](const media::Brush& brush) {
                 Remember(id, "Background", value, brush);
+                if (xaml::DependencyObject element = Resolve(id)) m_gradientFit.Follow(id, "Background", element, brush, true);
             });
         }
         // Under another value of the theme (a :hover one) Apple's colour is kept; its original ends the following.
@@ -196,7 +197,7 @@ std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::De
             target = value.text.starts_with(theme::kArtworkImage) ? ArtworkBrush(value.text) : ImageFrom(value.text);
             made = true;
         } else if (value.kind == theme::ValueKind::Gradient) {
-            media::Brush gradient = GradientFrom(value.text);
+            media::Brush gradient = GradientFrom(value.text, property == "Background");
             if (!gradient) return false;
             target = gradient;
             made = true;

@@ -2624,18 +2624,35 @@ TEST_CASE(Properties_OwnColour) {
     };
     CHECK(value("own(0.4)") == "own(0.4)");
     CHECK(value("OWN( .25 , Dark )") == "own(0.25, dark)");
-    for (const char* wrong : {"own()", "own(2)", "own(0.4, light)", "own(0.4, dark, 1)"}) CHECK(value(wrong) == "refused");
+    for (const char* wrong : {"own()", "own(2)", "own(0.4, light)", "own(0.4, dark, 1)", "own(0.4, #80112233)"}) {
+        CHECK(value(wrong) == "refused");
+    }
+    CHECK(value("own(0.4, dark, #123)") == "own(0.4, dark, #FF112233)");
+    CHECK(value("linear-gradient(to bottom, own( 0.4 , dark, #1E1E1E ), #1E1E1E 45%)") ==
+          "0.5,0,0.5,1;own(0.4, dark, #FF1E1E1E)@0;#FF1E1E1E@0.45");
+    for (const char* wrong : {"linear-gradient(own(0.4), #1E1E1E)", "linear-gradient(#1E1E1E, own(0.4, #1E1E1E))",
+                              "linear-gradient(own(0.4, #1E1E1E), #801E1E1E)", "linear-gradient(own(0.4, #1E1E1E), #1E1E1E, #000)"}) {
+        CHECK(value(wrong) == "refused");
+    }
 
     using Own = th::OwnColour;
-    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(0.25, dark)"}) == (Own{0.25, true}));
-    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(1)"}) == (Own{1, false}));
+    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(0.25, dark)"}) == (Own{0.25, true, std::nullopt}));
+    CHECK(th::ReadOwnColour({th::ValueKind::Color, "own(1)"}) == (Own{1, false, std::nullopt}));
     CHECK(!th::ReadOwnColour({th::ValueKind::Color, "#FF000000"}));
     CHECK(!th::ReadOwnColour({th::ValueKind::Text, "own(1)"}));
+    std::optional<th::OwnGradient> gradient =
+        th::ReadOwnGradient({th::ValueKind::Gradient, "0.5,0,0.5,1;own(0.4, dark, #FF1E1E1E)@0.1;#FF102030@0.45"});
+    CHECK(gradient && gradient->from == (Own{0.4, true, th::Argb{0xFF, 0x1E, 0x1E, 0x1E}}) && gradient->fromOffset == 0.1);
+    CHECK(gradient && gradient->to == (th::Argb{0xFF, 0x10, 0x20, 0x30}) && gradient->toOffset == 0.45 && gradient->line.y2 == 1);
+    CHECK(!th::ReadOwnGradient({th::ValueKind::Gradient, "0.5,0,0.5,1;#FF000000@0;#FF102030@0.45"}));
 
     // The opacity multiplies Apple's; `dark` darkens a light colour until white reads on it and leaves a dark one alone.
-    CHECK(th::ShowOwnColour({0x80, 0x40, 0x20, 0x10}, {0.5, false}) == (th::Argb{0x40, 0x40, 0x20, 0x10}));
-    CHECK(th::ShowOwnColour({0xFF, 0x00, 0x26, 0x3F}, {0.4, true}) == (th::Argb{0x66, 0x00, 0x26, 0x3F}));
-    const th::Argb darkened = th::ShowOwnColour({0xFF, 0xFF, 0xFF, 0xFF}, {1, true});
+    CHECK(th::ShowOwnColour({0x80, 0x40, 0x20, 0x10}, {0.5, false, std::nullopt}) == (th::Argb{0x40, 0x40, 0x20, 0x10}));
+    CHECK(th::ShowOwnColour({0xFF, 0x00, 0x26, 0x3F}, {0.4, true, std::nullopt}) == (th::Argb{0x66, 0x00, 0x26, 0x3F}));
+    // Over a colour, opaque; no colour of Apple's leaves that one.
+    CHECK(th::ShowOwnColour({0xFF, 0xFF, 0x00, 0x00}, {0.5, false, th::Argb{0xFF, 0, 0, 0}}) == (th::Argb{0xFF, 0x80, 0, 0}));
+    CHECK(th::ShowOwnColour({0, 0, 0, 0}, {0.5, false, th::Argb{0xFF, 9, 9, 9}}) == (th::Argb{0xFF, 9, 9, 9}));
+    const th::Argb darkened = th::ShowOwnColour({0xFF, 0xFF, 0xFF, 0xFF}, {1, true, std::nullopt});
     CHECK(th::ContrastRatio({0xFF, 0xFF, 0xFF, 0xFF}, darkened) >= 7);
 }
 
@@ -2663,9 +2680,10 @@ TEST_CASE(Engine_OwnColourStartsFromTheOriginal) {
 // An element that cannot take `own()` (a control) keeps Apple Music's value, also one set later.
 TEST_CASE(Engine_RefusedOwnColourLeavesAppleAlone) {
     MemoryFiles files;
-    files.files["user.css"] = "#Tint { background: own(0.4); }\n#Name { color: own(0.4); }\n";
+    files.files["user.css"] = "#Tint { background: own(0.4); }\n#Name { color: own(0.4); }\n"
+                              "#Name { border-color: linear-gradient(own(0.4, #1E1E1E), #1E1E1E); }\n";
     th::Theme theme = Load(files);
-    CHECK(theme.problems.size() == 1);  // color: own()
+    CHECK(theme.problems.size() == 2);  // the color and the border
     FakeTree tree;
     tree.refusedProperties.insert("Background");
     th::NodeId tint = tree.Add(-1, "Button", "Tint", {{"Background", Brush("#FF00263F")}});

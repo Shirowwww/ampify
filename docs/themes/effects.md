@@ -48,7 +48,11 @@ They come a moment after the page. Apple's own color for the page is there at on
 that stays from one page to the next:
 
 ```css
-#SidebarTintPanel { opacity: 1; background: own(0.4, dark); transition: background 250ms; }
+#SidebarTintPanel {
+    opacity: 1;
+    background: linear-gradient(to bottom, own(0.4, dark, #1E1E1E), #1E1E1E 45%);
+    transition: background 250ms;
+}
 ```
 
 Apple writes that page for its own tint. If you hide the tint, set the page's mode too:
