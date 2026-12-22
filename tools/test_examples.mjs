@@ -140,7 +140,7 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
     postRejects: 0,  // the next posts Ampify refuses, as with too many requests in flight
     answers: {},
     opened: [],
-    gets: [],
+    gets: [], checks: [], hostAnswer: {},
     getHeaders: [],
     getAnswer: () => ({ status: 0, text: "" }),
     forms: [],
@@ -230,6 +230,11 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
       },
       get: (url, options = {}) => {
         need(`network:${new URL(url).host}`);
+        // A link of the covers' host: hostAnswer, 200 unless the test says otherwise.
+        if (url.startsWith("https://x0.at/")) {
+          world.checks.push(url);
+          return Promise.resolve({ status: 200, text: "", ...world.hostAnswer });
+        }
         world.gets.push(url);
         world.getHeaders.push(options.headers ?? null);
         // getAnswer may throw, as Ampify rejects a request when too many are in flight.
@@ -647,6 +652,90 @@ test("discord-presence shows the album's motion artwork as a GIF made on this PC
   for (let i = 0; i < 6; i++) await settle();
   assert.equal(fake.world.gifs.length, 1);
   assert.equal(fake.world.activities.at(-1).largeImage, "https://x0.at/gif0123456789abcd.gif");
+});
+
+const GIF = "https://x0.at/gif0123456789abcd.gif";
+const STILL = "https://is1-ssl.mzstatic.com/u/600x600bb.jpg";
+const animatedStorage = (now) => new Map([
+  ["lookups.1", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
+  ["animations.1", { [MOTION]: { cover: GIF, keptUntil: now + 24 * 3600 * 1000 } }],
+]);
+
+test("discord-presence sends an animated cover again, to the next host, when its host is down", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, config: { "animated-covers": true } });
+  for (const [key, value] of animatedStorage(fake.world.now)) storage.set(key, value);
+  fake.world.getAnswer = motionHost;
+  fake.world.hostAnswer = { status: 503 };
+  const sent = "https://litter.catbox.moe/abc123.gif";
+  fake.world.formAnswer = (url) => (url.startsWith("https://litterbox.") ? { status: 200, text: sent }
+    : url.startsWith("https://x0.at/") ? { status: 200, text: GIF } : { status: 0, text: "" });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 10; i++) await settle();
+  const shown = fake.world.activities.map((activity) => activity.largeImage);
+  assert.ok(!shown.includes(GIF), "a link that does not answer never reaches Discord");
+  assert.equal(shown[0], STILL);
+  assert.equal(shown.at(-1), sent);
+});
+
+test("discord-presence keeps the still cover while no host works, without asking at every change", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, config: { "animated-covers": true } });
+  for (const [key, value] of animatedStorage(fake.world.now)) storage.set(key, value);
+  fake.world.getAnswer = motionHost;
+  fake.world.hostAnswer = { status: 503 };
+  fake.world.formAnswer = { status: 503, text: "" };
+  runIn(source, fake.context);
+  for (let position = 0; position < 3; position++) {
+    fake.emit("statechange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000, position * 1000));
+    for (let i = 0; i < 10; i++) await settle();
+  }
+  assert.equal(fake.world.activities.at(-1).largeImage, STILL);
+  assert.equal(fake.world.checks.length, 1);
+  assert.equal(fake.world.gifs.length, 1);
+});
+
+test("discord-presence shows a kept animated cover once its link answered, and checks it once an hour", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, config: { "animated-covers": true } });
+  for (const [key, value] of animatedStorage(fake.world.now)) storage.set(key, value);
+  runIn(source, fake.context);
+  const play = async (positionMs) => {
+    fake.emit("statechange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000, positionMs));
+    await settle();
+  };
+  await play(0);
+  await play(1000);
+  assert.equal(fake.world.checks.length, 1);
+  fake.world.now += 61 * 60 * 1000;
+  await play(2000);
+  assert.equal(fake.world.checks.length, 2);
+  assert.deepEqual([...new Set(fake.world.activities.map((activity) => activity.largeImage))], [GIF]);
+});
+
+test("discord-presence sends your own file's cover again when its link no longer answers", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map([["lookups.1", { "1": { cover: "https://x0.at/old.jpg", keptUntil: Number.MAX_SAFE_INTEGER } }]]);
+  const fake = serviceAmpify(manifest, { storage });
+  fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
+  fake.world.artwork = { type: "image/jpeg", base64: "/9j/AA==" };
+  fake.world.hostAnswer = { status: 404 };
+  fake.world.formAnswer = (url) => (url.startsWith("https://uguu.se/")
+    ? { status: 200, text: JSON.stringify({ files: [{ url: "https://d.uguu.se/new.jpg" }] }) } : { status: 503, text: "" });
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Demo take", "My Band"), 200_000));
+  for (let i = 0; i < 6; i++) {
+    await settle();
+    fake.runTimeouts();
+  }
+  await settle();
+  const shown = fake.world.activities.map((activity) => activity.largeImage);
+  assert.ok(!shown.includes("https://x0.at/old.jpg"));
+  assert.equal(shown.at(-1), "https://d.uguu.se/new.jpg");
 });
 
 test("discord-presence makes a lighter GIF when a busy video's would be too big, and stops at another failure", async () => {
