@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Player
+
+- After Apple Music crashed or was killed once at its start, AutoMix, Sing and artwork on the beat work again at the next
+  one. Ampify was loaded in its window but not in the process that plays the sound.
+
 ## 1.8.7 (2026-12-22)
 
 Covers can move with the beat, and the full-screen player opens in your theme's colors.

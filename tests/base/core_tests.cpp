@@ -163,6 +163,17 @@ TEST_CASE(SafeMode_ALaunchWithoutTheKernelStaysSoOnceItsCountIsCleared) {
     CHECK(!safeMode.ThisLaunchSafe());
 }
 
+// The library agent starts half a second after the app, before that launch is healthy. After one bad start it was left
+// without the kernel while the app had it: no AutoMix, no Sing and no beat until Apple Music was opened again.
+TEST_CASE(SafeMode_TheAgentOfALaunchAfterOneBadStartIsNotSafe) {
+    ampify::test::ScratchDir scratch("safe-mode-agent");
+    ampify::SafeMode safeMode((scratch / "state.txt").string(), 2);
+    CHECK(!safeMode.BeginLaunch());  // crashes
+    CHECK(!safeMode.BeginLaunch());  // the app gets the kernel
+    CHECK(safeMode.IsActive());      // what a third launch would get
+    CHECK(!safeMode.ThisLaunchSafe());
+}
+
 TEST_CASE(SafeMode_CountSurvivesANewInstance) {
     ampify::test::ScratchDir scratch("safe-mode-persist");
     std::string path = (scratch / "state.txt").string();

@@ -9,7 +9,6 @@
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
-#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cmath>

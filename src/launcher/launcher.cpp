@@ -673,10 +673,9 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
                    ampify::launcher::FindPackageProcesses(ampify::kAppleMusicImageW, session->package.directory).size() > 1;
     bool counted = isApp && !appOpen;
     ampify::SafeMode safeMode(kit / "state.txt");
-    // Not counted (the library agent, a second AppleMusic.exe): safe when the app's own launch was, whose count is
-    // already cleared for the next one.
-    ampify::PolicyVerdict verdict = session->Decide(counted ? safeMode.BeginLaunch()
-                                                            : safeMode.IsActive() || safeMode.ThisLaunchSafe());
+    // Not counted (the library agent, a second AppleMusic.exe): as the app's own launch was. The count itself already
+    // holds that launch until it proves healthy: read here, one bad start left the next one's agent without the kernel.
+    ampify::PolicyVerdict verdict = session->Decide(counted ? safeMode.BeginLaunch() : safeMode.ThisLaunchSafe());
     journal.Write(label + " started, held by Windows: " + verdict.reason);
     TellIfOff(journal, *session, verdict);
     if (!verdict.allowed || !session->kernelPresent) {

@@ -25,7 +25,8 @@ public:
 
     int UnhealthyLaunches() const;
 
-    // BeginLaunch's answer without counting a launch.
+    // BeginLaunch's answer for the next launch, without counting it. Not for the current one, which the count holds
+    // until it is healthy: ThisLaunchSafe.
     bool IsActive() const;
 
     // Whether the app's current launch started in safe mode. Its count is cleared at once so the next launch tries
