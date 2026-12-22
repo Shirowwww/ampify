@@ -1,16 +1,19 @@
 # Changelog
 
-## Unreleased
+## 1.8.6 (2026-12-22)
+
+Cupertino takes the look Apple Music has on the Mac since macOS 27.3, and pages change without a flicker.
 
 ### Themes
 
-- Cupertino 1.3.0: an album's or a playlist's page takes its cover's colour from top to bottom, with the sidebar and
-  the player in a shade of it, as on the Mac since macOS 27.3. The player is shorter,
-  centred on the pages, and with the bar centred its progress line is longer.
-- Cupertino: the page's colour eases from one album to the next instead of flickering.
-- Cupertino: with the bar centred, long song titles have about two thirds more room, and the quality badge sits under the star.
-  The artist's name is white or black to suit the page, no longer red.
-- Themes can write `light-dark(#000000, #FFFFFF)`, a color for each mode an element draws in.
+- Cupertino 1.3.0: an album's or a playlist's page takes its cover's color from top to bottom, with the sidebar and the
+  player in a shade of it. The player is shorter and centred on the pages.
+- Cupertino: with the bar centred, the progress line is longer, long song titles have about two thirds more room, and the
+  quality badge sits under the star.
+- Cupertino: the page's color eases from one album to the next instead of flickering, and the artist's name is white or
+  black to suit the page, no longer red.
+- Themes can write `own(0.4)`, the color Apple Music gives an element at the opacity you choose, and
+  `light-dark(#000000, #FFFFFF)`, a color for each mode an element draws in.
 - Slow gradients no longer show steps.
 - Album and playlist pages no longer start with an empty strip in Cosy, Cupertino, Fluent, Glass and Greenroom.
 
