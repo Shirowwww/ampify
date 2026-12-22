@@ -66,6 +66,31 @@ struct GradientLine {
     double x1 = 0, y1 = 0, x2 = 0, y2 = 0;
 };
 
+// `background: own(0.4)`: the colour Apple Music gives the element, at that opacity. With `dark`, darkened first until
+// white text reads on it at 7:1, as --art-3 is. With a colour, laid over that one: the result is opaque.
+struct OwnColour {
+    double opacity = 1;
+    bool dark = false;
+    std::optional<Argb> over;
+
+    bool operator==(const OwnColour&) const = default;
+};
+std::optional<OwnColour> ReadOwnColour(const Value& value);
+Argb ShowOwnColour(Argb apple, const OwnColour& own);
+
+// `linear-gradient(to bottom, own(0.4, #1E1E1E), #1E1E1E 45%)`: from the element's own colour to another, both opaque.
+struct OwnGradient {
+    GradientLine line;
+    OwnColour from;
+    double fromOffset = 0;
+    Argb to;
+    double toOffset = 1;
+};
+std::optional<OwnGradient> ReadOwnGradient(const Value& value);
+
+// True for both: the backend follows Apple Music's colour under them.
+bool FollowsOwnColour(const Value& value);
+
 // The same gradient on an element `width` by `height`: its lines stay square to the CSS angle on the element as it
 // shows, and the line still runs from corner to corner. A relative line drawn as is skews with the element's shape.
 // The square's line for a size of 0 or less.
@@ -103,17 +128,6 @@ std::string FormatNumber(double number);
 // bottom-left, top-left, top-right, bottom-right (ConvertThickness), and shown in XAML's own order: top-left,
 // top-right, bottom-right, bottom-left. Any other value shows its text.
 std::string ShownText(std::string_view property, const Value& value);
-
-// `background: own(0.4)`: the colour Apple Music gives the element, at that opacity. With `dark`, darkened first until
-// white text reads on it at 7:1, as --art-3 is.
-struct OwnColour {
-    double opacity = 1;
-    bool dark = false;
-
-    bool operator==(const OwnColour&) const = default;
-};
-std::optional<OwnColour> ReadOwnColour(const Value& value);
-Argb ShowOwnColour(Argb apple, const OwnColour& own);
 
 // A font size relative to the element's own: "120%" or "1.2em" in user.css, kept as "120%" in the Length value. The
 // engine scales each element's size with it, and the backend only ever sees pixels.

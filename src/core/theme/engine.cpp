@@ -603,9 +603,9 @@ bool ThemeEngine::WriteValue(const NodeInfo& node, const Assignment& assignment,
 
     auto key = std::make_pair(node.id, property);
     auto original = m_originals.find(key);
-    const bool own = ReadOwnColour(*value).has_value();
+    const bool own = FollowsOwnColour(*value);
     // `own()` starts from Apple Music's colour, which another value of the theme hides (a theme edited live).
-    if (own && original != m_originals.end() && !ReadOwnColour(*current)) tree.Write(node.id, property, original->second);
+    if (own && original != m_originals.end() && !FollowsOwnColour(*current)) tree.Write(node.id, property, original->second);
     if (keep && original == m_originals.end()) {
         original = m_originals.emplace(key, tree.ReadOriginal(node.id, property).value_or(*current)).first;
     }

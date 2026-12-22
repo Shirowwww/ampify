@@ -21,10 +21,11 @@ every value comes back as it was.
 | `color-scheme` | `light`, `dark` or `normal`: the mode this element and its children draw in |
 
 `background: own(0.4)` is the color Apple Music gives the element, at that opacity, and follows it from page to page.
-`own(0.4, dark)` darkens it until white text reads on it. It works on grids and borders, without `:hover`, and is
+`own(0.4, dark)` darkens it until white text reads on it, and `own(0.4, #1E1E1E)` lays it over a color. It works on grids and borders, without `:hover`, and is
 transparent where Apple paints an image, a gradient or nothing.
 
-`linear-gradient` takes an angle or `to right`, then two colors or more. Image fits are `cover`, `contain` and `fill`.
+`linear-gradient` takes an angle or `to right`, then two colors or more. A background from one opaque color to another
+has no visible steps, and may start from Apple's: `linear-gradient(own(0.4, #1E1E1E), #1E1E1E 45%)`. Image fits are `cover`, `contain` and `fill`.
 
 ## Rows, switches and sliders
 

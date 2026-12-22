@@ -581,8 +581,13 @@ bool AppliesToDecor(std::string_view xaml) {
 Conversion ConvertValue(const PropertySpec& spec, std::string_view raw, const ValueContext& context) {
     switch (spec.kind) {
         case PropertyKind::Brush:
-            if (FunctionArguments(raw, "own") && spec.xaml != "Background") return Fail("own() is a value of background only");
-            return ConvertBrush(raw, context);
+        {
+            Conversion brush = ConvertBrush(raw, context);
+            if (brush.value && FollowsOwnColour(*brush.value) && spec.xaml != "Background") {
+                return Fail("own() is a value of background only");
+            }
+            return brush;
+        }
         case PropertyKind::Backdrop:
             return ConvertBackdrop(raw, context);
         case PropertyKind::Length:

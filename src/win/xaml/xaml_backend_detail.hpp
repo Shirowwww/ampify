@@ -64,7 +64,9 @@ std::string CornerText(const xaml::CornerRadius& value);
 // The stretch of an image value's fit; `fallback` for ImageFit::Default.
 media::Stretch StretchOf(th::ImageFit fit, media::Stretch fallback);
 bool NoNegativeSide(const xaml::Thickness& sides);
-media::Brush GradientFrom(const std::string& text);
+// `smooth`: a background, drawn without steps when it goes from one opaque colour to another (gradient_brush.hpp). A text
+// or a border takes XAML's own brush only.
+media::Brush GradientFrom(const std::string& text, bool smooth = false);
 media::Brush AcrylicFrom(const std::string& text);
 media::Brush ImageFrom(const std::string& text);
 std::string AlignmentText(xaml::HorizontalAlignment value);

@@ -40,6 +40,7 @@
 #include "../../core/ui_render/render_tree.hpp"
 #include "../player/apple_properties.hpp"
 #include "../theme/glass_brush.hpp"
+#include "../theme/gradient_brush.hpp"
 #include "../theme/hosted_text_align.hpp"
 #include "../sidebar/user_order.hpp"
 #include "xaml_ending.hpp"
@@ -394,12 +395,13 @@ bool NoNegativeSide(const xaml::Thickness& sides) {
 }
 
 // "x1,y1,x2,y2;#AARRGGBB@offset;..." (theme::ValueKind::Gradient) to a LinearGradientBrush. Null for another text.
-media::Brush GradientFrom(const std::string& text) {
+media::Brush GradientFrom(const std::string& text, bool smooth) {
     std::vector<std::string> parts = Split(text, ';');
     if (parts.size() < 3) return nullptr;
     std::vector<double> points = Numbers(parts[0], ',');
     if (points.size() != 4) return nullptr;
 
+    std::vector<GradientStopLook> stops;
     media::LinearGradientBrush brush;
     brush.StartPoint(winrt::Windows::Foundation::Point{static_cast<float>(points[0]), static_cast<float>(points[1])});
     brush.EndPoint(winrt::Windows::Foundation::Point{static_cast<float>(points[2]), static_cast<float>(points[3])});
@@ -411,7 +413,12 @@ media::Brush GradientFrom(const std::string& text) {
         media::GradientStop stop;
         stop.Color(*color);
         stop.Offset(std::stod(parts[i].substr(at + 1)));
+        stops.push_back({*color, static_cast<float>(stop.Offset())});
         brush.GradientStops().Append(stop);
+    }
+    if (smooth && stops.size() == 2 && stops[0].colour.A == 255 && stops[1].colour.A == 255 &&
+        SmoothGradientsDrawn()) {
+        return SmoothGradientBrush({points[0], points[1], points[2], points[3]}, stops[0], stops[1], text);
     }
     return brush;
 }

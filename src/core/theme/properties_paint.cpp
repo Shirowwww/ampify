@@ -36,6 +36,26 @@ std::optional<double> SideAngle(std::string_view text) {
     return std::nullopt;
 }
 
+// own(<opacity>[, dark][, <colour under it>]), written back in that order.
+Conversion ConvertOwnColour(std::string_view inside, const ValueContext& context) {
+    const std::vector<std::string_view> args = SplitArguments(inside);
+    std::optional<double> opacity = args.empty() ? std::nullopt : ParseNumber(TrimSpace(args[0]));
+    size_t next = 1;
+    const bool dark = args.size() > next && ToLowerAscii(TrimSpace(args[next])) == "dark";
+    if (dark) next++;
+    std::optional<Argb> over;
+    if (args.size() > next) {
+        Conversion colour = ConvertColor(args[next++], context);
+        over = colour.value && colour.value->kind == ValueKind::Color ? ParseColor(colour.value->text) : std::nullopt;
+        if (!over || over->a != 0xFF) return Fail("own(" + std::string(inside) + "): it lies on an opaque colour of the theme or a #hex");
+    }
+    if (!opacity || *opacity < 0 || *opacity > 1 || args.size() > next) {
+        return Fail("unreadable own(" + std::string(inside) + "): an opacity from 0 to 1, as own(0.4) or own(0.4, dark)");
+    }
+    return Ok(ValueKind::Color, "own(" + FormatFraction(*opacity) + (dark ? ", dark" : "") +
+                                    (over ? ", " + ToXamlColor(*over) : std::string()) + ")");
+}
+
 // linear-gradient(...) to "x1,y1,x2,y2;#AARRGGBB@offset;...". The points are relative to the element: the line goes
 // through the centre at the CSS angle, long enough to reach the corners of a square, as CSS draws it.
 Conversion ConvertGradient(std::string_view inside, const ValueContext& context) {
@@ -49,7 +69,8 @@ Conversion ConvertGradient(std::string_view inside, const ValueContext& context)
             if (!side) return Fail("unreadable gradient direction: \"" + std::string(pieces[0]) + "\"");
             angle = *side;
             first = 1;
-        } else if (!head.empty() && head.front() != '#' && head.front() != '$' && !head.starts_with("transparent")) {
+        } else if (!head.empty() && head.front() != '#' && head.front() != '$' && !head.starts_with("transparent") &&
+                   !head.starts_with("own(")) {
             std::optional<double> degrees = ParseDegrees(pieces[0]);
             if (!degrees) {
                 return Fail("unreadable gradient angle: \"" + std::string(pieces[0]) + "\" (in degrees, like 135deg)");
@@ -66,11 +87,24 @@ Conversion ConvertGradient(std::string_view inside, const ValueContext& context)
     std::vector<Stop> stops;
     for (size_t i = first; i < pieces.size(); i++) {
         std::vector<std::string_view> words = SplitWords(pieces[i]);
+        std::optional<Conversion> own;
+        if (const size_t end = pieces[i].rfind(')'); ToLowerAscii(pieces[i]).starts_with("own(") && end != std::string_view::npos) {
+            words = SplitWords(pieces[i].substr(end + 1));  // its own spaces do not part a stop
+            words.insert(words.begin(), pieces[i].substr(0, end + 1));
+            own = ConvertOwnColour(*FunctionArguments(words[0], "own"), context);
+            const bool opaque = own->value && ReadOwnColour(*own->value)->over;
+            if (own->value && (i != first || pieces.size() != first + 2 || !opaque)) {
+                return Fail("own() in a gradient is the first of two opaque colours: own(0.4, #1E1E1E), #1E1E1E 50%");
+            }
+        }
         if (words.empty() || words.size() > 2) {
             return Fail("unreadable gradient color: \"" + std::string(pieces[i]) + "\"");
         }
-        Conversion color = ConvertColor(words[0], context);
+        Conversion color = own ? *own : ConvertColor(words[0], context);
         if (!color.value) return color;
+        if (i > first && stops.front().color.starts_with("own(") && !color.value->text.starts_with("#FF")) {
+            return Fail("own() in a gradient goes to an opaque colour");
+        }
         if (color.value->kind == ValueKind::ColorKey) return FailOnAppColour(words[0], "a gradient");
         Stop stop{color.value->text, std::nullopt};
         if (words.size() == 2) {
@@ -171,16 +205,6 @@ Conversion ConvertArtwork(std::string_view text, const ValueContext& context) {
     return Ok(ValueKind::Image, EncodeImage({std::string(kArtworkImage), *chosen}));
 }
 
-Conversion ConvertOwnColour(std::string_view inside) {
-    const std::vector<std::string_view> args = SplitArguments(inside);
-    std::optional<double> opacity = args.empty() ? std::nullopt : ParseNumber(TrimSpace(args[0]));
-    const bool dark = args.size() == 2 && ToLowerAscii(TrimSpace(args[1])) == "dark";
-    if (!opacity || *opacity < 0 || *opacity > 1 || (args.size() != 1 && !dark)) {
-        return Fail("unreadable own(" + std::string(inside) + "): an opacity from 0 to 1, as own(0.4) or own(0.4, dark)");
-    }
-    return Ok(ValueKind::Color, "own(" + FormatFraction(*opacity) + (dark ? ", dark)" : ")"));
-}
-
 Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
     std::string_view text = TrimSpace(raw);
     if (text.empty()) return Fail("empty color");
@@ -190,7 +214,7 @@ Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
     if (std::optional<std::string_view> inside = FunctionArguments(text, "linear-gradient")) {
         return ConvertGradient(*inside, context);
     }
-    if (std::optional<std::string_view> inside = FunctionArguments(text, "own")) return ConvertOwnColour(*inside);
+    if (std::optional<std::string_view> inside = FunctionArguments(text, "own")) return ConvertOwnColour(*inside, context);
     return ConvertColor(text, context);
 }
 
@@ -241,7 +265,37 @@ std::optional<OwnColour> ReadOwnColour(const Value& value) {
     if (!inside) return std::nullopt;
     const std::vector<std::string_view> args = SplitArguments(*inside);
     std::optional<double> opacity = args.empty() ? std::nullopt : ParseNumber(TrimSpace(args[0]));
-    return opacity ? std::optional<OwnColour>({*opacity, args.size() == 2}) : std::nullopt;
+    if (!opacity) return std::nullopt;
+    OwnColour own{*opacity, false, std::nullopt};
+    for (size_t i = 1; i < args.size(); i++) {
+        if (TrimSpace(args[i]) == "dark") own.dark = true;
+        else own.over = ParseColor(TrimSpace(args[i]));
+    }
+    return own;
+}
+
+std::optional<OwnGradient> ReadOwnGradient(const Value& value) {
+    if (value.kind != ValueKind::Gradient) return std::nullopt;
+    std::vector<std::string> parts;
+    for (size_t start = 0; start <= value.text.size();) {
+        const size_t end = std::min(value.text.find(';', start), value.text.size());
+        parts.push_back(value.text.substr(start, end - start));
+        start = end + 1;
+    }
+    if (parts.size() != 3 || !parts[1].starts_with("own(")) return std::nullopt;
+    const std::vector<std::string_view> points = SplitArguments(parts[0]);
+    const size_t fromAt = parts[1].find('@'), toAt = parts[2].find('@');
+    if (points.size() != 4 || fromAt == std::string::npos || toAt == std::string::npos) return std::nullopt;
+    std::optional<OwnColour> from = ReadOwnColour({ValueKind::Color, parts[1].substr(0, fromAt)});
+    std::optional<Argb> to = ParseColor(parts[2].substr(0, toAt));
+    if (!from || !to) return std::nullopt;
+    auto number = [](std::string_view text) { return ParseNumber(text).value_or(0); };
+    return OwnGradient{{number(points[0]), number(points[1]), number(points[2]), number(points[3])},
+                       *from, number(std::string_view(parts[1]).substr(fromAt + 1)), *to, number(std::string_view(parts[2]).substr(toAt + 1))};
+}
+
+bool FollowsOwnColour(const Value& value) {
+    return ReadOwnColour(value) || ReadOwnGradient(value);
 }
 
 Argb ShowOwnColour(Argb apple, const OwnColour& own) {
@@ -249,6 +303,7 @@ Argb ShowOwnColour(Argb apple, const OwnColour& own) {
     while (own.dark && RelativeLuminance(apple) > kDarkestForWhiteText) {
         for (std::uint8_t* channel : {&apple.r, &apple.g, &apple.b}) *channel = static_cast<std::uint8_t>(*channel * 9 / 10);
     }
+    if (own.over) return Blend(*own.over, apple, apple.a / 255.0 * own.opacity);
     apple.a = static_cast<std::uint8_t>(std::lround(apple.a * own.opacity));
     return apple;
 }

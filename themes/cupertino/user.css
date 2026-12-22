@@ -188,9 +188,9 @@
 }
 
 /* What the Mac keeps of that tint: the page's colour at the window's top, under the sidebar's glass too, fading out
-   downwards. Apple paints a panel behind the whole window in it, which stays from one page to the next: the colour
-   eases into the next page's instead of going out and coming back with each page. The dark scheme keeps it dark enough
-   for its words under a white cover. */
+   downwards into the window's. Apple paints a panel behind the whole window in it, which stays from one page to the
+   next: the colour eases into the next page's instead of going out and coming back with each page. The dark scheme
+   keeps it dark enough for its words under a white cover. */
 @setting wash = Cover {
     #SidebarTintPanel {
         opacity: 1;
@@ -204,21 +204,13 @@
 
     @media (prefers-color-scheme: dark) {
         #SidebarTintPanel {
-            background: own(0.4, dark);
-        }
-
-        .navigation {
-            background: linear-gradient(to bottom, #001E1E1E 0%, $mac-window 45%);
+            background: linear-gradient(to bottom, own(0.4, dark, $mac-window), $mac-window 45%);
         }
     }
 
     @media (prefers-color-scheme: light) {
         #SidebarTintPanel {
-            background: own(0.25);
-        }
-
-        .navigation {
-            background: linear-gradient(to bottom, #00FFFFFF 0%, $mac-window 55%);
+            background: linear-gradient(to bottom, own(0.25, $mac-window), $mac-window 55%);
         }
     }
 }

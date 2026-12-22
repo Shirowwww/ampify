@@ -32,6 +32,13 @@ Effect ColorMatrixOf(Source source, const theme::ColorMatrix& matrix);
 // Direct2D's composite of `sources`, each drawn over the ones before it.
 Effect SourceOver(std::vector<Source> sources);
 
+// `picture` with `noise`, an opaque tile repeated over it, added: `strength` is the span of the noise, from 0 to 1, and
+// its middle leaves the picture as it is. Both opaque: Composition cuts a colour above its own opacity.
+Effect WithNoise(Source picture, Source noise, float strength);
+
+// `source` where `mask` is opaque, fading with it.
+Effect Masked(Source source, Source mask);
+
 // The curve of every easing of an image effect, the same as Ampify's other transitions start fast and settle.
 winrt::Microsoft::UI::Composition::CompositionEasingFunction EaseOut(const winrt::Microsoft::UI::Composition::Compositor& compositor);
 

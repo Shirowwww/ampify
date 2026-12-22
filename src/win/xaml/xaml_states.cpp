@@ -39,6 +39,7 @@
 #include "../../core/base/text_util.hpp"
 #include "../../core/ui_render/render_tree.hpp"
 #include "../theme/glass_brush.hpp"
+#include "../theme/gradient_brush.hpp"
 #include "xaml_host.hpp"
 #include "xaml_backend_detail.hpp"
 
@@ -606,6 +607,9 @@ bool SameBrush(const IInspectable& a, const IInspectable& b) {
         }
         return true;
     }
+    if (std::optional<std::string> gradient = SmoothGradientText(a.try_as<media::Brush>())) {
+        return gradient == SmoothGradientText(b.try_as<media::Brush>());
+    }
     if (std::optional<std::string> glass = LiquidGlassText(a.try_as<media::Brush>())) {
         std::optional<std::string> other = LiquidGlassText(b.try_as<media::Brush>());
         return other && *glass == *other;
@@ -710,12 +714,12 @@ void XamlTreeBackend::HoldThroughStates(theme::NodeId id, const xaml::Dependency
 namespace {
 
 // A brush for a state key from a :hover value. Not an image: it would be decoded again at each write.
-media::Brush StateBrush(const theme::Value& value) {
+media::Brush StateBrush(const theme::Value& value, std::string_view property) {
     if (value.kind == theme::ValueKind::Color) {
         std::optional<ColorValue> color = ColorFromText(value.text);
         return color ? media::SolidColorBrush(*color) : nullptr;
     }
-    if (value.kind == theme::ValueKind::Gradient) return GradientFrom(value.text);
+    if (value.kind == theme::ValueKind::Gradient) return GradientFrom(value.text, property == "Background");
     if (value.kind == theme::ValueKind::Acrylic) return AcrylicFrom(value.text);
     return nullptr;
 }
@@ -732,11 +736,11 @@ void XamlTreeBackend::UpdateStates(theme::NodeId id, const xaml::DependencyObjec
     IInspectable pressed;
     try {
         if (std::optional<theme::Value> hover = m_hover.ValueOf(id, property)) {
-            if (media::Brush brush = StateBrush(*hover)) shown = brush;
+            if (media::Brush brush = StateBrush(*hover, property)) shown = brush;
         }
         pressed = shown;
         if (std::optional<theme::Value> active = m_hover.ValueOf(id, property, theme::Trigger::Active)) {
-            if (media::Brush brush = StateBrush(*active)) pressed = brush;
+            if (media::Brush brush = StateBrush(*active, property)) pressed = brush;
         }
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
