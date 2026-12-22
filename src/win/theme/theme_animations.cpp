@@ -15,6 +15,7 @@
 
 #include "../../core/player/now_playing.hpp"
 #include "../../core/theme/animation.hpp"
+#include "../audio/audio_sharing.hpp"
 
 namespace ampify::win {
 
@@ -287,16 +288,37 @@ void ThemeAnimations::StartLoops(Running& running, std::vector<th::Animation> lo
     });
 }
 
+void ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
+    const double elapsed = std::chrono::duration<double>(now - m_beatAt).count();
+    m_beatAt = now;
+    const bool wanted = shown && std::any_of(m_running.begin(), m_running.end(), [](const auto& entry) {
+        const auto& loops = entry.second.loops;
+        return std::any_of(loops.begin(), loops.end(), [](const th::Animation& loop) { return loop.onBeat; });
+    });
+    audio::SharedAudioReading reading;
+    if (audio::SharedAudio* block = wanted ? SharedAudioBlock() : nullptr) {
+        const int64_t nowMs = SharedAudioNowMs();
+        audio::DemandShared(*block, nowMs);
+        if (!audio::ReadShared(*block, nowMs, reading)) reading.frame.reset();
+    }
+    m_beat.Update(reading.frame ? &reading.frame->bandsDb : nullptr, reading.frames, elapsed);
+}
+
 void ThemeAnimations::StepLoops() {
     const bool shown = !m_shown || m_shown();
     const bool playing = CurrentNowPlaying().playing;
     const auto now = std::chrono::steady_clock::now();
-    const auto waits = [&](const th::Animation& loop) { return !playing && loop.whilePlaying; };
+    FollowBeat(shown, now);
+    const double beat = m_beat.Level();
+    // Paused, an `on-beat` loop goes back to rest first.
+    const auto waits = [&](const th::Animation& loop) {
+        return !playing && (loop.whilePlaying || (loop.onBeat && beat == 0));
+    };
     // Paused, the timer ticks every kHiddenCheckMs: the stretch since the last tick was still a pause.
     const bool resumed = playing && !m_wasPlaying;
     m_wasPlaying = playing;
     bool any = false;
-    bool moving = false;  // a loop moves: the `playing` ones hold still while no song plays
+    bool moving = false;  // a loop moves: the `playing` and `on-beat` ones hold still while no song plays
     for (auto& [id, running] : m_running) {
         if (running.loops.empty()) continue;
         any = true;
@@ -320,6 +342,10 @@ void ThemeAnimations::StepLoops() {
         bool backgroundEnded = false;  // a finite animation without `forwards` that ended: the element's brush returns
         for (size_t i = 0; i < running.loops.size();) {
             const th::Animation& loop = running.loops[i];
+            if (loop.onBeat) {  // added below, over what the others give
+                i++;
+                continue;
+            }
             const double ms = loop.whilePlaying ? elapsedMs - running.heldMs : elapsedMs;
             const bool over = loop.iterations > 0 && ms >= loop.delayMs + loop.durationMs * loop.iterations;
             if (over && !loop.fillForwards) {
@@ -333,6 +359,9 @@ void ThemeAnimations::StepLoops() {
             }
             if (over) running.loops.erase(running.loops.begin() + static_cast<std::ptrdiff_t>(i));
             else i++;
+        }
+        for (const th::Animation& loop : running.loops) {
+            if (loop.onBeat) th::AddBeat(loop, beat, running.own, values);
         }
         try {
             if (running.stepCentre) {

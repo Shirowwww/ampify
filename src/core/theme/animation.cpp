@@ -19,6 +19,7 @@ using Channel = AnimationTrack::Channel;
 constexpr size_t kMaxAnimations = 4;
 constexpr double kMaxMs = 120000;
 constexpr int kMaxCount = 1000;
+constexpr double kBeatMs = 1000;  // on-beat has no duration of its own: the encoded text needs one above 0
 constexpr std::array<std::string_view, 5> kChannels{"opacity", "scale", "rotation", "translation", "background"};
 constexpr std::array<std::string_view, 4> kDirections{"normal", "reverse", "alternate", "alternate-reverse"};
 
@@ -113,6 +114,10 @@ std::optional<bool> ReadKeyword(std::string_view lowered, std::string_view text,
         animation.whilePlaying = true;
         return Once(item, "play state", text, problem);
     }
+    if (lowered == "on-beat") {
+        animation.onBeat = true;
+        return Once(item, "play state", text, problem);
+    }
     if (lowered == "paused") {
         problem = "a paused animation is not supported: \"" + std::string(text) + "\"";
         return false;
@@ -150,6 +155,21 @@ bool ReadWord(std::string_view word, std::string_view text, Item& item, std::str
     return true;
 }
 
+// `on-beat` takes an easing and nothing else: the music gives the time.
+bool CompleteOnBeat(Item& item, const std::string& quoted, std::string& problem) {
+    const auto has = [&](std::string_view kind) {
+        return std::find(item.seen.begin(), item.seen.end(), kind) != item.seen.end();
+    };
+    if (!item.times.empty() || has("count") || has("direction") || has("fill mode")) {
+        problem = "on-beat follows the music, without a duration, count, direction or fill mode: " + quoted;
+        return false;
+    }
+    if (!has("easing")) item.animation.easing = {0, 0, 1, 1};
+    item.animation.iterations = 0;
+    item.animation.durationMs = kBeatMs;
+    return true;
+}
+
 // The duration, the delay and the @keyframes block of a read item. False, with the reason, when one is missing or
 // cannot run.
 bool Complete(Item& item, std::string_view text, const KeyframeSets& sets, std::string& problem) {
@@ -158,12 +178,14 @@ bool Complete(Item& item, std::string_view text, const KeyframeSets& sets, std::
         problem = "animation needs the name of a @keyframes block: " + quoted;
         return false;
     }
-    if (item.times.empty()) {
+    if (item.animation.onBeat) {
+        if (!CompleteOnBeat(item, quoted, problem)) return false;
+    } else if (item.times.empty()) {
         problem = quoted + " needs a duration, such as " + item.name + " 2s";
         return false;
     }
     Animation& animation = item.animation;
-    animation.durationMs = item.times[0];
+    if (!animation.onBeat) animation.durationMs = item.times[0];
     animation.delayMs = item.times.size() > 1 ? item.times[1] : 0;
     if (animation.durationMs <= 0) problem = "the duration of " + quoted + " must be above 0";
     else if (animation.durationMs > kMaxMs) problem = "durations above 120 s are not supported: " + quoted;
@@ -306,7 +328,9 @@ std::optional<AnimationTrack> DecodeTrack(std::string_view text) {
 
 std::optional<Animation> DecodeAnimation(std::string_view text) {
     std::vector<std::string_view> fields = SplitArguments(text, ';');
-    if (fields.size() != 7 && !(fields.size() == 8 && fields[7] == "playing")) return std::nullopt;
+    if (fields.size() != 7 && !(fields.size() == 8 && (fields[7] == "playing" || fields[7] == "on-beat"))) {
+        return std::nullopt;
+    }
     Animation animation;
     std::optional<double> duration = ParseNumber(fields[0]), delay = ParseNumber(fields[1]);
     std::optional<double> count = ParseNumber(fields[2]);
@@ -333,7 +357,8 @@ std::optional<Animation> DecodeAnimation(std::string_view text) {
         if (!track) return std::nullopt;
         animation.tracks.push_back(std::move(*track));
     }
-    animation.whilePlaying = fields.size() == 8;
+    animation.whilePlaying = fields.size() == 8 && fields[7] == "playing";
+    animation.onBeat = fields.size() == 8 && fields[7] == "on-beat";
     return animation;
 }
 
@@ -397,6 +422,7 @@ std::string EncodeAnimations(const std::vector<Animation>& animations) {
         text += ';';
         for (size_t i = 0; i < animation.tracks.size(); i++) text += (i ? " " : "") + EncodeTrack(animation.tracks[i]);
         if (animation.whilePlaying) text += ";playing";
+        if (animation.onBeat) text += ";on-beat";
     }
     return text;
 }
@@ -478,6 +504,29 @@ std::vector<ChannelValue> SampleAnimation(const Animation& animation, double ela
         }
     }
     return values;
+}
+
+void AddBeat(const Animation& animation, double level, const std::vector<ChannelValue>& own,
+             std::vector<ChannelValue>& values) {
+    // An element at rest, so that a track without a first stop starts from "no change".
+    static const std::vector<ChannelValue> kAtRest{{Channel::Opacity, 1, 0}};
+    for (const AnimationTrack& track : animation.tracks) {
+        if (track.points.empty()) continue;
+        auto value = std::find_if(values.begin(), values.end(),
+                                  [&](const ChannelValue& known) { return known.channel == track.channel; });
+        if (value == values.end()) value = values.insert(value, OwnValue(track.channel, own));
+        const bool colour = track.channel == Channel::Background;
+        const ChannelValue beat = TrackAt(track, std::clamp(level, 0.0, 1.0), animation.easing, colour ? own : kAtRest);
+        if (colour) {
+            *value = beat;
+        } else if (track.channel == Channel::Scale || track.channel == Channel::Opacity) {
+            value->x *= beat.x;
+            value->y *= beat.y;
+        } else {
+            value->x += beat.x;
+            value->y += beat.y;
+        }
+    }
 }
 
 }  // namespace ampify::theme

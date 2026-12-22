@@ -26,6 +26,22 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 
 `cover`, `contain` and `fill` set the fit.
 
+## Artwork that moves with the beat
+
+```css
+.lcd-artwork { animation: pulse on-beat; }
+
+@keyframes pulse {
+    from { transform: scale(.92); }
+    to { transform: scale(1); }
+}
+```
+
+It rests while the music is paused, and stays still with Windows' animation effects off. In the bar, grow up to
+`scale(1)`: past it, the bar cuts the artwork's edges. In the full-screen player, use
+`.fullscreen-artwork > AspectRatioGrid`, which has room to grow. On `.window::before`, it can join another animation:
+`animation: drift 90s linear infinite, pulse on-beat`.
+
 ## The cover's colors
 
 ```css

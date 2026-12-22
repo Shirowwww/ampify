@@ -5487,6 +5487,19 @@ TEST_CASE(Glass_BalancedStopsEndlessAnimationsAndShadows) {
     CHECK(theme.assignments[2].value.text == "#FF000000");
 }
 
+TEST_CASE(Glass_BalancedKeepsAnAnimationOnTheBeatAndEcoDropsIt) {
+    th::Animation pulse;
+    pulse.durationMs = 1000;
+    pulse.iterations = 0;
+    pulse.onBeat = true;
+    for (th::GlassLevel level : {th::GlassLevel::Balanced, th::GlassLevel::Eco}) {
+        th::Theme theme;
+        theme.assignments = {GlassAssignment("Animation", th::ValueKind::Animation, th::EncodeAnimations({pulse}))};
+        th::ApplyGlassLevel(theme, level);
+        CHECK(OwnRules(theme) == (level == th::GlassLevel::Balanced ? 1 : 0));
+    }
+}
+
 TEST_CASE(Glass_EcoDropsTheBlurOfAFilterAndKeepsItsColours) {
     const std::string colours = th::FormatMatrix(th::GrayscaleMatrix(1));
     th::Theme theme;

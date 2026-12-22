@@ -1,0 +1,37 @@
+/* Artwork on the beat: the cover of the song playing grows on each beat and falls back, and rests while the song is
+   paused. `on-beat` runs the keyframes with the music instead of a duration (Ampify 1.8.7), on top of what the theme
+   already animates: a cover that drifts behind the window keeps drifting. Nothing moves with Windows' animation
+   effects off.
+
+   Spinning artwork animates the same two artworks: with both on, only one of them shows there. */
+
+/* In the bar the artwork grows up to its own size, from a little below: past it, the display's rounded edge cut it on
+   three sides. It is small there, so it moves twice as much. */
+@setting playbar {
+    .lcd-artwork {
+        animation: artwork-beat-small on-beat;
+    }
+}
+
+/* Apple moves the full-screen artwork itself: the grid inside it, which holds the cover, takes the beat. */
+@setting fullscreen {
+    .fullscreen-artwork > AspectRatioGrid {
+        animation: artwork-beat on-beat;
+    }
+}
+
+/* The cover a theme puts behind the window; without one, nothing to move. */
+@setting background {
+    .window::before {
+        animation: artwork-beat on-beat;
+    }
+}
+
+@keyframes artwork-beat {
+    to { transform: scale(calc(1 + var(--setting-strength, 4) / 100)); }
+}
+
+@keyframes artwork-beat-small {
+    from { transform: scale(calc(1 - var(--setting-strength, 4) / 50)); }
+    to { transform: scale(1); }
+}

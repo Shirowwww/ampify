@@ -44,11 +44,14 @@ std::optional<std::string> ColourPartOf(const std::string& blur) {
     return blur.substr(start);
 }
 
-// The animations of the value that end; nothing left when every one of them runs forever.
-std::optional<std::string> WithoutEndless(const std::string& text) {
+// The animations of the value that end, and at Balanced those on the beat: at rest between two hits and in pause, they
+// cost what the bars of `bars(n)` do. Nothing left when every one of them runs forever.
+std::optional<std::string> WithoutEndless(const std::string& text, GlassLevel level) {
     std::optional<std::vector<Animation>> animations = DecodeAnimations(text);
     if (!animations) return text;
-    std::erase_if(*animations, [](const Animation& animation) { return animation.iterations == 0; });
+    std::erase_if(*animations, [level](const Animation& animation) {
+        return animation.iterations == 0 && !(animation.onBeat && level == GlassLevel::Balanced);
+    });
     if (animations->empty()) return std::nullopt;
     return EncodeAnimations(*animations);
 }
@@ -108,7 +111,7 @@ void ApplyGlassLevel(Theme& theme, GlassLevel level) {
         // "0" is `box-shadow: none`: it removes depth, so it stays.
         if (value.kind == ValueKind::Shadow && value.text != "0") continue;
         if (value.kind == ValueKind::Animation && !value.text.empty()) {
-            std::optional<std::string> ending = WithoutEndless(value.text);
+            std::optional<std::string> ending = WithoutEndless(value.text, level);
             if (!ending) continue;
             value.text = std::move(*ending);
         }

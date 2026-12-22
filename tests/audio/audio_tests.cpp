@@ -16,6 +16,7 @@
 #include "../../src/core/audio/audio_engine.hpp"
 #include "../../src/core/audio/audio_share.hpp"
 #include "../../src/core/audio/bar_meter.hpp"
+#include "../../src/core/audio/beat_pulse.hpp"
 #include "../../src/core/audio/bar_shapes.hpp"
 #include "../../src/core/audio/equalizer.hpp"
 #include "../../src/core/audio/gain_ramp.hpp"
@@ -763,6 +764,68 @@ TEST_CASE(BarShapes_TheLineRunsFromEdgeToEdgeInsideTheDecor) {
     std::vector<ampify::audio::Point> reused = points;
     ampify::audio::TraceLine(levels, 0, 40, 2, reused);
     CHECK(reused.empty());  // nothing laid out yet
+}
+
+namespace {
+
+// Plays `seconds` of a kick every `period` over a steady sound, frames 20 a second read 30 times a second, both
+// `gainDb` louder or quieter. Counts the pulses that start, and the lowest and highest levels after the first second.
+struct BeatRun {
+    int pulses = 0;
+    double low = 1, high = 0;
+};
+BeatRun PlayBeat(ampify::audio::BeatPulse& beat, double seconds, double period, float gainDb, float kickDb = 18.0f) {
+    BeatRun run;
+    bool up = false;
+    for (int tick = 0; tick < seconds * 30; tick++) {
+        const auto frame = static_cast<std::uint64_t>(tick * 20 / 30);
+        const double at = static_cast<double>(frame) / 20.0;
+        const double sinceKick = std::fmod(at, period);
+        std::vector<float> bands(16, -45.0f + gainDb);
+        for (int i = 0; i < 4; i++) bands[i] += std::max(0.0f, kickDb - static_cast<float>(sinceKick) * 80.0f);
+        const double before = beat.Level();
+        const double level = beat.Update(&bands, frame + 1, 1.0 / 30);
+        if (level > before && !up) run.pulses++;
+        up = level > before;
+        if (at < 1) continue;
+        run.low = std::min(run.low, level);
+        run.high = std::max(run.high, level);
+    }
+    return run;
+}
+
+}  // namespace
+
+TEST_CASE(BeatPulse_EachKickIsOnePulseThatRisesAndFalls) {
+    ampify::audio::BeatPulse beat;
+    BeatRun run = PlayBeat(beat, 10, 0.5, 0);
+    CHECK(run.pulses >= 18 && run.pulses <= 20);
+    CHECK(run.high > 0.8 && run.high <= 1.0);
+    CHECK(run.low < 0.2);
+}
+
+TEST_CASE(BeatPulse_AQuietSongPulsesAsMuchAsALoudOne) {
+    ampify::audio::BeatPulse loud, quiet;
+    BeatRun a = PlayBeat(loud, 6, 0.5, 20);
+    BeatRun b = PlayBeat(quiet, 6, 0.5, -8);
+    CHECK(a.pulses == b.pulses);
+    CHECK(std::abs(a.high - b.high) < 0.1);
+}
+
+TEST_CASE(BeatPulse_ASteadySoundAndSilenceStayAtRest) {
+    ampify::audio::BeatPulse held, silent;
+    CHECK(PlayBeat(held, 5, 0.5, 10, 0).high == 0);
+    CHECK(PlayBeat(silent, 5, 0.5, -60).high == 0);
+}
+
+TEST_CASE(BeatPulse_APauseBringsItBackToRestAndTheReturnIsNoHit) {
+    ampify::audio::BeatPulse beat;
+    PlayBeat(beat, 3.05, 0.5, 0);
+    for (int i = 0; i < 45; i++) beat.Update(nullptr, 0, 1.0 / 30);
+    CHECK(beat.Level() == 0);
+    std::vector<float> bands(16, -20.0f);
+    beat.Update(&bands, 1000, 1.0 / 30);
+    CHECK(beat.Update(&bands, 1001, 1.0 / 30) == 0);
 }
 
 TEST_CASE(BarMeter_AQuietSongStillFillsTheBars) {

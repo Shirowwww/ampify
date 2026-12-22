@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Themes
+
+- New snippet, Artwork on the beat: the cover in the bar, in the full-screen player and behind the window moves with the
+  music. You choose how much, and where.
+- Themes can write `on-beat` in `animation` to move any element with the music.
+
 ## 1.8.6 (2026-12-22)
 
 Cupertino takes the look Apple Music has on the Mac since macOS 27.3, and pages change without a flicker.

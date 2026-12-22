@@ -53,6 +53,9 @@ struct Animation {
     // `playing`, endless animations only: it holds still while no song plays and goes on from there (a record that
     // stops turning in pause), and the backend steps nothing for it meanwhile.
     bool whilePlaying = false;
+    // `on-beat`: no duration, the music moves it. Each beat takes it from its first stop towards its last and back
+    // (audio/beat_pulse.hpp), on top of the element's other animations (AddBeat). Counts as endless.
+    bool onBeat = false;
     std::array<double, 4> easing{0.25, 0.1, 0.25, 1};  // cubic-bezier(x1, y1, x2, y2) between two points: `ease`
     KeyframeTracks tracks;
     bool operator==(const Animation&) const = default;
@@ -65,8 +68,9 @@ KeyframeTracks ReadKeyframes(const Keyframes& block, const ValueContext& context
                              std::vector<std::pair<int, std::string>>& problems);
 
 // The value of `animation`: up to 4 `<name> <duration> [easing] [delay] [count] [direction] [fill]`, separated by
-// commas, the parts in any order, as the text EncodeAnimations writes; empty for `none`. Nothing, with the reason in
-// `problem`, for a part it cannot read or run, or a name without a @keyframes block in `sets`.
+// commas, the parts in any order, or `<name> on-beat [easing]`, as the text EncodeAnimations writes; empty for `none`.
+// Nothing, with the reason in `problem`, for a part it cannot read or run, or a name without a @keyframes block in
+// `sets`.
 std::optional<std::string> AnimationValue(std::string_view raw, const KeyframeSets& sets, std::string* problem);
 
 std::string EncodeAnimations(const std::vector<Animation>& animations);
@@ -86,5 +90,11 @@ struct ChannelValue {
 // there counts as 0 (1 for Scale, as `own` of an element that was never scaled).
 std::vector<ChannelValue> SampleAnimation(const Animation& animation, double elapsedMs,
                                           const std::vector<ChannelValue>& own);
+
+// Adds an `on-beat` animation to the values the others gave this frame, at `level` (0 to 1) of the beat. Scale and
+// opacity multiply, rotation and translation add up, so a cover that drifts pulses from where it is; a background
+// colour replaces. A channel missing from `values` starts from `own`.
+void AddBeat(const Animation& animation, double level, const std::vector<ChannelValue>& own,
+             std::vector<ChannelValue>& values);
 
 }  // namespace ampify::theme

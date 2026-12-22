@@ -139,7 +139,7 @@ These settings change every theme, yours included. You have nothing to do for th
 |---|---|
 | Accent (`theme.accent`) | Replaces the theme's accent and what comes from it. A color written in hexadecimal stays: write `$AccentFillColorDefaultBrush` where yours should follow |
 | Scheme (`theme.scheme`, `theme.schedule`) | Picks a scheme, follows Windows, or follows the clock. With `auto`, a scheme named `Dark` or `Night` is the dark one, `Light` or `Day` the light one |
-| Glass effects (`theme.glass`) | `balanced` stops endless animations and shadows. `eco` also paints glass as plain colors, without blur |
+| Glass effects (`theme.glass`) | `balanced` stops shadows and endless animations, except `on-beat`. `eco` also paints glass as plain colors, without blur |
 | Playback bar (`apple.playbar`) | Moves the bar ([layouts](layouts.md#the-playback-bars-place)) |
 
 `"accent": "artwork"` in the manifest makes a theme start on the color of the song's cover.

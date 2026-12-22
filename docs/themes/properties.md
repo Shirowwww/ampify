@@ -142,6 +142,8 @@ Three things to know:
 - The usual words work: duration, easing, delay, count or `infinite`, direction, fill mode. No `steps()`, no negative
   delay.
 - `playing`, with `infinite`, runs only while a song plays, like a turntable: `spin 20s linear infinite playing`.
+- `on-beat` follows the music instead of a clock: the element moves to the last stop on each hit, then falls back to the
+  first. It takes an easing and nothing else: `pulse on-beat`. See [an example](effects.md#artwork-that-moves-with-the-beat).
 - An endless animation runs at 30 frames a second, and stops while Apple Music is hidden.
 - Apple moves some elements itself, such as `.lcd-artwork-image`: animate their parent.
 - With Windows' animation effects off, nothing moves.

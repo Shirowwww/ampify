@@ -364,7 +364,10 @@ void KeepVeilOnArtwork(const xaml::FrameworkElement& artwork) noexcept {
             line += ", part " + std::to_string(i) + " scale " + std::to_string(part.Scale().x).substr(0, 4) +
                     (transform ? " render " + std::to_string(transform.ScaleX()).substr(0, 4) : std::string());
         }
-        Note(g_lastVeil, line);
+        // A slot a theme turns or pulses never stands twice in the same place: a line at each pass would fill the
+        // journal.
+        const bool moves = artwork.Rotation() != 0 || artwork.Scale().x != 1;
+        if (!moves || g_lastVeil.empty()) Note(g_lastVeil, line);
     } catch (...) {
         // An element leaving the tree while it is read: the next pass looks again.
     }

@@ -20,6 +20,7 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../../core/audio/beat_pulse.hpp"
 #include "../../core/theme/animation.hpp"
 #include "../../core/theme/tree.hpp"
 #include "../player/presence_watch.hpp"
@@ -103,8 +104,12 @@ private:
 
     void StartLoops(Running& running, std::vector<theme::Animation> loops);
     void StepLoops();
+    // Moves the beat to this step for the `on-beat` loops; asks for the analysis only while one is on screen.
+    void FollowBeat(bool shown, std::chrono::steady_clock::time_point now);
 
     bool m_wasPlaying = true;  // at the previous step of the loops
+    audio::BeatPulse m_beat;
+    std::chrono::steady_clock::time_point m_beatAt{};
     std::map<theme::NodeId, Running> m_running;
     std::function<bool()> m_shown;
     SeenTimer m_loopTimer;  // the loops' steps, stopped while the main window is not seen

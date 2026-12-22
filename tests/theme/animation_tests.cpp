@@ -136,6 +136,46 @@ TEST_CASE(Animation_PlayingHoldsAnEndlessAnimationWhileNoSongPlays) {
     CHECK(Problem("spin 2s infinite playing playing").find("two play states") != std::string::npos);
 }
 
+TEST_CASE(Animation_OnBeatTakesItsTimeFromTheMusic) {
+    std::vector<th::Animation> pulse = Animations("fade on-beat");
+    CHECK(pulse.size() == 1 && pulse[0].onBeat && pulse[0].iterations == 0);
+    if (pulse.size() == 1) CHECK(pulse[0].easing == (std::array<double, 4>{0, 0, 1, 1}));
+    std::vector<th::Animation> both = Animations("spin 24s linear infinite playing, fade ease-out on-beat");
+    CHECK(both.size() == 2 && both[0].whilePlaying && !both[0].onBeat && both[1].onBeat && !both[1].whilePlaying);
+
+    CHECK(Problem("fade 2s on-beat").find("without a duration") != std::string::npos);
+    CHECK(Problem("fade on-beat infinite").find("without a duration") != std::string::npos);
+    CHECK(Problem("fade on-beat alternate").find("without a duration") != std::string::npos);
+    CHECK(Problem("fade on-beat playing").find("two play states") != std::string::npos);
+    CHECK(Problem("on-beat").find("name") != std::string::npos);
+}
+
+TEST_CASE(Animation_TheBeatGoesOnTopOfTheOtherAnimations) {
+    th::Animation pulse;
+    pulse.onBeat = true;
+    pulse.easing = {0, 0, 1, 1};
+    pulse.tracks = {{Channel::Opacity, {{1, 0.5, 0}}}, {Channel::Scale, {{1, 1.1, 1.1}}}, {Channel::Rotation, {{1, 4, 0}}}};
+    const std::vector<th::ChannelValue> own{{Channel::Opacity, 0.8, 0}, {Channel::Scale, 1, 1}, {Channel::Rotation, 0, 0}};
+    const auto near = [](double a, double b) { return a > b - 1e-6 && a < b + 1e-6; };
+
+    std::vector<th::ChannelValue> values{{Channel::Scale, 1.2, 1.2}};  // a drift, already there
+    th::AddBeat(pulse, 1, own, values);
+    CHECK(values.size() == 3);
+    for (const th::ChannelValue& value : values) {
+        if (value.channel == Channel::Scale) CHECK(near(value.x, 1.32) && near(value.y, 1.32));
+        if (value.channel == Channel::Opacity) CHECK(near(value.x, 0.4));
+        if (value.channel == Channel::Rotation) CHECK(near(value.x, 4));
+    }
+    std::vector<th::ChannelValue> rest;
+    th::AddBeat(pulse, 0, own, rest);
+    CHECK(rest.size() == 3);
+    for (const th::ChannelValue& value : rest) {
+        if (value.channel == Channel::Scale) CHECK(near(value.x, 1));
+        if (value.channel == Channel::Opacity) CHECK(near(value.x, 0.8));
+        if (value.channel == Channel::Rotation) CHECK(near(value.x, 0));
+    }
+}
+
 TEST_CASE(Animation_RefusesWhatItCannotRunWithTheReason) {
     CHECK(Problem("spin").find("duration") != std::string::npos);
     CHECK(Problem("2s linear").find("name") != std::string::npos);
@@ -171,10 +211,12 @@ TEST_CASE(Animation_TheEncodedTextReadsBack) {
     second.tracks = {{Channel::Opacity, {{1, 0, 0}}}};
     th::Animation third = first;
     third.whilePlaying = true;
+    th::Animation fourth = first;
+    fourth.onBeat = true;
 
-    std::string text = th::EncodeAnimations({first, second, third});
+    std::string text = th::EncodeAnimations({first, second, third, fourth});
     std::optional<std::vector<th::Animation>> decoded = th::DecodeAnimations(text);
-    CHECK(decoded && *decoded == (std::vector<th::Animation>{first, second, third}));
+    CHECK(decoded && *decoded == (std::vector<th::Animation>{first, second, third, fourth}));
     CHECK(th::EncodeAnimations({}).empty());
     CHECK(th::DecodeAnimations("") && th::DecodeAnimations("")->empty());
     CHECK(!th::DecodeAnimations("not an animation").has_value());
