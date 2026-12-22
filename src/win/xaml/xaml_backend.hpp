@@ -141,6 +141,18 @@ public:
     // twice more as it fills in), rows realised while scrolling (ContainerContentChanging, ElementPrepared), a flyout,
     // menu or tooltip opening. A burst makes one pass, so a theme reaches new content without waiting for the tick.
     void WatchChanges(std::function<void()> pass);
+    // While it lives, a layout the theme's own writes force asks for no pass: one is under way.
+    class Passing {
+    public:
+        explicit Passing(XamlTreeBackend& backend) : m_on(backend.m_inPass), m_before(std::exchange(m_on, true)) {}
+        ~Passing() { m_on = m_before; }
+        Passing(const Passing&) = delete;
+        Passing& operator=(const Passing&) = delete;
+
+    private:
+        bool& m_on;
+        bool m_before;
+    };
     // An element entered the tree (XAML Diagnostics, xaml.watcher): the same pass, grouped with the other changes.
     void ElementAdded() noexcept { SchedulePass(0); }
 
@@ -251,10 +263,15 @@ private:
     void WriteDecor(theme::NodeId imageId, const winrt::Microsoft::UI::Xaml::Controls::Panel& panel,
                     const theme::Decor& decor);
     void SchedulePass(int followUps) noexcept;
+    // Themes the page a frame has just opened as soon as it is built, before its first frame shows.
+    void WatchPageBuild(const winrt::Microsoft::UI::Xaml::Controls::Frame& frame,
+                        const winrt::Microsoft::UI::Xaml::DependencyObject& page);
+    void OnPageLayout() noexcept;
     // A value Apple sets again in code (a lyrics line's TextAlignment) asks for a pass at once, not at the next tick.
     void FollowAppleRewrites(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                              std::string_view property);
     void RunPass() noexcept;
+    void ApplyPass();
     bool LearnPopups(const winrt::Microsoft::UI::Xaml::XamlRoot& root);
     void WatchPopups(const winrt::Microsoft::UI::Xaml::UIElement& content);
     void CheckPopups() noexcept;
@@ -456,6 +473,13 @@ private:
     void StopFollowingRewrites(theme::NodeId id) noexcept;
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_passTimer{nullptr};
     int m_followUps = 0;
+    bool m_followUpDue = false;  // the timer runs for a follow-up, not for a change
+    bool m_inPass = false;
+    // The page being built (WatchPageBuild): Apple Music fills it in one go when its data arrives, after the navigation.
+    winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject> m_newPage;
+    bool m_newPageEmpty = false;  // not themed yet
+    std::chrono::steady_clock::time_point m_newPageUntil{};
+    winrt::Microsoft::UI::Xaml::FrameworkElement::LayoutUpdated_revoker m_newPageLaidOut;
     // Flyouts, menus and tooltips open in popups outside the window's tree. Each popup seen open is walked from then on,
     // open or closed: a flyout keeps its content and the theme between two openings. A click or a key in the window
     // (m_inputRoot) looks for a popup that opened at once, a timer every quarter of a second (m_openPopups: the open

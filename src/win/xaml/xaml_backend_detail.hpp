@@ -95,6 +95,19 @@ void ReadThemeAgain(const xaml::FrameworkElement& element);
 void FollowForegroundInSprites(const controls::Control& control) noexcept;
 void ReadPopupsAgain(const xaml::XamlRoot& root) noexcept;
 
+// While it lives, the element's background changes in one frame, without the transition of Apple's template.
+class StillBackground {
+public:
+    explicit StillBackground(const winrt::Microsoft::UI::Xaml::DependencyObject& object);
+    ~StillBackground();
+    StillBackground(const StillBackground&) = delete;
+    StillBackground& operator=(const StillBackground&) = delete;
+
+private:
+    winrt::Microsoft::UI::Xaml::DependencyObject m_host{nullptr};
+    winrt::Microsoft::UI::Xaml::BrushTransition m_transition{nullptr};
+};
+
 }  // namespace ampify::win::xaml_detail
 
 #endif  // AMPIFY_WITH_XAML

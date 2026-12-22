@@ -434,6 +434,7 @@ void ThemeService::Run(HINSTANCE module) {
                                   request.themeId != ui->appliedTheme;
             if (ui->pace.Due(requestChanged)) {
                 ampify::ActivityScope step("theme tick: apply the theme");
+                XamlTreeBackend::Passing passing(ui->backend);
                 inspection = ui->session.Tick(ui->backend, request);
                 ui->appliedGeneration = request.generation;
                 ui->appliedTheme = request.themeId;

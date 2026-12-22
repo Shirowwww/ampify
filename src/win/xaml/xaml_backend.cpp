@@ -227,6 +227,20 @@ ColourRef Grey(std::uint8_t alpha, std::uint8_t value) {
     return ColourRef(winrt::Windows::UI::Color{alpha, value, value, value});
 }
 
+// True once the page holds more than the few elements of an empty one. Stops counting there, so it costs little at
+// each layout.
+bool PageBuilt(const xaml::DependencyObject& page) {
+    constexpr std::size_t kEmptyPage = 60;
+    std::vector<xaml::DependencyObject> found{page};
+    for (std::size_t next = 0; next < found.size(); next++) {
+        const int count = media::VisualTreeHelper::GetChildrenCount(found[next]);
+        if (found.size() + static_cast<std::size_t>(count) > kEmptyPage) return true;
+        const xaml::DependencyObject parent = found[next];
+        for (int i = 0; i < count; i++) found.push_back(media::VisualTreeHelper::GetChild(parent, i));
+    }
+    return false;
+}
+
 // The header of a playlist's page, an album's or an editorial playlist's of Apple (.album-header in builtins.cpp).
 bool IsPageHeader(const std::string& name) {
     return name == "ContainerDetailHeaderLockupRegularContent" || name == "AlbumDetailHeaderLockupContent" ||
@@ -669,8 +683,14 @@ void XamlTreeBackend::Watch(const xaml::DependencyObject& object, theme::NodeId 
     std::weak_ptr<bool> alive = m_alive;
     try {
         if (auto frame = object.try_as<controls::Frame>()) {
-            frame.Navigated([this, alive](IInspectable const&, auto const&) noexcept {
-                if (!alive.expired()) SchedulePass(2);
+            frame.Navigated([this, alive](IInspectable const& sender, auto const& args) noexcept {
+                if (alive.expired()) return;
+                SchedulePass(2);
+                try {
+                    WatchPageBuild(sender.as<controls::Frame>(), args.Content().template try_as<xaml::DependencyObject>());
+                } catch (...) {
+                    // The scheduled passes still theme the page.
+                }
             });
         } else if (auto list = object.try_as<controls::ListViewBase>()) {
             list.ContainerContentChanging([this, alive](auto const&, auto const&) noexcept {
@@ -748,7 +768,12 @@ void XamlTreeBackend::SchedulePass(int followUps) noexcept {
                 if (!alive.expired()) RunPass();
             });
         }
-        if (m_passTimer.IsRunning()) return;  // a pass is already due: this change rides along
+        if (m_passTimer.IsRunning()) {
+            if (!m_followUpDue) return;  // a pass is already due: this change rides along
+            m_followUps++;               // it comes sooner, and the follow-up after it
+            m_passTimer.Stop();
+        }
+        m_followUpDue = false;
         m_passTimer.Interval(kSoon);
         m_passTimer.Start();
     } catch (...) {
@@ -760,12 +785,55 @@ void XamlTreeBackend::RunPass() noexcept {
     constexpr auto kFollowUp = std::chrono::milliseconds(450);
     try {
         if (WindowClosed() || !m_pass) return;
-        m_pass();
+        m_followUpDue = false;
+        ApplyPass();
         if (m_followUps > 0 && m_passTimer) {
             m_followUps--;
+            m_followUpDue = true;
             m_passTimer.Interval(kFollowUp);
             m_passTimer.Start();
         }
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
+void XamlTreeBackend::ApplyPass() {
+    if (m_inPass) return;
+    Passing mark(*this);
+    m_pass();
+}
+
+void XamlTreeBackend::WatchPageBuild(const controls::Frame& frame, const xaml::DependencyObject& page) {
+    constexpr auto kLongest = std::chrono::seconds(10);  // a slow network: the passes after changes take over
+    m_newPageLaidOut.revoke();
+    if (!page) return;
+    m_newPage = winrt::make_weak(page);
+    m_newPageEmpty = true;
+    m_newPageUntil = std::chrono::steady_clock::now() + kLongest;
+    std::weak_ptr<bool> alive = m_alive;
+    m_newPageLaidOut = frame.LayoutUpdated(winrt::auto_revoke, [this, alive](auto const&, auto const&) noexcept {
+        if (!alive.expired()) OnPageLayout();
+    });
+}
+
+// LayoutUpdated comes after each layout and before the frame is drawn. Apple Music shows an empty page (4 elements, an
+// opaque background) until its data arrives, then builds it whole: a pass at each of the two themes it before it shows,
+// where a timer let Apple's own colours through for up to 0.4 s.
+void XamlTreeBackend::OnPageLayout() noexcept {
+    try {
+        xaml::DependencyObject page = m_newPage.get();
+        if (!page || WindowClosed() || std::chrono::steady_clock::now() > m_newPageUntil) {
+            m_newPageLaidOut.revoke();
+            return;
+        }
+        if (m_inPass) return;
+        const bool built = PageBuilt(page);
+        if (!built && !m_newPageEmpty) return;
+        m_newPageEmpty = false;
+        if (built) m_newPageLaidOut.revoke();
+        ApplyPass();
+        if (built) SchedulePass(1);  // its cover, not decoded yet, and what else fills in
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }
@@ -871,6 +939,12 @@ std::optional<theme::Value> XamlTreeBackend::Read(theme::NodeId id, std::string_
 
 bool XamlTreeBackend::Write(theme::NodeId id, std::string_view property, const theme::Value& value) {
     try {
+        // The theme's first background takes the place of Apple's at once: Play eased from white on each new page. The
+        // states' values go to WriteRaw on their own, and keep the transition.
+        std::optional<StillBackground> still;
+        if (property == "Background" && !m_written.count({id, std::string(property)})) {
+            if (xaml::DependencyObject object = Resolve(id)) still.emplace(object);
+        }
         if (!m_hover.Write(id, property, value, *this)) return false;
         if (auto it = m_elements.find(id); it != m_elements.end()) m_touched.insert_or_assign(id, it->second);
         return true;
