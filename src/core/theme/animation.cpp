@@ -512,19 +512,24 @@ void AddBeat(const Animation& animation, double level, const std::vector<Channel
     static const std::vector<ChannelValue> kAtRest{{Channel::Opacity, 1, 0}};
     for (const AnimationTrack& track : animation.tracks) {
         if (track.points.empty()) continue;
-        auto value = std::find_if(values.begin(), values.end(),
-                                  [&](const ChannelValue& known) { return known.channel == track.channel; });
-        if (value == values.end()) value = values.insert(value, OwnValue(track.channel, own));
+        // The last one: values are written in order, so it is what the element shows.
+        auto last = std::find_if(values.rbegin(), values.rend(),
+                                 [&](const ChannelValue& known) { return known.channel == track.channel; });
+        if (last == values.rend()) {
+            values.push_back(OwnValue(track.channel, own));
+            last = values.rbegin();
+        }
+        ChannelValue& value = *last;
         const bool colour = track.channel == Channel::Background;
         const ChannelValue beat = TrackAt(track, std::clamp(level, 0.0, 1.0), animation.easing, colour ? own : kAtRest);
         if (colour) {
-            *value = beat;
+            value = beat;
         } else if (track.channel == Channel::Scale || track.channel == Channel::Opacity) {
-            value->x *= beat.x;
-            value->y *= beat.y;
+            value.x *= beat.x;
+            value.y *= beat.y;
         } else {
-            value->x += beat.x;
-            value->y += beat.y;
+            value.x += beat.x;
+            value.y += beat.y;
         }
     }
 }

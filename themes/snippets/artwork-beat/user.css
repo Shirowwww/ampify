@@ -1,9 +1,7 @@
-/* Artwork on the beat: the cover of the song playing grows on each beat and falls back, and rests while the song is
-   paused. `on-beat` runs the keyframes with the music instead of a duration (Ampify 1.8.7), on top of what the theme
-   already animates: a cover that drifts behind the window keeps drifting. Nothing moves with Windows' animation
-   effects off.
-
-   Spinning artwork animates the same two artworks: with both on, only one of them shows there. */
+/* Artwork on the beat: the cover grows on each beat and falls back, and rests while the song is paused. `on-beat` runs
+   the keyframes with the music instead of a duration (Ampify 1.8.7). It takes the place of an animation the theme gives
+   the same element: to keep a drift behind the window, a theme writes both itself. With Spinning artwork on too, only
+   one of the two shows. */
 
 /* In the bar the artwork grows up to its own size, from a little below: past it, the display's rounded edge cut it on
    three sides. It is small there, so it moves twice as much. */

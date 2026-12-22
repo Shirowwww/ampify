@@ -166,6 +166,11 @@ TEST_CASE(Animation_TheBeatGoesOnTopOfTheOtherAnimations) {
         if (value.channel == Channel::Opacity) CHECK(near(value.x, 0.4));
         if (value.channel == Channel::Rotation) CHECK(near(value.x, 4));
     }
+    // Two loops on one channel: the last value is the one the element shows, so it takes the beat.
+    std::vector<th::ChannelValue> twice{{Channel::Scale, 1.5, 1.5}, {Channel::Scale, 1.2, 1.2}};
+    th::AddBeat(pulse, 1, own, twice);
+    CHECK(near(twice[1].x, 1.32) && near(twice[1].y, 1.32));
+
     std::vector<th::ChannelValue> rest;
     th::AddBeat(pulse, 0, own, rest);
     CHECK(rest.size() == 3);
