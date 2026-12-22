@@ -9,7 +9,7 @@ en:
   get:
     - name: Themes
       text: Glass panels, the song's artwork behind everything, a Windows 11 look, rounded or square corners. Pick one in the Marketplace inside Apple Music and it applies at once.
-      fact: 10 themes, 28 schemes, 11 snippets
+      fact: 10 themes, 28 schemes, 12 snippets
     - name: Discord and Last.fm
       text: Your Discord status shows the song, its artwork and a progress bar. The scrobbler sends what you play to Last.fm.
       fact: One click each in the Marketplace
@@ -50,7 +50,7 @@ fr:
   get:
     - name: Thèmes
       text: Panneaux en verre, la pochette du morceau derrière tout, un style Windows 11, des coins arrondis ou carrés. Choisissez-en un dans le Marketplace, dans Apple Music, il s'applique tout de suite.
-      fact: 10 thèmes, 28 schémas, 11 snippets
+      fact: 10 thèmes, 28 schémas, 12 snippets
     - name: Discord et Last.fm
       text: Votre statut Discord montre le morceau, sa pochette et une barre de progression. Le scrobbler envoie ce que vous écoutez à Last.fm.
       fact: Un clic chacun dans le Marketplace
@@ -91,7 +91,7 @@ it:
   get:
     - name: Temi
       text: Pannelli di vetro, la copertina del brano dietro a tutto, uno stile Windows 11, angoli arrotondati o squadrati. Scegline uno nel Marketplace dentro Apple Music e si applica subito.
-      fact: 10 temi, 28 schemi, 11 snippet
+      fact: 10 temi, 28 schemi, 12 snippet
     - name: Discord e Last.fm
       text: Il tuo stato su Discord mostra il brano, la copertina e una barra di avanzamento. Lo scrobbler invia a Last.fm quello che ascolti.
       fact: Un clic ciascuno nel Marketplace
@@ -132,7 +132,7 @@ ko:
   get:
     - name: 테마
       text: 유리 패널, 모든 것 뒤에 깔리는 현재 곡의 앨범 아트, Windows 11 스타일, 둥글거나 각진 모서리. Apple Music 안의 Marketplace에서 하나 고르면 바로 적용됩니다.
-      fact: 테마 10개, 구성표 28개, 스니펫 11개
+      fact: 테마 10개, 구성표 28개, 스니펫 12개
     - name: Discord와 Last.fm
       text: Discord 상태에 지금 듣는 곡, 앨범 아트, 진행 막대가 표시됩니다. 스크로블러는 듣는 곡을 Last.fm에 보냅니다.
       fact: Marketplace에서 각각 클릭 한 번
@@ -173,7 +173,7 @@ de:
   get:
     - name: Designs
       text: Glasflächen, das Cover des Titels hinter allem, ein Windows-11-Look, runde oder eckige Ecken. Wählen Sie eines im Marketplace in Apple Music, und es gilt sofort.
-      fact: 10 Designs, 28 Schemata, 11 Snippets
+      fact: 10 Designs, 28 Schemata, 12 Snippets
     - name: Discord und Last.fm
       text: Ihr Discord-Status zeigt den Titel, sein Cover und einen Fortschrittsbalken. Der Scrobbler schickt, was Sie hören, an Last.fm.
       fact: Je ein Klick im Marketplace
@@ -214,7 +214,7 @@ es:
   get:
     - name: Temas
       text: Paneles de cristal, la portada de la canción detrás de todo, un aspecto Windows 11, esquinas redondeadas o cuadradas. Elige uno en el Marketplace, dentro de Apple Music, y se aplica al instante.
-      fact: 10 temas, 28 esquemas, 11 snippets
+      fact: 10 temas, 28 esquemas, 12 snippets
     - name: Discord y Last.fm
       text: Tu estado de Discord muestra la canción, su portada y una barra de progreso. El scrobbler envía lo que escuchas a Last.fm.
       fact: Un clic para cada uno en el Marketplace
@@ -255,7 +255,7 @@ pt:
   get:
     - name: Temas
       text: Painéis de vidro, a capa da música atrás de tudo, um visual Windows 11, cantos arredondados ou retos. Escolha um no Marketplace, dentro do Apple Music, e ele vale na hora.
-      fact: 10 temas, 28 esquemas, 11 snippets
+      fact: 10 temas, 28 esquemas, 12 snippets
     - name: Discord e Last.fm
       text: Seu status do Discord mostra a música, a capa e uma barra de progresso. O scrobbler envia o que você ouve para o Last.fm.
       fact: Um clique para cada um no Marketplace
@@ -296,7 +296,7 @@ ru:
   get:
     - name: Темы
       text: Стеклянные панели, обложка трека за всем интерфейсом, вид в стиле Windows 11, скруглённые или прямые углы. Выберите тему в Marketplace прямо в Apple Music, и она сразу применится.
-      fact: 10 тем, 28 схем, 11 сниппетов
+      fact: 10 тем, 28 схем, 12 сниппетов
     - name: Discord и Last.fm
       text: Статус в Discord показывает трек, его обложку и полосу прогресса. Скробблер отправляет в Last.fm то, что вы слушаете.
       fact: По одному клику в Marketplace
@@ -337,7 +337,7 @@ ja:
   get:
     - name: テーマ
       text: ガラスのパネル、すべての背後に広がる曲のアートワーク、Windows 11 風の見た目、丸い角や四角い角。Apple Music の中の Marketplace で選べば、すぐに反映されます。
-      fact: テーマ 10 種、スキーム 28 種、スニペット 11 個
+      fact: テーマ 10 種、スキーム 28 種、スニペット 12 個
     - name: Discord と Last.fm
       text: Discord のステータスに、曲、アートワーク、進行バーを表示します。スクロブラーは、聴いた曲を Last.fm に送ります。
       fact: Marketplace でそれぞれワンクリック
@@ -378,7 +378,7 @@ zh:
   get:
     - name: 主题
       text: 玻璃质感的面板，歌曲封面铺在一切之后，Windows 11 风格，圆角或直角。在 Apple Music 里的 Marketplace 中选一个，立刻生效。
-      fact: 10 个主题、28 种配色、11 个代码片段
+      fact: 10 个主题、28 种配色、12 个代码片段
     - name: Discord 和 Last.fm
       text: Discord 状态会显示当前歌曲、封面和进度条。scrobbler 会把你播放的歌曲发送到 Last.fm。
       fact: 在 Marketplace 中各点一下即可
