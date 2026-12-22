@@ -10,6 +10,7 @@
   jagged line. The light scheme gets the same glass.
 - Palettes 1.4.0 goes from eleven color schemes to seven. Those that looked alike are gone.
 - Artwork on the beat 1.1.0 also moves the cover in the Song panel. Themes reach that cover as `.panel-artwork`.
+- With the bar's buttons in the middle, skipping a song no longer draws a white line across the elapsed time.
 - Console, and any theme that puts the buttons at one end: the progress line goes under the buttons when you ask for it.
 - Cinema 1.4.2: the sidebar starts level with the pages.
 

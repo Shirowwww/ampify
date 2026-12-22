@@ -336,7 +336,7 @@ const std::vector<ClassEntry> kClasses{
     {"lcd-artwork-hover", {"HoverGrid#ThumbnailHoverGrid Grid#ArtworkHoverContent"}},  // shown under the pointer
     // The playing song's artwork in an extension's panel (Song panel), whichever extension draws it.
     {"panel-artwork", {"Border#AMPIFY_PanelArtwork"}},
-    {"lcd-loading", {"NowPlayingControl#LCD Rectangle#Indeterminate"}},
+    {"lcd-loading", {"NowPlayingControl#LCD Rectangle#Indeterminate", "Grid#TransportBar > Grid > Rectangle#Indeterminate"}},
     {"lcd-placeholder", {"Border#PlaceHolderArtwork"}},
     {"track-text", {"StackPanel#TrackTitleAndArtist"}},
     {"track-lines", {"Grid#TickerTapeGrid"}},

@@ -41,6 +41,18 @@
     visibility: visible;
 }
 
+/* The line Apple shows in its place while a song loads, at every skip for a moment: over the same stretch, or it lay
+   under the song, across the elapsed time. Dimmer than Apple's, whose white flashed over the whole bar. */
+.lcd-loading {
+    move-to: "Grid#TransportBar > Grid:nth-child(1)";
+    grid-row: 0;
+    grid-column: 0;
+    grid-column-span: 4;
+    vertical-alignment: bottom;
+    horizontal-alignment: stretch;
+    opacity: 0.4;
+}
+
 .current-time {
     horizontal-alignment: left;
 }
@@ -78,6 +90,11 @@
     margin: 0 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2) 0 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2);
 }
 
+/* Whole here: this line has no template to repeat it. */
+.lcd-loading {
+    margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44));
+}
+
 .current-time {
     margin: 0 0 -6 var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 16));
 }
@@ -93,6 +110,10 @@
 
     .scrubber {
         margin: 0 calc((var(--line-inset, calc(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2) 0 calc((var(--line-inset, calc(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2);
+    }
+
+    .lcd-loading {
+        margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) 0 calc(var(--line-inset, calc(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44));
     }
 
     .current-time {
@@ -113,6 +134,10 @@
         margin: 0 calc((var(--line-inset, calc(calc(var(--song-width-folded, 380) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2) 0 calc((var(--line-inset, calc(calc(var(--song-width-folded, 380) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2);
     }
 
+    .lcd-loading {
+        margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-folded, 380) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) 0 calc(var(--line-inset, calc(calc(var(--song-width-folded, 380) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44));
+    }
+
     .current-time {
         margin: 0 0 -6 var(--line-inset, calc(calc(var(--song-width-folded, 380) * var(--song-scale, 1)) + var(--gap, 8) + 16));
     }
@@ -131,6 +156,10 @@
         margin: 0 calc((var(--line-inset, calc(calc(var(--song-width-narrow, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2) 0 calc((var(--line-inset, calc(calc(var(--song-width-narrow, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2);
     }
 
+    .lcd-loading {
+        margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-narrow, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) 0 calc(var(--line-inset, calc(calc(var(--song-width-narrow, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44));
+    }
+
     .current-time {
         margin: 0 0 -6 var(--line-inset, calc(calc(var(--song-width-narrow, 340) * var(--song-scale, 1)) + var(--gap, 8) + 16));
     }
@@ -147,6 +176,10 @@
 
     .scrubber {
         margin: 0 calc((var(--line-inset, calc(calc(var(--song-width-small, 270) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2) 0 calc((var(--line-inset, calc(calc(var(--song-width-small, 270) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) / 2);
+    }
+
+    .lcd-loading {
+        margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-small, 270) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44)) 0 calc(var(--line-inset, calc(calc(var(--song-width-small, 270) * var(--song-scale, 1)) + var(--gap, 8) + 16)) + var(--time-room, 44));
     }
 
     .current-time {

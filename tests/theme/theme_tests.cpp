@@ -4817,7 +4817,8 @@ TEST_CASE(Builtins_CentreBarMovesTheProgressLineIntoTheControls) {
         moved.push_back(assignment.selector.text);
         CHECK(assignment.value.text == "Grid#TransportBar > Grid:nth-child(1)");
     }
-    CHECK(moved.size() == 3);  // the progress line, the elapsed time and the length
+    // The progress line, the loading line under both its names (in the song, then where it was moved), and the times.
+    CHECK(moved.size() == 5);
 }
 
 namespace {
