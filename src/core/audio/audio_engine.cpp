@@ -33,7 +33,17 @@ void AudioEngine::FeedAnalysis(const float* interleaved, size_t frames, int chan
     if (!AnalysisWanted()) return;
     std::unique_lock<std::mutex> lock(m_analyzerLock, std::try_to_lock);
     if (!lock.owns_lock()) return;
+    const uint64_t hits = m_analyzer.Hit().count;
     m_analyzer.Feed(interleaved, frames, channels, sampleRate, scale);
+    const BassHit& hit = m_analyzer.Hit();
+    if (hit.count == hits || !m_bassHit) return;
+    const double blockStart = m_analyzer.Seconds() - static_cast<double>(frames) / sampleRate;
+    m_bassHit(hit.force, std::max(0.0, hit.seconds - blockStart));
+}
+
+void AudioEngine::OnBassHit(BassHitSink sink) {
+    std::lock_guard<std::mutex> guard(m_analyzerLock);
+    m_bassHit = std::move(sink);
 }
 
 void AudioEngine::PublishLoudness(const LoudnessReading& reading) {

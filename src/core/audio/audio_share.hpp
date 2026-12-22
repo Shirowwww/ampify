@@ -17,6 +17,7 @@
 
 #include "analysis.hpp"
 #include "audio_host.hpp"
+#include "beat_pulse.hpp"
 
 namespace ampify::audio {
 
@@ -24,7 +25,7 @@ struct SharedAudio {
     static constexpr uint32_t kMagic = 0x41414D50;  // "PMAA": the block is Ampify's
     // Raised when a field moves. It also names the mapping, so builds of two layouts never map the same block, and a
     // reader that finds another layout in it anyway reads nothing.
-    static constexpr uint32_t kLayout = 9;
+    static constexpr uint32_t kLayout = 10;
     static constexpr size_t kMaxBands = 32;
 
     std::atomic<uint32_t> magic;
@@ -76,6 +77,11 @@ struct SharedAudio {
     // AutoMix: when its mix began to be heard (GetTickCount64), 0 while none is. The engine writes it, and the
     // interface shows the mix on Apple's progress line meanwhile.
     std::atomic<int64_t> mixHeardSinceMs;
+
+    // The newest hit of the bass, written on the audio thread as it is found. The count moves last.
+    std::atomic<uint32_t> beatCount;
+    std::atomic<uint32_t> beatForceMilli;
+    std::atomic<int64_t> beatAtMs;  // when it plays
 };
 
 enum class SingMode : uint32_t { Off = 0, Light = 1, Studio = 2 };
@@ -119,6 +125,8 @@ bool SharedUsable(const SharedAudio& block);
 // Engine side.
 void WriteSharedFrame(SharedAudio& block, const AnalysisFrame& frame, const TempoEstimate& tempo,
                       const std::vector<double>& bandFrequencies, int64_t nowMs);
+// Atomics only, outside the block's sequence: the audio thread calls it.
+void WriteSharedBeat(SharedAudio& block, float force, int64_t atMs);
 void WriteSharedStatus(SharedAudio& block, std::optional<double> volume, const LoudnessReading& loudness, int64_t nowMs);
 bool SharedWanted(const SharedAudio& block, int64_t nowMs);
 bool SoundWanted(const SharedAudio& block, int64_t nowMs);  // the hooks, with or without the analysis
@@ -146,5 +154,7 @@ struct SharedAudioReading {
 
 // False when the block is not readable now (another layout, or a write that lasted through every retry).
 bool ReadShared(const SharedAudio& block, int64_t nowMs, SharedAudioReading& out);
+
+BeatHit ReadSharedBeat(const SharedAudio& block);
 
 }  // namespace ampify::audio

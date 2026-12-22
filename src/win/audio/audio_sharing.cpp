@@ -79,6 +79,10 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                     std::thread(startSound).detach();  // may wait for Apple's audio modules: not on this loop
                 }
                 if (wanted && !subscribed) {
+                    engine.OnBassHit([block](float force, double afterSeconds) {
+                        audio::WriteSharedBeat(*block, force,
+                                               SharedAudioNowMs() + static_cast<int64_t>(afterSeconds * 1000));
+                    });
                     engine.StartDeliveryThread();
                     engine.SubscribeFrames(kShareUser, [&engine, block](const audio::AnalysisFrame& frame) {
                         AudioAnalysisResult analysis = engine.Analyze(kShareUser);

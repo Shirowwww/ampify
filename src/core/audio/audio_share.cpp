@@ -88,6 +88,22 @@ void WriteSharedStatus(SharedAudio& block, std::optional<double> volume, const L
     EndWrite(block);
 }
 
+void WriteSharedBeat(SharedAudio& block, float force, int64_t atMs) {
+    if (!SharedUsable(block)) return;
+    block.beatForceMilli.store(ToMilli(force), std::memory_order_relaxed);
+    block.beatAtMs.store(atMs, std::memory_order_relaxed);
+    block.beatCount.fetch_add(1, std::memory_order_release);
+}
+
+BeatHit ReadSharedBeat(const SharedAudio& block) {
+    BeatHit hit;
+    if (!SharedUsable(block)) return hit;
+    hit.count = block.beatCount.load(std::memory_order_acquire);
+    hit.force = static_cast<float>(FromMilli(block.beatForceMilli.load(std::memory_order_relaxed)));
+    hit.atMs = block.beatAtMs.load(std::memory_order_relaxed);
+    return hit;
+}
+
 bool SharedWanted(const SharedAudio& block, int64_t nowMs) {
     return block.wantedUntilMs.load(std::memory_order_relaxed) > nowMs;
 }

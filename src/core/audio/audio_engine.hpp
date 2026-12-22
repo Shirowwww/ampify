@@ -11,6 +11,7 @@
 #include <atomic>
 #include <chrono>
 #include <condition_variable>
+#include <functional>
 #include <map>
 #include <mutex>
 #include <set>
@@ -40,6 +41,11 @@ public:
     // volume for a stream that already has it). Never blocks: a block is skipped when the analysis is busy.
     void FeedAnalysis(const float* interleaved, size_t frames, int channels, double sampleRate, float scale = 1.0f);
 
+    // Called on the audio thread for each hit of the bass, with its force (0 to 1) and how long after the start of the
+    // block being fed it plays: it must not block. While the analysis is wanted only.
+    using BassHitSink = std::function<void(float force, double afterSeconds)>;
+    void OnBassHit(BassHitSink sink);
+
     // The live loudness. A reading older than kLoudnessFreshMs counts as unknown.
     void PublishLoudness(const LoudnessReading& reading);
     void PublishPlayerVolume(double volume);
@@ -65,6 +71,7 @@ private:
 
     std::mutex m_analyzerLock;
     AudioAnalyzer m_analyzer;
+    BassHitSink m_bassHit;     // under m_analyzerLock
     uint64_t m_delivered = 0;  // frame count last handed to the sinks, under m_analyzerLock
 
     std::mutex m_usersLock;

@@ -272,6 +272,7 @@ void AudioAnalyzer::Restart(double sampleRate) {
     m_framePeak = 0;
     m_samples = 0;
     m_tempo.Reset();
+    m_bass.Restart(sampleRate);
 }
 
 void AudioAnalyzer::Feed(const float* interleaved, size_t frames, int channels, double sampleRate, float scale) {
@@ -293,6 +294,7 @@ void AudioAnalyzer::PushSample(float sample) {
     m_samples++;
     m_sumSquares += static_cast<double>(sample) * sample;
     m_framePeak = std::max(m_framePeak, std::fabs(sample));
+    m_bass.Push(sample);
     if (++m_sinceHop >= m_hop) {
         m_sinceHop = 0;
         Onset();

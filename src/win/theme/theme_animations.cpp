@@ -33,6 +33,7 @@ using Channel = th::AnimationTrack::Channel;
 constexpr wchar_t kStartingValue[] = L"this.StartingValue";
 // Steps a second of an endless animation: smooth for a slow turn or a pulse, a fraction of what a 240 Hz screen draws.
 constexpr double kLoopFps = 30;
+constexpr double kBeatStepMs = 12;  // at least, between two steps on the screen's frames: 60 to 80 a second
 constexpr double kHiddenCheckMs = 500;  // how often a hidden or minimized window is looked at again
 
 winrt::Windows::Foundation::TimeSpan Span(double ms) {
@@ -288,27 +289,51 @@ void ThemeAnimations::StartLoops(Running& running, std::vector<th::Animation> lo
     });
 }
 
-void ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
+bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
     const double elapsed = std::chrono::duration<double>(now - m_beatAt).count();
     m_beatAt = now;
     const bool wanted = shown && std::any_of(m_running.begin(), m_running.end(), [](const auto& entry) {
         const auto& loops = entry.second.loops;
         return std::any_of(loops.begin(), loops.end(), [](const th::Animation& loop) { return loop.onBeat; });
     });
-    audio::SharedAudioReading reading;
-    if (audio::SharedAudio* block = wanted ? SharedAudioBlock() : nullptr) {
-        const int64_t nowMs = SharedAudioNowMs();
-        audio::DemandShared(*block, nowMs);
-        if (!audio::ReadShared(*block, nowMs, reading)) reading.frame.reset();
+    audio::SharedAudio* block = wanted ? SharedAudioBlock() : nullptr;
+    if (!block) {
+        m_beat = {};
+        return false;
     }
-    m_beat.Update(reading.frame ? &reading.frame->bandsDb : nullptr, reading.frames, elapsed);
+    const int64_t nowMs = SharedAudioNowMs();
+    audio::DemandShared(*block, nowMs);
+    m_beat.Update(audio::ReadSharedBeat(*block), nowMs, elapsed);
+    return true;
+}
+
+void ThemeAnimations::FollowFrames(bool follow) {
+    if (!follow) {
+        m_frames.revoke();
+        return;
+    }
+    if (m_frames) return;
+    try {
+        m_frames = xaml::Media::CompositionTarget::Rendering(winrt::auto_revoke, [this](auto&&, auto&&) noexcept {
+            const auto since = std::chrono::steady_clock::now() - m_stepAt;
+            if (since < std::chrono::duration<double, std::milli>(kBeatStepMs)) return;
+            try {
+                StepLoops();
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        });
+    } catch (...) {
+        // No frame events: the timer steps the loops.
+    }
 }
 
 void ThemeAnimations::StepLoops() {
     const bool shown = !m_shown || m_shown();
     const bool playing = CurrentNowPlaying().playing;
     const auto now = std::chrono::steady_clock::now();
-    FollowBeat(shown, now);
+    m_stepAt = now;
+    const bool onBeat = FollowBeat(shown, now);
     const double beat = m_beat.Level();
     // Paused, an `on-beat` loop goes back to rest first.
     const auto waits = [&](const th::Animation& loop) {
@@ -389,6 +414,7 @@ void ThemeAnimations::StepLoops() {
             running.wantedBackground.reset();
         }
     }
+    FollowFrames(onBeat && moving && InterfacePresence().Seen());
     if (!any) {
         m_loopTimer.Stop();
         return;

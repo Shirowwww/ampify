@@ -9,6 +9,8 @@
 #include <cstdint>
 #include <vector>
 
+#include "bass_hits.hpp"
+
 namespace ampify::audio {
 
 // RMS and peak (linear, 1 = full scale) of `count` samples.
@@ -124,6 +126,11 @@ public:
     uint64_t FrameCount() const { return m_frameCount; }
     const AnalysisFrame& Latest() const { return m_latest; }
 
+    // The newest hit of the bass, found as its samples are fed.
+    const BassHit& Hit() const { return m_bass.Last(); }
+    // Audio time fed since the analysis started, on the clock of Hit().seconds.
+    double Seconds() const { return m_rate > 0 ? static_cast<double>(m_samples) / m_rate : 0; }
+
     TempoEstimate Tempo() const { return m_tempo.Current(); }
     double SampleRate() const { return m_rate; }
     std::vector<double> BandCentres() const;
@@ -154,6 +161,7 @@ private:
     std::vector<float> m_previousMagnitudes;
     std::vector<float> m_block;
     TempoEstimator m_tempo;
+    BassHits m_bass;
 
     AnalysisFrame m_latest;
     uint64_t m_frameCount = 0;

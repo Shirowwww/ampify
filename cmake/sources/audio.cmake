@@ -9,6 +9,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/audio/audio_share.cpp
     src/core/audio/bar_meter.cpp
     src/core/audio/bar_shapes.cpp
+    src/core/audio/bass_hits.cpp
     src/core/audio/beat_pulse.cpp
     src/core/audio/gain_ramp.cpp
     src/core/audio/k_weighting.cpp
