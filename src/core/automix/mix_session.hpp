@@ -60,9 +60,11 @@ public:
     // Seconds the sound is held back after the deck (Sing's studio mode): the second player plays on that long after
     // the mix, so that the end of A's fade it carried is heard.
     virtual double SoundHeldBack() { return 0; }
-    // The second player paused, its stream kept: what is held back of A, an echo or a loop plays out there even
+    // The second player paused, its stream kept for about 5 s: what is held back of A or an echo plays out there even
     // where the song ends first (a playing second player's stream stops a second after the end of the song).
     virtual void QuietGhost() {}
+    // The second player slowed to a crawl, its sound no longer needed: its stream lasts for a loop longer than a pause.
+    virtual void SlowGhost() {}
     virtual bool LoopHeld() { return false; }  // the deck keeps all of the plan's loop
     // What is held back of A goes at once, after a short fade: the user moved on (a pause, a skip, a seek).
     virtual void DropHeldBack() {}
@@ -204,6 +206,7 @@ private:
     double m_endSince = -1;        // when the mix's sound was all given, while what is held back plays out
     bool m_heldDropped = false;    // what was held back was let go: nothing to wait for
     bool m_ghostQuiet = false;     // the second player was paused, its stream kept
+    bool m_ghostSlow = false;      // it crawls while the deck plays the loop it holds
     double m_aDuration = 0;        // A's length, 0 when unknown
     DeckGains m_gains;             // last gains set
     DeckGains m_recoverFrom;

@@ -14,6 +14,7 @@
 - The full-screen player opens in the theme's colors, instead of taking them a few seconds later.
 - Full-screen lyrics with a chosen number of lines above and below: every line stays sharp, and the lines move once from
   one to the next, even when backing vocals overlap them.
+- AutoMix: a long mix over a looped last bar no longer loses the song that ends halfway through.
 
 ## 1.8.6 (2026-12-22)
 

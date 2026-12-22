@@ -73,7 +73,7 @@ std::string MixSession::Start(const MixPlan& plan, double aDuration, double bDur
     // A plan whose mix has not begun is replaced: nothing of its second player is heard.
     if (m_ghostOn) m_decks.StopGhost();
     if (m_armed) m_decks.Disarm(true);
-    m_ghostOn = m_armed = m_found = m_lagMeasured = m_heldDropped = m_ghostQuiet = false;
+    m_ghostOn = m_armed = m_found = m_lagMeasured = m_heldDropped = m_ghostQuiet = m_ghostSlow = false;
     m_aDuration = aDuration;
     m_plan = plan;
     m_status = Status{};
@@ -472,11 +472,11 @@ void MixSession::TickLocked(double now) {
     if (phase != Phase::Waiting && m_lastAMoved >= 0 && now - m_lastAMoved > kStallSeconds) {
         return Fail("the song stopped moving", now, true);
     }
-    // Once the deck holds the loop, the second player has given all that is needed: paused, it cannot reach the end
-    // of A and take its stream away while the loop plays on.
-    if (Audible(phase) && Loops(m_plan) && m_ghostOn && !m_ghostQuiet && m_decks.LoopHeld()) {
-        m_decks.QuietGhost();
-        m_ghostQuiet = true;
+    // Once the deck holds the loop, the second player has given all that is needed, but the loop plays out through its
+    // stream: crawling, it is long to reach the end of A. Paused at once, its stream stopped 5 s later, under the loop.
+    if (Audible(phase) && Loops(m_plan) && m_ghostOn && !m_ghostQuiet && !m_ghostSlow && m_decks.LoopHeld()) {
+        m_decks.SlowGhost();
+        m_ghostSlow = true;
     }
     // Nor may it reach the end of A while the deck still needs what it gave: paused a little before, its stream goes
     // on and the deck plays out what it holds, A's last seconds included.

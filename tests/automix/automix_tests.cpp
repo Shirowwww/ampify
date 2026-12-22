@@ -51,6 +51,7 @@ public:
     double stoppedAt = -1;  // the test's clock at the last StopGhost
     double heldBack = 0;    // what Sing holds back after the deck
     int quiets = 0;         // QuietGhost calls
+    int slows = 0;          // SlowGhost calls
     double quietAt = -1;    // the second player's time at the last one
     int drops = 0;          // DropHeldBack calls
     bool loopHeld = false;  // the deck keeps all of the plan's loop
@@ -84,7 +85,7 @@ public:
     std::optional<double> GhostTime() override {
         if (!ghostOn) return std::nullopt;
         if (t < ghostStartClock) return 0.0;
-        return ghostAnchorTime + (t - ghostAnchorClock);
+        return ghostAnchorTime + (t - ghostAnchorClock) * (slows > 0 ? 0.1 : 1);
     }
     bool GhostCaptured() override { return ghostOn && captured && t >= ghostStartClock; }
     void SeekGhost(double to) override {
@@ -102,6 +103,11 @@ public:
     void QuietGhost() override {
         quiets++;
         quietAt = GhostTime().value_or(-1);
+    }
+    void SlowGhost() override {
+        ghostAnchorTime = GhostTime().value_or(0);
+        ghostAnchorClock = t;
+        slows++;
     }
     void DropHeldBack() override { drops++; }
     bool LoopHeld() override { return loopHeld; }
@@ -1353,19 +1359,21 @@ TEST_CASE(AutoMix_AFailedMixFadesItsEchoOutWithA) {
     CHECK(decks.ApplesAlone() && decks.gains.back().echoReturn == 0);
 }
 
-TEST_CASE(AutoMix_ALoopPausesTheSecondPlayerOnceHeldAndMayOutlastTheSong) {
+TEST_CASE(AutoMix_ALoopSlowsTheSecondPlayerOnceHeldAndMayOutlastTheSong) {
     FakeDecks decks;
     decks.loopHeld = true;  // the deck holds the loop early: nothing changes until its copy is heard
     MixSession session(decks);
     REQUIRE(session.Start(LoopPlan(), 106, 200).empty());
     Run(session, decks, 19.5);  // A at 99.5: ready, the second player still needed to keep the copies in step
     REQUIRE(session.GetStatus().phase == Phase::Ready);
-    CHECK(decks.quiets == 0);
+    CHECK(decks.slows == 0);
     Run(session, decks, 20.5);
-    CHECK(decks.quiets == 1);
+    CHECK(decks.slows == 1);
+    CHECK(decks.quiets == 0);  // a paused player's stream stops 5 s later, and the loop with it
     Run(session, decks, 60);
     CHECK(session.GetStatus().phase == Phase::Done);
-    CHECK(decks.quiets == 1);
+    CHECK(decks.slows == 1);
+    CHECK(decks.quiets == 0);
     CHECK_NEAR(decks.stoppedAt, 32, 0.05);  // the last key at 112: A's time runs on through the loop
     CHECK(decks.ApplesAlone());
 }
@@ -1376,7 +1384,7 @@ TEST_CASE(AutoMix_ALoopNotHeldLeavesTheSecondPlayerPlaying) {
     REQUIRE(session.Start(LoopPlan(), 200, 200).empty());
     Run(session, decks, 60);
     CHECK(session.GetStatus().phase == Phase::Done);
-    CHECK(decks.quiets == 0);
+    CHECK(decks.quiets == 0 && decks.slows == 0);
 }
 
 // The interface shows the mix as long before Apple's switch as it is heard after it: while Apple's player is still on
