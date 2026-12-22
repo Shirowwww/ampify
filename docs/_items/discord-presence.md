@@ -3,10 +3,10 @@
 item_id: "discord-presence"
 title: "Discord presence"
 element: "extension"
-version: "1.1.0"
+version: "1.1.1"
 author: "Shirowwww"
 description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; a cover it lacks (your own files) goes to a free host that deletes it after a few months, which can be turned off."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.1.0.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.1.1.jpg"
 tags: ["discord", "status"]
 permissions: ["player.read", "storage", "ipc.discord", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com", "network:itunes.apple.com", "network:api.deezer.com", "network:x0.at", "network:uguu.se", "network:litterbox.catbox.moe"]
 min_ampify: "1.3.0"
@@ -29,6 +29,7 @@ cover, title and artist.
   PC (200 pixels, 15 frames a second, lighter for a busy video; about a second of work) and puts it on the same free
   host as the covers below, once per album. Apple gives a motion artwork to few albums (Currents, SOS or Midnights
   have one, most albums and singles do not): the others keep their still cover.
+  When the host is down, the GIF goes to the next one; if none works, the album keeps its still cover.
 - **Put your own files' covers online**: a song neither catalog has (a file of your own) has its cover sent to a free
   host that deletes it later (x0.at keeps a cover about 100 days; Ampify sends it again after 60).
 - **Show the album when the cover is hovered**: the album's name as the cover's tooltip.

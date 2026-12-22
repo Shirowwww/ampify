@@ -3,10 +3,10 @@
 item_id: "listening-stats"
 title: "Listening stats"
 element: "app"
-version: "1.1.1"
+version: "1.1.2"
 author: "Shirowwww"
 description: "Your top artists and songs and your listening time, like Spicetify's Stats. By default from Apple Music's own play counts, all your devices included; the last 7 days, the last 4 weeks and since the start count what plays on this PC."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/listening-stats-1.1.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/listening-stats-1.1.2.jpg"
 tags: ["stats", "history"]
 permissions: ["player.read", "library.read", "storage", "ui.page", "ui.sidebar", "network:itunes.apple.com", "network:music.apple.com"]
 min_ampify: "1.3.0"

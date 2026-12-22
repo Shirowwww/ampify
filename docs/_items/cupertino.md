@@ -3,10 +3,10 @@
 item_id: "cupertino"
 title: "Cupertino"
 element: "theme"
-version: "1.2.1"
+version: "1.2.2"
 author: "Shirowwww"
 description: "Apple Music as it looks on a Mac: a floating glass sidebar, the pages straight on the window, and the player as a capsule floating over the bottom of the pages. Light and dark."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/cupertino-1.2.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/cupertino-1.2.2.jpg"
 tags: ["mac", "floating", "glass", "light", "dark"]
 permissions: []
 min_ampify: "1.8.1"

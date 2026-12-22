@@ -3,10 +3,10 @@
 item_id: "playback-speed"
 title: "Playback speed"
 element: "extension"
-version: "1.1.0"
+version: "1.1.1"
 author: "Shirowwww"
 description: "A button of the playback bar that plays songs from half to double speed, with a slider and presets. The speed holds across pauses and songs until it is set back to normal. The pitch stays as it is, or follows the speed as on a record."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/playback-speed-1.1.0.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/playback-speed-1.1.1.jpg"
 tags: []
 permissions: ["player.control", "ui.playbar", "ui.popup", "storage"]
 min_ampify: "1.6.0"
