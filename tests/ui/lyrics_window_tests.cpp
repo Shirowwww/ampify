@@ -3,6 +3,7 @@
 
 using ampify::kAllLines;
 using ampify::LyricLineShown;
+using ampify::LyricsStillBrowsed;
 using ampify::LyricLinesOf;
 using ampify::LyricsCentringShift;
 using ampify::SungLines;
@@ -77,4 +78,11 @@ TEST_CASE(LyricsWindow_ASettingReadsAllOrZeroToFive) {
     CHECK(LyricLinesOf("5") == 5);
     CHECK(LyricLinesOf("6") == kAllLines);
     CHECK(LyricLinesOf("12") == kAllLines);
+}
+
+TEST_CASE(LyricsWindow_ShowsEveryLineWhileThePersonScrolls) {
+    CHECK(LyricsStillBrowsed(0.5, 0, 80));     // the wheel just turned, the line has not left its place yet
+    CHECK(LyricsStillBrowsed(6, 400, 80));     // Apple has not scrolled back
+    CHECK(LyricsStillBrowsed(6, -400, 80));
+    CHECK(!LyricsStillBrowsed(6, 3, 80));      // back on the sung line
 }

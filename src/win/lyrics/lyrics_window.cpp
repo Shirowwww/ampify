@@ -7,6 +7,7 @@
 #include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 #include <atomic>
@@ -32,6 +33,10 @@ constexpr wchar_t kListName[] = L"TimeBasedLyricsItemsControl";  // Apple's list
 constexpr wchar_t kFooterName[] = L"TimeBasedLyricsFooter";      // the writers' credits after the last line
 constexpr wchar_t kHostName[] = L"TimeBasedLyricsHost";  // what holds Apple's scroller, all but transparent since 1.1795
 constexpr wchar_t kOverlayName[] = L"FadeOverlay";  // beside it, the copy of the lines Apple shows instead, blurred
+constexpr wchar_t kViewName[] = L"RootControl";      // Apple's lyrics view, synced lines and plain text alike
+constexpr wchar_t kScrollerName[] = L"TimeBasedLyrics";
+constexpr wchar_t kPlainName[] = L"StaticLyrics";         // lyrics without times
+constexpr wchar_t kBarName[] = L"VerticalScrollBar";  // the bar in the template of a scroller
 constexpr int kSearchEvery = 4;                                   // ticks of a quarter second between two searches
 constexpr std::size_t kSearchLimit = 3000;                        // elements walked in the player to find the list
 constexpr std::size_t kLineSearchLimit = 40;                      // elements walked in a line to find its states
@@ -49,7 +54,6 @@ struct Window {
     winrt::weak_ref<xaml::UIElement> overlay;
     bool sharp = false;                 // Ampify shows the lines without the overlay
     std::optional<double> hostOpacity;  // Apple's own, put back when Ampify lets go
-    std::optional<controls::ScrollBarVisibility> scrollBar;  // Apple's own too: its bar showed with the host
     winrt::weak_ref<xaml::UIElement> footer;           // the credits after the last line
     std::vector<xaml::VisualStateGroup> groups;  // each line's group with Apple's "Current" state, by index
     std::vector<xaml::VisualStateGroup::CurrentStateChanged_revoker> watches;
@@ -57,6 +61,11 @@ struct Window {
     std::optional<double> ownTop;     // the one Ampify wrote there (LyricsTopRoom)
     double row = 0;                   // the height of a line of one row (RowHeight), 0 until measured
     winrt::Windows::Foundation::Size rowArea{};  // the scroller's size it was measured in
+    winrt::weak_ref<controls::ScrollViewer> watched;  // the scroller whose scrolls by the person are heard
+    std::optional<std::chrono::steady_clock::time_point> scrolled;  // while the person looks through the lyrics
+    winrt::weak_ref<xaml::FrameworkElement> view;        // Apple's lyrics view
+    std::vector<winrt::weak_ref<xaml::UIElement>> bars;  // the scroll bars Ampify hid in Apple's view
+    int barTicks = 0;
     int ticks = 0;
     bool touched = false;  // Ampify faded lines or moved them: they go back when the setting does
 };
@@ -166,7 +175,6 @@ double RowHeight(Window& state, const controls::Panel& lines, const controls::Sc
 void ShowSharp(Window& state, bool sharp) {
     xaml::UIElement host = state.host.get();
     xaml::UIElement overlay = state.overlay.get();
-    controls::ScrollViewer scroller = state.scroller.get();
     if (!host || !overlay) return;
     if (sharp) {
         if (host.Opacity() != 1) {
@@ -174,16 +182,10 @@ void ShowSharp(Window& state, bool sharp) {
             host.Opacity(1);
         }
         if (overlay.Opacity() != 0) overlay.Opacity(0);
-        if (scroller && scroller.VerticalScrollBarVisibility() != controls::ScrollBarVisibility::Hidden) {
-            state.scrollBar = scroller.VerticalScrollBarVisibility();
-            scroller.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Hidden);
-        }
     } else if (state.sharp) {
         if (state.hostOpacity) host.Opacity(*state.hostOpacity);
         overlay.Opacity(1);
-        if (scroller && state.scrollBar) scroller.VerticalScrollBarVisibility(*state.scrollBar);
         state.hostOpacity.reset();
-        state.scrollBar.reset();
     }
     state.sharp = sharp;
 }
@@ -226,6 +228,66 @@ void FindOverlay(Window& state, const controls::ScrollViewer& scroller) {
     }
 }
 
+// Apple shows a scroll bar over the lyrics while the pointer is on them, through a visual state that sets the scroller's
+// own property again: the bar itself is made clear instead. Both lists have one, the synced lines and the plain text.
+void HideScrollBars(Window& state, const xaml::UIElement& root) {
+    if (!root || state.barTicks++ % kSearchEvery != 0) return;
+    std::erase_if(state.bars, [](const auto& weak) {
+        xaml::UIElement bar = weak.get();
+        return !bar || !bar.XamlRoot();
+    });
+    if (state.bars.size() >= 2) return;
+    xaml::FrameworkElement view = state.view.get();
+    if (!view || !view.XamlRoot()) {
+        view = FindNamed(root, kViewName, kSearchLimit);
+        if (!view) return;
+        state.view = winrt::make_weak(view);
+    }
+    for (const wchar_t* list : {kScrollerName, kPlainName}) {
+        auto scroller = FindNamed(view, list, kSearchLimit);
+        auto bar = scroller ? FindNamed(scroller, kBarName, kSearchLimit) : nullptr;
+        if (!bar || bar.Opacity() == 0) continue;
+        bar.Opacity(0);
+        bar.IsHitTestVisible(false);
+        state.bars.push_back(winrt::make_weak(bar.as<xaml::UIElement>()));
+    }
+}
+
+// The person's own scroll, which Apple's scroller handles before anyone else hears of it.
+void WatchScroll(Window& state, const controls::ScrollViewer& scroller) {
+    if (state.watched.get() == scroller) return;
+    state.watched = winrt::make_weak(scroller);
+    auto scrolled = []() noexcept {
+        try {
+            Window& live = State();
+            live.scrolled = std::chrono::steady_clock::now();
+            Apply(live);
+        } catch (...) {
+        }
+    };
+    scroller.AddHandler(xaml::UIElement::PointerWheelChangedEvent(),
+                        winrt::box_value(xaml::Input::PointerEventHandler([scrolled](auto&&, auto&&) { scrolled(); })), true);
+    scroller.DirectManipulationStarted([scrolled](auto&&, auto&&) { scrolled(); });
+}
+
+// Whether the person is looking through the lyrics, away from the sung line.
+bool Browsed(Window& state, const controls::Panel& lines, const controls::ScrollViewer& scroller, SungLines sung) {
+    if (!state.scrolled || !scroller) return false;
+    double offPlace = scroller.VerticalOffset();  // before the first line, Apple stands at the top
+    if (sung.first >= 0) {
+        auto line = lines.Children().GetAt(static_cast<uint32_t>(sung.first));
+        const double top = line.TransformToVisual(scroller).TransformPoint({0, 0}).Y;
+        // Near the end of a song the scroll stops before the sung line reaches its place.
+        const bool atEnd = scroller.VerticalOffset() >= scroller.ScrollableHeight() - 1;
+        const bool inView = top >= 0 && top < scroller.ViewportHeight();
+        offPlace = atEnd && inView ? 0 : top - state.ownTop.value_or(0);
+    }
+    const std::chrono::duration<double> since = std::chrono::steady_clock::now() - *state.scrolled;
+    if (LyricsStillBrowsed(since.count(), offPlace, RowHeight(state, lines, scroller))) return true;
+    state.scrolled.reset();
+    return false;
+}
+
 void Apply(Window& state) {
     controls::Panel lines = state.lines.get();
     if (!lines) return;
@@ -241,15 +303,16 @@ void Apply(Window& state) {
         if (sung.first < 0) sung.first = static_cast<int>(index);
         sung.last = static_cast<int>(index);
     }
+    controls::ScrollViewer scroller = state.scroller.get();
+    const bool browsed = Browsed(state, lines, scroller, sung);
     for (uint32_t index = 0; index < children.Size(); index++) {
-        Fade(children.GetAt(index), LyricLineShown(static_cast<int>(index), sung, before, after));
+        Fade(children.GetAt(index), browsed || LyricLineShown(static_cast<int>(index), sung, before, after));
     }
     // The credits come with the last line, not over the lines above it.
     if (auto footer = state.footer.get(); footer && children.Size() > 0) {
-        Fade(footer, LyricLineShown(static_cast<int>(children.Size()) - 1, sung, before, after));
+        Fade(footer, browsed || LyricLineShown(static_cast<int>(children.Size()) - 1, sung, before, after));
     }
     state.touched = !all;
-    controls::ScrollViewer scroller = state.scroller.get();
     if (!scroller) return;
     KeepRoomAbove(state, scroller, before, after);
     // Apple scrolls the top of the sung line to that margin.
@@ -263,6 +326,7 @@ void Apply(Window& state) {
 void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
     try {
         Window& state = State();
+        HideScrollBars(state, root);
         controls::Panel lines = state.lines.get();
         bool attached = lines && lines.XamlRoot();
         if (!attached) {
@@ -275,6 +339,8 @@ void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
             ShowSharp(state, false);  // Apple may keep the overlay and replace only the lines
             state.lines = winrt::make_weak(lines);
             state.scroller = winrt::make_weak(scroller);
+            state.scrolled.reset();
+            WatchScroll(state, scroller);
             state.host = nullptr;
             state.overlay = nullptr;
             FindOverlay(state, scroller);
@@ -303,6 +369,15 @@ void ReleaseLyricsWindow() noexcept {
             }
         }
         ShowSharp(state, false);
+        for (const auto& weak : state.bars) {
+            xaml::UIElement bar = weak.get();
+            if (!bar) continue;
+            bar.Opacity(1);
+            bar.IsHitTestVisible(true);
+        }
+        state.bars.clear();
+        state.view = nullptr;
+        state.scrolled.reset();
         state.watches.clear();
         state.groups.clear();
         state.appleTop.reset();

@@ -44,6 +44,16 @@ inline double LyricsTopRoom(double appleTop, double area, int before, int after)
     return appleTop > area / 2 ? appleTop : area / 2;
 }
 
+inline constexpr double kBrowseSeconds = 2;  // after the last turn of the wheel
+
+// Whether every line still shows once the person has scrolled the lyrics: with only a few lines left, the scroll led to
+// an empty page. Apple scrolls back by itself at a coming line, so the others go again once the sung line stands near its
+// place, `offPlace` pixels from it, for lines of `row` pixels.
+inline bool LyricsStillBrowsed(double secondsSinceScroll, double offPlace, double row) {
+    if (secondsSinceScroll < kBrowseSeconds) return true;
+    return offPlace > row || offPlace < -row;
+}
+
 // A setting's text: "all" (or nothing) for every line, else 0 to kMostLines; anything else counts as all.
 inline int LyricLinesOf(std::string_view text) {
     if (text.size() == 1 && text[0] >= '0' && text[0] - '0' <= kMostLines) return text[0] - '0';
