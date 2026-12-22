@@ -3686,6 +3686,7 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     };
     th::Theme mac = load("Cover");
     CHECK(AssignmentFor(mac, ".list-page > .page-background", "Opacity") != nullptr);
+    CHECK(AssignmentFor(mac, "#SidebarTintPanel", "Background") != nullptr);
     CHECK(AssignmentFor(mac, ".list-page", "RequestedTheme") != nullptr);
     CHECK(AssignmentFor(mac, ".track-row:hover", "Background") != nullptr);
     CHECK(AssignmentFor(mac, ".track-list-item", "PointerOverBackground") != nullptr);
@@ -3696,6 +3697,7 @@ TEST_CASE(Examples_CupertinoLeavesTheAlbumPageToAppleWhenAsked) {
     CHECK(apple.usable);
     for (const std::string& problem : apple.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
     CHECK(AssignmentFor(apple, ".list-page > .page-background", "Opacity") == nullptr);
+    CHECK(AssignmentFor(apple, "#SidebarTintPanel", "Background") == nullptr);
     CHECK(AssignmentFor(apple, ".list-page", "RequestedTheme") == nullptr);
     CHECK(AssignmentFor(apple, ".track-row:hover", "Background") == nullptr);
     CHECK(AssignmentFor(apple, ".track-list-item", "PointerOverBackground") == nullptr);  // Apple's own row light
