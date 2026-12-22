@@ -212,11 +212,12 @@ class PackTests(unittest.TestCase):
             entry = json.load(handle)["extensions"][0]
         self.assertNotIn("readme", entry, "the README is found from the archive's address, not from a field")
 
-    def test_catalog_entry_leaves_the_translations_in_the_archive(self):
+    def test_catalog_entry_carries_the_cards_texts_in_each_language(self):
         folder = self.make_element()
         with open(os.path.join(folder, "manifest.json"), encoding="utf-8") as handle:
             manifest = json.load(handle)
-        manifest["translations"] = {"fr": {"name": "Démo", "description": "Un élément de test."}}
+        manifest["translations"] = {"fr": {"name": "Démo", "description": "Un élément de test.",
+                                            "settings": {"size": "Taille"}}}
         with open(os.path.join(folder, "manifest.json"), "w", encoding="utf-8") as handle:
             json.dump(manifest, handle)
         catalog = os.path.join(self.tmp, "catalog.json")
@@ -226,7 +227,9 @@ class PackTests(unittest.TestCase):
         pack.pack(folder, archive, catalog, "https://example.com/demo-1.0.0.zip")
         with open(catalog, encoding="utf-8") as handle:
             entry = json.load(handle)["extensions"][0]
-        self.assertNotIn("translations", entry)  # docs/extensions/catalog.md, "Compatibility"
+        self.assertEqual(entry["translations"], {"fr": {"name": "Démo", "description": "Un élément de test."}})
+        older = pack.catalog_entry(manifest, "https://example.com/demo-1.0.0.zip", "0" * 64)
+        self.assertNotIn("translations", older)  # docs/extensions/catalog.md, "Compatibility"
 
     def test_catalog_needs_an_https_address(self):
         folder = self.make_element()

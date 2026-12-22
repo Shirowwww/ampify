@@ -121,12 +121,15 @@ def publish_readme(folder, archive):
         shutil.copyfile(readme, os.path.splitext(archive)[0] + ".md")
 
 
-def catalog_entry(manifest, url, sha256, preview=None):
+def catalog_entry(manifest, url, sha256, preview=None, translated=False):
     entry = {
         key: manifest[key]
         for key in ("id", "name", "version", "kind", "author", "description", "kitApi")
     }
-    # Not the translations: see "Compatibility" in docs/extensions/catalog.md. They stay in the archive's manifest.
+    # The card's texts in each language, for the releases that read them: see "Compatibility" in docs/extensions/catalog.md.
+    if translated and manifest.get("translations"):
+        entry["translations"] = {code: {"name": texts["name"], "description": texts["description"]}
+                                 for code, texts in manifest["translations"].items()}
     for key in ("homepage", "license", "tags"):
         if key in manifest:
             entry[key] = manifest[key]
@@ -195,7 +198,8 @@ def pack(folder, archive, catalog=None, url=None, min_ampify=None):
     sha256 = build_archive(folder, archive)
     if catalog:
         preview = preview_target(manifest, archive)
-        entry = catalog_entry(manifest, url, sha256, preview and preview_address(preview, url))
+        entry = catalog_entry(manifest, url, sha256, preview and preview_address(preview, url),
+                              translated=True)
         update_catalog(catalog, entry, min_ampify)
         if preview:
             shutil.copyfile(os.path.join(folder, manifest["preview"]), preview)

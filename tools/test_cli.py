@@ -121,7 +121,7 @@ class AmpifyTestCase(unittest.TestCase):
     def entry_for(self, folder, url=None, sha=None):
         manifest = read_json(os.path.join(folder, "manifest.json"))
         archive, digest = self.package(folder)
-        entry = pack.catalog_entry(manifest, url or file_url(archive), sha or digest)
+        entry = pack.catalog_entry(manifest, url or file_url(archive), sha or digest, translated=True)
         return entry, archive
 
     def catalog_option(self, path):
@@ -491,8 +491,7 @@ class Marketplace(AmpifyTestCase):
         with open(manifest_path, "w", encoding="utf-8") as handle:
             json.dump(manifest, handle)
         entry, _ = self.entry_for(folder)
-        self.assertNotIn("translations", entry)  # left out of the catalog entry (docs/extensions/catalog.md)
-        entry["translations"] = translations  # a later catalog may carry them, and they are read
+        self.assertEqual(entry["translations"], translations)
         catalog = self.write_catalog([entry, self.night_entry])
         self.assertEqual(self.install("glow", catalog).returncode, 0)
         self.assertEqual(self.install("night", catalog).returncode, 0)
@@ -1229,7 +1228,7 @@ class Build(AmpifyTestCase):
         self.assertEqual(sha256_of(built), digest)
 
         printed = json.loads(result.stdout[result.stdout.index("{\n"):])
-        expected = pack.catalog_entry(manifest, "https://...", digest)
+        expected = pack.catalog_entry(manifest, "https://...", digest, translated=True)
         self.assertEqual(printed, expected)
 
     def test_build_refuses_a_starter_left_as_it_is(self):

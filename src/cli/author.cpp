@@ -56,7 +56,16 @@ std::string CatalogEntryText(const Manifest& manifest, const std::string& digest
         << "  \"author\": " << Json::Quote(manifest.author) << ",\n"
         << "  \"description\": " << Json::Quote(manifest.description) << ",\n"
         << "  \"kitApi\": " << Json::Quote(manifest.kitApi) << ",\n";
-    // No translations, as in tools/pack.py: see "Compatibility" in docs/extensions/catalog.md. The archive keeps them.
+    if (!manifest.translations.empty()) {
+        out << "  \"translations\": {";
+        const char* separator = "\n";
+        for (const auto& [code, text] : manifest.translations) {
+            out << separator << "    " << Json::Quote(code) << ": {\"name\": " << Json::Quote(text.name)
+                << ", \"description\": " << Json::Quote(text.description) << "}";
+            separator = ",\n";
+        }
+        out << "\n  },\n";
+    }
     if (!manifest.tags.empty()) {
         out << "  \"tags\": [";
         for (size_t i = 0; i < manifest.tags.size(); i++) out << (i ? ", " : "") << Json::Quote(manifest.tags[i]);

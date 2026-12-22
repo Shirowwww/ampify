@@ -110,5 +110,6 @@ The bot writes an element to an older file only if those releases can install it
 
 - A version only newer releases understand goes in `newer`, not in the entry. A manifest with `minAmpify` does this.
 - Releases before 1.5.0 refuse the whole catalog over one version they cannot read; later ones skip it.
-- Builds before 1.0.0 refuse unknown fields, so `translations` stays in the archive's manifest only.
+- `catalog-1.5.json` also holds each name and description in the other languages, so the Marketplace shows them before an
+  install. The older files leave `translations` out: their releases refuse the languages added later.
 - `tools/pack.py` and `ampify build` write identical archives. Published ones are never packed again.
