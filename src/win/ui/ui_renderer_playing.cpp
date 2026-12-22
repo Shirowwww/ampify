@@ -238,15 +238,23 @@ std::vector<controls::Border>& ShownArtworks() {
     return shown;
 }
 
+std::function<void()>& ArtworksChanged() {
+    thread_local auto& changed = *new std::function<void()>;
+    return changed;
+}
+
 void ShowPanelArtwork(const controls::Border& frame, bool shown) {
     std::vector<controls::Border>& all = ShownArtworks();
     std::erase(all, frame);
     if (shown) all.push_back(frame);
+    if (ArtworksChanged()) ArtworksChanged()();
 }
 
 }  // namespace
 
 const std::vector<controls::Border>& PanelArtworks() { return ShownArtworks(); }
+
+void OnPanelArtworks(std::function<void()> changed) { ArtworksChanged() = std::move(changed); }
 
 // The image shows something else now: what it followed stops, and its fade layer leaves the frame.
 void DropFollow(const controls::Border& frame, ArtworkFollow& follow) {

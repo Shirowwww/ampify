@@ -77,13 +77,14 @@ struct UiMiniPlayer {
 inline constexpr double kMiniOpacityMin = 0.4;  // lower, the window is hard to find again on a busy desktop
 
 // Where Ampify.ui.animatedCover plays the album's animated cover: over the play bar's artwork, the full-screen
-// player's, the mini player's.
+// player's, the mini player's, and the cover of the song playing in Ampify's own panels.
 struct AnimatedCoverPlaces {
     bool playbar = false;
     bool fullscreen = false;
     bool mini = false;
+    bool panel = false;
 
-    bool Any() const { return playbar || fullscreen || mini; }
+    bool Any() const { return playbar || fullscreen || mini || panel; }
 };
 
 // The album's animated cover (Ampify.ui.animatedCover): `video` is one of Apple's motion artwork files

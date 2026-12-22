@@ -7,6 +7,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_service_detail.hpp"
+#include "ui_renderer_playing.hpp"
 #include "../xaml/xaml_ending.hpp"
 
 #include <winrt/Microsoft.UI.Windowing.h>
@@ -238,6 +239,26 @@ void FollowPlayerRow(UiService::Shared& shared, const std::shared_ptr<WindowCont
     }
 }
 
+namespace {
+
+// The cover of the song playing in the panel or page opened last. An image that enters or leaves the window asks for
+// a refresh, which comes back here.
+void FollowPanelCover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context, const UiAnimatedCover& cover) {
+    WeakShared weakShared = shared.weak_from_this();
+    WeakContext weakContext = context;
+    playing_views::OnPanelArtworks([weakShared, weakContext]() {
+        if (auto live = weakContext.lock()) QueueRefresh(weakShared, live);
+    });
+    const auto& artworks = playing_views::PanelArtworks();
+    if (!cover.places.panel || artworks.empty()) {
+        ReleaseArtworkMotion(context->panelMotion);
+        return;
+    }
+    FollowArtworkMotion(context->panelMotion, MotionPlace::Panel, artworks.back(), cover.video, shared.journal);
+}
+
+}  // namespace
+
 void FollowAnimatedCover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context) {
     if (context->role != WindowRole::Main) return;
     UiAnimatedCover cover;
@@ -248,6 +269,7 @@ void FollowAnimatedCover(UiService::Shared& shared, const std::shared_ptr<Window
     const std::string none;
     FollowArtworkMotion(context->playbarMotion, MotionPlace::Playbar, context->root.get(),
                         cover.places.playbar ? cover.video : none, shared.journal);
+    FollowPanelCover(shared, context, cover);
     // Hidden, the full-screen player lets its video go: it comes back from the cache when the player shows again.
     xaml::UIElement player = cover.places.fullscreen ? ShownPlayerContent() : nullptr;
     if (!player) {
@@ -270,6 +292,8 @@ void ReleaseAnimatedCover(WindowContext& context) noexcept {
     }
     ReleaseArtworkMotion(context.playbarMotion);
     ReleaseArtworkMotion(context.fullScreenMotion);
+    if (context.role == WindowRole::Main) playing_views::OnPanelArtworks(nullptr);
+    ReleaseArtworkMotion(context.panelMotion);
 }
 
 void ReleasePlayerRow(WindowContext& context) noexcept {

@@ -397,7 +397,7 @@ declare const Ampify: {
     };
     /** The album's animated cover (one of Apple's motion artwork MP4 files) over the artwork of the places asked. */
     animatedCover: {
-      set(options: { video?: string | null; playbar?: boolean; fullscreen?: boolean; mini?: boolean } | null): void;
+      set(options: { video?: string | null; playbar?: boolean; fullscreen?: boolean; mini?: boolean; panel?: boolean } | null): void;
     };
     panel: { register(id: string, view: UiNode): void; remove(id: string): boolean; onClose(id: string, fn: () => void): () => void };
     title: { set(text: string): void; get(): string; reset(): void };

@@ -24,7 +24,8 @@ namespace ampify::win {
 struct ArtworkMotionState;  // what plays now in one place, held by the window's context
 
 // The artworks an animated cover can stand over: which one, found under the window's content, and its name in the log.
-enum class MotionPlace { Mini, Playbar, FullScreen };
+// For Panel, `root` is the frame itself: Ampify's own image of the song playing (playing_views::PanelArtworks).
+enum class MotionPlace { Mini, Playbar, FullScreen, Panel };
 
 // Shows `address` over the artwork of `place` under `root` (empty: none, and Apple's still cover shows again). Called
 // at each refresh of the window: it only acts when something changed or the artwork's frame was rebuilt. False while

@@ -107,6 +107,8 @@ std::shared_ptr<ArtworkFollow> FollowPlayingArtwork(const controls::Border& fram
 // The frames of those images that are in a window of this thread. Themes stay out of Ampify's panels, except for these,
 // which they reach as `.panel-artwork` (XamlTreeBackend::Snapshot).
 const std::vector<controls::Border>& PanelArtworks();
+// Called on this thread each time one of them enters or leaves its window; replaces the last one given, null for none.
+void OnPanelArtworks(std::function<void()> changed);
 
 void PaintLyrics(LyricsView& view);
 

@@ -25,6 +25,7 @@
 - Full-screen lyrics have no scroll bar. Scroll them, and every line shows until the song catches up, even when you
   chose to see only a few.
 - The lyrics in the Song panel are readable in the light scheme. They were white on white.
+- Animated cover 1.1.0 also plays in the Song panel.
 - Explicit or clean 1.0.1: a clean album no longer sends the queue racing to its end. After three skips in a row its
   songs play.
 - After Apple Music crashed or was killed once at its start, AutoMix, Sing and artwork on the beat work again at the next

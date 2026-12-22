@@ -164,13 +164,14 @@ const char kUi[] = R"AMPIFYJS(
     return native.uiMiniPlayerSet(opacity, options.favorite === true, motion);
   };
   // The album's animated cover (the address of one of Apple's motion artwork videos) over the artwork of the play
-  // bar, the full-screen player and the mini player, each asked for by name.
+  // bar, the full-screen player, the mini player and Ampify's panels, each asked for by name.
   const animatedCoverSet = (options) => {
-    if (options === undefined || options === null) return native.uiAnimatedCover("", false, false, false);
-    if (typeof options !== "object") throw new TypeError("ui: animatedCover.set expects { video, playbar, fullscreen, mini } or null");
+    if (options === undefined || options === null) return native.uiAnimatedCover("", false, false, false, false);
+    if (typeof options !== "object") throw new TypeError("ui: animatedCover.set expects { video, playbar, fullscreen, mini, panel } or null");
     const video = options.video === undefined || options.video === null ? "" : options.video;
     if (typeof video !== "string") throw new TypeError("ui: animatedCover.set expects an address as video");
-    return native.uiAnimatedCover(video, options.playbar === true, options.fullscreen === true, options.mini === true);
+    return native.uiAnimatedCover(video, options.playbar === true, options.fullscreen === true, options.mini === true,
+                                  options.panel === true);
   };
   const hoverListeners = new Set();
   const onHover = (fn) => {

@@ -53,6 +53,7 @@ PlaceTraits TraitsOf(MotionPlace place) {
     switch (place) {
         case MotionPlace::Playbar: return {L"AMPIFY_PlaybarMotion", "Play bar"};
         case MotionPlace::FullScreen: return {L"AMPIFY_FullScreenMotion", "Full-screen player"};
+        case MotionPlace::Panel: return {L"AMPIFY_PanelMotion", "Panel"};
         case MotionPlace::Mini: break;
     }
     return {L"AMPIFY_MiniMotion", "Mini player"};
@@ -127,6 +128,10 @@ bool Named(const xaml::FrameworkElement& element, std::wstring_view name) {
 // HoverGrid#ThumbnailHoverGrid, the full-screen player's the one in its FullScreenPlayerView (its ImmersionLockup
 // background has artwork too).
 controls::Panel FindArtworkFrame(const xaml::DependencyObject& root, MotionPlace place) {
+    if (place == MotionPlace::Panel) {
+        auto frame = root.try_as<controls::Border>();
+        return frame ? frame.Child().try_as<controls::Panel>() : nullptr;
+    }
     xaml::DependencyObject scope = root;
     int limit = kMiniSearchLimit;
     if (place == MotionPlace::Playbar) {

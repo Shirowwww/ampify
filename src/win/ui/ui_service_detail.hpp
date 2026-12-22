@@ -417,10 +417,11 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     dispatching::DispatcherQueueTimer playerRetry{nullptr};
     int playerTries = 0;
 
-    // Main window only: the animated cover over the play bar's artwork and the full-screen player's
-    // (Ampify.ui.animatedCover, FollowAnimatedCover), and the timer that looks again while the player is not laid out.
+    // Main window only: the animated cover over the artwork of the play bar, of the full-screen player and of Ampify's
+    // panels (Ampify.ui.animatedCover, FollowAnimatedCover), and the timer that looks again while the player is not laid out.
     std::shared_ptr<ArtworkMotionState> playbarMotion;
     std::shared_ptr<ArtworkMotionState> fullScreenMotion;
+    std::shared_ptr<ArtworkMotionState> panelMotion;
     dispatching::DispatcherQueueTimer coverRetry{nullptr};
     int coverTries = 0;
 
@@ -713,8 +714,8 @@ void ReleasePlayerRow(WindowContext& context) noexcept;
 // The content of Apple's full-screen player while it is on screen and run by this thread, else null: a popup opened
 // meanwhile shows over it, not behind it in the main window.
 xaml::UIElement ShownPlayerContent() noexcept;
-// The album's animated cover over the play bar's artwork and the full-screen player's (Ampify.ui.animatedCover), at
-// each refresh of the main window; the mini player's is FollowMiniPlayer's.
+// The album's animated cover over the artwork of the play bar, of the full-screen player and of Ampify's panels
+// (Ampify.ui.animatedCover), at each refresh of the main window; the mini player's is FollowMiniPlayer's.
 void FollowAnimatedCover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context);
 void ReleaseAnimatedCover(WindowContext& context) noexcept;
 // The lyrics button of a player's transport row, whose style Ampify's buttons there take; null before it is laid out.
