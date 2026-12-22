@@ -78,6 +78,10 @@ inline constexpr char kTopbarKey[] = "apple.topbar";
 inline constexpr char kPlaybarKey[] = "apple.playbar";
 // The song's room on the playback bar, for every theme: theme (as it plans), wider or widest (theme.cpp, song-scale).
 inline constexpr char kSongRoomKey[] = "apple.songRoom";
+// The gap around the panels and their corners, for every theme that draws floating panels: theme (as it plans), or a
+// size (theme.cpp, the variables gap and panel-radius).
+inline constexpr char kPanelGapKey[] = "apple.panelGap";
+inline constexpr char kPanelCornersKey[] = "apple.panelCorners";
 // The order of the buttons at the right of the playback bar, keys joined by '|' (the sidebar's is sidebar.json)
 // (core/ui/user_order.hpp, win/sidebar/user_order.cpp); empty for Apple's.
 inline constexpr char kPlaybarOrderKey[] = "apple.order.playbar";

@@ -590,6 +590,8 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     controls::StackPanel layout = AddSettingsGroup(shared, *nav, "Layout", "look.layout", "look.layoutHelp");
     AddTweakRow(shared, *nav, layout, uirender::PlaybarChoice(shared.kit));
     AddTweakRow(shared, *nav, layout, uirender::SongRoomChoice(shared.kit));
+    AddTweakRow(shared, *nav, layout, uirender::PanelGapChoice(shared.kit));
+    AddTweakRow(shared, *nav, layout, uirender::PanelCornersChoice(shared.kit));
     AddTweakRow(shared, *nav, layout, uirender::SidebarChoice(shared.kit));
     AddTweakRow(shared, *nav, layout, uirender::SidebarSelectionChoice(shared.kit));
 

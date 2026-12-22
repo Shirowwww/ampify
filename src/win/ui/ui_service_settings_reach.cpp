@@ -128,6 +128,11 @@ void RefreshReach(UiService::Shared& shared) {
     if (auto room = shared.tweakReach.find(kSongRoomKey); room != shared.tweakReach.end()) {
         ShowReach(room->second, reach.songRoom ? std::optional(ReasonText(*reach.songRoom, nullptr)) : std::nullopt);
     }
+    for (const char* key : {kPanelGapKey, kPanelCornersKey}) {
+        if (auto row = shared.tweakReach.find(key); row != shared.tweakReach.end()) {
+            ShowReach(row->second, reach.panels ? std::optional(ReasonText(*reach.panels, nullptr)) : std::nullopt);
+        }
+    }
 }
 
 // The tab that holds the row of `key` comes up, the search emptied, then the page scrolls to the row and lights it.

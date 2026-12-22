@@ -3582,13 +3582,13 @@ TEST_CASE(Examples_GlassProgressLineFollowsTheChosenAccent) {
     }
 }
 
-// Palettes gathers the colour families, one scheme each and Catppuccin's four flavours: each loads alone, without a
+// Palettes gathers the colour families, one scheme each and Catppuccin's light one: each loads alone, without a
 // problem, and sets colours.
 TEST_CASE(Examples_EveryPaletteLoadsWithoutProblems) {
     std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "palettes";
     th::FolderFiles files(folder);
     th::Theme first = th::LoadTheme("palettes", folder.generic_string(), files);
-    CHECK(first.schemes.size() == 11);
+    CHECK(first.schemes.size() == 7);
     for (const std::string& scheme : first.schemes) {
         th::LoadOptions options;
         options.scheme = scheme;
@@ -6277,7 +6277,10 @@ TEST_CASE(Properties_GradientsImagesAndAcrylic) {
     CHECK(Converted("backdrop", "Liquid-Glass($accent, 0.2, 20px, 1.2)", palette, files) == "#FFFA2D48;0.2;glass,20,1.2");
     CHECK(Converted("backdrop", "liquid-glass(#fff, 0.2, 50px)", palette, files).find("0 to 40") != std::string::npos);
     CHECK(Converted("backdrop", "liquid-glass(#fff, 0.2, 8px, 9)", palette, files).find("0 to 4") != std::string::npos);
-    CHECK(Converted("backdrop", "liquid-glass(#fff)", palette, files).find("two to four") != std::string::npos);
+    CHECK(Converted("backdrop", "liquid-glass(#fff)", palette, files).find("two to five") != std::string::npos);
+    // The element's corner radius, for the light along its outline.
+    CHECK(Converted("backdrop", "liquid-glass(#1C1C1E, 0.3, 12px, 1.8, 20)", palette, files) == "#FF1C1C1E;0.3;glass,12,1.8,20");
+    CHECK(Converted("backdrop", "liquid-glass(#fff, 0.2, 8px, 1, 200)", palette, files).find("0 to 100") != std::string::npos);
     CHECK(Converted("backdrop", "#1C1C1E", palette, files).find("acrylic(") != std::string::npos);
 }
 
@@ -7790,4 +7793,25 @@ TEST_CASE(Snippets_PassTheirVariablesToTheComposedTheme) {
     CHECK(composed.variables["mini-window"] == "compact");
     CHECK(composed.variables["gap"] == "8");
     CHECK(ampify::MiniWindowLayoutOf(composed.variables) == ampify::MiniWindowLayout::Compact);
+}
+
+// Settings > Look > Space around panels and Panel corners: they win over the theme's own numbers, and over the settings
+// some themes made of them. Left to the theme, nothing changes.
+TEST_CASE(Themes_TheChosenPanelShapeWinsOverTheThemes) {
+    MemoryFiles files;
+    files.files["user.css"] = ":root { --gap: 10; --panel-radius: var(--setting-panel-radius); }\n"
+                              ".content { margin: var(--gap); corner-radius: var(--panel-radius); }\n";
+    files.files["manifest.json"] = R"({"id": "t", "name": "T", "version": "1.0.0", "kind": "theme", "author": "A",
+        "description": "D.", "kitApi": "1.0", "settings": [{"key": "panel-radius", "label": "R", "type": "number",
+        "min": 0, "max": 40, "default": 18}]})";
+    th::LoadOptions options;
+    th::Theme own = th::LoadTheme("t", "C:/themes/t", files, options);
+    CHECK(Assigned(own, ".content", "Margin") == "10,10,10,10");
+    CHECK(Assigned(own, ".content", "CornerRadius") == "18,18,18,18");
+
+    options.panelGap = "none";
+    options.panelCorners = "rounder";
+    th::Theme chosen = th::LoadTheme("t", "C:/themes/t", files, options);
+    CHECK(Assigned(chosen, ".content", "Margin") == "0,0,0,0");
+    CHECK(Assigned(chosen, ".content", "CornerRadius") == "24,24,24,24");
 }

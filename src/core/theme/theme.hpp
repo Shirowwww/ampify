@@ -101,6 +101,10 @@ struct LoadOptions {
     std::string songRoom;
     // apple.topbar: search puts Ampify's top bar in the window's top strip (variable topbar-room); off leaves it empty.
     std::string topbar;
+    // apple.panelGap (none, small, medium, large) and apple.panelCorners (square, slight, round, rounder): the gap around
+    // the panels and their corners, over the theme's --gap and --panel-radius; theme leaves the theme's.
+    std::string panelGap;
+    std::string panelCorners;
 };
 
 // The id of the theme LoadAccentOnly makes: no theme folder can have it.
@@ -134,11 +138,16 @@ struct Theme {
     // The :root variables of user.css, by lowercase name without the leading "--", already resolved. Each declared
     // setting is one too, as setting-<key>.
     std::map<std::string, std::string> variables;
+    // Those among them the user chose for every theme (LoadOptions::panelGap): the theme's own declarations yield.
+    std::map<std::string, std::string> chosenVariables;
     // The value of each setting the manifest declares, by key (true or false for a toggle), for the @setting blocks.
     // bar-position is always there: Top, Bottom or Centred (PlaybarPlace).
     std::map<std::string, std::string> settings;
     // True when a rule of its user.css depends on @setting bar-position: the theme places the playback bar itself.
     bool placesPlaybar = false;
+    // Whether it leaves this place of the bar to Ampify (LoadPlaybarLayout): it never mentions the bar, or it does but
+    // keeps the progress line in the song's display where the user asked for it under the buttons.
+    bool LeavesBarToAmpify() const;
     // The font roles the theme sets itself, by canonical role name (see fonts.hpp).
     std::map<std::string, FontRole> fonts;
     // The @keyframes blocks of user.css by name, which `animation` runs. A snippet also sees those of the active theme.
@@ -161,8 +170,8 @@ Theme LoadTheme(const std::string& id, const std::string& folder, FileSource& fi
 std::string PlaybarPlace(std::string_view chosen, const std::optional<std::string>& theirs);
 
 // Ampify's own bottom bar (ampify:bottom-bar, and centre-bar when centred), as a snippet that applies before the
-// others: while the bar is away from the top under no theme, or under a theme that does not place it itself
-// (Theme::placesPlaybar). Nothing otherwise.
+// others: while the bar is away from the top under no theme, or under a theme that leaves it to Ampify
+// (Theme::LeavesBarToAmpify). Nothing otherwise.
 std::optional<Theme> LoadPlaybarLayout(const Theme* base, const LoadOptions& options);
 
 // The stylesheet LoadPlaybarLayout loads, for the settings page to see what it reads.

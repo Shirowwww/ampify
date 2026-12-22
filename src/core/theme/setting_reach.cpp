@@ -20,6 +20,7 @@ namespace {
 
 constexpr std::string_view kBarPosition = "bar-position";
 constexpr std::string_view kSongScale = "song-scale";
+constexpr std::string_view kGap = "gap";
 
 // Variables Ampify reads from the composed theme itself, outside any rule (panel_radius.hpp, mini_layout.hpp,
 // Theme::Material, theme_service.cpp), and the font roles (fonts.hpp).
@@ -226,6 +227,8 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
     options.playbar = ChoiceOf(settings, kPlaybarKey);
     options.songRoom = ChoiceOf(settings, kSongRoomKey);
     options.topbar = ChoiceOf(settings, kTopbarKey);
+    options.panelGap = ChoiceOf(settings, kPanelGapKey);
+    options.panelCorners = ChoiceOf(settings, kPanelCornersKey);
 
     std::vector<Layer> layers;  // the theme first when there is one, then the snippets
     std::optional<Theme> theme;
@@ -269,7 +272,7 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
 
     // apple.songRoom: Ampify's own bar reads song-scale wherever it goes; a theme that places the bar itself and the
     // snippets may read it too. The bar is named as the reason only when another place of it would let it act.
-    const bool ampifyPlacesBar = !base || !base->placesPlaybar;
+    const bool ampifyPlacesBar = !base || base->LeavesBarToAmpify();
     auto songRoomActsAt = [&](const std::optional<std::string>& place) {
         if (place ? ampifyPlacesBar && ToLowerAscii(*place) != "top" : ampifyBar.has_value()) return true;
         for (const Layer& layer : layers) {
@@ -285,6 +288,9 @@ KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
         const bool moving = songRoomActsAt("Bottom") || songRoomActsAt("Centred");
         reach.songRoom = moving ? IdleReason{std::string(kBarPosition), place} : IdleReason{};
     }
+    // Apple's own look has no panels, nor has a theme that keeps its layout.
+    const bool panels = hasThemeLayer && (layers[0].scripted || VariableReaches(layers[0].sheet, kGap, layers[0].values));
+    if (!panels) reach.panels = IdleReason{};
     return reach;
 }
 

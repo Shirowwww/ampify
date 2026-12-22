@@ -104,14 +104,14 @@ change applies at once.
 
 ```json
 "settings": [
-  {"key": "radius", "label": "Panel corners", "type": "number", "min": 0, "max": 24, "default": 12},
+  {"key": "title-size", "label": "Page titles", "type": "number", "min": 20, "max": 60, "default": 34},
   {"key": "hide-app-name", "label": "Hide the Music title", "type": "toggle", "default": false},
   {"key": "play-button", "label": "Play button", "type": "choice", "options": ["White", "Green"], "default": "White"}
 ]
 ```
 
 ```css
-:root { --panel-radius: var(--setting-radius); }
+.page-title { font-size: var(--setting-title-size)px; }
 
 @setting hide-app-name { .app-name { visibility: collapsed; } }
 @setting play-button = Green { .play-button > Grid#Root { background: $AccentFillColorDefaultBrush; } }
@@ -141,6 +141,8 @@ These settings change every theme, yours included. You have nothing to do for th
 | Scheme (`theme.scheme`, `theme.schedule`) | Picks a scheme, follows Windows, or follows the clock. With `auto`, a scheme named `Dark` or `Night` is the dark one, `Light` or `Day` the light one |
 | Glass effects (`theme.glass`) | `balanced` stops shadows and endless animations, except `on-beat`. `eco` also paints glass as plain colors, without blur |
 | Playback bar (`apple.playbar`) | Moves the bar ([layouts](layouts.md#the-playback-bars-place)) |
+| Space around panels (`apple.panelGap`) | Replaces `--gap`. Write your own margins with `var(--gap)` and they follow |
+| Panel corners (`apple.panelCorners`) | Replaces `--panel-radius`. No need for a setting of your own |
 
 `"accent": "artwork"` in the manifest makes a theme start on the color of the song's cover.
 

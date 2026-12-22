@@ -17,7 +17,7 @@ et choisissez un thème. Il s'applique tout de suite.
 
 [Glass](../market/glass.html) place la pochette du morceau derrière des panneaux transparents,
 [Fluent](../market/fluent.html) reprend l'allure de Windows 11 et [Cupertino](../market/cupertino.html) celle de macOS.
-[Palettes](../market/palettes.html) ajoute des jeux de couleurs comme Catppuccin, Nord ou Dracula. Ils sont tous sur
+[Palettes](../market/palettes.html) ajoute des jeux de couleurs comme Catppuccin, Nord ou Gruvbox. Ils sont tous sur
 la page [Thèmes](themes.html).
 
 Les snippets ajoutent un seul changement par-dessus n'importe quel thème : [les coins](../market/round-corners.html),

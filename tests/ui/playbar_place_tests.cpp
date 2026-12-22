@@ -132,6 +132,15 @@ TEST_CASE(PlaybarPlace_ThemeThatDoesNotPlaceItGetsAmpifysBottomBar) {
     CHECK(moved);
 }
 
+// Console's rules only handle its bar at the bottom: Centred brings Ampify's layout on top of them.
+TEST_CASE(PlaybarPlace_ThemeThatPlansTheBottomOnlyGetsAmpifysCentredBar) {
+    Files files;
+    files.files["manifest.json"] = Manifest("");
+    files.files["user.css"] = kPlacingCss;
+    CHECK(Load(files, "centred").LeavesBarToAmpify());
+    CHECK(!Load(files, "bottom").LeavesBarToAmpify());
+}
+
 TEST_CASE(PlaybarPlace_NoLayoutWhileTheBarStaysAtTheTop) {
     th::LoadOptions options;
     CHECK(!th::LoadPlaybarLayout(nullptr, options).has_value());
@@ -240,7 +249,8 @@ TEST_CASE(RetiredSettings_EmberBecomesArtworkWithItsBarAndAccent) {
     CHECK(settings.GetString(ampify::kPlaybarKey, "") == "bottom");  // Ember's bar was at the bottom
     CHECK(settings.GetString("themes.artwork.art-accent", "") == "true");
     CHECK(settings.GetString("themes.artwork.veil", "") == "0.9");
-    CHECK(settings.GetString("themes.artwork.gap", "") == "12");
+    CHECK(settings.GetString(ampify::kPanelGapKey, "") == "medium");  // now one setting for every theme
+    CHECK(!settings.Get("themes.artwork.gap"));
     CHECK(!settings.Get("themes.ember.accent"));
 }
 

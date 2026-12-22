@@ -33,11 +33,21 @@ constexpr const char* kPlaybarLayoutId = "(playbar)";
 
 // LoadPlaybarLayout: the bar at the bottom for a theme that leaves it to Ampify. Apple paints the page column a shade
 // lighter than the sidebar, and the bar runs under both: the column takes the window's colour, as floating panels do.
+// A theme that puts the buttons at one end keeps them there at the bottom, but the progress line goes under them in the
+// middle: the buttons go back to the middle too.
 constexpr std::string_view kPlaybarLayout = R"css(
 @import "ampify:bottom-bar";
 
 @setting bar-position = Centred {
     @import "ampify:centre-bar";
+
+    .playbar-controls {
+        horizontal-alignment: stretch;
+    }
+
+    .transport {
+        horizontal-alignment: center;
+    }
 }
 
 .main-column {
@@ -126,6 +136,31 @@ void SetTopbarRoom(const LoadOptions& options, Theme& theme) {
     if (ToLowerAscii(options.topbar) == "search") theme.variables["topbar-room"] = "40";
 }
 
+// apple.panelGap and apple.panelCorners in pixels; nothing for the theme's own.
+std::optional<std::string> PanelSize(std::string_view choice) {
+    static constexpr std::pair<std::string_view, std::string_view> kSizes[] = {
+        {"none", "0"},   {"small", "6"},  {"medium", "12"}, {"large", "20"},
+        {"square", "0"}, {"slight", "8"}, {"round", "16"},  {"rounder", "24"},
+    };
+    for (const auto& [name, pixels] : kSizes) {
+        if (ToLowerAscii(choice) == name) return std::string(pixels);
+    }
+    return std::nullopt;
+}
+
+// The two variables the layouts read, and the settings of the same names some themes made of them: a theme's own value
+// then changes nothing (LoadVariables), whichever way it writes it.
+void SetPanelShape(const LoadOptions& options, Theme& theme) {
+    for (const auto& [name, choice] : {std::pair{"gap", options.panelGap}, std::pair{"panel-radius", options.panelCorners}}) {
+        std::optional<std::string> pixels = PanelSize(choice);
+        if (!pixels) continue;
+        theme.chosenVariables[name] = *pixels;
+        theme.variables[name] = *pixels;
+        const std::string setting = std::string("setting-") + name;
+        if (theme.variables.contains(setting)) theme.variables[setting] = *pixels;
+    }
+}
+
 // The settings manifest.json declares, with their value now: variables setting-<key>, and the @setting conditions.
 void LoadSettings(FileSource& files, const LoadOptions& options, Theme& theme) {
     std::optional<std::string> text = files.Read("manifest.json");
@@ -166,6 +201,9 @@ void LoadVariables(const Stylesheet& sheet, const ValueContext& context, const R
                 continue;
             }
             std::string name = ToLowerAscii(std::string_view(declaration.property).substr(2));
+            if (auto chosen = theme.chosenVariables.find(name); chosen != theme.chosenVariables.end()) {
+                value = chosen->second;
+            }
             theme.variables[name] = *value;
             if (name.starts_with("font-")) DefineFontPart(name, *value, declaration.line, context, source, theme);
         }
@@ -281,6 +319,7 @@ Theme ReadTheme(const std::string& id, const std::string& folder, FileSource& fi
     if (options.accent) ChooseAccent(colours, *options.accent);
     DefineDerivedColors(colours);
     LoadSettings(files, options, theme);
+    SetPanelShape(options, theme);
     for (const auto& [name, value] : options.artwork) theme.variables[name] = value;
     ValueContext context{theme.palette, files, folder, options.parts.assets};
     // Spicetify's colours paint Apple Music's own elements first; the theme's user.css comes on top.
@@ -476,8 +515,16 @@ std::string PlaybarPlace(std::string_view chosen, const std::optional<std::strin
 
 std::string_view PlaybarLayoutCss() { return kPlaybarLayout; }
 
+bool Theme::LeavesBarToAmpify() const {
+    if (!placesPlaybar) return true;
+    auto place = settings.find(kPlaybarSetting);
+    if (place == settings.end() || ToLowerAscii(place->second) != "centred") return false;
+    return std::none_of(assignments.begin(), assignments.end(),
+                        [](const Assignment& assignment) { return assignment.property == kMoveToProperty; });
+}
+
 std::optional<Theme> LoadPlaybarLayout(const Theme* base, const LoadOptions& options) {
-    if (base && base->placesPlaybar) return std::nullopt;
+    if (base && !base->LeavesBarToAmpify()) return std::nullopt;
     auto known = base ? base->settings.find(kPlaybarSetting) : std::map<std::string, std::string>::const_iterator{};
     std::string place = base && known != base->settings.end() ? known->second : PlaybarPlace(options.playbar, std::nullopt);
     if (!NamesPlace(ToLowerAscii(place)) || ToLowerAscii(place) == "top") return std::nullopt;

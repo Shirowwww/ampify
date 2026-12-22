@@ -16,6 +16,7 @@
 #include "../../src/core/base/settings_catalog.hpp"
 #include "../../src/core/theme/accent.hpp"
 #include "../../src/core/ui/ui_model.hpp"
+#include "../../src/core/ui_render/apple_symbols.hpp"
 #include "../../src/core/ui_render/apple_tweaks.hpp"
 #include "../../src/core/ui_render/setting_homes.hpp"
 #include "../../src/core/ui_render/mods.hpp"
@@ -1233,6 +1234,15 @@ TEST_CASE(UiRender_SvgIconKeepsViewBoxAndSafePaths) {
     CHECK(IsGlyphIcon("\xEE\x9D\xA8"));  // U+E768, Play in Segoe Fluent Icons
     CHECK(!IsGlyphIcon("<svg/>"));
     CHECK(!IsGlyphIcon(""));
+}
+
+TEST_CASE(UiRender_GlyphsHaveTheirAppleSymbol) {
+    CHECK(AppleSymbolOf(0xE720) == 0x1002B0);  // Microphone
+    CHECK(AppleSymbolOf(0xEC4A) == 0x10037E);  // the last one
+    CHECK(AppleSymbolOf(0xE719) == 0);
+    CHECK(AppleSymbolOf(0) == 0);
+    CHECK(std::is_sorted(std::begin(kAppleSymbols), std::end(kAppleSymbols),
+                         [](const AppleSymbol& a, const AppleSymbol& b) { return a.segoe < b.segoe; }));
 }
 
 TEST_CASE(UiRender_ColorsAndBackgroundsKeepTheAlphaFirst) {

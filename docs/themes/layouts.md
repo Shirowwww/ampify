@@ -56,6 +56,8 @@ For finer work:
 | `--song-width-centred`, `--song-width-centred-medium` | `400`, `340` | The same with `centre-bar` |
 | `--line-inset`, `--time-room`, `--transport-lift` | The song's width; `44`; `12` | `centre-bar`: the line's sides, room for the times, space above the line |
 
+The user can replace `--panel-radius` and `--gap` in Ampify's settings, so use the variables rather than numbers.
+
 Ampify sets two of them for you to read: `--song-scale` (1.25 or 1.5 when the user gives the song more room) and
 `--topbar-room` (`40` while the search field is at the top of the window).
 
@@ -77,8 +79,8 @@ The user picks it for every theme: as the theme plans, top, bottom or centered. 
 }
 ```
 
-`bar-position` is `Top`, `Bottom` or `Centred`. Do not declare it: Ampify does. Under a theme that never mentions it,
-Ampify moves the bar by itself.
+`bar-position` is `Top`, `Bottom` or `Centred`. Do not declare it: Ampify does. If your theme
+never mentions it, or says nothing about the place the user picked, Ampify adds its own layout for that place.
 
 One of your settings can move the bar for some of its options:
 

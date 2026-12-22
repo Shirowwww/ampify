@@ -27,6 +27,8 @@ or a wrong value. The default is in bold.
 | `theme.parts.colors`, `.resources`, `.assets`, `.script` | **`1`**; `0` leaves out that part of the theme |
 | `apple.playbar` | **`theme`**, `top`, `bottom` or `centred` (progress line under the buttons) |
 | `apple.songRoom` | **`theme`**, `wider` or `widest`: room for the song on the bar |
+| `apple.panelGap` | **`theme`**, `none`, `small`, `medium` or `large`: the space around a theme's floating panels |
+| `apple.panelCorners` | **`theme`**, `square`, `slight`, `round` or `rounder`: the corners of those panels |
 | `apple.topbar` | `search` puts the search field at the top of the window (needs the bar at the bottom); **`off`** |
 | `ampify.entry` | **`sidebar`** or `header`: where the Marketplace's entry stands |
 

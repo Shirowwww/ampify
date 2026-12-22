@@ -17,7 +17,7 @@ theme. It applies at once.
 
 [Glass](market/glass.html) puts the song's artwork behind clear panes, [Fluent](market/fluent.html) looks like Windows
 11, and [Cupertino](market/cupertino.html) like macOS. [Palettes](market/palettes.html) adds color schemes such as
-Catppuccin, Nord or Dracula. See them all on [Themes](themes.html).
+Catppuccin, Nord or Gruvbox. See them all on [Themes](themes.html).
 
 Snippets add one change on top of any theme: [corners](market/round-corners.html),
 [artwork filters](market/artwork-filters.html) or a [sidebar style](market/sidebar-style.html).

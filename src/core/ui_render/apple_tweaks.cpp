@@ -115,6 +115,10 @@ TweakChoice PlaybarChoice(const fs::path& kit) { return ChoiceIn(kit, kPlaybarKe
 
 TweakChoice SongRoomChoice(const fs::path& kit) { return ChoiceIn(kit, kSongRoomKey); }
 
+TweakChoice PanelGapChoice(const fs::path& kit) { return ChoiceIn(kit, kPanelGapKey); }
+
+TweakChoice PanelCornersChoice(const fs::path& kit) { return ChoiceIn(kit, kPanelCornersKey); }
+
 TweakChoice SidebarChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarKey); }
 
 TweakChoice SidebarSelectionChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarSelectionKey); }

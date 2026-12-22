@@ -123,6 +123,10 @@ TweakChoice PlaybarChoice(const std::filesystem::path& kit);
 // How much of the bar the song takes (apple.songRoom), for every theme: the layouts read the variable song-scale.
 TweakChoice SongRoomChoice(const std::filesystem::path& kit);
 
+// The gap around the panels and their corners (apple.panelGap, apple.panelCorners), for every theme that draws them.
+TweakChoice PanelGapChoice(const std::filesystem::path& kit);
+TweakChoice PanelCornersChoice(const std::filesystem::path& kit);
+
 // Whether the sidebar stays open or opens under the pointer (apple.sidebar), for every theme.
 TweakChoice SidebarChoice(const std::filesystem::path& kit);
 

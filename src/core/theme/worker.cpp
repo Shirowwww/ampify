@@ -85,6 +85,8 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
     inputs.playbar = ChoiceOf(settings, kPlaybarKey);
     inputs.songRoom = ChoiceOf(settings, kSongRoomKey);
     inputs.topbar = ChoiceOf(settings, kTopbarKey);
+    inputs.panelGap = ChoiceOf(settings, kPanelGapKey);
+    inputs.panelCorners = ChoiceOf(settings, kPanelCornersKey);
     const std::filesystem::path snippetRoot = m_kit / "snippets";
     bool usesArtwork = !wanted.active.empty() && NamesArtwork(themeFolder);
     for (const std::string& id : EnabledSnippets(settings, ListSnippetFolders(snippetRoot))) {
@@ -122,6 +124,8 @@ SessionRequest ThemeWorker::Load(const LoadInputs& inputs) const {
     options.playbar = inputs.playbar;
     options.songRoom = inputs.songRoom;
     options.topbar = inputs.topbar;
+    options.panelGap = inputs.panelGap;
+    options.panelCorners = inputs.panelCorners;
 
     if (!inputs.active.empty()) {
         const std::filesystem::path folder = m_kit / "themes" / Utf8ToPath(inputs.active);

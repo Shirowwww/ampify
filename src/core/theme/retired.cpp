@@ -286,6 +286,40 @@ void MoveInUse(const RetiredElement& element, const std::string& active, bool he
     }
 }
 
+// 1.8.8: the panels' gap and corners, a setting of five themes, became one choice for every theme. What the active
+// theme's user had moved away from that theme's default becomes the nearest size.
+struct PanelSetting {
+    std::string_view key;
+    double theirDefault = 0;
+    const char* becomes = "";
+};
+constexpr PanelSetting kPanelSettings[] = {
+    {"themes.artwork.gap", 10, kPanelGapKey},          {"themes.artwork.panel-radius", 18, kPanelCornersKey},
+    {"themes.cosy.panel-radius", 14, kPanelCornersKey}, {"themes.glass.gap", 12, kPanelGapKey},
+    {"themes.glass.panel-radius", 20, kPanelCornersKey}, {"themes.greenroom.gap", 8, kPanelGapKey},
+    {"themes.greenroom.panel-radius", 8, kPanelCornersKey}, {"themes.palettes.gap", 10, kPanelGapKey},
+    {"themes.palettes.panel-radius", 16, kPanelCornersKey},
+};
+
+std::string NearestPanelSize(std::string_view key, double pixels) {
+    if (key == kPanelGapKey) return pixels < 3 ? "none" : pixels < 9 ? "small" : pixels < 16 ? "medium" : "large";
+    return pixels < 4 ? "square" : pixels < 12 ? "slight" : pixels < 20 ? "round" : "rounder";
+}
+
+void MovePanelSettings(Settings& settings, const std::string& active) {
+    for (const PanelSetting& old : kPanelSettings) {
+        const std::string key(old.key);
+        std::optional<std::string> stored = settings.Get(key);
+        if (!stored) continue;
+        std::optional<double> pixels = NumberOf(*stored);
+        const bool inUse = key.starts_with(Prefix(ElementKind::Theme, active));
+        if (!active.empty() && inUse && pixels && *pixels != old.theirDefault && !settings.Get(old.becomes)) {
+            settings.Set(old.becomes, NearestPanelSize(old.becomes, *pixels));
+        }
+        settings.Remove(key);
+    }
+}
+
 void RemoveWhere(Settings& settings, const auto& gone) {
     std::vector<std::string> keys;
     for (const auto& [key, value] : settings.Values()) {
@@ -337,6 +371,7 @@ bool MoveRetiredSettings(Settings& settings, std::span<const RetiredElement* con
         MoveInUse(element, active, heirWasInUse, settings);
     }
     MoveSwitches(settings);
+    MovePanelSettings(settings, ActiveThemeId(settings));  // the heir, when the theme was merged
     MoveCatalogUrl(settings);
 
     RemoveWhere(settings, [waiting](const std::string& key) {
