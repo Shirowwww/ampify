@@ -26,36 +26,23 @@ inline bool LyricLineShown(int index, SungLines sung, int before, int after) {
     return true;
 }
 
-// The sung lines as they stand in the lyrics area, before Ampify moves them: their top and bottom edges, from the
-// area's top edge.
-struct SungSpan {
-    double top = 0;
-    double bottom = 0;
-};
-
-// How far to move the lines down (positive) or up so that the sung ones stand in the middle of the lyrics area, whose
-// height is `area`: Apple keeps them about a third of the way down, and the few lines shown then hung high, with
-// room left under them. Nothing while a side shows all its lines (Apple's own place then) or no line is sung.
-inline double LyricsCentringShift(SungSpan sung, double area, int before, int after, bool singing) {
-    if (before == kAllLines || after == kAllLines || !singing || area <= 0 || sung.bottom < sung.top) return 0;
-    return area / 2 - (sung.top + sung.bottom) / 2;
+// How far to move the lines down (positive) or up while some are hidden, so that the sung one stands in the middle of the
+// lyrics area, whose height is `area`: Apple keeps its top at `sungTop`, about a third of the way down, and the few lines
+// shown then hung high. `row` is the height of a line of one row. The same for every line, so that only Apple's own
+// scroll moves them: centred on each line's height, and between two lines sung at once, they moved twice or more a line.
+inline double LyricsCentringShift(double sungTop, double row, double area, int before, int after) {
+    if (before == kAllLines || after == kAllLines || area <= 0 || row <= 0) return 0;
+    return (area - row) / 2 - sungTop;
 }
 
 // The top margin of the lines while some are hidden. Apple scrolls the sung line to the top of its lines and a margin
 // of its own puts it lower (412 in an area 1080 high, 1.1792); a quick run of "next" once left that margin at 0, and
 // since Ampify moves the scroller as a whole, the lines above the sung one stood outside it. Half the area leaves the
-// sung line room above it in the middle. Apple's own margin while a side shows all its lines, and wherever Apple blurs
-// the lines around its own place for the sung one (`appleFocus`, 1.1795): its sharp band stays at that margin.
-inline double LyricsTopRoom(double appleTop, double area, int before, int after, bool appleFocus) {
-    if (before == kAllLines || after == kAllLines || area <= 0 || appleFocus) return appleTop;
+// sung line room above it in the middle. Apple's own margin while a side shows all its lines.
+inline double LyricsTopRoom(double appleTop, double area, int before, int after) {
+    if (before == kAllLines || after == kAllLines || area <= 0) return appleTop;
     return appleTop > area / 2 ? appleTop : area / 2;
 }
-
-// Whether a scroll that starts `sinceLineMs` after the sung lines changed is the one that brings them in place.
-// Apple scrolls to a line 15 to 30 ms before it lights it (1.1792, measured): such a scroll finds the line that is
-// ending still sung, and is not followed; one that comes just after its line is.
-inline constexpr double kScrollAfterLineMs = 150;
-inline bool ScrollFollowsSungLine(double sinceLineMs) { return sinceLineMs >= 0 && sinceLineMs < kScrollAfterLineMs; }
 
 // A setting's text: "all" (or nothing) for every line, else 0 to kMostLines; anything else counts as all.
 inline int LyricLinesOf(std::string_view text) {
