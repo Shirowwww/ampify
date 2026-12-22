@@ -43,6 +43,7 @@
 #undef GetCurrentTime
 #endif
 
+#include <cstdint>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -119,6 +120,23 @@ winrt::Windows::Foundation::IInspectable LoadKitXaml(const std::wstring& text) n
 
 // An icon from SVG text (Path shapes filled with the theme brush `brushKey`) or a glyph (FontIcon), or null.
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeIconElement(const std::string& icon, double size, const wchar_t* brushKey);
+
+// How Apple draws the icon of a button: its size, and the weight of its strokes.
+struct IconLook {
+    double size = 16;
+    std::uint16_t weight = 600;  // most of Apple's buttons (1.1795)
+};
+
+// The look of the icon `button` shows, the default one when it has none.
+IconLook IconLookOf(const winrt::Microsoft::UI::Xaml::DependencyObject& button);
+
+// Draws a glyph of Segoe Fluent Icons as Apple draws its own icons: its symbol in Apple's font where it has one
+// (src/core/ui_render/apple_symbols.hpp), at that size and weight.
+void DrawAsApple(const winrt::Microsoft::UI::Xaml::Controls::FontIcon& icon, const IconLook& look);
+
+// An icon for a button standing among Apple's: MakeIconElement, a glyph drawn with that look.
+winrt::Microsoft::UI::Xaml::FrameworkElement MakeButtonIcon(const std::string& icon, const wchar_t* brushKey,
+                                                            const IconLook& look = {});
 
 // A one-pixel line with the theme's divider brush, between the rows of a card.
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeDivider();

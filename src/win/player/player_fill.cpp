@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "../../core/base/i18n.hpp"
+#include "../ui/ui_renderer.hpp"
 
 namespace ampify::win {
 
@@ -46,17 +47,6 @@ xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstrin
     return nullptr;
 }
 
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && i < 64; i++) {
-        if (auto found = queue[i].try_as<T>()) return found;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
-}
-
 // A button of the shrink button's type, style, size and place: a style refuses another type.
 controls::Button MakeButton(const xaml::FrameworkElement& shrink) {
     auto bar = shrink.try_as<controls::AppBarButton>();
@@ -72,11 +62,9 @@ controls::Button MakeButton(const xaml::FrameworkElement& shrink) {
     controls::Grid::SetRow(button, controls::Grid::GetRow(shrink));
     controls::Grid::SetColumn(button, controls::Grid::GetColumn(shrink));
     controls::FontIcon icon;
-    icon.FontFamily(media::FontFamily(kIconFont));
-    auto model = FindFirst<controls::FontIcon>(shrink);
-    auto drawn = model ? FindFirst<controls::TextBlock>(model) : nullptr;
-    double size = drawn ? drawn.FontSize() : model ? model.FontSize() : 0;
-    if (size > 0) icon.FontSize(size);
+    const IconLook look = IconLookOf(shrink);
+    icon.FontSize(look.size);
+    icon.FontWeight(winrt::Windows::UI::Text::FontWeight{look.weight});
     if (bar) {
         button.as<controls::AppBarButton>().Icon(icon);
     } else {
@@ -95,7 +83,11 @@ controls::Button MakeButton(const xaml::FrameworkElement& shrink) {
 void Describe(const controls::Button& button, bool filled) {
     auto bar = button.try_as<controls::AppBarButton>();
     auto icon = bar ? bar.Icon().try_as<controls::FontIcon>() : button.Content().try_as<controls::FontIcon>();
-    if (icon) icon.Glyph(filled ? kWindowGlyph : kFillGlyph);
+    if (icon) {
+        icon.Glyph(filled ? kWindowGlyph : kFillGlyph);
+        icon.FontFamily(media::FontFamily(kIconFont));
+        DrawAsApple(icon, {icon.FontSize(), icon.FontWeight().Weight});
+    }
     winrt::hstring label = winrt::to_hstring(i18n::Text(filled ? "player.window" : "player.fill"));
     xaml::Automation::AutomationProperties::SetName(button, label);
     controls::ToolTipService::SetToolTip(button, winrt::box_value(label));

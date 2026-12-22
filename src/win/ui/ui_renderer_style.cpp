@@ -6,6 +6,11 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_renderer_detail.hpp"
+#include "../../core/ui_render/apple_symbols.hpp"
+
+#include <filesystem>
+#include <iterator>
+#include <system_error>
 
 namespace ampify::win {
 
@@ -222,6 +227,57 @@ IInspectable LoadKitXaml(const std::wstring& text) noexcept {
 
 xaml::FrameworkElement MakeIconElement(const std::string& icon, double size, const wchar_t* brushKey) {
     return MakeIcon(icon, size, brushKey);
+}
+
+namespace {
+
+constexpr wchar_t kAppleIconFont[] = L"ms-appx:///AMP.UI.Controls/Assets/SFHello.ttc#SF Hello";
+
+// Whether this Apple Music ships the font: without it, the symbols would be empty boxes.
+bool HasAppleIconFont() {
+    static const bool found = [] {
+        wchar_t program[32768];  // the longest path Windows gives
+        const DWORD length = GetModuleFileNameW(nullptr, program, static_cast<DWORD>(std::size(program)));
+        if (length == 0 || length >= std::size(program)) return false;
+        std::error_code failed;
+        const auto root = std::filesystem::path(program).parent_path();  // of Apple Music's package
+        return std::filesystem::exists(root / L"AMP.UI.Controls" / L"Assets" / L"SFHello.ttc", failed);
+    }();
+    return found;
+}
+
+}  // namespace
+
+IconLook IconLookOf(const xaml::DependencyObject& button) {
+    constexpr std::size_t kIconSearchLimit = 64;
+    std::vector<xaml::DependencyObject> queue{button};
+    controls::FontIcon icon{nullptr};
+    for (std::size_t i = 0; i < queue.size() && i < kIconSearchLimit; i++) {
+        if (auto found = queue[i].try_as<controls::FontIcon>()) icon = found;
+        // The text a FontIcon draws has the size and weight the button's style gave it.
+        if (auto text = queue[i].try_as<controls::TextBlock>(); text && icon) return {text.FontSize(), text.FontWeight().Weight};
+        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
+        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
+    }
+    return {};
+}
+
+void DrawAsApple(const controls::FontIcon& icon, const IconLook& look) {
+    icon.FontSize(look.size);
+    icon.FontWeight(winrt::Windows::UI::Text::FontWeight{look.weight});
+    const winrt::hstring glyph = icon.Glyph();
+    const char32_t symbol = glyph.size() == 1 ? uirender::AppleSymbolOf(glyph[0]) : 0;
+    if (!symbol || !HasAppleIconFont()) return;
+    icon.FontFamily(media::FontFamily(kAppleIconFont));
+    const char32_t rest = symbol - 0x10000;  // every symbol of Apple's is beyond the first plane: two UTF-16 units
+    const wchar_t units[] = {static_cast<wchar_t>(0xD800 + (rest >> 10)), static_cast<wchar_t>(0xDC00 + (rest & 0x3FF))};
+    icon.Glyph(winrt::hstring(units, 2));
+}
+
+xaml::FrameworkElement MakeButtonIcon(const std::string& icon, const wchar_t* brushKey, const IconLook& look) {
+    xaml::FrameworkElement element = MakeIcon(icon, look.size, brushKey);
+    if (auto glyph = element.try_as<controls::FontIcon>()) DrawAsApple(glyph, look);
+    return element;
 }
 
 xaml::FrameworkElement MakeDivider() {

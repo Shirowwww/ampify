@@ -4,6 +4,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_service_detail.hpp"
+#include "../../core/ui_render/apple_symbols.hpp"
 #include "../xaml/xaml_ending.hpp"
 
 namespace ampify::win::ui_service_detail {
@@ -15,7 +16,9 @@ namespace {
 void TintControl(const controls::Button& button, const UiControl& control, bool hasIcon) {
     const wchar_t* key = control.active ? L"AccentTextFillColorPrimaryBrush" : L"TextFillColorPrimaryBrush";
     if (hasIcon) {
-        if (xaml::FrameworkElement icon = MakeIconElement(control.icon, 16, key)) {
+        auto shown = button.Content().try_as<xaml::FrameworkElement>();
+        if (xaml::FrameworkElement icon = MakeButtonIcon(control.icon, key, IconLookOf(button))) {
+            if (shown) icon.Margin(shown.Margin());  // CentreIcons
             // A glyph takes the button's own colour unless it is given one; a drawing already follows the key.
             if (auto glyph = icon.try_as<controls::FontIcon>(); glyph && control.active) {
                 if (auto brush = ThemeResource(key).try_as<media::Brush>()) glyph.Foreground(brush);
@@ -119,8 +122,10 @@ void PlaceControls(UiService::Shared& shared, const std::shared_ptr<WindowContex
         }
 
         controls::Button button;
+        IconLook look;
         if (insertion->styleFrom >= 0) {
             auto neighbour = context->probeObjects[insertion->styleFrom].get();
+            look = IconLookOf(neighbour);
             if (!neighbour.try_as<controls::Button>()) {
                 // A ToggleButton (Apple Music's lyrics or queue button): its style does not fit a Button, so Ampify
                 // button stays flat like it, and takes its size below.
@@ -142,7 +147,7 @@ void PlaceControls(UiService::Shared& shared, const std::shared_ptr<WindowContex
                 button.VerticalAlignment(native.VerticalAlignment());
             }
         }
-        xaml::FrameworkElement icon = MakeIconElement(control.icon, 16, L"TextFillColorPrimaryBrush");
+        xaml::FrameworkElement icon = MakeButtonIcon(control.icon, L"TextFillColorPrimaryBrush", look);
         if (icon) {
             button.Content(icon);
         } else {
@@ -393,7 +398,7 @@ void FillPlaybarMenu(const controls::MenuFlyout& menu, WindowContext& context, c
         item.Text(Wide(placed->label));
         item.IsChecked(placed->active);
         item.IsEnabled(!placed->disabled);
-        if (auto icon = MakeIconElement(placed->icon, 16, L"TextFillColorPrimaryBrush").try_as<controls::IconElement>()) {
+        if (auto icon = MakeButtonIcon(placed->icon, L"TextFillColorPrimaryBrush").try_as<controls::IconElement>()) {
             item.Icon(icon);
         }
         std::string elementId = placed->elementId;
@@ -422,7 +427,7 @@ controls::Button MakePlaybarMore(const controls::Button& model, const UiEventSin
     more.Padding(model.Padding());
     more.Margin(model.Margin());
     more.VerticalAlignment(model.VerticalAlignment());
-    more.Content(MakeIconElement(kMoreGlyph, 16, L"TextFillColorPrimaryBrush"));
+    more.Content(MakeButtonIcon(kMoreGlyph, L"TextFillColorPrimaryBrush", IconLookOf(model)));
     std::string label = i18n::Text("ui.more");
     controls::ToolTipService::SetToolTip(more, winrt::box_value(Wide(label)));
     Name(more, uirender::ElementName("ampify", "playbar-more"), label);
@@ -513,6 +518,63 @@ void KeepTogglesClearOfCaption(WindowContext& context) {
     context.togglesDrop = drop;
 }
 
+constexpr double kIconOffLine = 0.4;  // half a screen pixel at 125 %: closer than that, an icon is left alone
+constexpr std::size_t kRowSearchLimit = 400;
+
+// The text a FontIcon draws its glyph with.
+controls::TextBlock GlyphText(const controls::FontIcon& icon) {
+    xaml::DependencyObject child = media::VisualTreeHelper::GetChild(icon, 0);
+    if (auto text = child.try_as<controls::TextBlock>()) return text;
+    if (media::VisualTreeHelper::GetChildrenCount(child) == 0) return nullptr;
+    return media::VisualTreeHelper::GetChild(child, 0).try_as<controls::TextBlock>();
+}
+
+// Every icon of the row on one line, the middle of the buttons, and the buttons at one step. Apple's own are not: its
+// volume stands a pixel and a half lower than its lyrics and queue, both above the middle, and its queue button leaves a
+// wider gap on each side than Ampify's leave (1.1795).
+void CentreIcons(WindowContext& context) {
+    xaml::FrameworkElement toggles = context.songToggles.get();
+    if (!toggles || toggles.ActualHeight() <= 0) return;
+    std::vector<xaml::DependencyObject> queue{toggles};
+    std::vector<controls::FontIcon> icons;
+    primitives::ToggleButton lyrics{nullptr}, songs{nullptr};
+    for (std::size_t i = 0; i < queue.size() && i < kRowSearchLimit; i++) {
+        if (auto button = queue[i].try_as<primitives::ButtonBase>()) {
+            if (button.Visibility() != xaml::Visibility::Visible || button.ActualHeight() <= 0) continue;
+            if (button.Name() == L"LyricsToggleButton") lyrics = button.try_as<primitives::ToggleButton>();
+            if (button.Name() == L"PlayQueueToggleButton") songs = button.try_as<primitives::ToggleButton>();
+        }
+        if (auto icon = queue[i].try_as<controls::FontIcon>()) {
+            icons.push_back(icon);
+            continue;
+        }
+        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
+        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
+    }
+    if (!lyrics) return;
+    // The queue button stands in a cell of its own, as wide as the lyrics button but without its margins.
+    auto cell = songs ? media::VisualTreeHelper::GetParent(songs).try_as<controls::Grid>() : nullptr;
+    if (cell && !std::isnan(lyrics.Width()) && std::isnan(songs.Width()) && cell.Margin() == xaml::Thickness{}) {
+        songs.Width(lyrics.Width());
+        cell.Margin(lyrics.Margin());
+    }
+    const double line = lyrics.TransformToVisual(toggles).TransformPoint({0, 0}).Y + lyrics.ActualHeight() / 2;
+    for (const controls::FontIcon& icon : icons) {
+        const winrt::hstring glyph = icon.Glyph();
+        if (glyph.empty() || media::VisualTreeHelper::GetChildrenCount(icon) == 0) continue;
+        auto text = GlyphText(icon);
+        if (!text || text.ActualHeight() <= 0) continue;
+        const bool segoe = glyph[0] >= 0xE000 && glyph[0] <= 0xF8FF;
+        const double middle = text.FontSize() * (segoe ? uirender::kSegoeGlyphMiddle : uirender::kAppleSymbolMiddle);
+        const double off = line - text.TransformToVisual(toggles).TransformPoint({0, 0}).Y - middle;
+        if (std::abs(off) < kIconOffLine || std::abs(off) > icon.FontSize()) continue;
+        xaml::Thickness margin = icon.Margin();
+        margin.Top += off;
+        margin.Bottom -= off;
+        icon.Margin(margin);
+    }
+}
+
 // Fits the song and folds the buttons once the layout pass is over, a single time for all the sizes it changed: within
 // the pass, the widths read are not yet those of the step just taken, and folding on them went back and forth until
 // WinUI ended Apple Music for a layout cycle. Each step lays out again, which queues the next one.
@@ -530,6 +592,7 @@ void QueueSongRoom(const UiEventSink& sink, const std::shared_ptr<WindowContext>
                     if (FitSongRoom(*live)) return;
                     FoldPlaybarButtons(sink, live);
                     KeepTogglesClearOfCaption(*live);
+                    CentreIcons(*live);
                 } catch (...) {
                     // A handler runs inside Apple Music's XAML frame: nothing may escape it.
                 }

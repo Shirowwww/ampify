@@ -81,7 +81,7 @@ PlayerCopy MakeCopy(UiService::Shared& shared, const primitives::ToggleButton& l
         if (lyrics.ActualWidth() > 0) button.MinWidth(lyrics.ActualWidth());
     }
     // A glyph takes the button's foreground, which the style changes under the pointer and while checked.
-    if (xaml::FrameworkElement icon = MakeIconElement(control.icon, 16, L"TextFillColorPrimaryBrush")) {
+    if (xaml::FrameworkElement icon = MakeButtonIcon(control.icon, L"TextFillColorPrimaryBrush", IconLookOf(lyrics))) {
         button.Content(icon);
         copy.hasIcon = true;
     } else {
