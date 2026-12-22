@@ -22,6 +22,7 @@
 
 #include "../ui/element_picker.hpp"
 #include "mini_player_theme.hpp"
+#include "../player/apple_player.hpp"
 #include "../player/presence_watch.hpp"
 #include "../apple/apple_tweak.hpp"
 #include "../artwork/artwork_passthrough.hpp"
@@ -410,6 +411,10 @@ void ThemeService::Run(HINSTANCE module) {
                 });
                 SetSidebarChangedListener([weak] {
                     if (std::shared_ptr<UiSide> side = weak.lock()) side->backend.RecheckMedia();
+                });
+                // Until the periodic pass, seconds later, the full-screen player showed Apple's colours.
+                SetApplePlayerListener([weak] {
+                    if (std::shared_ptr<UiSide> side = weak.lock()) side->backend.PlayerOpened();
                 });
             }
             if (ui->backend.WindowClosed()) return;

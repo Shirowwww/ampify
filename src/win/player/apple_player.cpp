@@ -665,6 +665,12 @@ void Settle(Placement& state) {
     state.timer.Stop();
 }
 
+// Never destroyed: Apple Music may still show a window while it exits.
+std::function<void()>& OpenedListener() {
+    static auto* listener = new std::function<void()>();
+    return *listener;
+}
+
 // One tick: first wait for Apple's window and its FullScreen presenter, lay it out, then follow it until it closes.
 void Step(Placement& state) {
     if (state.settleTicks > 0) return Settle(state);
@@ -747,6 +753,7 @@ void Step(Placement& state) {
         state.journal->Write("Apple player: Apple showed it as a " + std::string(PresenterName(window.Presenter().Kind())) +
                              " window, " + RectText(VisibleRect(WindowHandle(player))) + ", taken as it is");
     }
+    if (OpenedListener()) OpenedListener()();
     AddPlayerControls(player.Content(), state.mainRoot.get(), *state.journal);
     HugArtwork(player.Content().try_as<xaml::UIElement>());
     SharpenPlayerArtwork(player.Content().try_as<xaml::UIElement>(), *state.journal);
@@ -806,6 +813,8 @@ void Watch(const xaml::Window& mainWindow, Journal& journal, uirender::PlayerMod
 }
 
 }  // namespace
+
+void SetApplePlayerListener(std::function<void()> opened) { OpenedListener() = std::move(opened); }
 
 void OpenApplePlayer(const xaml::Window& mainWindow, Journal& journal, uirender::PlayerMode mode) noexcept {
     try {

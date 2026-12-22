@@ -11,6 +11,8 @@
 
 #include <winrt/Microsoft.UI.Xaml.h>
 
+#include <functional>
+
 #include "../../core/base/journal.hpp"
 #include "../../core/ui_render/apple_tweaks.hpp"
 
@@ -28,6 +30,9 @@ void FollowApplePlayer(const winrt::Microsoft::UI::Xaml::Window& mainWindow, Jou
 
 // Shows the main window again when the player still replaces it. Any thread: for when Ampify stops.
 void ShowMainWindowAgain() noexcept;
+
+// Runs `opened` when Apple's full-screen player has just shown, before Ampify lays it out. Interface thread only.
+void SetApplePlayerListener(std::function<void()> opened);
 
 }  // namespace ampify::win
 

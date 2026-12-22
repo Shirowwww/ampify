@@ -157,6 +157,8 @@ public:
     };
     // An element entered the tree (XAML Diagnostics, xaml.watcher): the same pass, grouped with the other changes.
     void ElementAdded() noexcept { SchedulePass(0); }
+    // Apple's full-screen player showed: its tree is walked at once, and again as its cover and lyrics come in.
+    void PlayerOpened() noexcept { SchedulePass(2); }
 
 private:
     winrt::Microsoft::UI::Xaml::DependencyObject Resolve(theme::NodeId id) const;

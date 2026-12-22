@@ -9,6 +9,10 @@
 - Themes can write `on-beat` in `animation` to move any element with the bass.
 - Cupertino: the artist, the times and the quality badge stay readable in the full-screen player over a grey cover.
 
+### Player
+
+- The full-screen player opens in the theme's colors, instead of taking them a few seconds later.
+
 ## 1.8.6 (2026-12-22)
 
 Cupertino takes the look Apple Music has on the Mac since macOS 27.3, and pages change without a flicker.
