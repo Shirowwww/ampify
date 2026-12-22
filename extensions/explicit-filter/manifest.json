@@ -2,7 +2,7 @@
   "$schema": "../../schemas/manifest.schema.json",
   "id": "explicit-filter",
   "name": "Explicit or clean",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "kind": "extension",
   "author": "Shirowwww",
   "description": "Plays one version of the songs Apple has in both, explicit or clean, and skips the other one when it comes up, such as a clean version added by mistake. Songs Apple marks neither way always play.",

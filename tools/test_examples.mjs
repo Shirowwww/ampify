@@ -3963,7 +3963,7 @@ function fakeExplicitFilter(keep) {
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
     used.add(permission);
   };
-  const world = { state: { track: null }, skips: 0, notes: [], handlers: { trackchange: [], statechange: [] } };
+  const world = { state: { track: null }, skips: 0, now: 1, notes: [], handlers: { trackchange: [], statechange: [] } };
   const ampify = {
     i18n: { define: () => {}, t: (key, values) => key + (values ? ":" + values.rating + ":" + values.song : "") },
     log: () => {},
@@ -3975,7 +3975,7 @@ function fakeExplicitFilter(keep) {
       next: () => (need("player.control"), world.skips++, true),
     },
   };
-  runIn(readFileSync(join(dir, "main.js"), "utf-8"), { Ampify: ampify });
+  runIn(readFileSync(join(dir, "main.js"), "utf-8"), { Ampify: ampify, Date: { now: () => world.now } });
   const emit = (event, next) => {
     world.state = next;
     for (const fn of world.handlers[event]) fn(structuredClone(next));
@@ -4005,6 +4005,29 @@ test("explicit-filter skips a song whose rating comes after it", () => {
   fake.emit("trackchange", rated("1", "Song", ""));
   fake.emit("statechange", rated("1", "Song", "clean"));
   assert.equal(fake.world.skips, 1);
+});
+
+test("explicit-filter plays a clean album after three skips, instead of running through the queue", () => {
+  const fake = fakeExplicitFilter("Explicit");
+  for (let entry = 1; entry <= 8; entry++) {
+    fake.emit("trackchange", rated(String(entry), "Song", ""));  // the rating comes a moment later
+    fake.emit("statechange", rated(String(entry), "Song", "clean"));
+  }
+  assert.equal(fake.world.skips, 3);
+  assert.deepEqual(fake.world.notes.map((note) => note.split(":")[0]), ["skipped", "skipped", "skipped", "only"]);
+  fake.emit("trackchange", rated("9", "Song", "explicit"));
+  fake.emit("trackchange", rated("10", "Song", "clean"));
+  assert.equal(fake.world.skips, 4, "back in a queue with both versions, it filters again");
+});
+
+test("explicit-filter counts anew after a song Apple marks neither way has played", () => {
+  const fake = fakeExplicitFilter("Explicit");
+  for (let entry = 1; entry <= 6; entry++) {
+    fake.emit("trackchange", rated("a" + entry, "Song", ""));
+    fake.world.now += 180000;
+    fake.emit("trackchange", rated("b" + entry, "Song", "clean"));
+  }
+  assert.equal(fake.world.skips, 6);
 });
 
 test("explicit-filter set to clean skips the explicit version", () => {
