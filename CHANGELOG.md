@@ -2,8 +2,28 @@
 
 ## Unreleased
 
+### Themes
+
+- Settings > Look has two new choices, Space around the panels and Panel corners. They work in every theme that draws the
+  sidebar, the pages and the bar as separate panels, and replace the settings only five themes had. A size you had chosen becomes the nearest one.
+- Glass 1.7.0: the edge of each pane is drawn as light following its outline, smooth in the corners. It was a straight,
+  jagged line. The light scheme gets the same glass.
+- Palettes 1.4.0 goes from eleven color schemes to seven. Those that looked alike are gone.
+- Artwork on the beat 1.1.0 also moves the cover in the Song panel. Themes reach that cover as `.panel-artwork`.
+- Console, and any theme that puts the buttons at one end: the progress line goes under the buttons when you ask for it.
+- Cinema 1.4.2: the sidebar starts level with the pages.
+
+### Marketplace
+
+- `ampify build` and `tools/pack.py` put an element's translations in the catalog, so its name and description show in
+  your language before you install it.
+
 ### Player
 
+- The icons at the right of the playback bar share one style, one line and one spacing, Apple's and Ampify's alike.
+- Full-screen lyrics have no scroll bar. Scroll them, and every line shows until the song catches up, even when you
+  chose to see only a few.
+- The lyrics in the Song panel are readable in the light scheme. They were white on white.
 - After Apple Music crashed or was killed once at its start, AutoMix, Sing and artwork on the beat work again at the next
   one. Ampify was loaded in its window but not in the process that plays the sound.
 
