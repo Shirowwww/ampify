@@ -171,6 +171,16 @@ Conversion ConvertArtwork(std::string_view text, const ValueContext& context) {
     return Ok(ValueKind::Image, EncodeImage({std::string(kArtworkImage), *chosen}));
 }
 
+Conversion ConvertOwnColour(std::string_view inside) {
+    const std::vector<std::string_view> args = SplitArguments(inside);
+    std::optional<double> opacity = args.empty() ? std::nullopt : ParseNumber(TrimSpace(args[0]));
+    const bool dark = args.size() == 2 && ToLowerAscii(TrimSpace(args[1])) == "dark";
+    if (!opacity || *opacity < 0 || *opacity > 1 || (args.size() != 1 && !dark)) {
+        return Fail("unreadable own(" + std::string(inside) + "): an opacity from 0 to 1, as own(0.4) or own(0.4, dark)");
+    }
+    return Ok(ValueKind::Color, "own(" + FormatFraction(*opacity) + (dark ? ", dark)" : ")"));
+}
+
 Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
     std::string_view text = TrimSpace(raw);
     if (text.empty()) return Fail("empty color");
@@ -180,6 +190,7 @@ Conversion ConvertBrush(std::string_view raw, const ValueContext& context) {
     if (std::optional<std::string_view> inside = FunctionArguments(text, "linear-gradient")) {
         return ConvertGradient(*inside, context);
     }
+    if (std::optional<std::string_view> inside = FunctionArguments(text, "own")) return ConvertOwnColour(*inside);
     return ConvertColor(text, context);
 }
 
@@ -223,6 +234,24 @@ Conversion ConvertBackdrop(std::string_view raw, const ValueContext& context) {
 }
 
 }  // namespace detail
+
+std::optional<OwnColour> ReadOwnColour(const Value& value) {
+    if (value.kind != ValueKind::Color) return std::nullopt;
+    std::optional<std::string_view> inside = FunctionArguments(value.text, "own");
+    if (!inside) return std::nullopt;
+    const std::vector<std::string_view> args = SplitArguments(*inside);
+    std::optional<double> opacity = args.empty() ? std::nullopt : ParseNumber(TrimSpace(args[0]));
+    return opacity ? std::optional<OwnColour>({*opacity, args.size() == 2}) : std::nullopt;
+}
+
+Argb ShowOwnColour(Argb apple, const OwnColour& own) {
+    constexpr double kDarkestForWhiteText = 0.1;  // as --art-3 (color_extract.cpp)
+    while (own.dark && RelativeLuminance(apple) > kDarkestForWhiteText) {
+        for (std::uint8_t* channel : {&apple.r, &apple.g, &apple.b}) *channel = static_cast<std::uint8_t>(*channel * 9 / 10);
+    }
+    apple.a = static_cast<std::uint8_t>(std::lround(apple.a * own.opacity));
+    return apple;
+}
 
 GradientLine FitGradient(const GradientLine& square, double width, double height) {
     // Stretched to the element, relative lines square to (x, y) end square to the screen direction only when the line

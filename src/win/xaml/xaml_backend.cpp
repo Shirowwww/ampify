@@ -572,6 +572,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     DropDeadHolds();
     m_paneCorners.Sweep();
     m_gradientFit.Sweep();
+    m_ownColours.Sweep();
     m_blur.Sweep();
     m_widthGlides.Sweep();
     std::erase_if(m_decors, [this](const auto& entry) {

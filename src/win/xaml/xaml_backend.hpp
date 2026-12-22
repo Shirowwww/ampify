@@ -44,6 +44,7 @@
 #include "../theme/audio_bars.hpp"
 #include "../theme/element_blur.hpp"
 #include "../theme/gradient_fit.hpp"
+#include "../theme/own_colour.hpp"
 #include "../theme/pane_corners.hpp"
 #include "../theme/width_glide.hpp"
 #include "../theme/theme_animations.hpp"
@@ -524,6 +525,7 @@ private:
     std::map<std::pair<theme::NodeId, theme::PseudoElement>, DecorImage> m_decors;
     AudioBars m_bars;  // the decors made by `content: bars(n)`, moved with the music
     PaneCorners m_paneCorners;  // what a rounded SplitView pane holds, clipped to its corners
+    OwnColours m_ownColours;    // the backgrounds in Apple Music's own colour (`own()`)
     GradientFit m_gradientFit;  // the theme's gradients, fitted to the shape of what they paint
     ElementBlur m_blur;         // the elements a theme blurs (`filter: blur()`)
     WidthGlides m_widthGlides;  // the elements whose widths glide (`transition: width`)
