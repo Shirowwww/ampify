@@ -13,6 +13,12 @@
 - With the bar's buttons in the middle, skipping a song no longer draws a white line across the elapsed time.
 - Console, and any theme that puts the buttons at one end: the progress line goes under the buttons when you ask for it.
 - Cinema 1.4.2: the sidebar starts level with the pages.
+- `filter: blur()` works on `::before` and `::after`. It blurs that layer's own picture, up to 35 px, and keeps its
+  opacity.
+- `on-song-beat` in an `animation` follows the beats Apple found in the song, stronger on the first of each bar. A song
+  without that analysis moves with the bass.
+- A theme's script can move its artwork with `Ampify.artwork.play()`, and `Ampify.music.beat()` tells it where the song
+  is between two beats and when the next ones come.
 
 ### Marketplace
 
@@ -26,8 +32,12 @@
   chose to see only a few.
 - The lyrics in the Song panel are readable in the light scheme. They were white on white.
 - Animated cover 1.1.0 also plays in the Song panel.
-- Explicit or clean 1.0.1: a clean album no longer sends the queue racing to its end. After three skips in a row its
-  songs play.
+- Sing 1.2.0 takes the singer out of Dolby Atmos songs too, and they stay in Dolby Atmos.
+- Explicit or clean 1.1.0 plays the version you want in place of the other one, where it used to skip the song. A song
+  that exists in one version only plays as it is. Needs Apple Music 1.1795.
+- With the Atmos leveler on, a Dolby Atmos song no longer starts too loud when the volume is low.
+- Extensions can add a song to the queue with `Ampify.player.queue.add()`, read the whole queue before its panel first
+  opens, and find a song's explicit or clean version with `Ampify.music.twin()`.
 - After Apple Music crashed or was killed once at its start, AutoMix, Sing and artwork on the beat work again at the next
   one. Ampify was loaded in its window but not in the process that plays the sound.
 
