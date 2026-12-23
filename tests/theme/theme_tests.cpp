@@ -4854,7 +4854,7 @@ TEST_CASE(Engine_RefusesAMoveWhoseTargetIsMissing) {
     CHECK(log.str().find("no element matches") != std::string::npos);
 }
 
-TEST_CASE(Builtins_CentreBarMovesTheProgressLineIntoTheControls) {
+TEST_CASE(Builtins_CentreBarMovesTheProgressLineOverTheCells) {
     MemoryFiles files;
     files.files["user.css"] = "@import \"ampify:bottom-bar\";\n@import \"ampify:centre-bar\";\n";
     th::Theme theme = Load(files);
@@ -4864,7 +4864,9 @@ TEST_CASE(Builtins_CentreBarMovesTheProgressLineIntoTheControls) {
     for (const th::Assignment& assignment : theme.assignments) {
         if (assignment.property != th::kMoveToProperty) continue;
         moved.push_back(assignment.selector.text);
-        CHECK(assignment.value.text == "Grid#TransportBar > Grid:nth-child(1)");
+        // The line lies over the three cells: under the song and the toggles, its ends took no click.
+        const bool line = assignment.selector.text == ".scrubber";
+        CHECK(assignment.value.text == (line ? "Grid#TransportBar" : "Grid#TransportBar > Grid:nth-child(1)"));
     }
     // The progress line, the loading line under both its names (in the song, then where it was moved), and the times.
     CHECK(moved.size() == 5);
@@ -4891,13 +4893,14 @@ constexpr double kBarWidths[] = {1800, 1500, 1200, 1000, 900};
 
 }  // namespace
 
-// The line's template repeats its margin inside: a bottom margin left the 6-pixel line no height at all.
-TEST_CASE(Builtins_CentreBarGivesTheLineNoTopOrBottomMargin) {
+// The line's template repeats its margin inside: a bottom margin alone left the 6-pixel line no height at all. Twice 5
+// under, taken back above, lift it the 10 the buttons' cell keeps under the times, at its full height.
+TEST_CASE(Builtins_CentreBarLiftsTheLineAtItsFullHeight) {
     th::Theme theme = CentreBar();
     for (double width : kBarWidths) {
         std::vector<double> line = Sides(ValueAtWidth(theme, ".scrubber", "Margin", width));
-        CHECK(line[1] == 0);
-        CHECK(line[3] == 0);
+        CHECK(line[1] == -5);
+        CHECK(line[3] == 5);
     }
 }
 

@@ -10,6 +10,8 @@
   say what each strength is for.
 - Lyrics style: the blur around the sung line works with Apple Music 1.1795, in the side panel and full screen. The
   lines it should have blurred were cut off instead.
+- Centred player bar: the progress line takes clicks over its whole length. Where it ran under the song or the buttons
+  on the right, as in Cupertino, its ends did nothing.
 
 ### Extensions
 
