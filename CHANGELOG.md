@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.8.10 (2026-12-23)
+
+One fix, for the Marketplace.
 
 - The Marketplace opens again when many elements are installed. It used to say "Cannot read the state of Ampify:
   unreadable reply".
