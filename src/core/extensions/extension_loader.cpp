@@ -2,9 +2,9 @@
 
 #include <algorithm>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <sstream>
-#include <map>
 #include <system_error>
 
 #include "../kit/kit_layout.hpp"
@@ -56,7 +56,8 @@ ThemeScript ThemeScriptOf(const Settings& settings) {
     if (!script.on) return script;
     const std::string prefix = ElementRef{ElementKind::Theme, script.id}.SettingsPrefix();
     for (const auto& [key, value] : settings.Values()) {
-        if (key.starts_with(prefix)) script.values.emplace(key, value);
+        // As the file gives it back: a script that saves "text " would never match it, and start again for ever.
+        if (key.starts_with(prefix)) script.values.emplace(key, TrimSpace(value));
     }
     return script;
 }
@@ -257,7 +258,10 @@ void ExtensionLoader::FollowTheme(Settings& live, const Settings& now) {
     const bool left = before.id != after.id || !after.on;
     if (before.on && left && IsThemeScript(before.id)) m_hosts.Stop(before.id);
     if (!after.on) return;
-    if (!Find(after.id)) Rescan(live);  // copied into the folder since the start
+    if (!Find(after.id)) {  // copied since the start, or a theme without a script: only its own folder is read
+        LoadReport report;
+        LoadFolder(m_themeRoot / Utf8ToPath(after.id), ElementKind::Theme, report);
+    }
     if (!IsThemeScript(after.id)) return;
     if (left || !before.on) {
         m_hosts.Start(after.id, live);

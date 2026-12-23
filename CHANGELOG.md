@@ -1,10 +1,5 @@
 # Changelog
 
-## Unreleased
-
-- A theme's script starts as soon as you choose the theme, stops when you leave it, and follows the theme's own settings
-  at once. It used to wait for Apple Music to restart.
-
 ## 1.8.9 (2026-12-23)
 
 A small release, mostly for AutoMix. It was tried on Apple Music 1.1795.15106, the version now on the Microsoft Store.
@@ -14,6 +9,8 @@ A small release, mostly for AutoMix. It was tried on Apple Music 1.1795.15106, t
 - At a song change, Ampify could read and write a block of sound that Apple Music had already freed. It no longer can.
 - A song can't be measured at an impossible level anymore, in stereo or in Dolby Atmos (one came out at 676 LUFS), and
   such levels already saved are ignored.
+- A theme's script starts as soon as you choose the theme, stops when you leave it, and follows the theme's own settings
+  at once. It used to wait for Apple Music to restart.
 - If your 1.8.8 made Apple Music crash at every start, you had its first file, replaced within minutes. This version
   repairs it.
 

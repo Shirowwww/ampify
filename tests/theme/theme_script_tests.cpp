@@ -106,6 +106,32 @@ TEST_CASE(ThemeScript_StartsAgainForItsOwnSettingsOnly) {
     CHECK(s.settings.GetString("themes.neon.glow", "") == "2");
 }
 
+TEST_CASE(ThemeScript_DoesNotStartAgainForAValueTheFileTrims) {
+    Setup s("trimmed");
+    s.loader.Discover();
+    s.settings.Set("theme.active", "neon");
+    s.settings.Set("themes.neon.label", "Hi ");  // what config.set keeps in memory
+    s.hosts.StartAll(s.settings);
+
+    ampify::Settings now = s.settings;
+    now.Set("themes.neon.label", "Hi");  // what settings.txt gives back
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(Count(s, "[neon] theme script") == 1);
+}
+
+TEST_CASE(ThemeScript_AThemeWithoutScriptLoadsNothingElse) {
+    Setup s("no-rescan");
+    s.loader.Discover();
+    s.hosts.StartAll(s.settings);
+    ampify::test::WriteElement(s.root / "extensions" / "copying", {.id = "copying", .name = "Copying"}, "");
+
+    ampify::Settings now = s.settings;
+    now.Set("theme.active", "plain");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(!s.hosts.Has("copying"));
+    CHECK(!s.hosts.Has("plain"));
+}
+
 TEST_CASE(ThemeScript_FindsAThemeCopiedSinceTheStart) {
     Setup s("copied");
     s.loader.Discover();
