@@ -143,6 +143,36 @@ const BEAT_STYLES = [["stabs", 3], ["drop", 1], ["crossover", 1], ["roll", 1]];
 // full, and more rolls, which have no overlap at all.
 const CLASH_STYLES = [["stabs", 2], ["drop", 1], ["roll", 2]];
 const FREE_STYLES = [["roll", 9], ["echo", 1]]; // the echo dies away like a fade: one pair in ten
+// "Like Apple": what the planner of macOS 27 answers, read from its plans and its log for 715 pairs of songs and about
+// a thousand made-up ones (23/12/2026). Its Dead-Air Removal goes by Apple's loudness curves: the current song hands
+// over where it falls to RING_DB for good, the next one starts where it first rises above SOUND_DB, both in full, and
+// the ring stays whole under it but for a short fade at its very end.
+const CURVE_STEP_S = 0.5;         // Apple's loudness curve has a value this often
+const RING_DB = -30;
+const SOUND_DB = -50;
+const RING_MOST_S = 10;           // a longer ring than this is joined this long before its end
+const RING_OUT_S = 0.3;
+const RING_IN_S = 0.02;           // the next song is in full at once: long enough not to click
+const CURVE_OFF_S = 2;            // a curve that ends this far from the song's end is not trusted: a plain crossfade...
+const FALLBACK_S = 2;             // ...of the current song's last seconds
+// Its Smart Cross-Fade, before that: a last section that only falls, into a song whose first section is louder than
+// what comes before it. Both play whole, over each other.
+const SECTION_SCORE = 800;        // of Apple's structure: a section starts on this downbeat
+const DOWNBEAT_SCORE = 400;
+const PHRASE_BARS = 4;            // it looks at whole phrases, counted from the first section of at least one
+const FADE_DB_S = 1;              // how fast the last section falls, at least, by its regression line
+const FALL_WEIGHTS = [0.2, 0.3, 0.3, 0.2]; // the steps of the curve that tell where the fall starts, the latest first
+const RISE_DB = 6;                // how much louder the first section is
+const SMART_LEAST_S = 5;          // what it counts a shorter ending as
+const INTRO_BARS = 2;             // of the next song before its first section
+const INTRO_IN_S = 2;             // which comes in over this long
+const INTRO_RISE_DB_S = 2;        // unless it rises by itself this fast, with no fall over INTRO_DIP_DB (fitted, 31 of 32 songs)
+const INTRO_DIP_DB = 2;
+const HEARD_DB = -60;             // silence before the next song's first sound is skipped
+// The genres it leaves out, by their English and Korean names: dance music anywhere among a song's genres, others as
+// its main one.
+const NO_SMART_ANY = /^(electronic|electronica|dance|house|techno|trance|dubstep|garage|breakbeat|hardcore|ambient|downtempo|industrial|bass|일렉트로닉|댄스|하우스|테크노|트랜스)$/i;
+const NO_SMART_MAIN = /^(classical|jazz|christian|vocal|enka|kayokyoku|comedy|orchestral|grunge|new wave|motown|rockabilly|singer\/songwriter|adult contemporary|tv soundtrack|original score|musicals|foreign cinema|japan|chinese|arabic|african|클래식|재즈|어덜트 컨템포러리|tv ost|일본)$/i;
 const IN_LEVEL = 0.8;             // the next song under the current one, until the drop (Songate's tuning, by ear)
 const LP_FROM_HZ = 1000;          // its low-pass at first, opening to 20 kHz by the drop
 const LOW_PASS_HZ = [20000, 400]; // the kernel's low-pass of the next song (bFilter), at 0 and at 1
@@ -656,6 +686,117 @@ function beatStyled(a, b, spanA, spanB, options) {
   return null;
 }
 
+// "Like Apple": its Smart Cross-Fade where both songs allow it, else its Dead-Air Removal.
+function appleMix(a, b, options) {
+  return smartMix(a, b, options) ?? ringMix(a, b, options);
+}
+
+// The downbeats of Apple's structure of a song, which of them start a section, and the first one from which whole phrases
+// lead to the next section; null without two sections, or when the structure runs past the song.
+function sectionsOf(song) {
+  const { score, timeInSeconds: times } = song.structure?.videoEvents ?? {};
+  if (!Array.isArray(score) || !Array.isArray(times) || !(times.at(-1) <= song.duration)) return null;
+  const down = times.map((_, i) => i).filter((i) => score[i] >= DOWNBEAT_SCORE);
+  const sections = down.flatMap((i, bar) => (score[i] >= SECTION_SCORE ? [bar] : []));
+  if (sections.length < 2) return null;
+  const first = sections[0] + (sections[1] - sections[0]) % PHRASE_BARS;
+  return { bars: down.map((i) => times[i]), sections, first };
+}
+
+// The start of the phrase nearest to `time`, the later of two as near.
+function nearestPhrase({ bars, first }, time) {
+  let best = bars[first];
+  for (let bar = first; bar < bars.length; bar += PHRASE_BARS) {
+    if (Math.abs(bars[bar] - time) <= Math.abs(best - time) + 0.0005) best = bars[bar];
+  }
+  return best;
+}
+
+const meanOf = (values) => values.reduce((sum, value) => sum + value, 0) / values.length;
+
+// How fast a curve rises along its regression line, in dB a second.
+function slopeOf(values) {
+  const [middle, mean] = [(values.length - 1) / 2, meanOf(values)];
+  return values.reduce((sum, db, i) => sum + (i - middle) * (db - mean), 0) /
+         values.reduce((sum, _, i) => sum + (i - middle) ** 2, 0) / CURVE_STEP_S;
+}
+
+// Where the last section of a song starts to fall, when it does nothing but fall to the end; null when it does not.
+function fallStart(song, structure, curve) {
+  const phrase = nearestPhrase(structure, structure.bars[structure.sections.at(-1)]);
+  const from = Math.ceil(phrase / CURVE_STEP_S) + 1;
+  const end = curve.slice(from);
+  if (end.length < 2 || from < FALL_WEIGHTS.length) return null;
+  const peak = end.indexOf(Math.max(...end));
+  const falls = end.every((db, i) => i === 0 || (i <= peak ? db >= end[i - 1] : db <= end[i - 1]));
+  if (!(slopeOf(end) <= -FADE_DB_S + 1e-6) || !falls) return null;
+  const falling = (i) => FALL_WEIGHTS.reduce((sum, weight, back) =>
+    sum + weight * ((curve[from + i + 1 - back] ?? curve.at(-1)) - (curve[from + i - back] ?? curve.at(-1))), 0);
+  let at = peak;
+  while (at < end.length - 1 && falling(at) > -FADE_DB_S * CURVE_STEP_S + 1e-6) at++;
+  return phrase + at * CURVE_STEP_S;
+}
+
+// Where the next song starts under a mix of `length` seconds, and whether it is to come in slowly (an intro that does
+// not rise by itself); null when its first section does not stand out from what comes before it.
+function introStart(structure, curve, length) {
+  const { bars, sections, first } = structure;
+  const section = bars[first];
+  const next = sections.find((bar) => bar > first);
+  if (next === undefined) return null;
+  const split = Math.max(1, Math.ceil(section / CURVE_STEP_S));
+  const until = Math.ceil(nearestPhrase(structure, bars[next]) / CURVE_STEP_S);
+  if (!(until > split) || meanOf(curve.slice(split, until)) - meanOf(curve.slice(0, split)) < RISE_DB) return null;
+  const back = [INTRO_BARS, 1].map((n) => first - n).find((bar) => bar >= 0 && section - bars[bar] <= length);
+  const from = back === undefined ? 0 : bars[back];
+  const heard = Math.max(0, curve.findIndex((db, i) => i >= Math.floor(from / CURVE_STEP_S) && db > HEARD_DB));
+  const lead = curve.slice(Math.max(0, curve.findIndex((db) => db > HEARD_DB)), Math.floor(section / CURVE_STEP_S) + 1);
+  const rises = lead.length > 1 && slopeOf(lead) >= INTRO_RISE_DB_S &&
+                lead.every((db, i) => i === 0 || db >= lead[i - 1] - INTRO_DIP_DB);
+  return { bStart: Math.max(from, heard * CURVE_STEP_S), intro: !rises };
+}
+
+function noSmartGenre(song) {
+  return hasGenre(song, (genre) => NO_SMART_ANY.test(genre)) || NO_SMART_MAIN.test(song.attributes?.genreNames?.[0] ?? "");
+}
+
+// The last section of the current song whole, over the next one from its start or the bars before its first section.
+// The longest mix does not bound it either. Apple adds a reverb to an ending that is soon silent: not done here.
+function smartMix(a, b, options) {
+  const [curveA, curveB] = [loudnessOf(a)?.curve, loudnessOf(b)?.curve];
+  const [partsA, partsB] = [sectionsOf(a), sectionsOf(b)];
+  if (!curveA || !curveB || !partsA || !partsB || [a, b].some(noSmartGenre)) return null;
+  const at = fallStart(a, partsA, curveA);
+  if (at === null) return null;
+  const into = introStart(partsB, curveB, Math.max(SMART_LEAST_S, a.duration - at));
+  const latest = a.duration - endRoom();
+  if (!into || !(at > options.earliest) || !(into.bStart + latest - at < b.duration)) return null;
+  const inS = Math.min(into.intro ? INTRO_IN_S : RING_IN_S, latest - RING_OUT_S - at);
+  if (inS < RING_IN_S) return null;
+  const rise = into.intro ? [0.25, 0.5, 0.75].map((x) => [at + x * inS, 1, 1 - (1 - x) ** 2]) : [];
+  return { kind: "smart", bars: 0, plan: { bStart: into.bStart, keys: [
+    [at, 1, 0], ...rise, [at + inS, 1, 1], [latest - RING_OUT_S, 1, 1], [latest, 0, 1]] } };
+}
+
+// The current song left to ring under the next one (RING_DB). The longest mix does not bound it: one of the two is all
+// but silent. Null without Apple's loudness curves or the room.
+function ringMix(a, b, options) {
+  const [curveA, curveB] = [loudnessOf(a)?.curve, loudnessOf(b)?.curve];
+  if (!curveA || !curveB) return null;
+  const latest = a.duration - endRoom();
+  const last = curveA.length - 1;
+  const trusted = Math.abs(last * CURVE_STEP_S - a.duration) < CURVE_OFF_S;
+  const quiet = Math.min(curveA.findLastIndex((db) => db > RING_DB) + 1, last);
+  const wanted = trusted ? Math.max(quiet, Math.ceil((a.duration - RING_MOST_S) / CURVE_STEP_S)) * CURVE_STEP_S
+                         : a.duration - FALLBACK_S;
+  const at = Math.min(wanted, latest - RING_OUT_S - RING_IN_S);
+  const bStart = trusted ? Math.max(0, curveB.findIndex((db) => db > SOUND_DB)) * CURVE_STEP_S : 0;
+  if (!(at > options.earliest) || !(bStart + latest - at < b.duration)) return null;
+  const keys = trusted ? [[at, 1, 0], [at + RING_IN_S, 1, 1], [latest - RING_OUT_S, 1, 1], [latest, 0, 1]]
+                       : [[at, 1, 0], [latest, 0, 1]];
+  return { kind: "ring", bars: 0, plan: { bStart, keys } };
+}
+
 // Then among those that need no common tempo (roll, echo).
 function freeStyled(a, b, spanA, spanB, options) {
   for (const style of styleOrder(a, b, FREE_STYLES, options)) {
@@ -1127,6 +1268,7 @@ function planMix(a, b, given) {
 // so a song in Dolby Atmos is left as it is.
 function withVoiceOut(a, mix, options) {
   const keys = mix.plan?.keys;
+  if (mix.kind === "ring" || mix.kind === "smart") return mix;  // the song's own end, its singer with it
   if (!options.can.has("voice-out") || !keys || keys.length < 2 || inAtmos(a, options.atmosPlays)) return mix;
   const from = keys[0][0];
   const to = keys[keys.length - 1][0];
@@ -1163,6 +1305,7 @@ function chooseMix(a, b, options) {
 // would when it has no silence to breathe in); otherwise a mix on the beat, a hit's own end when none follows it, and
 // for two songs that cannot share a tempo an echo out, the next landing on the bar.
 function shapedMix(a, b, spanA, spanB, options, gentle) {
+  if (options.style === "Like Apple") return appleMix(a, b, options);
   const ending = naturalEnd(a, b, spanA, spanB, options);
   if (gentle) return ending;
   if (options.can.has("gate")) {
@@ -1464,6 +1607,8 @@ function check() {
     swap: "a swap on a bar",
     echo: "an echo out on a bar",
     natural: endingNote(decision),
+    ring: "this song left to ring, the next one starting over it",
+    smart: "this song's last section over the start of the next one",
   };
   const what = kinds[decision.kind] ?? (decision.why ? `a crossfade (${decision.why})` : "a crossfade");
   Ampify.log(result.ok

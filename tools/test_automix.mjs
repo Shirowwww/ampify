@@ -1513,3 +1513,89 @@ test("a kernel that turns voices down has the current singer go down over the fi
   const atmos = { ...voice, can: new Set([...voice.can, "atmos"]) };
   assert.equal(planMix({ ...sung, atmos: true }, b, atmos).plan?.voiceOut, undefined);
 });
+
+// ---- "Like Apple": as the planner of macOS 27 answers
+
+const APPLE = { ...STYLED, style: "Like Apple" };
+
+test("like Apple, a song rings until it is under -30 dB for good, the next one in full from its first sound over it", () => {
+  // Down 4 dB a second from 186 s; a last note at 192 s brings it back over -30 dB once.
+  const a = song({ duration: 200, level: (t) => (t < 186 ? -10 : t === 192 ? -29 : -10 - 4 * (t - 186)) });
+  const b = song({ duration: 200, bpm: 90, loudFrom: 1.5 });
+  const result = planMix(a, b, APPLE);
+  assert.equal(result.kind, "ring");
+  assertKernelTakes(result.plan, a, b);
+  const { keys, bStart } = result.plan;
+  assert.equal(keys[0][0], 192.5);
+  assert.equal(bStart, 1.5);
+  assert.ok(keys[1][0] - keys[0][0] < 0.05 && keys[1][1] === 1 && keys[1][2] === 1, "in full at once, over the ring");
+  assert.deepEqual([keys[2][1], keys[2][2]], [1, 1], "which stays whole to its very end");
+  assert.equal(result.plan.voiceOut, undefined);
+});
+
+test("like Apple, a ring longer than ten seconds is joined ten seconds before its end", () => {
+  const a = song({ duration: 200, level: (t) => (t < 170 ? -10 : -35) });
+  const result = planMix(a, song({ duration: 200, bpm: 90 }), APPLE);
+  assertKernelTakes(result.plan, a, song({ duration: 200 }));
+  assert.equal(result.plan.keys[0][0], 190);
+});
+
+test("like Apple, the next song starts from its first quiet sound, not from its silence", () => {
+  const a = song({ duration: 200, level: (t) => (t < 186 ? -10 : -40) });
+  const b = song({ duration: 200, bpm: 90, level: (t) => (t < 1 ? -70 : t < 6 ? -49 : -10) });
+  assert.equal(planMix(a, b, APPLE).plan.bStart, 1);
+});
+
+test("like Apple, a loudness curve longer than the song leaves a plain crossfade of its last two seconds", () => {
+  const a = { ...song({ duration: 204, level: (t) => (t < 186 ? -10 : -40) }), duration: 200 };
+  const { plan } = planMix(a, song({ duration: 200, bpm: 90, loudFrom: 1.5 }), APPLE);
+  assertKernelTakes(plan, a, song({ duration: 200 }));
+  assert.deepEqual([plan.keys[0][0], plan.bStart, plan.keys.length], [198, 0, 2]);
+});
+
+test("like Apple, a song loud to its end is not cut short", () => {
+  const [a, b] = [song({ duration: 200, bpm: 120 }), song({ duration: 200, bpm: 90 })];
+  const result = planMix(a, b, APPLE);
+  assertKernelTakes(result.plan, a, b);
+  assert.ok(result.plan.keys[0][0] > 198);
+});
+
+test("like Apple, two songs that could share a beat are joined by the ring too, not by a mix Apple would not make", () => {
+  const [a, b] = [song({ bpm: 124 }), song({ bpm: 125, attributes: { albumName: "Other" } })];
+  assert.equal(planMix(a, b, APPLE).kind, "ring");
+});
+
+// A song at 120 bpm (a bar every 2 s) whose sections start on the bars `sections`.
+const sectioned = (sections, given) => {
+  const made = song({ bpm: 120, duration: 200, attributes: { genreNames: ["Pop"], ...given.attributes }, ...given });
+  const times = Array.from({ length: 398 }, (_, i) => i / 2);
+  const score = times.map((_, i) => (i % 4 ? 200 : sections.includes(i / 4) ? 899 : 400));
+  return { ...made, structure: { videoEvents: { timeInSeconds: times, score } } };
+};
+const FALLING = { level: (t) => (t < 186 ? -8 : -8 - 4 * (t - 186)) };
+const OPENING = { level: (t) => (t < 8 ? -25 : -8) };
+
+test("like Apple, a last section that only falls plays whole over the bars before the next song's first section", () => {
+  const [a, b] = [sectioned([0, 40, 92], FALLING), sectioned([4, 20, 40], OPENING)];
+  const result = planMix(a, b, APPLE);
+  assert.equal(result.kind, "smart");
+  assertKernelTakes(result.plan, a, b);
+  const { keys, bStart } = result.plan;
+  assert.ok(Math.abs(keys[0][0] - 186) <= 0.5, `from where it falls: ${keys[0][0]}`);
+  assert.equal(bStart, 4, "two bars before the section at 8 s");
+  assert.ok(keys.at(-2)[0] > 199 && keys.at(-2)[1] === 1, "whole to its very end");
+  const full = keys.find((key) => key[2] === 1);
+  assert.ok(Math.abs(full[0] - keys[0][0] - 2) < 0.01, "a quiet intro comes in over two seconds");
+});
+
+test("like Apple, an ending that grows again, however little, is left to ring instead", () => {
+  const b = sectioned([4, 20, 40], OPENING);
+  const again = { level: (t) => FALLING.level(t) + (t >= 190 && t < 190.5 ? 3 : 0) };
+  assert.equal(planMix(sectioned([0, 40, 92], again), b, APPLE).kind, "ring");
+});
+
+test("like Apple, neither a next song as loud from the start nor dance music is mixed by the section", () => {
+  const a = sectioned([0, 40, 92], FALLING);
+  assert.equal(planMix(a, sectioned([4, 20, 40], { level: () => -8 }), APPLE).kind, "ring");
+  assert.equal(planMix(a, sectioned([4, 20, 40], { ...OPENING, attributes: { genreNames: ["Pop", "Electronic"] } }), APPLE).kind, "ring");
+});
