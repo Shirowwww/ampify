@@ -28,10 +28,12 @@ struct PassLevels {
 class ObjectPass {
 public:
     static constexpr size_t kMaxObjects = 256;
+    static constexpr double kUnknownVolume = 0.25;
 
     // `fadeIn`: the stream's first frames fade in whatever the gain (the leveler on). Without it, only while the pass
-    // gains its objects.
-    explicit ObjectPass(double sampleRate, bool fadeIn = false);
+    // gains its objects. `playerVolume`: what the renderer brings the stream down to, which sets how much it starts
+    // too loud.
+    explicit ObjectPass(double sampleRate, bool fadeIn = false, double playerVolume = kUnknownVolume);
 
     // Meters every object, then applies the gain eased towards `targetLinear`, then `stage` when one is given
     // (Ampify's equalizer, keyed by object), then the knee. A buffer is read before it is gained, so the
@@ -46,6 +48,7 @@ private:
 
     double m_sampleRate;
     bool m_fadeIn;
+    double m_playerVolume;
     size_t m_elapsed = 0;  // frames this pass has processed since the stream was opened
     GainRamp m_ramp;
     std::vector<float> m_curve;

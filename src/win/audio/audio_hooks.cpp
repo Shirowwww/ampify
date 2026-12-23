@@ -769,7 +769,8 @@ void OnSpatialStreamActivated(const PROPVARIANT* params, REFIID riid, void* stre
     GainPolicy* policy = g_policy.load();
     {
         std::lock_guard<std::mutex> guard(g_passLock);
-        g_objectPass = std::make_unique<audio::ObjectPass>(rate, policy && policy->Leveling());
+        g_objectPass = std::make_unique<audio::ObjectPass>(rate, policy && policy->Leveling(),
+                                                             detail::LastPlayerVolume());
     }
     if (policy) policy->ObjectRate(rate);
     g_spatialRate = rate;

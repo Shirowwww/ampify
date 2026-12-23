@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <cmath>
 #include <numbers>
 #include <span>
@@ -146,6 +147,21 @@ TEST_CASE(ObjectPass_WithTheLevelerOnANewStreamFadesInBeforeItsGainComes) {
     CHECK(wet[kRate / 10] < 0.5f * dry[kRate / 10]);                 // held down though no gain is asked yet
     CHECK(wet[kRate * 6 / 10] < wet[kRate * 9 / 10]);                // then rising
     CHECK_NEAR(wet[kRate * 9 / 10], 2.0 * dry[kRate * 9 / 10], 0.01);  // and at the gain once it came
+}
+
+TEST_CASE(ObjectPass_TheFadeUndoesTheRenderersLoudStartAtThePlayersVolume) {
+    // The renderer: full volume for 0.3 s, then a straight line down to the player's volume at 0.8 s.
+    constexpr size_t kRate = 48000;
+    for (const double volume : {0.126, 0.5, 1.0}) {
+        std::vector<float> wet(kRate, 0.1f);
+        ampify::audio::ObjectBuffer buffer{&wet, wet.data()};
+        ampify::audio::ObjectPass pass(kRate, true, volume);
+        pass.Process(std::span(&buffer, 1), kRate, 1.0);
+        for (const double at : {0.0, 0.2, 0.4, 0.55, 0.7, 0.9}) {
+            const double rendererVolume = 1.0 + (volume - 1.0) * std::clamp((at - 0.3) / 0.5, 0.0, 1.0);
+            CHECK_NEAR(wet[static_cast<size_t>(at * kRate)] * rendererVolume, 0.1 * volume, 1e-4);
+        }
+    }
 }
 
 TEST_CASE(ObjectPass_FadeHappensOncePerStream) {

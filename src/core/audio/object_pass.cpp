@@ -7,17 +7,20 @@ namespace ampify::audio {
 
 namespace {
 
-// Apple Music opens a new spatial stream at each seek, and the Dolby Atmos renderer plays its first 0.8 s 10 to 15 dB
-// louder than the same passage played through (measured on Dolby Atmos for Headphones, 2026-11-09). Held down, then
-// brought up over the rest of that time, a seek or an A-B loop return sounds even.
+// Apple Music opens a new spatial stream at each song or seek, and the Dolby Atmos renderer plays it at full volume for
+// 0.3 s, then comes down to the player's volume in a straight line until 0.8 s (measured on Dolby Atmos for Headphones,
+// 2026-12-23: 18 dB too loud at a volume of 0.126). The fade is that line's inverse, so the start sounds even.
 constexpr double kFadeInSeconds = 0.8;
-constexpr double kFadeInHoldSeconds = 0.4;
-constexpr double kFadeInFloorDb = -12.0;
+constexpr double kFadeInHoldSeconds = 0.3;
+constexpr double kLowestVolume = 0.01;  // muted or nearly: nothing to hear, and nothing to divide by
 
 }  // namespace
 
-ObjectPass::ObjectPass(double sampleRate, bool fadeIn)
-    : m_sampleRate(sampleRate), m_fadeIn(fadeIn), m_ramp(sampleRate) {}
+ObjectPass::ObjectPass(double sampleRate, bool fadeIn, double playerVolume)
+    : m_sampleRate(sampleRate),
+      m_fadeIn(fadeIn),
+      m_playerVolume(std::clamp(playerVolume, kLowestVolume, 1.0)),
+      m_ramp(sampleRate) {}
 
 bool ObjectPass::FadeIn(size_t frames) {
     const auto hold = static_cast<size_t>(kFadeInHoldSeconds * m_sampleRate);
@@ -25,8 +28,9 @@ bool ObjectPass::FadeIn(size_t frames) {
     if (frames == 0 || m_elapsed >= total) return false;
     for (size_t frame = 0; frame < frames && m_elapsed + frame < total; frame++) {
         const size_t at = m_elapsed + frame;
-        const double rise = at < hold ? 0.0 : static_cast<double>(at - hold) / static_cast<double>(total - hold);
-        m_curve[frame] *= static_cast<float>(std::pow(10.0, kFadeInFloorDb * (1.0 - rise) / 20.0));
+        const double fall = at < hold ? 0.0 : static_cast<double>(at - hold) / static_cast<double>(total - hold);
+        const double rendererVolume = 1.0 + (m_playerVolume - 1.0) * fall;
+        m_curve[frame] *= static_cast<float>(m_playerVolume / rendererVolume);
     }
     return true;
 }
