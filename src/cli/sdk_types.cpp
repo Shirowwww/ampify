@@ -516,7 +516,8 @@ declare const Ampify: {
     // The same song in Apple's other version, null when there is none. Since 1.8.8
     twin(catalogId: string, rating?: "explicit" | "clean", options?: { storefront?: string }): Promise<SongTwin | null>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
-    beat(): SongBeat;  // since 1.8.8; with audio.analyze it also listens to the sound
+    // Since 1.8.8; with audio.analyze it also listens to the sound. source: that reading alone, "none" without it
+    beat(options?: { source?: "song" | "sound" }): SongBeat;
   };
   // Moves the `content: artwork` layers of a theme's ::before; for the script of a theme only. Since 1.8.8
   artwork: {

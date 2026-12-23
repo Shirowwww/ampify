@@ -18,7 +18,8 @@
 - `on-song-beat` in an `animation` follows the beats Apple found in the song, stronger on the first of each bar. A song
   without that analysis moves with the bass.
 - A theme's script can move its artwork with `Ampify.artwork.play()`, and `Ampify.music.beat()` tells it where the song
-  is between two beats and when the next ones come.
+  is between two beats and when the next ones come. It can also give Apple's beats and the ones heard apart, for a
+  script that wants to compare them.
 
 ### Marketplace
 

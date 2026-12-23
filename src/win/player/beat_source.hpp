@@ -18,8 +18,9 @@ class BeatSource final : public BeatHost {
 public:
     BeatSource();
 
-    // Any thread. With `sound`, asks the engine for the analysis while the grid is missing or its offset not measured.
-    BeatReading Beat(bool sound) override;
+    // Any thread. With `sound`, asks the engine for the analysis while the grid is missing or its offset not measured,
+    // and at each call that wants the sound alone.
+    BeatReading Beat(bool sound, BeatWanted wanted) override;
 
     // The grid's last beat, for `on-song-beat`; nothing without a grid there, or while AutoMix's mix is heard (the
     // position is then that of one song only): the caller shows the live hits instead. Any thread, at each frame.

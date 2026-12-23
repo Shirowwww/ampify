@@ -43,11 +43,15 @@ std::optional<audio::BeatHit> HitFromSong(const audio::BeatGrid& grid, const aud
                                           const NowPlaying& now, std::int64_t nowMs);
 Json BeatJson(const BeatReading& reading);
 
+// What a script asks for: the song's grid with the sound in its place where it has none, or one of the two alone.
+enum class BeatWanted { Best, Song, Sound };
+BeatWanted BeatWantedFrom(std::string_view source);  // "song", "sound"; Best for anything else
+
 struct BeatHost {
     static constexpr std::string_view kCapabilityName = "music.beat";
     virtual ~BeatHost() = default;
     // `sound`: the caller may listen (audio.analyze). Without it, only the song's own grid answers.
-    virtual BeatReading Beat(bool sound) = 0;
+    virtual BeatReading Beat(bool sound, BeatWanted wanted) = 0;
 };
 
 }  // namespace ampify

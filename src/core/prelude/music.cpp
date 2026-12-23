@@ -55,8 +55,8 @@ const char kMusic[] = R"AMPIFYJS(
     // "happy", "calm", "sad" or "tense", or null without valence and energy; part: "beginning", "main", "ending".
     mood: (analysis, part) => moodOf(analysis, part),
     // The beat now and those of the next seconds, in ms from now: from Apple's analysis of the song and the playback
-    // position ("song"), else from the bass ("sound", with audio.analyze), else "none".
-    beat: () => JSON.parse(native.musicBeat()),
+    // position ("song"), else from the bass ("sound", with audio.analyze), else "none". { source } wants one alone.
+    beat: (options) => JSON.parse(native.musicBeat(String((options && options.source) || ""))),
   });
 )AMPIFYJS";
 

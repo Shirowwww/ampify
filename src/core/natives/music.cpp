@@ -77,13 +77,15 @@ struct MusicNatives : ScriptBridge {
         return RequestStarted(ctx, id);
     }
 
-    // native.musicBeat(): the BeatReading as JSON text; "none" in a process that does not follow the player.
+    // native.musicBeat(source): the BeatReading as JSON text; "none" in a process that does not follow the player.
     AMPIFY_NATIVE(MusicBeat) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
         if (!Require(ctx, ext, "player.read", &failure)) return failure;
         BeatHost* host = HostOf(ext).Capability<BeatHost>();
-        const BeatReading reading = host ? host->Beat(ext->manifest().HasPermission("audio.analyze")) : BeatReading{};
+        const BeatWanted wanted = BeatWantedFrom(String(ctx, argc, argv, 0).value_or(""));
+        const bool sound = ext->manifest().HasPermission("audio.analyze");
+        const BeatReading reading = host ? host->Beat(sound, wanted) : BeatReading{};
         const std::string text = BeatJson(reading).Dump();
         return JS_NewStringLen(ctx, text.data(), text.size());
     }
@@ -92,7 +94,7 @@ struct MusicNatives : ScriptBridge {
 void DefineMusic(api::NativeScope& scope) {
     scope.Function("musicAnalysis", MusicNatives::MusicAnalysis, 2);
     scope.Function("musicTwin", MusicNatives::MusicTwin, 3);
-    scope.Function("musicBeat", MusicNatives::MusicBeat, 0);
+    scope.Function("musicBeat", MusicNatives::MusicBeat, 1);
 }
 
 }  // namespace ampify::natives

@@ -56,8 +56,10 @@ struct Later {
 struct FakeBeat : ampify::BeatHost {
     BeatReading reading;
     std::vector<bool> asked;
-    BeatReading Beat(bool sound) override {
+    std::vector<ampify::BeatWanted> wanted;
+    BeatReading Beat(bool sound, ampify::BeatWanted source) override {
         asked.push_back(sound);
+        wanted.push_back(source);
         return reading;
     }
 };
@@ -192,4 +194,18 @@ TEST_CASE(MusicBeat_NeedsPlayerReadAndListensOnlyWithAudioAnalyze) {
                          "const b = Ampify.music.beat(); Ampify.log(b.source + ' ' + b.bpm + ' ' + b.beats.length);");
     CHECK(engine->Start());
     CHECK(f.Logged("[engine] none null 0"));
+}
+
+TEST_CASE(MusicBeat_AsksForOneReadingAlone) {
+    using ampify::BeatWanted;
+    ampify::test::ElementFixture<> f;
+    FakeBeat beat;
+    f.host.beat = &beat;
+    auto theme = f.Make({.id = "theme", .permissions = R"("player.read","audio.analyze")"}, R"(
+        for (const options of [undefined, { source: "song" }, { source: "sound" }, { source: "other" }, null]) {
+          Ampify.music.beat(options);
+        })");
+    CHECK(theme->Start());
+    CHECK((beat.wanted == std::vector<BeatWanted>{BeatWanted::Best, BeatWanted::Song, BeatWanted::Sound,
+                                                  BeatWanted::Best, BeatWanted::Best}));
 }

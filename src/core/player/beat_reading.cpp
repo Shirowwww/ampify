@@ -84,6 +84,11 @@ std::optional<audio::BeatHit> HitFromSong(const audio::BeatGrid& grid, const aud
     return hit;
 }
 
+BeatWanted BeatWantedFrom(std::string_view source) {
+    if (source == "song") return BeatWanted::Song;
+    return source == "sound" ? BeatWanted::Sound : BeatWanted::Best;
+}
+
 Json BeatJson(const BeatReading& reading) {
     static constexpr const char* kSources[] = {"none", "sound", "song"};
     constexpr double kTenths = 10;

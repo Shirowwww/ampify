@@ -194,7 +194,8 @@ Apple has no other version, and for a song that is in the wanted one already. `{
 ## The beat
 
 ```js
-Ampify.music.beat()   // the beat now and the next ones (since 1.8.8)
+Ampify.music.beat()                      // the beat now and the next ones (since 1.8.8)
+Ampify.music.beat({ source: "sound" })   // from the bass alone; "song": from Apple's analysis alone
 ```
 
 | Field | Content |
@@ -212,6 +213,9 @@ Ampify.music.beat()   // the beat now and the next ones (since 1.8.8)
 - After a seek, the next call is right. No need to call it more than once or twice a second: `beats` says what comes.
 - With `audio.analyze` as well, the bass tells how late the song is heard, and `confidence` goes from 0.9 to 1. It also
   takes over, at 0.6 at most, in a song without analysis and during an AutoMix mix.
+- `{ source }` gives one reading alone, or `"none"` where there is none. Ask for both to compare them or blend them:
+  their `at` count from the same now, when each beat is heard. `"sound"` needs `audio.analyze`. It listens
+  while you ask at least once a second, and answers once it has heard a few beats.
 - It runs in the interface process. In the audio process, `source` is `"none"`.
 
 ## Library

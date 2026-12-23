@@ -71,20 +71,22 @@ std::shared_ptr<const audio::BeatGrid> BeatSource::Follow(const NowPlaying& now,
     return grid;
 }
 
-BeatReading BeatSource::Beat(bool sound) {
+BeatReading BeatSource::Beat(bool sound, BeatWanted wanted) {
     const NowPlaying now = CurrentNowPlaying();
     const std::int64_t nowMs = SharedAudioNowMs();
     audio::SharedAudio* block = sound ? SharedAudioBlock() : nullptr;
     const audio::BeatHit live = block ? audio::ReadSharedBeat(*block) : audio::BeatHit{};
     std::optional<BeatReading> song;
-    {
+    if (wanted == BeatWanted::Sound) {
+        if (block && now.playing) audio::DemandShared(*block, nowMs);
+    } else {
         std::lock_guard<std::mutex> guard(m_lock);
         if (auto grid = Follow(now, live, nowMs)) song = BeatFromSong(*grid, m_offset, now, nowMs);
         if (block && now.playing && (!song || !m_offset.Settled())) audio::DemandShared(*block, nowMs);
     }
     if (song) return *song;
     audio::SharedAudioReading heard;
-    if (!block || !audio::ReadShared(*block, nowMs, heard)) return BeatFromSound({}, 0, 0, now, nowMs);
+    if (wanted == BeatWanted::Song || !block || !audio::ReadShared(*block, nowMs, heard)) return BeatFromSound({}, 0, 0, now, nowMs);
     return BeatFromSound(live, heard.tempo.bpm, heard.tempo.confidence, now, nowMs);
 }
 
