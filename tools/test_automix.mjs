@@ -886,6 +886,10 @@ function assertKernelTakes(plan, a, b) {
     assert.ok(delay >= 0.05 && delay <= 2 && feedback >= 0 && feedback <= 0.9);
     assert.ok(level > 0 && level <= 2, "an echo level the kernel takes");
   }
+  if (plan.reverb) {
+    const { from, to, send } = plan.reverb;
+    assert.ok(!cut && from >= first[0] && from < to && to <= last[0] && send > 0 && send <= 1, "a reverb the kernel takes");
+  }
   if (plan.gate) {
     const { beats, on, duck, until } = plan.gate;
     assert.ok(beats.length >= 1 && beats.length <= 128, "stabs the kernel takes");
@@ -1586,6 +1590,20 @@ test("like Apple, a last section that only falls plays whole over the bars befor
   assert.ok(keys.at(-2)[0] > 199 && keys.at(-2)[1] === 1, "whole to its very end");
   const full = keys.find((key) => key[2] === 1);
   assert.ok(Math.abs(full[0] - keys[0][0] - 2) < 0.01, "a quiet intro comes in over two seconds");
+});
+
+test("like Apple, a last section soon silent goes into a reverb, with a kernel that has it", () => {
+  const reverb = { ...APPLE, can: new Set([...APPLE.can, "reverb"]) };
+  const b = sectioned([4, 20, 40], OPENING);
+  const soon = (silent) => sectioned([0, 40, 92], { level: (t) => (t < 184 ? -8 : t < silent ? -8 - 4 * (t - 184) : -70) });
+  const { plan } = planMix(soon(188), b, reverb);
+  assertKernelTakes(plan, soon(188), b);
+  const at = plan.keys[0][0];
+  assert.deepEqual({ ...plan.reverb }, { from: at, to: at + 2, send: 0.75 });
+  assert.equal(planMix(soon(188), b, APPLE).plan.reverb, undefined, "a kernel without it");
+  assert.equal(planMix(soon(190), b, reverb).plan.reverb, undefined, "five seconds of sound are enough");
+  const atmos = { ...reverb, can: new Set([...reverb.can, "atmos"]), atmosPlays: true };
+  assert.equal(planMix({ ...soon(188), atmos: true }, b, atmos).plan?.reverb, undefined, "stereo only");
 });
 
 test("like Apple, an ending that grows again, however little, is left to ring instead", () => {

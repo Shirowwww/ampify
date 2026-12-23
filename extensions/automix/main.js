@@ -169,6 +169,9 @@ const INTRO_IN_S = 2;             // which comes in over this long
 const INTRO_RISE_DB_S = 2;        // unless it rises by itself this fast, with no fall over INTRO_DIP_DB (fitted, 31 of 32 songs)
 const INTRO_DIP_DB = 2;
 const HEARD_DB = -60;             // silence before the next song's first sound is skipped
+const REVERB_UNDER_S = 5;         // a last section that sounds for less than this goes into a reverb,
+const REVERB_IN_S = 2;            // more and more of it over this long
+const REVERB_SEND = 0.75;         // up to this much
 // The genres it leaves out, by their English and Korean names: dance music anywhere among a song's genres, others as
 // its main one.
 const NO_SMART_ANY = /^(electronic|electronica|dance|house|techno|trance|dubstep|garage|breakbeat|hardcore|ambient|downtempo|industrial|bass|일렉트로닉|댄스|하우스|테크노|트랜스)$/i;
@@ -721,7 +724,8 @@ function slopeOf(values) {
          values.reduce((sum, _, i) => sum + (i - middle) ** 2, 0) / CURVE_STEP_S;
 }
 
-// Where the last section of a song starts to fall, when it does nothing but fall to the end; null when it does not.
+// Where the last section of a song starts to fall, when it does nothing but fall to the end, and how long that section
+// sounds; null when it does not.
 function fallStart(song, structure, curve) {
   const phrase = nearestPhrase(structure, structure.bars[structure.sections.at(-1)]);
   const from = Math.ceil(phrase / CURVE_STEP_S) + 1;
@@ -734,7 +738,8 @@ function fallStart(song, structure, curve) {
     sum + weight * ((curve[from + i + 1 - back] ?? curve.at(-1)) - (curve[from + i - back] ?? curve.at(-1))), 0);
   let at = peak;
   while (at < end.length - 1 && falling(at) > -FADE_DB_S * CURVE_STEP_S + 1e-6) at++;
-  return phrase + at * CURVE_STEP_S;
+  const lastSound = curve.findLastIndex((db) => db > HEARD_DB);
+  return { at: phrase + at * CURVE_STEP_S, soundS: lastSound * CURVE_STEP_S - Math.ceil(phrase / CURVE_STEP_S) * CURVE_STEP_S };
 }
 
 // Where the next song starts under a mix of `length` seconds, and whether it is to come in slowly (an intro that does
@@ -761,21 +766,28 @@ function noSmartGenre(song) {
 }
 
 // The last section of the current song whole, over the next one from its start or the bars before its first section.
-// The longest mix does not bound it either. Apple adds a reverb to an ending that is soon silent: not done here.
+// The longest mix does not bound it either. An ending
+// that is soon silent goes into a reverb, with a kernel that has it ("reverb"; stereo only).
 function smartMix(a, b, options) {
   const [curveA, curveB] = [loudnessOf(a)?.curve, loudnessOf(b)?.curve];
   const [partsA, partsB] = [sectionsOf(a), sectionsOf(b)];
   if (!curveA || !curveB || !partsA || !partsB || [a, b].some(noSmartGenre)) return null;
-  const at = fallStart(a, partsA, curveA);
-  if (at === null) return null;
+  const ending = fallStart(a, partsA, curveA);
+  if (!ending) return null;
+  const { at, soundS } = ending;
   const into = introStart(partsB, curveB, Math.max(SMART_LEAST_S, a.duration - at));
   const latest = a.duration - endRoom();
   if (!into || !(at > options.earliest) || !(into.bStart + latest - at < b.duration)) return null;
   const inS = Math.min(into.intro ? INTRO_IN_S : RING_IN_S, latest - RING_OUT_S - at);
   if (inS < RING_IN_S) return null;
   const rise = into.intro ? [0.25, 0.5, 0.75].map((x) => [at + x * inS, 1, 1 - (1 - x) ** 2]) : [];
-  return { kind: "smart", bars: 0, plan: { bStart: into.bStart, keys: [
-    [at, 1, 0], ...rise, [at + inS, 1, 1], [latest - RING_OUT_S, 1, 1], [latest, 0, 1]] } };
+  const plan = { bStart: into.bStart, keys: [
+    [at, 1, 0], ...rise, [at + inS, 1, 1], [latest - RING_OUT_S, 1, 1], [latest, 0, 1]] };
+  if (soundS < REVERB_UNDER_S && options.can.has("reverb") && !inAtmos(a, options.atmosPlays)) {
+    const to = Math.min(at + REVERB_IN_S, latest);
+    plan.reverb = { from: at, to, send: REVERB_SEND * (to - at) / REVERB_IN_S };
+  }
+  return { kind: "smart", bars: 0, plan };
 }
 
 // The current song left to ring under the next one (RING_DB). The longest mix does not bound it: one of the two is all
