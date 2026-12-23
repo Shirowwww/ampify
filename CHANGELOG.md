@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.8.8 (2026-12-23)
+
+Apple Music asks much less of the processor while a song plays, Sing works on Dolby Atmos songs, and the themes had a
+round of care.
 
 ### Themes
 
@@ -10,6 +13,8 @@
   jagged line. The light scheme gets the same glass.
 - Palettes 1.4.0 goes from eleven color schemes to seven. Those that looked alike are gone.
 - Artwork on the beat 1.1.0 also moves the cover in the Song panel. Themes reach that cover as `.panel-artwork`.
+- Artwork on the beat, and any theme that uses `on-beat`, takes about half the processor time it did. The movement is
+  the same.
 - With the bar's buttons in the middle, skipping a song no longer draws a white line across the elapsed time.
 - Console, and any theme that puts the buttons at one end: the progress line goes under the buttons when you ask for it.
 - Cinema 1.4.2: the sidebar starts level with the pages.
@@ -28,9 +33,14 @@
 
 ### Player
 
+- The bars dancing beside the song playing move 60 times a second, where Apple Music redrew them at every frame of the
+  screen. On a 240 Hz screen, a playing song now takes about a third of the processor time it took, with or without a
+  theme.
 - The icons at the right of the playback bar share one style, one line and one spacing, Apple's and Ampify's alike.
 - Full-screen lyrics have no scroll bar. Scroll them, and every line shows until the song catches up, even when you
   chose to see only a few.
+- Word-by-word lyrics with a soft edge: a word sung in several parts no longer lights up the wrong way round between two
+  of them (#5).
 - The lyrics in the Song panel are readable in the light scheme. They were white on white.
 - Animated cover 1.1.0 also plays in the Song panel.
 - Sing 1.2.0 takes the singer out of Dolby Atmos songs too, and they stay in Dolby Atmos.
