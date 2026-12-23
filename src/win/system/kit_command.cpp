@@ -30,16 +30,6 @@ std::filesystem::path KernelFolder() {
     return std::filesystem::path(std::wstring(path, length)).parent_path();
 }
 
-std::string ReadAll(HANDLE pipe) {
-    std::string text;
-    char buffer[4096];
-    DWORD read = 0;
-    while (ReadFile(pipe, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
-        if (text.size() < 256 * 1024) text.append(buffer, read);  // the page needs a summary, not megabytes
-    }
-    return text;
-}
-
 RunResult RunAmpify(const std::vector<std::string>& arguments) {
     RunResult result;
     std::filesystem::path program = KernelFolder() / kCliFile;
@@ -81,8 +71,9 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
     }
 
     std::string errText;
-    std::thread errReader([&errText, errRead] { errText = ReadAll(errRead); });
-    result.out = ReadAll(outRead);
+    bool errComplete = true, outComplete = true;
+    std::thread errReader([&errText, &errComplete, errRead] { errText = ReadCommandOutput(errRead, errComplete); });
+    result.out = ReadCommandOutput(outRead, outComplete);
     if (WaitForSingleObject(process.hProcess, kRunLimitMs) == WAIT_TIMEOUT) {
         TerminateProcess(process.hProcess, 1);
         WaitForSingleObject(process.hProcess, 5000);
@@ -93,6 +84,7 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
     }
     errReader.join();
     result.err = std::move(errText);
+    if (!outComplete) result.err += "\nthe answer of " + std::string(kCliFile) + " is too long and was cut";
     CloseHandle(outRead);
     CloseHandle(errRead);
     CloseHandle(process.hThread);
@@ -101,6 +93,18 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
 }
 
 }  // namespace
+
+std::string ReadCommandOutput(void* pipe, bool& complete) {
+    std::string text;
+    complete = true;
+    char buffer[4096];
+    DWORD read = 0;
+    while (ReadFile(pipe, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
+        if (text.size() + read > kMaxOutputBytes) complete = false;
+        if (complete) text.append(buffer, read);
+    }
+    return text;
+}
 
 void RunAmpifyInBackground(const std::vector<std::string>& arguments, std::function<void(int code)> done) {
     std::thread([arguments, done = std::move(done)]() mutable {

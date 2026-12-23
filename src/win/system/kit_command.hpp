@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <map>
@@ -12,6 +13,14 @@
 #include "../../core/natives/kit.hpp"
 
 namespace ampify::win {
+
+// The most a command may answer. `market --json` grows with the catalog and with what is installed: 376 KB with 38
+// elements.
+inline constexpr std::size_t kMaxOutputBytes = std::size_t{8} << 20;
+
+// Reads a command's pipe (a HANDLE) to the end whatever the size, so the command never blocks on a full pipe.
+// `complete` is false when the text was cut at kMaxOutputBytes.
+std::string ReadCommandOutput(void* pipe, bool& complete);
 
 // Runs ampify.exe with these arguments on a thread of its own, with no window, and calls `done` there with its exit code.
 void RunAmpifyInBackground(const std::vector<std::string>& arguments, std::function<void(int code)> done);
