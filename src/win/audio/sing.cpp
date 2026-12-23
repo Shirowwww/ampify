@@ -376,6 +376,7 @@ void FollowTailMix() {
 
 // The deck's copy of the old song gets what Apple's stream gets.
 bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
+    if (AutoMixTailChannels() != 2) return heard;  // a silent stream beside the deck's own, on another thread
     FollowTailMix();
     const auto mode = static_cast<Mode>(g_mode.load(std::memory_order_relaxed));
     if (mode != Mode::Studio) {
@@ -413,6 +414,7 @@ bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
 
 // The places are the second player's own of now: it plays a song whose objects do not move, ahead of what is heard.
 bool SingTailObjects(float* samples, unsigned frames, int rate, int channels, void* const* items, bool heard) {
+    if (AutoMixTailChannels() != channels) return heard;  // as in SingTail
     FollowTailMix();
     const auto width = static_cast<size_t>(channels);
     if (!SingHoldsSound()) g_tailOn = false;

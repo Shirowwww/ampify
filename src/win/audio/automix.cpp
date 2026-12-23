@@ -1601,6 +1601,8 @@ const void* CurrentSong() {
     return item.get();  // released here: only its address is kept, to compare
 }
 
+int AutoMixTailChannels() { return g_deckChannels.load(std::memory_order_relaxed); }
+
 float AutoMixTailVoice() { return g_deckOpen.load(std::memory_order_relaxed) ? g_deck.TailVoice() : 1.0f; }
 
 double AutoMixTailTime() { return g_deckOpen.load(std::memory_order_relaxed) ? g_deck.TailTime() : -1; }

@@ -66,6 +66,7 @@ void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream
 // The second player's: its sound comes in (`silent`: none), the old song goes out. False when that is silence.
 bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
                  int channels = 2);
+int AutoMixTailChannels();  // of the one stream the deck plays the old song in; its second player may open others
 // What the deck's last block of the old song was, for Sing: what is left of its voice (the plan's voiceOut, 1 without
 // one or without a mix) and its time there (-1 when the deck sent none of it).
 float AutoMixTailVoice();
