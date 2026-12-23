@@ -284,7 +284,9 @@ Row MakeRow(const FoundRow& found, const RowFillPlan& plan, int64_t lineStartMs)
     StartPath(row, compositor, sungName.c_str(), plan.Sung());
     if (plan.Soft()) StartPath(row, compositor, unsungName.c_str(), plan.Unsung());
     auto sung = compositor.CreateExpressionAnimation(L"Clamp(fill." + sungName + L", 0, 1)");
-    auto unsung = compositor.CreateExpressionAnimation(L"Clamp(fill." + unsungName + L", 0, 1)");
+    // Never before the sung stop, whatever the compositor rounds: crossed, they swap the row's colours.
+    auto unsung = compositor.CreateExpressionAnimation(L"Clamp(Max(fill." + unsungName + L", fill." + sungName +
+                                                       L"), 0, 1)");
     sung.SetReferenceParameter(L"fill", row.edge);
     unsung.SetReferenceParameter(L"fill", row.edge);
     row.ours.ColorStops().GetAt(1).StartAnimation(L"Offset", sung);

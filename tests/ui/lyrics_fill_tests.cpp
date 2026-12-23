@@ -121,6 +121,19 @@ TEST_CASE(LyricsFill_ASoftEdgesStopsNeverGoBackNorCross) {
     CHECK(EdgeAt(soft.sung, 2200) >= 0.98 - 1e-9);   // all of it sung at the end
 }
 
+TEST_CASE(LyricsFill_ASoftEdgeHoldsBetweenTouchingSyllables) {
+    // Issue #5: "mysti|fied" waiting for its second syllable, the sung stop a hair past the unsung one: the row's
+    // colours swapped until it was sung. Syllables of a word touch, off by a rounding or overlapped by kerning.
+    std::vector<LyricWord> words{Word(0, 300), Word(600, 900)};
+    for (const double end : {0.1 + 0.2, 0.31}) {
+        std::vector<WordSpan> spans{{0.0, end}, {0.3, 0.7}};
+        ampify::SoftFillPaths soft = ampify::SoftRowFillPaths(words, spans, 0, 0.1);
+        for (double at = 300; at <= 600; at += 10) CHECK(EdgeAt(soft.sung, at) <= EdgeAt(soft.unsung, at));
+        CHECK(Near(EdgeAt(soft.sung, 450), 0.3));
+        CHECK(Near(EdgeAt(soft.sung, 900), 0.7));
+    }
+}
+
 // The iPhone app lifts a word from its start, over a second or its own length when longer, slowing down.
 TEST_CASE(LyricsFill_AWordRisesFromItsStartOverASecondOrItsLength) {
     CHECK(Near(ampify::LiftAt(1000, 1250, 900), 0.0));

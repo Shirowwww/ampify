@@ -92,6 +92,9 @@ SoftFillPaths SoftRowFillPaths(std::span<const LyricWord> words, std::span<const
     if (count == 0) return paths;
     const double half = std::max(width, 0.0) / 2;
     auto at = [&](int64_t ms) { return static_cast<double>(ms - lineStartMs); };
+    // Where word i ends for the sung stop, never past the next word's start: the syllables of a word touch, and the
+    // stops, crossed by a rounding, swap the row's colours (issue #5).
+    auto endOf = [&](size_t i) { return i + 1 < count ? std::min(spans[i].to, spans[i + 1].from) : spans[i].to; };
     // The soft part's centre, `edge`, crosses word i from half a width before it to half a width past it; each stop
     // follows it, half a width away, held within the bounds of the word being sung.
     double sungLow = -kUnbounded;
@@ -103,8 +106,8 @@ SoftFillPaths SoftRowFillPaths(std::span<const LyricWord> words, std::span<const
         PushClamped(paths.unsung, t0, edge0 + half, t1, edge1 + half, unsungLow, unsungHigh);
     };
     for (size_t i = 0; i < count; i++) {
-        sungLow = i == 0 ? -kUnbounded : spans[i - 1].to;
-        sungHigh = spans[i].to;
+        sungLow = i == 0 ? -kUnbounded : endOf(i - 1);
+        sungHigh = std::max(sungLow, endOf(i));
         unsungLow = spans[i].from;
         unsungHigh = i + 1 < count ? spans[i + 1].from : kUnbounded;
         const double begin = std::max(at(words[i].startMs), 0.0);
