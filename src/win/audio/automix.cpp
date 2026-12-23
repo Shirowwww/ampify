@@ -621,6 +621,7 @@ public:
         if (automix::Loops(plan)) g_deck.SetLoop(plan.loop.from, plan.loop.length, plan.loop.rolls);
         if (automix::Gates(plan)) g_deck.SetGate(plan.gate);
         if (automix::VoicesOut(plan)) g_deck.SetVoiceOut(plan.voiceOut);
+        if (automix::Reverbs(plan)) g_deck.SetReverb();
         g_feed.start = 0;
         g_feed.live = false;
         g_feed.quiet = g_feed.crawling = false;
@@ -891,6 +892,7 @@ public:
         if (automix::Cuts(plan)) also += ", a cut";
         if (automix::Echoes(plan)) also += ", an echo every " + detail::Fixed(plan.echo.delay, 3) + " s";
         if (automix::Loops(plan)) also += ", a loop of " + detail::Fixed(plan.loop.length, 3) + " s";
+        if (automix::Reverbs(plan)) also += ", a reverb";
         Note("AutoMix: mix planned into the next song at " + detail::Fixed(plan.keys.front().at, 1) + " s" + also);
         Wake();
         return {};

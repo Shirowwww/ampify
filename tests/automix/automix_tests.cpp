@@ -1587,6 +1587,64 @@ TEST_CASE(AutoMix_ThePlanReadsAVoiceOut) {
     CHECK(error.find("voiceOut") != std::string::npos);
 }
 
+TEST_CASE(AutoMix_CheckKeepsTheReverbWithinTheMix) {
+    MixPlan plan = Plan();
+    plan.reverb = {100, 102, 0.75};
+    CHECK(Reverbs(plan));
+    CHECK(Check(plan, 200, 200).empty());
+    CHECK(ReverbSendAt(plan, 99) == 0);
+    CHECK_NEAR(ReverbSendAt(plan, 101), 0.375, 1e-9);
+    CHECK(ReverbSendAt(plan, 107) == 0.75);  // until A is gone
+    CHECK(ReverbSendAt(Plan(), 101) == 0);
+    plan.reverb = {99, 102, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // before the mix
+    plan.reverb = {104, 109, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // past it
+    plan.reverb = {102, 102, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // at once
+    plan.reverb = {100, 102, 1.5};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan.reverb = {100, 102, NAN};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan = CutPlan();
+    plan.reverb = {110, 111, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());
+}
+
+TEST_CASE(AutoMix_ThePlanReadsAReverb) {
+    std::string error;
+    std::optional<MixPlan> plan = PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"reverb":{"from":100,"to":102,"send":0.75}})"),
+        &error);
+    REQUIRE(plan.has_value());
+    CHECK(plan->reverb.from == 100 && plan->reverb.to == 102 && plan->reverb.send == 0.75);
+    CHECK(!PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"reverb":{"from":100,"to":102}})"), &error));
+    CHECK(error.find("reverb") != std::string::npos);
+}
+
+TEST_CASE(AutoMix_TheReverbIsFedFromThePlansTimeUntilAIsGone) {
+    FakeDecks decks;
+    MixSession session(decks);
+    MixPlan plan = Plan();
+    plan.reverb = {100, 102, 0.75};
+    REQUIRE(session.Start(plan, 200, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+    bool full = false;
+    for (size_t i = 0; i < decks.gains.size(); i++) {
+        const double a = 80 + decks.gainClock[i];
+        if (a < 99.9) CHECK(decks.gains[i].reverbSend == 0);
+        if (a > 100.5 && a < 101.5) CHECK_NEAR(decks.gains[i].reverbSend, (a - 100) / 2 * 0.75, 0.02);
+        if (a > 102.1 && a < 107.9) {
+            CHECK(decks.gains[i].reverbSend == 0.75);
+            full = true;
+        }
+    }
+    CHECK(full);
+    CHECK(decks.ApplesAlone() && decks.gains.back().reverbSend == 0);
+}
+
 TEST_CASE(AutoMix_TheGateIsOnFromItsFirstStabToItsEnd) {
     const MixPlan plan = GatePlan();
     CHECK(GateAt(plan, 100.5) == 0);

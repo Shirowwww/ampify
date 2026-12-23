@@ -29,6 +29,7 @@
 #include <vector>
 
 #include "mix_plan.hpp"
+#include "reverb.hpp"
 
 namespace ampify::automix {
 
@@ -53,6 +54,8 @@ struct DeckGains {
     double tailMuffle = 0;
     // 1: B (Apple's stream) in the stabs SetGate gave, A dipping under each; 0: neither.
     double gate = 0;
+    // How much of the deck's A, filtered, goes into its reverb (SetReverb), heard with A at A's volume.
+    double reverbSend = 0;
 };
 
 struct DeckStep {
@@ -106,6 +109,8 @@ public:
     void SetGate(const Gate& gate);
     // A's singer turned down from voiceOut.from to voiceOut.to (A's time): TailVoice follows it. After Open.
     void SetVoiceOut(const VoiceOut& voiceOut);
+    // A reverb for A, fed as the gains' `reverbSend` says. Stereo only: none on another number of channels. After Open.
+    void SetReverb();
     bool LoopHeld() const;  // all of the loop came in: nothing more of the second player's sound is needed
 
     // Reached in a straight line a fiftieth of a second from now, at the same instant in both streams. `volume` is
@@ -276,6 +281,7 @@ private:
     Sweep m_mainThin[2];   // the crossover: B's high-pass, in two stages
     Sweep m_tailMuffle[2]; // and A's low-pass
     Echo m_echo;
+    Reverb m_reverb;
 
     // The loop: the second player's frames from a seam before it to its end, the seam blended into its last frames
     // once all came in, so that the loop's end leads into its start as A led into it.

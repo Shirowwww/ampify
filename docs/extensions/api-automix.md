@@ -42,8 +42,8 @@ match with Apple's sound, `null` until measured.
 
 ## Plans
 
-`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut }`. Times are seconds in the current song; `bStart` is
-where the next song starts, in its own time.
+`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut, reverb }`. Times are seconds in the current song;
+`bStart` is where the next song starts, in its own time.
 
 Hand a plan over at least 14 s ahead. A plan whose mix has not begun is replaced by the next one. Pause, seek, skip or a
 queue change cancels it, and Apple's player goes on alone.
@@ -79,6 +79,7 @@ before the first key. Key times stay in the song's own time.
 | `loop` | `{ from, length, rolls }` |
 | `gate` | `{ beats, on, duck, until }` |
 | `voiceOut` | `{ from, to, keep }` |
+| `reverb` | `{ from, to, send }` |
 
 **`echo`** repeats the current song from `from` to `to`, and the repeats ring on after it is gone. `delay` is 0.05 to 2
 s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most.
@@ -92,6 +93,9 @@ seconds (0.02 to 2), while the current song dips by `duck` (0 to 1). From `until
 
 **`voiceOut`** turns the current singer down from `from` to `to`, to `keep` (0 to 1). Not on a cut or on Dolby Atmos.
 
+**`reverb`** sends the current song into a reverb of 5 s, from none at `from` to `send` (0 to 1) at `to` and on. It
+follows the song's volume and ends with it. Not on a cut or on Dolby Atmos.
+
 ## Features
 
 Test `state().features` before using anything beyond volumes, bass and speed. An older kernel has no list and ignores or
@@ -103,6 +107,7 @@ refuses the rest.
 | `crossover` | Nine-number keys | 1.5.7 |
 | `gate`, `roll` | `gate` and `rolls` | 1.5.9 |
 | `voice-out` | `voiceOut` | 1.8.1 |
+| `reverb` | `reverb` | 1.8.7 |
 | `atmos` | Mixing Dolby Atmos songs | In 1.8.0 |
 
 ## Dolby Atmos

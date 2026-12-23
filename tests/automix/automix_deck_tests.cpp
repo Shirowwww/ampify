@@ -905,6 +905,44 @@ TEST_CASE(AutoMixDeck_AnEchoComesBackAtThePlansLevel) {
     CHECK_NEAR(Db(loud[1] / plain[1]), 6.02, 0.1);  // the level is the return's: the loop rings as before
 }
 
+// The reverb is part of the old song: added under it while fed, still heard once the song itself is silent, gone with its
+// volume.
+TEST_CASE(AutoMixDeck_AReverbFillsWhatTheOldSongLeavesAndGoesWithItsVolume) {
+    std::vector<float> song = Song(12, 8);
+    const size_t dies = static_cast<size_t>(4.5 * kRate);
+    std::fill(song.begin() + static_cast<std::ptrdiff_t>(dies * 2), song.end(), 0.0f);  // A ends on a stop
+    auto play = [&](bool reverb) {
+        Rig rig(song);
+        rig.volume = 0.5;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        if (reverb) rig.deck.SetReverb();
+        DeckGains gains{0, 1, 1, 1};
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(0.25);
+        gains.reverbSend = 0.75;
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(2.25);
+        gains.tail = 0;
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(0.5);
+        return rig.out;
+    };
+    const std::vector<float> dry = play(false), wet = play(true);
+    const size_t at = dies;
+    const auto s = [](double seconds) { return static_cast<size_t>(seconds * kRate); };
+    CHECK(Rms(dry, at + s(0.1), at + s(0.9)) == 0);
+    const double under = Db(Rms(wet, at + s(0.1), at + s(0.9)) / Rms(dry, at - s(1), at - s(0.1)));
+    CHECK(under > -30);
+    CHECK(under < -5);
+    CHECK(Rms(wet, wet.size() / 2 - s(0.2), wet.size() / 2) == 0);
+    // The song itself is as before: what the reverb adds is well under it.
+    std::vector<float> added(wet.size());
+    for (size_t i = 0; i < wet.size(); i++) added[i] = wet[i] - dry[i];
+    CHECK(Db(Rms(added, at - s(1), at - s(0.1)) / Rms(dry, at - s(1), at - s(0.1))) < -5);
+    CHECK(Rms(added, 0, at - s(1.3)) == 0);  // nothing before it is fed
+}
+
 TEST_CASE(AutoMixDeck_ALoopPlaysTheSameBarOverAndOverWithoutAClick) {
     // A note of 101 Hz turns half a cycle in the half second looped, and the loop starts on its crest: joined end to
     // start as they are, the wave would jump from trough to crest at each turn.

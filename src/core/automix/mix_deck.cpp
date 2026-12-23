@@ -183,14 +183,14 @@ DeckGains Lerp(const DeckGains& from, const DeckGains& to, double t) {
             Lerp(from.mainFilter, to.mainFilter, t), Lerp(from.tailFilter, to.tailFilter, t),
             Lerp(from.echoSend, to.echoSend, t), Lerp(from.echoReturn, to.echoReturn, t),
             Lerp(from.mainThin, to.mainThin, t), Lerp(from.tailMuffle, to.tailMuffle, t),
-            Lerp(from.gate, to.gate, t)};
+            Lerp(from.gate, to.gate, t), Lerp(from.reverbSend, to.reverbSend, t)};
 }
 
 bool SameGains(const DeckGains& x, const DeckGains& y) {
     return x.main == y.main && x.tail == y.tail && x.mainLow == y.mainLow && x.tailLow == y.tailLow &&
            x.mainFilter == y.mainFilter && x.tailFilter == y.tailFilter && x.echoSend == y.echoSend &&
            x.echoReturn == y.echoReturn && x.mainThin == y.mainThin && x.tailMuffle == y.tailMuffle &&
-           x.gate == y.gate;
+           x.gate == y.gate && x.reverbSend == y.reverbSend;
 }
 
 double Settled(double value) { return std::abs(value) < kDust ? 0 : value; }
@@ -316,10 +316,12 @@ void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
     std::vector<float> oldEcho, oldLoop;
     std::vector<Roll> oldRolls;
     Gate oldGate;
+    Reverb oldReverb;
     {
         std::lock_guard<std::mutex> guard(m_lock);
         m_echo.line.swap(oldEcho);
         m_echo = Echo{};
+        std::swap(m_reverb, oldReverb);
         m_loop.swap(oldLoop);
         m_loopFrames = m_loopSeam = m_loopKept = 0;
         m_loopAt = -1;
@@ -372,6 +374,7 @@ void MixDeck::Close() {
     std::vector<float> tail, history, echo, loop;
     std::vector<Roll> rolls;
     Gate gate;
+    Reverb reverb;
     std::unique_ptr<TempoStretch> stretch;
     {
         std::lock_guard<std::mutex> guard(m_lock);
@@ -380,6 +383,7 @@ void MixDeck::Close() {
         m_tail.swap(tail);
         m_history.swap(history);
         m_echo.line.swap(echo);
+        std::swap(m_reverb, reverb);
         m_loop.swap(loop);
         m_rolls.swap(rolls);
         std::swap(m_gate, gate);
@@ -589,6 +593,18 @@ void MixDeck::SetEcho(double delay, double feedback, double level) {
     m_echo.level = std::clamp(level, 0.0, kMaxEchoLevel);
     m_echo.low.fill(0);
     m_echo.base.fill(0);
+}
+
+void MixDeck::SetReverb() {
+    int sampleRate = 0;
+    {
+        std::lock_guard<std::mutex> guard(m_lock);
+        if (!m_open || m_channels != 2) return;
+        sampleRate = m_rate;
+    }
+    Reverb reverb(sampleRate);
+    std::lock_guard<std::mutex> guard(m_lock);  // released before `reverb`, now the old one, is freed
+    if (m_open && m_rate == sampleRate && m_channels == 2) std::swap(m_reverb, reverb);
 }
 
 void MixDeck::SetLoop(double from, double length, const std::vector<LoopRoll>& rolls) {
@@ -1160,6 +1176,7 @@ bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool si
         for (Sweep& stage : m_tailMuffle) {
             stage.Run(m_dry.data(), count, channels, from.tailMuffle, to.tailMuffle, m_rate);
         }
+        if (there) m_reverb.Run(m_dry.data(), count, from.reverbSend, to.reverbSend);
         if (audible) {
             const bool ducked = (from.gate > 0 || to.gate > 0) && m_gate.duck > 0 && !m_gate.beats.empty();
             for (size_t i = 0; i < count; i++) {

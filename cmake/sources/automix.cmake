@@ -2,12 +2,12 @@
 # src/core/automix/ (portable, tested), the two players of Apple Music in src/win/audio/automix.*.
 list(APPEND AMPIFY_CORE_SOURCES src/core/automix/mix_plan.cpp src/core/automix/mix_session.cpp
     src/core/automix/mix_deck.cpp src/core/automix/tempo_stretch.cpp
-    src/core/prelude/automix.cpp src/core/natives/automix.cpp)
+    src/core/automix/reverb.cpp src/core/prelude/automix.cpp src/core/natives/automix.cpp)
 list(APPEND AMPIFY_WIN_SOURCES src/win/audio/automix.cpp src/win/audio/sound_effects.cpp
      src/win/audio/spatial_probe.cpp
                                        src/win/audio/spatial_mix.cpp)
 list(APPEND AMPIFY_TESTS_SOURCES tests/automix/automix_tests.cpp tests/automix/automix_deck_tests.cpp
-     tests/automix/effect_tracks_tests.cpp)
+     tests/automix/effect_tracks_tests.cpp tests/automix/reverb_tests.cpp)
 
 # Signalsmith Stretch, vendored unchanged (MIT, see vendor/signalsmith/UPSTREAM.txt): header only, compiled in the
 # one file that wraps it, with its own warnings silenced.

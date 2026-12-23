@@ -88,6 +88,14 @@ double StabAt(const Gate& gate, double aTime) {
     return std::clamp(1 - (aTime - beat - gate.on) / kStabFall, 0.0, 1.0);
 }
 
+bool Reverbs(const MixPlan& plan) { return plan.reverb.send != 0; }
+
+double ReverbSendAt(const MixPlan& plan, double aTime) {
+    const ReverbSend& reverb = plan.reverb;
+    if (!Reverbs(plan) || !(reverb.to > reverb.from)) return 0;
+    return reverb.send * std::clamp((aTime - reverb.from) / (reverb.to - reverb.from), 0.0, 1.0);
+}
+
 double EchoSendAt(const MixPlan& plan, double aTime) {
     return Echoes(plan) && aTime >= plan.echo.from && aTime < plan.echo.to ? 1 : 0;
 }
@@ -267,6 +275,14 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
         }
         if (!InUnit(voice.keep)) return "the voice kept must be between 0 and 1";
     }
+    if (Reverbs(plan)) {
+        const ReverbSend& reverb = plan.reverb;
+        if (cut) return "a cut has no reverb";
+        if (!(reverb.from >= first.at && reverb.from < reverb.to && reverb.to <= last.at)) {
+            return "the reverb must start and be full within the mix";
+        }
+        if (!InUnit(reverb.send)) return "the reverb's send must be between 0 and 1";
+    }
     return {};
 }
 
@@ -321,6 +337,11 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
                                   {"to", &plan.voiceOut.to},
                                   {"keep", &plan.voiceOut.keep}})) {
         return fail("voiceOut must be {from, to, keep}, all numbers");
+    }
+    if (!readNumbers("reverb", {{"from", &plan.reverb.from},
+                                {"to", &plan.reverb.to},
+                                {"send", &plan.reverb.send}})) {
+        return fail("reverb must be {from, to, send}, all numbers");
     }
     auto numberAt = [](const Json::Array& list, size_t i) { return *list[i].AsNumber(); };
     auto allNumbers = [](const Json::Array& list) {

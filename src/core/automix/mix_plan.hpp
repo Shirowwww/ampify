@@ -82,6 +82,15 @@ struct VoiceOut {
     double keep = 1;
 };
 
+// A sent into a reverb as it leaves, as Apple's own AutoMix does where an ending dies away soon: from `from` to `to`
+// (A's time) the send goes in a straight line from none to `send` (0..1), and stays there until A is gone. The reverb
+// (reverb.hpp) is part of A's sound: it follows A's volume and ends with the last key. Stereo only.
+struct ReverbSend {
+    double from = 0;
+    double to = 0;
+    double send = 0;  // 0: no reverb
+};
+
 // Apple's player moves on to B when A reaches the first key, B at bStart; Ampify's deck carries A's end until the last.
 struct MixPlan {
     std::string next;           // the next song the plan is for, as MixDecks::NextItem names it
@@ -95,6 +104,7 @@ struct MixPlan {
     Loop loop;
     Gate gate;
     VoiceOut voiceOut;
+    ReverbSend reverb;
 };
 
 struct Gains {
@@ -148,10 +158,14 @@ bool Echoes(const MixPlan& plan);
 bool Loops(const MixPlan& plan);
 bool Gates(const MixPlan& plan);
 bool VoicesOut(const MixPlan& plan);
+bool Reverbs(const MixPlan& plan);
 
 // What is left of A's voice at A's time `aTime`, 0..1: 1 before the plan's voiceOut, `keep` after it, along a
 // smoothstep between (no corner as it starts or stops). 1 without one.
 double VoiceOutAt(const VoiceOut& voiceOut, double aTime);
+
+// How much of A goes into the reverb at A's time `aTime`, 0..1.
+double ReverbSendAt(const MixPlan& plan, double aTime);
 
 // 1 while B is in stabs, from the first stab's rise to the gate's end, at A's time `aTime`; else 0.
 double GateAt(const MixPlan& plan, double aTime);
@@ -189,7 +203,8 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration);
 // The plan from the object Ampify.automix.schedule takes: {next, bStart, keys: [[at, a, b], [at, a, b, aLow, bLow],
 // [at, a, b, aLow, bLow, aFilter, bFilter] or [at, a, b, aLow, bLow, aFilter, bFilter, aMuffle, bThin], ...], rate,
 // rateFrom, echo: {from, to, delay, feedback}, loop: {from, length, rolls: [[at, length], ...]}, gate: {beats: [...],
-// on, duck, until}, voiceOut: {from, to, keep}}, the last six optional (and a loop's rolls).
+// on, duck, until}, voiceOut: {from, to, keep}, reverb: {from, to, send}}, the last seven optional (and a
+// loop's rolls).
 std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error);
 
 }  // namespace ampify::automix

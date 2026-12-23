@@ -172,7 +172,7 @@ void MixSession::GainAhead(double heard) {
         const Gains gains = GainsAt(m_plan.keys, aTime);
         return DeckGains{gains.b,       gains.a,       gains.bLow, gains.aLow, gains.bFilter, gains.aFilter,
                          EchoSendAt(m_plan, aTime), Echoes(m_plan) ? 1.0 : 0.0, gains.bThin, gains.aMuffle,
-                         GateAt(m_plan, aTime)};
+                         GateAt(m_plan, aTime), ReverbSendAt(m_plan, aTime)};
     };
     // From the first key on, A plays at the plan's speed: its time passes that much faster than the listener's.
     const double speed = m_plan.rate;
@@ -184,6 +184,7 @@ void MixSession::GainAhead(double heard) {
     std::vector<double> edges;
     for (const GainKey& key : m_plan.keys) edges.push_back(key.at);
     if (Echoes(m_plan)) edges.insert(edges.end(), {m_plan.echo.from, m_plan.echo.to});
+    if (Reverbs(m_plan)) edges.insert(edges.end(), {m_plan.reverb.from, m_plan.reverb.to});
     for (const double edge : edges) {
         const double seconds = (edge - heard) / speed;
         if (seconds > 0 && seconds < kAheadSteps * kAheadStep) points.push_back({seconds, at(edge)});
@@ -434,7 +435,8 @@ void MixSession::TickLocked(double now) {
         double p = std::clamp((now - m_phaseSince) / m_recoverSeconds, 0.0, 1.0);
         Gain({Lerp(m_recoverFrom.main, 1, p), m_recoverFrom.tail * (1 - p), Lerp(m_recoverFrom.mainLow, 1, p),
               m_recoverFrom.tailLow, Lerp(m_recoverFrom.mainFilter, 0, p), m_recoverFrom.tailFilter, 0,
-              m_recoverFrom.echoReturn * (1 - p), Lerp(m_recoverFrom.mainThin, 0, p), m_recoverFrom.tailMuffle});
+              m_recoverFrom.echoReturn * (1 - p), Lerp(m_recoverFrom.mainThin, 0, p), m_recoverFrom.tailMuffle,
+              0, m_recoverFrom.reverbSend});
         if (p < 1 || !HeldBackPlayed(now)) return;
         LetGo();
         Gain(kApplesAlone);
