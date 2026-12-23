@@ -11,6 +11,10 @@
 - Lyrics style: the blur around the sung line works with Apple Music 1.1795, in the side panel and full screen. The
   lines it should have blurred were cut off instead.
 
+### Extensions
+
+- AutoMix: a song that repeats mixes into itself, round after round.
+
 ## 1.8.10 (2026-12-23)
 
 One fix, for the Marketplace.

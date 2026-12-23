@@ -601,6 +601,21 @@ test("a next song whose length is not known yet gets its mix once it is", async 
   assert.ok(Math.abs(sent[0].keys[0][0] - 193.6) < 1e-9);  // six seconds, over 0.4 s before the end of 200 s
 });
 
+test("a song that repeats mixes into itself, once a round", async () => {
+  let time = 160;
+  const sent = [];
+  const repeating = () => ({ ...queue(time), next: { name: "A", id: "1", storefront: "143442", time: 0, duration: 200 } });
+  const context = follower({ state: repeating, schedule: (plan) => (sent.push(plan), { ok: true }) });
+  await looks(context, 4);
+  assert.deepEqual(sent.map((plan) => plan.next), ["A"]);
+  time = 3;  // the mix is over: the song plays again from its start
+  await looks(context, 4);
+  assert.equal(sent.length, 1, "too early for the next round");
+  time = 160;
+  await looks(context, 4);
+  assert.equal(sent.length, 2);
+});
+
 test("a plan the kernel refuses for a passing reason is sent again", async () => {
   const answers = [{ ok: false, reason: "Apple's player is not ready" }, { ok: true }];
   const sent = [];
