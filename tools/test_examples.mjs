@@ -3955,7 +3955,7 @@ test("queue-flow says why when there is too little to sort, Apple refuses, or Am
 
 // Explicit or clean ships with Ampify, in extensions/: it plays the version of a song the user wants in place of the
 // other one. `twins` is what Apple has: { "<catalog id>": "<catalog id of the other version>" }.
-function fakeExplicitFilter(keep, twins = {}, { canAdd = true, repeat = "off" } = {}) {
+function fakeExplicitFilter(keep, twins = {}, { canAdd = true, canRemove = true, repeat = "off" } = {}) {
   const dir = join(examples, "..", "extensions", "explicit-filter");
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
   const granted = new Set(manifest.permissions ?? []);
@@ -3986,7 +3986,7 @@ function fakeExplicitFilter(keep, twins = {}, { canAdd = true, repeat = "off" } 
       queue: {
         list: () => (need("player.read"), { items: structuredClone(world.items) }),
         add: (id, { position }) => (need("player.control"), world.onAdd?.(), canAdd && world.done.push(`add ${id} ${position}`), canAdd),
-        remove: (id) => (need("player.control"), world.done.push(`remove ${id}`), true),
+        remove: (id) => (need("player.control"), world.done.push(`remove ${id}`), canRemove),
       },
     },
   };
@@ -4086,9 +4086,54 @@ test("explicit-filter skips the clean version when the explicit one stands besid
   fake.world.items = [{ id: "2", section: "next", catalogId: "11" }];
   await fake.emit("trackchange", rated("1", "10", "clean"));
   await fake.emit("trackchange", rated("2", "11", "explicit"));
+  assert.deepEqual(fake.world.done, ["next"]);
+});
+
+test("explicit-filter never plays the explicit version twice when the clean one comes after it", async () => {
+  const twins = { 10: "11" };
+  const clean = [{ id: "3", section: "next", catalogId: "10" }];
+  const removed = fakeExplicitFilter("Explicit", twins);
+  removed.world.items = clean;
+  await removed.emit("trackchange", rated("2", "11", "explicit"));
+  assert.deepEqual(removed.world.done, ["remove 3"]);
+
+  for (const options of [{ canRemove: false }, { repeat: "all" }]) {
+    const kept = fakeExplicitFilter("Explicit", twins, options);
+    kept.world.items = clean;
+    await kept.emit("trackchange", rated("2", "11", "explicit"));
+    kept.world.items = [];
+    await kept.emit("trackchange", rated("3", "10", "clean"));
+    assert.deepEqual(kept.world.done.filter((step) => !step.startsWith("remove")), ["next"]);
+  }
+});
+
+test("explicit-filter skips the clean version that Apple did not take out of the queue", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 20: "21" }, { canRemove: false });
+  const clean = { id: "2", section: "next", catalogId: "20" };
+  fake.world.items = [clean];
+  await fake.emit("trackchange", rated("1", "10", "explicit"));
+  fake.world.items = [clean];
+  await fake.emit("trackchange", rated("9", "21", "explicit"));
   fake.world.items = [];
+  await fake.emit("trackchange", rated("2", "20", "clean"));
+  assert.deepEqual(fake.world.done.filter((step) => !step.startsWith("remove")), ["add 21 next", "next"]);
+});
+
+test("explicit-filter plays the explicit version again when the clean song is clicked again", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11" });
+  await fake.emit("trackchange", rated("1", "10", "clean"));
+  fake.world.items = [{ id: "2", section: "next", catalogId: "50" }];
+  await fake.emit("trackchange", rated("9", "11", "explicit"));
+  await fake.emit("trackchange", rated("21", "10", "clean"));
+  assert.deepEqual(fake.world.done, ["add 11 next", "next", "add 11 next", "next"]);
+});
+
+test("explicit-filter counts a song it leaves alone as the one before", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11" });
+  await fake.emit("trackchange", rated("1", "11", "explicit"));
+  await fake.emit("trackchange", rated("2", "40", "clean"));  // in one version only
   await fake.emit("trackchange", rated("3", "10", "clean"));
-  assert.deepEqual(fake.world.done, ["next", "next"]);
+  assert.deepEqual(fake.world.done, ["add 11 next", "next"]);
 });
 
 test("explicit-filter asks Apple again after it was out of reach", async () => {

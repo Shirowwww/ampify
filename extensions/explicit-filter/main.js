@@ -15,6 +15,7 @@ let lastReplaced = "";
 let swapped = [];  // the two catalog ids of a replacement not heard yet: Apple may give the unwanted version again
 let lastSeen = "";
 let lastPlayed = "";  // catalog id of the song before
+let announced = "";   // the queue entry seen to come after the song playing
 
 // The other version of a song, or null: none, already the wanted one, or Apple out of reach.
 function twinOf(catalogId) {
@@ -41,14 +42,16 @@ const letsPlay = (entry) => (Ampify.player.repeat() === "all" ? entry === lastRe
 const firstToCome = () => Ampify.player.queue.list().items.find((item) => TO_COME.has(item.section));
 
 // The song playing is in the other version: the wanted one starts in its place.
-async function replacePlaying(track, before) {
+async function replacePlaying(track, before, expected) {
   const entry = entryOf(track);
   const twin = await twinOf(track.catalogId);
-  if (!twin || !isPlaying(entry) || letsPlay(entry)) return;
-  // Both versions side by side in a playlist: the wanted one has just played, or comes next.
+  if (!isPlaying(entry) || letsPlay(entry)) return;
+  if (!twin) return void settle(track);
+  // Both versions side by side in a playlist: the wanted one has just played, or comes next. An entry nobody saw
+  // coming is a song the user has just started, not the rest of that pair.
   const next = firstToCome();
-  const beside = before === twin.id || Boolean(next && next.catalogId === twin.id);
-  if (!beside && !Ampify.player.queue.add(twin.id, { position: "next" })) return;
+  const beside = (before === twin.id && expected === entry) || Boolean(next && next.catalogId === twin.id);
+  if (!beside && !Ampify.player.queue.add(twin.id, { position: "next" })) return void settle(track);
   replaced.add(entry);
   lastReplaced = entry;
   if (!isPlaying(entry)) return;  // it ended, or the user moved on, while Apple added the other one
@@ -59,15 +62,25 @@ async function replacePlaying(track, before) {
 
 // The next song is changed while this one plays, so that it starts without the other version being heard.
 async function replaceNext() {
-  if (Ampify.player.repeat() === "all") return;  // a removed song would be missing the next time round
   const next = firstToCome();
+  if (next) announced = next.id;
+  if (Ampify.player.repeat() === "all") return;  // a removed song would be missing the next time round
   if (!next || replaced.has(next.id)) return;
   const twin = await twinOf(next.catalogId);
   const now = firstToCome();
   if (!twin || !now || now.id !== next.id || replaced.has(next.id)) return;
-  if (!Ampify.player.queue.add(twin.id, { position: "next" })) return;
-  replaced.add(next.id);
-  Ampify.player.queue.remove(next.id);
+  const playing = Ampify.player.state().track;
+  const beside = Boolean(playing) && playing.catalogId === twin.id;
+  if (!beside && !Ampify.player.queue.add(twin.id, { position: "next" })) return;
+  // Still in the queue, it is skipped when it comes.
+  if (Ampify.player.queue.remove(next.id)) replaced.add(next.id);
+}
+
+// The song playing stays: the next one is looked at.
+function settle(track) {
+  lastPlayed = track.catalogId || "";
+  replaceNext();
+  setTimeout(replaceNext, SETTLE_MS);
 }
 
 function follow(state) {
@@ -77,14 +90,13 @@ function follow(state) {
   const seen = entryOf(track) + "|" + (track.contentRating || "");
   if (seen === lastSeen) return;
   const before = lastPlayed;
+  const expected = announced;
   lastSeen = seen;
   const other = track.contentRating && track.contentRating !== wanted();
   const refused = other && swapped.includes(track.catalogId);
-  if (other && !refused && !letsPlay(entryOf(track))) return void replacePlaying(track, before);
+  if (other && !refused && !letsPlay(entryOf(track))) return void replacePlaying(track, before, expected);
   if (track.contentRating) swapped = [];
-  lastPlayed = track.catalogId || "";
-  replaceNext();
-  setTimeout(replaceNext, SETTLE_MS);
+  settle(track);
 }
 
 function lastLook() {
