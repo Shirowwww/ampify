@@ -3123,6 +3123,36 @@ TEST_CASE(Snippets_TheMovingBackgroundDrawsApplesImmersionBackgroundWithTheArtwo
     CHECK(contents.size() == 2 && contents[0] == "artwork:|UniformToFill" && contents[1] == th::kImmersionContent);
 }
 
+TEST_CASE(Snippets_ArtworkColoursPaintNoPageWithTheReachOff) {
+    std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "snippets" / "album-colors";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.settings = {{"reach", "Off"}, {"strength", "Medium"}};
+    th::Theme off = th::LoadSnippet("album-colors", folder.generic_string(), files, nullptr, options);
+    CHECK(AssignmentFor(off, ".list-page", "Background") == nullptr);
+
+    options.settings = {{"reach", "Fade"}, {"strength", "Medium"}};
+    th::Theme fade = th::LoadSnippet("album-colors", folder.generic_string(), files, nullptr, options);
+    CHECK(AssignmentFor(fade, ".list-page", "Background") != nullptr);
+}
+
+TEST_CASE(Snippets_ArtworkColoursGlowOnTheGlassOfCupertino) {
+    const std::filesystem::path themes = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes";
+    th::FolderFiles themeFiles(themes / "cupertino");
+    th::LoadOptions options;
+    options.settings = {{"bar-position", "Bottom"}, {"glow", "Bar"}};
+    th::Theme cupertino = th::LoadTheme("cupertino", (themes / "cupertino").generic_string(), themeFiles, options);
+    const std::filesystem::path folder = themes / "snippets" / "album-colors";
+    th::FolderFiles files(folder);
+    th::Theme over = th::LoadSnippet("album-colors", folder.generic_string(), files, &cupertino, options);
+    const th::Assignment* halo = AssignmentFor(over, ".playbar::before", "Content");
+    CHECK(halo && halo->value.text == "artwork:|UniformToFill");
+
+    th::Theme alone = th::LoadSnippet("album-colors", folder.generic_string(), files, nullptr, options);
+    const th::Assignment* none = AssignmentFor(alone, ".playbar::before", "Content");
+    CHECK(none && none->value.text.empty());
+}
+
 TEST_CASE(Snippets_ASnippetReadsItsOwnSettings) {
     std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "snippets" / "display-equalizer";
     th::FolderFiles files(folder);

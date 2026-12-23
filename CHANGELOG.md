@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Themes
+
+- Cupertino: the glow of Artwork colours shows on the player, behind the song or on the whole bar. Only a thin line
+  round the song did.
+- Artwork colours: with the colour of the pages off, a Medium or Soft strength no longer paints them, and the settings
+  say what each strength is for.
+
 ## 1.8.10 (2026-12-23)
 
 One fix, for the Marketplace.
