@@ -14,6 +14,7 @@
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Microsoft.UI.Xaml.Navigation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.Foundation.h>
@@ -67,6 +68,10 @@ constexpr wchar_t kSubtitleName[] = L"SubtitleTextBlock";
 constexpr char kAlbumKind[] = "eAlbum";
 constexpr auto kSearchEvery = std::chrono::seconds(2);
 constexpr size_t kSearchLimit = 12000;
+constexpr wchar_t kPagesFrame[] = L"ContentFrame";
+constexpr auto kPageLookEvery = std::chrono::milliseconds(100);  // a page just opened, until its albums are in
+constexpr int kPageLooks = 20;
+constexpr size_t kPageSearchLimit = 3000;
 constexpr size_t kItemSearchLimit = 200;
 constexpr double kGap = 12;        // between the panel and the rows above and below it
 constexpr double kTileMargin = 6;  // Apple's GridViewItem margin: the panel lines up with the covers
@@ -134,6 +139,9 @@ struct State {
     xaml::Vector3Transition slide{nullptr};
     std::chrono::steady_clock::time_point slideUntil{};
     std::chrono::steady_clock::time_point nextSearch{};
+    winrt::weak_ref<controls::Frame> pages;  // Apple's frame, whose navigations are followed
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer pageTimer{nullptr};
+    int pageLooks = 0;
     Open open;
 };
 
@@ -702,11 +710,9 @@ bool LibraryAlbumGrid(const controls::GridView& grid) {
     return false;
 }
 
-controls::GridView FindGrid() {
-    xaml::Window window = AppWindowOf(WindowRole::Main);
-    if (!window || !window.Content()) return nullptr;
+controls::GridView FindGrid(const xaml::DependencyObject& root, size_t limit) {
     controls::GridView found{nullptr};
-    Walk(window.Content(), kSearchLimit, [&](const xaml::DependencyObject& object) {
+    Walk(root, limit, [&](const xaml::DependencyObject& object) {
         // From the list up to its page: a window has few lists, and a name to read in each of its grids.
         auto grid = object.try_as<controls::GridView>();
         if (!grid || winrt::get_class_name(grid) != kGridClass) return false;
@@ -793,6 +799,46 @@ bool Attach(const controls::GridView& grid) {
     return true;
 }
 
+void DetachGone(State& state) {
+    if (!state.attached) return;
+    auto grid = state.grid.get();
+    if (!g_wanted.load() || !grid || !grid.IsLoaded()) Detach();
+}
+
+// The page just opened, looked at until its albums are in: a click before the next pass, seconds later, opened the
+// album's page. A grid still attached may be the page left behind, not unloaded yet.
+void LookAtPage() {
+    State& state = TheState();
+    DetachGone(state);
+    auto frame = state.pages.get();
+    if (!g_wanted.load() || !frame || --state.pageLooks < 0) return state.pageTimer.Stop();
+    auto page = frame.Content().try_as<xaml::DependencyObject>();
+    if (state.attached || !page) return;
+    if (controls::GridView found = FindGrid(page, kPageSearchLimit)) Attach(found);
+}
+
+void FollowPages(const xaml::Window& window) {
+    State& state = TheState();
+    if (state.pages.get()) return;
+    auto frame = FindNamed<controls::Frame>(window.Content(), kPagesFrame, kSearchLimit);
+    if (!frame) return;
+    if (!state.pageTimer) {
+        state.pageTimer = window.DispatcherQueue().CreateTimer();
+        state.pageTimer.Interval(kPageLookEvery);
+        OnUiTick(state.pageTimer, [](auto&&, auto&&) { LookAtPage(); });
+    }
+    frame.Navigated([](auto&&, auto&&) noexcept {
+        try {
+            if (!g_wanted.load()) return;
+            TheState().pageLooks = kPageLooks;
+            TheState().pageTimer.Start();
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
+    state.pages = winrt::make_weak(frame);
+}
+
 }  // namespace
 
 void SetAlbumExpand(bool expand, bool colors) noexcept {
@@ -804,8 +850,7 @@ void KeepAlbumExpand(Journal& journal) noexcept {
     try {
         State& state = TheState();
         state.journal = &journal;
-        auto grid = state.grid.get();
-        if (state.attached && (!g_wanted.load() || !grid || !grid.IsLoaded())) Detach();
+        DetachGone(state);
         // Another song plays: the open list moves its speaker to it.
         if (state.attached && state.open.index >= 0 && state.open.panel &&
             CurrentNowPlaying().trackKey != state.open.playingKey) {
@@ -813,11 +858,15 @@ void KeepAlbumExpand(Journal& journal) noexcept {
             BuildPanel(state, false);
             Reflow();
         }
-        if (!g_wanted.load() || state.attached) return;
+        if (!g_wanted.load()) return;
+        xaml::Window window = AppWindowOf(WindowRole::Main);
+        if (!window || !window.Content()) return;
+        FollowPages(window);
+        if (state.attached) return;
         const auto now = std::chrono::steady_clock::now();
         if (now < state.nextSearch) return;
         state.nextSearch = now + kSearchEvery;
-        if (controls::GridView found = FindGrid()) Attach(found);
+        if (controls::GridView found = FindGrid(window.Content(), kSearchLimit)) Attach(found);
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }

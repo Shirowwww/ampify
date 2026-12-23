@@ -18,6 +18,8 @@
 ### Other
 
 - Library > Albums, with an album's songs opening in place: no more frame around the album clicked.
+- The same in Library > Recently Added and Albums: a click right after the page opens shows the songs in place too. For
+  up to a few seconds it opened the album's page.
 - The Song notifications setting is gone: Apple Music has its own switch, in Settings > General. Whoever had chosen
   "Only in the background" or "Never" gets them at each song again, unless that switch is off.
 
