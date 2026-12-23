@@ -4,6 +4,8 @@
 #include <cmath>
 #include <optional>
 
+#include "core/audio/k_weighting.hpp"
+
 namespace atmos {
 
 namespace {
@@ -38,6 +40,12 @@ std::optional<double> Number(std::string_view word) {
     return value;
 }
 
+// A level a song can have: a file from 1.8.8 or before may hold 676 LUFS, which would skew the target.
+std::optional<double> Level(std::string_view word) {
+    std::optional<double> lufs = Number(word);
+    return lufs && *lufs <= ampify::audio::kLoudestSong ? lufs : std::nullopt;
+}
+
 }  // namespace
 
 std::string FormatLevels(const VariantStore& atmos, const TargetHistory& stereo) {
@@ -69,11 +77,11 @@ SavedLevels ParseLevels(std::string_view text) {
         at = end + 1;
 
         if (words.size() == 4 && words[0] == "atmos") {
-            std::optional<double> lufs = Number(words[2]);
+            std::optional<double> lufs = Level(words[2]);
             std::optional<double> seconds = Number(words[3]);
             if (lufs && seconds) saved.atmos.Put(std::string(words[1]), StoredLevel{*lufs, *seconds});
         } else if (words.size() == 2 && words[0] == "stereo") {
-            if (std::optional<double> lufs = Number(words[1])) saved.stereo.push_back(*lufs);
+            if (std::optional<double> lufs = Level(words[1])) saved.stereo.push_back(*lufs);
         }
     }
     return saved;

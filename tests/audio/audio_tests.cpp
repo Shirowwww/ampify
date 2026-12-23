@@ -6,6 +6,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <memory>
 #include <numbers>
 #include <random>
@@ -263,6 +264,19 @@ TEST_CASE(LiveLoudness_SineAtMinusTwentyLufs) {
         CHECK(meter.MomentaryLufs().has_value() && meter.ShortTermLufs().has_value());
         CHECK_NEAR(meter.MomentaryLufs().value_or(0), -20.0, 0.2);
         CHECK_NEAR(meter.ShortTermLufs().value_or(0), -20.0, 0.2);
+    }
+}
+
+TEST_CASE(LiveLoudness_LeavesOutWhatIsNoSound) {
+    std::vector<float> samples = Sine(997, 0.1, 48000, 48000);
+    ampify::audio::LiveLoudness clean(48000, 2);
+    clean.Process(samples.data(), samples.size() / 2);
+    for (float wrong : {1e34f, -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+        std::vector<float> spoiled = samples;
+        spoiled[1000] = wrong;
+        ampify::audio::LiveLoudness meter(48000, 2);
+        meter.Process(spoiled.data(), spoiled.size() / 2);
+        CHECK_NEAR(meter.MomentaryLufs().value_or(999), clean.MomentaryLufs().value_or(0), 0.1);
     }
 }
 

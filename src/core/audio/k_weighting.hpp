@@ -13,6 +13,13 @@ namespace ampify::audio {
 // A 997 Hz full-scale sine in one channel is -3.01 LUFS.
 constexpr double kLoudnessOffset = -0.691;
 
+// The largest sample a measure takes for sound: 40 dB over full scale. Beyond it, or not a number, is a buffer Apple's
+// player never filled: one such sample made a song 676 LUFS (23/12/2026), and that level was saved.
+constexpr double kLoudestSample = 100;
+
+// The loudest level a song can have. A full-scale square wave in both channels is about +3 LUFS.
+constexpr double kLoudestSong = 10;
+
 // Mean K-weighted power to LUFS.
 inline double PowerToLufs(double meanSquare) {
     return kLoudnessOffset + 10.0 * std::log10(std::max(meanSquare, 1e-12));
@@ -80,6 +87,7 @@ float ChunkedPower::Weigh(const float* interleaved, size_t frames, float gain, S
         double power = 0;
         for (size_t channel = 0; channel < channels; channel++) {
             double x = static_cast<double>(sample[channel]) * gain;
+            if (!(std::fabs(x) <= kLoudestSample)) x = 0;  // written so that NaN is refused too
             peak = std::max(peak, static_cast<float>(std::fabs(x)));
             double y = m_filters[channel].Process(x);
             power += y * y;
@@ -91,7 +99,10 @@ float ChunkedPower::Weigh(const float* interleaved, size_t frames, float gain, S
 
 template <typename Sink>
 void ChunkedPower::Add(const double* framePower, size_t frames, double scale, Sink&& chunk) {
-    for (size_t frame = 0; frame < frames; frame++) AddFramePower(framePower[frame] * scale, chunk);
+    for (size_t frame = 0; frame < frames; frame++) {
+        const double power = framePower[frame] * scale;
+        AddFramePower(power <= kLoudestSample * kLoudestSample ? power : 0, chunk);
+    }
 }
 
 template <typename Sink>

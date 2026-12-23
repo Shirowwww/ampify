@@ -469,6 +469,8 @@ TEST_CASE(LevelFile_SkipsLinesItCannotRead) {
         "atmos bad x 40\n"
         "stereo -16,0\n"
         "stereo -15.0\n"
+        "stereo 676.28\n"           // no song is that loud
+        "atmos loud 676.28 40\n"
         "atmos good -18.0 30.0\n"  // shorter than the first: the first one stays
         "unknown line\n");
     CHECK(saved.atmos.Levels().size() == 1);
