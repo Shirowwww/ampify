@@ -60,6 +60,67 @@ TEST_CASE(ThemeScript_StaysOffWhenThePartIsSwitchedOff) {
     CHECK(s.hosts.StateOf("neon") == ampify::ExtensionState::Off);
 }
 
+namespace {
+
+int Count(const ampify::test::KitFixture& s, const std::string& text) {
+    int count = 0;
+    const std::string log = s.out.str();
+    for (size_t at = log.find(text); at != std::string::npos; at = log.find(text, at + 1)) count++;
+    return count;
+}
+
+}  // namespace
+
+TEST_CASE(ThemeScript_FollowsTheThemeChosenWhileAppleMusicRuns) {
+    Setup s("switch");
+    s.loader.Discover();
+    s.settings.Set("theme.active", "plain");
+    s.hosts.StartAll(s.settings);
+
+    ampify::Settings now = s.settings;
+    now.Set("theme.active", "neon");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(s.hosts.StateOf("neon") == ampify::ExtensionState::Running);
+    CHECK(s.settings.GetString("theme.active", "") == "neon");
+
+    now.Set("theme.active", "plain");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(s.hosts.StateOf("neon") == ampify::ExtensionState::Off);
+}
+
+TEST_CASE(ThemeScript_StartsAgainForItsOwnSettingsOnly) {
+    Setup s("own-settings");
+    s.loader.Discover();
+    s.settings.Set("theme.active", "neon");
+    s.hosts.StartAll(s.settings);
+
+    ampify::Settings now = s.settings;
+    s.loader.FollowTheme(s.settings, now);
+    now.Set("themes.plain.glow", "2");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(Count(s, "[neon] theme script") == 1);
+
+    now.Set("themes.neon.glow", "2");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(Count(s, "[neon] theme script") == 2);
+    CHECK(s.settings.GetString("themes.neon.glow", "") == "2");
+}
+
+TEST_CASE(ThemeScript_FindsAThemeCopiedSinceTheStart) {
+    Setup s("copied");
+    s.loader.Discover();
+    s.hosts.StartAll(s.settings);
+    ampify::test::WriteElement(s.root / "themes" / "late", {.id = "late", .name = "Late", .kind = "theme",
+                                                             .extra = R"("colors":"colors.ini")"},
+                               R"(Ampify.log("late script");)");
+    ampify::test::WriteFile(s.root / "themes" / "late" / "colors.ini", "[Base]\nAccentFillColorDefaultBrush = 0A84FF\n");
+
+    ampify::Settings now = s.settings;
+    now.Set("theme.active", "late");
+    s.loader.FollowTheme(s.settings, now);
+    CHECK(s.hosts.StateOf("late") == ampify::ExtensionState::Running);
+}
+
 TEST_CASE(ThemeScript_IsLoadedOnlyInAppleMusic) {
     Setup s("engine", "engine");
     ampify::LoadReport report = s.loader.Discover();

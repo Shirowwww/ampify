@@ -52,6 +52,11 @@ public:
     // Rescan: drops the elements whose folder is gone, loads the new folders and starts those the settings enable.
     LoadReport Rescan(const Settings& settings);
 
+    // The scripts of the themes follow settings.txt, which the theme engine watches too. `live` is what the elements read,
+    // `now` the file: when the theme in use, its script's switch or its own settings differ, `live` becomes `now`, the
+    // script of the theme left stops, and the one of the theme in use starts, or starts again with its new settings.
+    void FollowTheme(Settings& live, const Settings& now);
+
     // Runs the requests in order, with one journal line each.
     void Apply(const std::vector<ReloadRequest>& requests, const Settings& settings);
 
@@ -85,6 +90,7 @@ private:
     void LoadFolders(const std::filesystem::path& root, ElementKind kind, LoadReport& report);
     void LoadFolder(const std::filesystem::path& folder, ElementKind kind, LoadReport& report);
     ScriptExtension* Find(const std::string& hostId) const;
+    bool IsThemeScript(const std::string& id) const;
     std::filesystem::path FolderOf(const ScriptExtension& element) const;
     void Forget(const std::string& hostId);
 

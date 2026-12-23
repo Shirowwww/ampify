@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- A theme's script starts as soon as you choose the theme, stops when you leave it, and follows the theme's own settings
+  at once. It used to wait for Apple Music to restart.
+
 ## 1.8.9 (2026-12-23)
 
 A small release, mostly for AutoMix. It was tried on Apple Music 1.1795.15106, the version now on the Microsoft Store.

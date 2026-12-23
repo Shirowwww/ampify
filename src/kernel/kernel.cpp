@@ -64,8 +64,8 @@ constexpr auto kHealthyRetry = std::chrono::seconds(5);
 constexpr auto kReloadEvery = std::chrono::milliseconds(500);
 constexpr DWORD kLaterProcessWaitMs = 5000;  // a later AppleMusic.exe that only passes a link is gone by then
 
-// Reads reload.txt and runs its new requests: start, stop, restart, rescan (src/core/kit/reload.hpp). The settings are read
-// again first, so an element that `ampify` has just enabled starts with the value on disk. A missing file counts as
+// Reads reload.txt and runs its new requests: start, stop, restart, rescan (src/core/kit/reload.hpp), once the script of
+// the theme has followed settings.txt. The settings are read again first, so an element that `ampify` has just enabled starts with the value on disk. A missing file counts as
 // empty: the first text is only the baseline, so a file that is created later is not missed.
 void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatcher& watcher, ampify::ExtensionLoader& loader,
                            ampify::Settings& settings) {
@@ -78,9 +78,11 @@ void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
     }
 
     std::vector<ampify::ReloadRequest> requests = watcher.Requests(text);
+    ampify::Settings now;
+    if (now.Load(kit / "settings.txt")) loader.FollowTheme(settings, now);  // unreadable: the theme stays as it is
     if (requests.empty()) return;
 
-    settings.Load(kit / "settings.txt");
+    settings = now;
     loader.Apply(requests, settings);
 }
 

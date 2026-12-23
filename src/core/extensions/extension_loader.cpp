@@ -4,6 +4,7 @@
 #include <fstream>
 #include <mutex>
 #include <sstream>
+#include <map>
 #include <system_error>
 
 #include "../kit/kit_layout.hpp"
@@ -37,6 +38,30 @@ bool ThemeScriptEnabled(const Settings& settings, const std::string& id) {
 
 // expose_api (Spicetify's expose_apis) off keeps every JavaScript element off, whatever its own setting says.
 bool ScriptsAllowed(const Settings& settings) { return ToggleOf(settings, kExposeApiKey); }
+
+namespace {
+
+// What a theme's script depends on in the settings.
+struct ThemeScript {
+    std::string id;
+    bool on = false;
+    std::map<std::string, std::string> values;  // its own settings
+
+    bool operator==(const ThemeScript&) const = default;
+};
+
+ThemeScript ThemeScriptOf(const Settings& settings) {
+    ThemeScript script{.id = ActiveThemeId(settings)};
+    script.on = !script.id.empty() && ScriptsAllowed(settings) && ThemeScriptEnabled(settings, script.id);
+    if (!script.on) return script;
+    const std::string prefix = ElementRef{ElementKind::Theme, script.id}.SettingsPrefix();
+    for (const auto& [key, value] : settings.Values()) {
+        if (key.starts_with(prefix)) script.values.emplace(key, value);
+    }
+    return script;
+}
+
+}  // namespace
 
 void ExtensionLoader::SetAppRoot(fs::path root) { m_appRoot = std::move(root); }
 
@@ -215,6 +240,30 @@ LoadReport ExtensionLoader::Rescan(const Settings& settings) {
     LoadReport report = Discover();
     for (const std::string& hostId : report.loaded) m_hosts.Start(hostId, settings);
     return report;
+}
+
+bool ExtensionLoader::IsThemeScript(const std::string& id) const {
+    const ScriptExtension* element = Find(id);  // an extension can bear the id of a theme: not ours to switch here
+    return element && element->manifest().kind == ElementKind::Theme;
+}
+
+void ExtensionLoader::FollowTheme(Settings& live, const Settings& now) {
+    if (m_host.Process() != "ui") return;
+    const ThemeScript before = ThemeScriptOf(live);
+    const ThemeScript after = ThemeScriptOf(now);
+    if (before == after) return;
+
+    live = now;
+    const bool left = before.id != after.id || !after.on;
+    if (before.on && left && IsThemeScript(before.id)) m_hosts.Stop(before.id);
+    if (!after.on) return;
+    if (!Find(after.id)) Rescan(live);  // copied into the folder since the start
+    if (!IsThemeScript(after.id)) return;
+    if (left || !before.on) {
+        m_hosts.Start(after.id, live);
+    } else {
+        m_hosts.Restart(after.id, live);
+    }
 }
 
 void ExtensionLoader::Apply(const std::vector<ReloadRequest>& requests, const Settings& settings) {
