@@ -4,6 +4,7 @@
 
 #include "../artwork/artwork_passthrough.hpp"
 #include "lcd_links.hpp"
+#include "playing_bars.hpp"
 #include "../lyrics/lyrics_window.hpp"
 #include "../theme/mix_glow.hpp"
 #include "../sidebar/playlist_order.hpp"
@@ -43,6 +44,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepDisplayLinks},
     {nullptr, KeepDropHighlight},
     {nullptr, KeepMixGlow},
+    {nullptr, KeepPlayingBars},
     {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarPill(t.sidebarSelectionCrosses); }, KeepSidebarPill},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},

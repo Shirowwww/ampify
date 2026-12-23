@@ -885,6 +885,52 @@ TEST_CASE(BeatPulse_ASwingSettlesHalfwayOnceTheHitsStop) {
     CHECK(beat.Level() == 0.5 && beat.Rests());
 }
 
+namespace {
+
+// The level a path's keys show at `ms`: each holds until the next.
+double LevelOfKeys(const std::vector<ampify::audio::BeatPath::Key>& keys, double ms) {
+    double level = keys.front().level;
+    for (const auto& key : keys) {
+        if (key.atMs <= ms) level = key.level;
+    }
+    return level;
+}
+
+}  // namespace
+
+TEST_CASE(BeatPath_GivesTheMoveOfThePulseAhead) {
+    for (const bool swings : {false, true}) {
+        ampify::audio::BeatPath path(500, swings);
+        ampify::audio::BeatPulse pulse(500, swings);
+        CHECK(!path.Follow({4, 1.0f, 0}, 1000));  // the hit found at the start is an old one
+        pulse.Update({4, 1.0f, 0}, 1000, 0);
+        const ampify::audio::BeatHit hit{5, 0.8f, 1040};  // plays 40 ms after it is read
+        CHECK(path.Follow(hit, 1000));
+        CHECK(!path.Follow(hit, 1016));
+        const auto keys = path.Keys();
+        constexpr double kStepMs = ampify::audio::kBeatStepMs;
+        for (int step = 1; step <= 360; step++) {
+            const double ms = step * kStepMs;
+            const double level = pulse.Update(hit, 1000 + std::llround(ms), kStepMs / 1000);
+            CHECK(std::abs(LevelOfKeys(keys, ms) - level) < 0.005);
+            CHECK(path.At(1000 + static_cast<std::int64_t>(std::ceil(ms))).Level() == level);
+        }
+        CHECK(path.At(9000).Rests());
+        CHECK(keys.size() < 90);  // none while the level rests or barely moves
+    }
+}
+
+TEST_CASE(BeatPath_ANewHitGoesOnFromWhereTheLastOneStands) {
+    ampify::audio::BeatPath path;
+    path.Follow({1, 1.0f, 0}, 0);
+    path.Follow({2, 1.0f, 0}, 0);
+    const double before = path.At(200).Level();
+    CHECK(before > 0.1 && before < 0.9);
+    CHECK(path.Follow({3, 1.0f, 200}, 200));
+    CHECK(path.Keys().front().level == before);
+    CHECK(path.At(260).Level() > before);
+}
+
 TEST_CASE(SharedAudio_TheBeatCrossesTheBlock) {
     auto block = std::make_unique<ampify::audio::SharedAudio>();
     CHECK(ampify::audio::ClaimShared(*block));

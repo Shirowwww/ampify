@@ -102,4 +102,8 @@ std::vector<ChannelValue> SampleAnimation(const Animation& animation, double ela
 void AddBeat(const Animation& animation, double level, const std::vector<ChannelValue>& own,
              std::vector<ChannelValue>& values);
 
+// Whether an eye can tell these values of an element from the last ones it showed. `reachX` and `reachY`: how far, in
+// pixels of the screen, its furthest edges are from the point it turns and grows around.
+bool Shows(const std::vector<ChannelValue>& last, const std::vector<ChannelValue>& next, double reachX, double reachY);
+
 }  // namespace ampify::theme

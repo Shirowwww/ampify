@@ -12,9 +12,11 @@
 #include <limits>
 #include <utility>
 
+#include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Documents.h>
+#include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Windows.System.h>
@@ -304,6 +306,8 @@ constexpr double kLyricsUnsung = 0.3;       // a word of the current line not re
 constexpr double kLyricsIdleScale = 0.92;   // the current line is drawn larger than the others
 constexpr int64_t kLyricsLeadMs = 120;      // a word lights up a little ahead, as the eye expects it
 constexpr auto kLyricsFrame = std::chrono::milliseconds(33);
+constexpr double kLyricsOutOfSight = -10000;
+constexpr double kLyricsDriftMs = 60;       // the words are put back on the song when further off
 constexpr auto kLyricsMotion = std::chrono::milliseconds(350);
 constexpr auto kLyricsGlide = std::chrono::milliseconds(250);  // the lines moving, by the song or by the wheel
 constexpr auto kLyricsBackFade = std::chrono::milliseconds(150);
@@ -327,7 +331,10 @@ void SetBrushAlpha(media::SolidColorBrush& brush, winrt::Windows::UI::Color base
 // The lines moved up by `target` pixels, kept within what they hold (their bottom padding lets the last line come up).
 void MoveLyrics(LyricsView& view, double target) {
     double room = std::max(0.0, view.lines.ActualHeight() - view.viewport.ActualHeight());
-    view.offset = std::clamp(target, 0.0, room);
+    const auto root = view.viewport.XamlRoot();
+    const double scale = root ? root.RasterizationScale() : 1;
+    // On a whole pixel: the words cut from the line being sung are not put on one as text is, and would blur.
+    view.offset = std::round(std::clamp(target, 0.0, room) * scale) / scale;
     view.lines.Translation({0, static_cast<float>(-view.offset), 0});
 }
 
@@ -371,27 +378,39 @@ bool LyricsTakeWheel(LyricsView& view, bool down) {
     return false;
 }
 
-controls::TextBlock LyricLineBlock(LyricsView& view, const LyricLine& line, bool timed) {
+controls::TextBlock LineText(double size) {
     controls::TextBlock block;
     block.TextWrapping(xaml::TextWrapping::Wrap);
-    block.FontSize(view.size);
+    block.FontSize(size);
     block.FontWeight(winrt::Windows::UI::Text::FontWeights::Bold());
+    return block;
+}
+
+// One run per word, each with a brush of its own.
+std::vector<media::SolidColorBrush> FillLine(const controls::TextBlock& block, const std::vector<KaraokeWord>& words,
+                                             winrt::Windows::UI::Color color) {
+    std::vector<media::SolidColorBrush> brushes;
+    block.Inlines().Clear();
+    for (const KaraokeWord& word : words) {
+        winrt::Microsoft::UI::Xaml::Documents::Run run;
+        run.Text(winrt::to_hstring(word.piece));
+        media::SolidColorBrush brush(color);
+        run.Foreground(brush);
+        block.Inlines().Append(run);
+        brushes.push_back(brush);
+    }
+    return brushes;
+}
+
+controls::TextBlock LyricLineBlock(LyricsView& view, const LyricLine& line, bool timed) {
+    controls::TextBlock block = LineText(view.size);
     xaml::ScalarTransition fade;
     fade.Duration(kLyricsMotion);
     block.OpacityTransition(fade);
     xaml::Vector3Transition grow;
     grow.Duration(kLyricsMotion);
     block.ScaleTransition(grow);
-    std::vector<media::SolidColorBrush> brushes;
-    for (const KaraokeWord& word : KaraokeWords(line)) {
-        winrt::Microsoft::UI::Xaml::Documents::Run run;
-        run.Text(winrt::to_hstring(word.piece));
-        media::SolidColorBrush brush(view.color);
-        run.Foreground(brush);
-        block.Inlines().Append(run);
-        brushes.push_back(brush);
-    }
-    view.words.push_back(std::move(brushes));
+    view.words.push_back(FillLine(block, KaraokeWords(line), view.color));
     if (timed) {
         int64_t start = line.startMs;
         block.Tapped([weak = view.self, start](IInspectable const&, xaml::Input::TappedRoutedEventArgs const&) noexcept {
@@ -424,7 +443,94 @@ controls::TextBlock LyricLineBlock(LyricsView& view, const LyricLine& line, bool
     return block;
 }
 
+double WordAlpha(double done) { return kLyricsUnsung + (1 - kLyricsUnsung) * done; }
+
+void StopSinging(LyricsView& view) {
+    if (view.sung.block) xaml::Hosting::ElementCompositionPreview::SetElementChildVisual(view.sung.block, nullptr);
+    view.sung = {};
+}
+
+// The box of each word in its line, or nothing when one is cut over two rows.
+std::vector<winrt::Windows::Foundation::Rect> WordBoxes(const controls::TextBlock& block) {
+    using winrt::Microsoft::UI::Xaml::Documents::LogicalDirection;
+    std::vector<winrt::Windows::Foundation::Rect> boxes;
+    for (const auto& run : block.Inlines()) {
+        const auto start = run.ContentStart().GetCharacterRect(LogicalDirection::Forward);
+        const auto end = run.ContentEnd().GetCharacterRect(LogicalDirection::Backward);
+        if (std::abs(start.Y - end.Y) > 1) return {};
+        const float left = std::min(start.X, end.X);
+        boxes.push_back({left, start.Y, std::max(start.X, end.X) - left, start.Height});
+    }
+    return boxes;
+}
+
+// The steps a word lights up in: those a frame of the timer would show.
+winrt::Microsoft::UI::Composition::ScalarKeyFrameAnimation LightWord(
+    const winrt::Microsoft::UI::Composition::Compositor& compositor, const KaraokeWord& word, const SungLine& sung) {
+    const auto hold = compositor.CreateStepEasingFunction(1);
+    hold.IsFinalStepSingleFrame(true);
+    const double step = static_cast<double>(kLyricsFrame.count()) * sung.rate;
+    const double length = std::max<double>(static_cast<double>(word.endMs - word.startMs), 1);
+    const double first = std::max(0.0, std::ceil((word.startMs - sung.from) / step));
+    const double last = std::max(first + 1, std::ceil((word.endMs - sung.from) / step));
+    auto light = compositor.CreateScalarKeyFrameAnimation();
+    light.Duration(std::chrono::duration_cast<winrt::Windows::Foundation::TimeSpan>(last * kLyricsFrame));
+    for (double at = first; at <= last; at++) {
+        const double done = std::clamp((sung.from + at * step - word.startMs) / length, 0.0, 1.0);
+        light.InsertKeyFrame(static_cast<float>(at / last), static_cast<float>(WordAlpha(at == last ? 1 : done)), hold);
+    }
+    return light;
+}
+
+// Whether the line's words now light up without this thread; when not, its brushes are for PaintLyrics to write.
+bool Sing(LyricsView& view, const controls::TextBlock& block, const LyricLine& line, const SungLine& sung) try {
+    const std::vector<KaraokeWord> words = KaraokeWords(line);
+    const std::vector<winrt::Windows::Foundation::Rect> boxes = WordBoxes(block);
+    if (words.empty() || boxes.size() != words.size() || sung.size.x <= 0 || sung.size.y <= 0) return false;
+    view.glyphs.FontSize(block.FontSize());
+    FillLine(view.glyphs, words, view.color);
+    // Its rows end where the line's do: wrapping by itself, it put a word that barely fits on another row, unseen there.
+    for (size_t i = boxes.size() - 1; i > 0; i--) {
+        if (boxes[i].Y <= boxes[i - 1].Y + 1) continue;
+        view.glyphs.Inlines().InsertAt(static_cast<uint32_t>(i), winrt::Microsoft::UI::Xaml::Documents::LineBreak());
+    }
+    view.glyphs.Width(sung.size.x);
+    view.glyphs.UpdateLayout();
+    const auto size = view.glyphs.ActualSize();
+    const auto compositor = media::CompositionTarget::GetCompositorForCurrentThread();
+    const auto glyphs = compositor.CreateMaskBrush();
+    glyphs.Mask(view.glyphs.GetAlphaMask());
+    glyphs.Source(compositor.CreateColorBrush(view.color));
+    const auto all = compositor.CreateContainerVisual();
+    all.Size(sung.size);
+    for (size_t i = 0; i < words.size(); i++) {
+        const auto cut = compositor.CreateSpriteVisual();
+        cut.Size(size);
+        cut.Brush(glyphs);
+        cut.Clip(compositor.CreateInsetClip(boxes[i].X, boxes[i].Y, size.x - boxes[i].X - boxes[i].Width,
+                                            size.y - boxes[i].Y - boxes[i].Height));
+        const bool done = words[i].endMs <= sung.from;
+        cut.Opacity(static_cast<float>(WordAlpha(done ? 1 : 0)));
+        if (!done) cut.StartAnimation(L"Opacity", LightWord(compositor, words[i], sung));
+        all.Children().InsertAtTop(cut);
+    }
+    xaml::Hosting::ElementCompositionPreview::SetElementChildVisual(block, all);
+    view.sung = sung;
+    view.sung.block = block;
+    return true;
+} catch (const winrt::hresult_error&) {
+    return false;  // no composition for this line
+}
+
+// The words light up by themselves and the song is where they are.
+bool StillSings(const LyricsView& view, const NowPlaying& now, int line, int64_t position, int64_t tick) {
+    if (!view.sung.block || line != view.current || !now.moving || now.rate != view.sung.rate) return false;
+    if (view.sung.block.ActualSize() != view.sung.size) return false;
+    return std::abs(view.sung.from + (tick - view.sung.tick) * view.sung.rate - position) <= kLyricsDriftMs;
+}
+
 void BuildLyricLines(LyricsView& view, const std::shared_ptr<const Lyrics>& lyrics) {
+    StopSinging(view);
     view.shown = lyrics;
     view.stale = false;
     view.current = -2;
@@ -483,7 +589,10 @@ void PaintLyrics(LyricsView& view) {
     if (view.stale || now.lyrics != view.shown) BuildLyricLines(view, now.lyrics);
     if (!view.shown || !view.shown->synced) return;
     const int64_t tick = static_cast<int64_t>(GetTickCount64());
-    KaraokeFrame frame = KaraokeAt(*view.shown, now.PositionAt(tick) + kLyricsLeadMs);
+    const int64_t position = now.PositionAt(tick) + kLyricsLeadMs;
+    KaraokeFrame frame = KaraokeAt(*view.shown, position);
+    if (StillSings(view, now, frame.line, position, tick)) return;
+    StopSinging(view);
     if (frame.line != view.current) {
         if (controls::TextBlock old = LyricLineAt(view, view.current)) {
             SetLineLook(old, false);
@@ -497,9 +606,16 @@ void PaintLyrics(LyricsView& view) {
     }
     if (frame.line < 0 || static_cast<size_t>(frame.line) >= view.words.size()) return;
     std::vector<media::SolidColorBrush>& brushes = view.words[frame.line];
+    const LyricLine& line = view.shown->lines[frame.line];
+    controls::TextBlock block = LyricLineAt(view, frame.line);
+    if (block && now.moving && now.rate > 0 && !frame.between && line.timing == LyricTiming::ByWord &&
+        Sing(view, block, line, {nullptr, block.ActualSize(), position, tick, now.rate})) {
+        for (media::SolidColorBrush& brush : brushes) SetBrushAlpha(brush, view.color, 0);
+        return;
+    }
     for (size_t i = 0; i < brushes.size(); i++) {
         double done = frame.between ? 1.0 : frame.words[i];
-        SetBrushAlpha(brushes[i], view.color, kLyricsUnsung + (1 - kLyricsUnsung) * done);
+        SetBrushAlpha(brushes[i], view.color, WordAlpha(done));
     }
 }
 
@@ -577,6 +693,11 @@ xaml::FrameworkElement MakeLyricsView(const std::shared_ptr<LyricsView>& view) {
     // A Canvas lays the lines out whole, however tall: in a Grid they were cut to its height before they moved.
     controls::Canvas canvas;
     canvas.Children().Append(view->lines);
+    view->glyphs = LineText(view->size);
+    view->glyphs.TextWrapping(xaml::TextWrapping::NoWrap);
+    controls::Canvas::SetLeft(view->glyphs, kLyricsOutOfSight);
+    automation::AutomationProperties::SetAccessibilityView(view->glyphs, automation::Peers::AccessibilityView::Raw);
+    canvas.Children().Append(view->glyphs);
     view->viewport = controls::Grid();
     view->viewport.Background(media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0}));  // takes the wheel
     view->viewport.Children().Append(canvas);

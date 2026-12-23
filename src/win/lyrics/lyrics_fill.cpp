@@ -710,7 +710,10 @@ void FindViews(Follower& follower) {
         auto content = window.Content();
         if (!content) continue;
         Walk(content, kViewSearchLimit, [&](const xaml::DependencyObject& object) {
-            if (winrt::get_class_name(object) != kViewClass) return false;
+            // No lyrics inside a list, whose rows are most of the window. And the name is a string made for each
+            // element asked: only for the few that can be a view.
+            if (object.try_as<controls::ListViewBase>() || object.try_as<controls::ItemsRepeater>()) return true;
+            if (!object.try_as<controls::UserControl>() || winrt::get_class_name(object) != kViewClass) return false;
             auto element = object.try_as<xaml::FrameworkElement>();
             bool known = std::any_of(follower.views.begin(), follower.views.end(),
                                      [&](const View& view) { return view.element.get() == element; });

@@ -43,6 +43,7 @@
 #include "../../core/theme/selector.hpp"
 #include "../../core/base/text_util.hpp"
 #include "../../core/ui_render/render_tree.hpp"
+#include "../apple/playing_bars.hpp"
 #include "../artwork/artwork_cap.hpp"
 #include "../artwork/artwork_passthrough.hpp"
 #include "../theme/mix_glow.hpp"
@@ -430,6 +431,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     std::set<theme::NodeId> decorPanels;  // their ::before and ::after images are left out, so no selector meets them
     for (const auto& [key, decor] : m_decors) decorPanels.insert(key.first);
     std::vector<int> playingBars;  // the visible Grid#NowPlayingIndicator of list rows (MarkPlayingRows)
+    std::vector<xaml::FrameworkElement> dancing;  // Apple's bars beside a song, on every row (SetPlayingBars)
     std::vector<int> litDots;      // the lit dots under Apple's mode buttons (MarkCheckedByDot)
     int lcdDepth = -1;
     xaml::FrameworkElement lcdArtwork{nullptr};  // the play bar's HoverGrid#ThumbnailHoverGrid (KeepArtworkPassthrough)
@@ -460,6 +462,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
             node.name = Utf8(xaml::Automation::AutomationProperties::GetAutomationId(item.object));
         }
         if (item.panelArtwork) node.name = uirender::kPanelArtworkName;
+        if (node.type == "BouncyBarControl") dancing.push_back(item.object.as<xaml::FrameworkElement>());
         // Ampify's app pages sit beside Apple's frame but stay out of themes, as when they lived in a popup: the kit
         // renderer owns their values.
         if (node.name == "AMPIFY_PageHost" || node.name == kLargeArtworkLoaderName || node.name == kEffectHostName ||
@@ -548,6 +551,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         KeepArtworkCaps();  // its map belongs to the main window's thread
         KeepArtworkPassthrough(lcdArtwork, paneRoot, paneButtons);
         KeepVeilOnArtwork(lcdArtwork);
+        SetPlayingBars(std::move(dancing));
     }
 
     // What Ampify remembers of destroyed elements cannot be used any more: a long session stays small.

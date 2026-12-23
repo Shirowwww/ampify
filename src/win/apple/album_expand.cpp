@@ -704,13 +704,12 @@ controls::GridView FindGrid() {
     if (!window || !window.Content()) return nullptr;
     controls::GridView found{nullptr};
     Walk(window.Content(), kSearchLimit, [&](const xaml::DependencyObject& object) {
-        auto page = object.try_as<controls::Grid>();
-        if (!page || (page.Name() != kPageGrid && page.Name() != kGroupedPageGrid)) return false;
-        int count = media::VisualTreeHelper::GetChildrenCount(page);
-        for (int i = 0; i < count && !found; i++) {
-            auto grid = media::VisualTreeHelper::GetChild(page, i).try_as<controls::GridView>();
-            if (grid && winrt::get_class_name(grid) == kGridClass && LibraryAlbumGrid(grid)) found = grid;
-        }
+        // From the list up to its page: a window has few lists, and a name to read in each of its grids.
+        auto grid = object.try_as<controls::GridView>();
+        if (!grid || winrt::get_class_name(grid) != kGridClass) return false;
+        auto page = media::VisualTreeHelper::GetParent(grid).try_as<controls::Grid>();
+        const winrt::hstring name = page ? page.Name() : winrt::hstring();
+        if ((name == kPageGrid || name == kGroupedPageGrid) && LibraryAlbumGrid(grid)) found = grid;
         return static_cast<bool>(found);
     });
     return found;

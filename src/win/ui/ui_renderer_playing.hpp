@@ -62,6 +62,16 @@ struct ArtworkFollow {
     }
 };
 
+// The words of the line being sung, lighting up by themselves: each is a cut of the line's own glyphs, over the line's
+// text hidden meanwhile. A brush written instead has the text drawn again and the window laid out, 30 times a second.
+struct SungLine {
+    controls::TextBlock block{nullptr};  // null: nothing runs
+    winrt::Windows::Foundation::Numerics::float2 size{};  // the line's when cut: another one means other places
+    int64_t from = 0;  // the song's position it started at, when, and the player's speed
+    int64_t tick = 0;
+    double rate = 1;
+};
+
 // The lyrics of the song playing (the `lyrics` node), lit word by word as in Apple's own view: one TextBlock per line,
 // one Run per word whose brush brightens as the word is sung, the current line larger and kept in view. Driven by a
 // timer of the interface thread from src/core/player/now_playing.hpp, so the extension does not render it again and again.
@@ -83,6 +93,8 @@ struct LyricsView {
     std::shared_ptr<const Lyrics> shown;
     std::vector<std::vector<media::SolidColorBrush>> words;  // per line, per word (one per line without word times)
     int current = -2;                                        // the line drawn as current; -2 before the first frame
+    SungLine sung;
+    controls::TextBlock glyphs{nullptr};  // out of sight: the line being sung again, whole, for its words to be cut from
     double size = kLyricsSize;
     winrt::Windows::UI::Color color{255, 255, 255, 255};
     bool themeColor = false;  // the node gives no colour: the lines take the one of `plain`

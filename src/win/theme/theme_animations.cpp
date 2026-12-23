@@ -35,7 +35,8 @@ using Channel = th::AnimationTrack::Channel;
 constexpr wchar_t kStartingValue[] = L"this.StartingValue";
 // Steps a second of an endless animation: smooth for a slow turn or a pulse, a fraction of what a 240 Hz screen draws.
 constexpr double kLoopFps = 30;
-constexpr double kBeatStepMs = 9.5;  // at least, between two steps on the screen's frames: 60 to 100 a second, evenly
+constexpr double kBeatPollMs = 16;  // how often a new hit is looked for: the sound gives most of them ahead
+constexpr double kDrawnBeatMs = 9.5;  // at least, between two steps on the screen's frames: 60 to 100 a second, evenly
 constexpr double kHiddenCheckMs = 500;  // how often a hidden or minimized window is looked at again
 
 winrt::Windows::Foundation::TimeSpan Span(double ms) {
@@ -191,6 +192,47 @@ void Apply(const xaml::UIElement& element, const std::vector<th::ChannelValue>& 
     }
 }
 
+// A stepped channel follows these values of a property set. Written on the element at each step, they made XAML walk its
+// tree and draw the mask of the rounded corners again, for a move the compositor makes by itself.
+// Each of the `beats` that move the channel comes on top, as in AddBeat.
+std::wstring StepExpression(Channel channel, const std::vector<std::wstring>& beats) {
+    std::wstring base;
+    switch (channel) {
+        case Channel::Scale: base = L"Vector3(step.ScaleX, step.ScaleY, 1)"; break;
+        case Channel::Rotation: base = L"step.RotationX"; break;
+        case Channel::Translation: base = L"Vector3(step.TranslationX, step.TranslationY, step.Depth)"; break;
+        case Channel::Opacity: base = L"step.OpacityX"; break;
+        case Channel::Background: return {};  // a brush, no property of the compositor's
+    }
+    const bool multiplies = channel == Channel::Scale || channel == Channel::Opacity;
+    const bool vector = channel == Channel::Scale || channel == Channel::Translation;
+    for (const std::wstring& beat : beats) base += (multiplies ? L" * step." : L" + step.") + beat + (vector ? L"" : L".X");
+    return base;
+}
+
+// The property that holds what the `number`th beat of an element does to a channel.
+std::wstring BeatName(int number, Channel channel) { return L"Beat" + std::to_wstring(number) + TargetOf(channel); }
+
+// What a beat at `level` does to an element at rest, channel by channel.
+std::vector<th::ChannelValue> BeatValues(const th::Animation& loop, double level) {
+    std::vector<th::ChannelValue> values{{Channel::Scale, 1, 1}, {Channel::Opacity, 1, 1}};
+    th::AddBeat(loop, level, {}, values);
+    return values;
+}
+
+float3 BeatVector(const std::vector<th::ChannelValue>& values, Channel channel) {
+    const auto value = std::find_if(values.begin(), values.end(),
+                                    [&](const th::ChannelValue& known) { return known.channel == channel; });
+    if (value == values.end()) return {};
+    return {static_cast<float>(value->x), static_cast<float>(value->y), channel == Channel::Scale ? 1.f : 0.f};
+}
+
+void StepTo(const composition::CompositionPropertySet& step, const th::ChannelValue& value) {
+    const std::wstring name = TargetOf(value.channel);
+    step.InsertScalar(name + L"X", static_cast<float>(value.x));
+    step.InsertScalar(name + L"Y", static_cast<float>(value.y));
+}
+
 bool Turns(const std::vector<th::Animation>& animations) {
     for (const th::Animation& animation : animations) {
         for (const th::AnimationTrack& track : animation.tracks) {
@@ -285,10 +327,53 @@ void ThemeAnimations::StartLoops(Running& running, std::vector<th::Animation> lo
         }
         running.stepCentre = true;
     }
+    const bool colourBeat = std::any_of(running.loops.begin(), running.loops.end(), [](const th::Animation& loop) {
+        return loop.onBeat && HasBackground(loop);
+    });
+    if (running.animations.empty() && !colourBeat) StepByCompositor(running, element);
     std::weak_ptr<bool> alive = m_alive;
     m_loopTimer.Run(Span(1000.0 / kLoopFps), [this, alive] {
         if (!alive.expired()) StepLoops();
     });
+}
+
+// Ties the stepped channels of the element to a property set. An element that refuses is stepped by its own properties.
+void ThemeAnimations::StepByCompositor(Running& running, const xaml::UIElement& element) {
+    try {
+        composition::Compositor compositor = xaml::Media::CompositionTarget::GetCompositorForCurrentThread();
+        composition::CompositionPropertySet step = compositor.CreatePropertySet();
+        step.InsertScalar(L"Depth", element.Translation().z);
+        std::map<Channel, std::vector<std::wstring>> beats;
+        int number = 0;
+        for (const th::Animation& loop : running.loops) {
+            if (!loop.onBeat) continue;
+            const std::vector<th::ChannelValue> rest = BeatValues(loop, audio::BeatPulse(loop.durationMs, KeyOf(loop).swings).Level());
+            for (const th::AnimationTrack& track : loop.tracks) {
+                const std::wstring name = BeatName(number, track.channel);
+                step.InsertVector3(name, BeatVector(rest, track.channel));
+                beats[track.channel].push_back(name);
+            }
+            number++;
+        }
+        for (const th::ChannelValue& own : running.own) {
+            const std::wstring expression = StepExpression(own.channel, beats[own.channel]);
+            if (expression.empty()) continue;
+            StepTo(step, own);
+            composition::ExpressionAnimation follow = compositor.CreateExpressionAnimation(expression);
+            follow.SetReferenceParameter(L"step", step);
+            follow.Target(TargetOf(own.channel));
+            element.StartAnimation(follow);
+            running.animations.push_back(follow);
+        }
+        running.step = step;
+    } catch (...) {
+        try {
+            for (const composition::CompositionAnimation& follow : running.animations) element.StopAnimation(follow);
+        } catch (...) {
+            // Refused by the same element: nothing runs on it.
+        }
+        running.animations.clear();
+    }
 }
 
 // The loops of the same length that move the same way on the same beats share one.
@@ -296,9 +381,7 @@ ThemeAnimations::BeatKey ThemeAnimations::KeyOf(const th::Animation& loop) {
     return {loop.durationMs, loop.direction == th::Animation::Direction::Alternate, loop.songBeat};
 }
 
-bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_point now) {
-    const double elapsed = std::chrono::duration<double>(now - m_beatAt).count();
-    m_beatAt = now;
+bool ThemeAnimations::FollowBeat(bool shown, std::set<BeatKey>& moved) {
     std::set<BeatKey> wanted;
     for (const auto& [id, running] : m_running) {
         for (const th::Animation& loop : running.loops) {
@@ -312,6 +395,7 @@ bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_poi
     }
     std::erase_if(m_beats, [&](const auto& entry) { return !wanted.contains(entry.first); });
     const int64_t nowMs = SharedAudioNowMs();
+    m_beatAtMs = nowMs;
     const audio::BeatHit live = audio::ReadSharedBeat(*block);
     const auto onSong = [](const BeatKey& key) { return key.song; };
     std::optional<BeatSource::SongHit> song;
@@ -319,8 +403,8 @@ bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_poi
     // The song's beats alone, once placed against the sound, need no analysis of it.
     if (!song || !song->settled || !std::all_of(wanted.begin(), wanted.end(), onSong)) audio::DemandShared(*block, nowMs);
     for (const BeatKey& key : wanted) {
-        audio::BeatPulse& beat = m_beats.try_emplace(key, key.lengthMs, key.swings).first->second;
-        beat.Update(key.song && song ? song->hit : live, nowMs, elapsed);
+        audio::BeatPath& beat = m_beats.try_emplace(key, key.lengthMs, key.swings).first->second;
+        if (beat.Follow(key.song && song ? song->hit : live, nowMs)) moved.insert(key);
     }
     return true;
 }
@@ -328,7 +412,44 @@ bool ThemeAnimations::FollowBeat(bool shown, std::chrono::steady_clock::time_poi
 audio::BeatPulse ThemeAnimations::BeatOf(const th::Animation& loop) const {
     const BeatKey key = KeyOf(loop);
     const auto known = m_beats.find(key);
-    return known == m_beats.end() ? audio::BeatPulse(key.lengthMs, key.swings) : known->second;
+    return known == m_beats.end() ? audio::BeatPulse(key.lengthMs, key.swings) : known->second.At(m_beatAtMs);
+}
+
+void ThemeAnimations::PlayBeats(const Running& running, const xaml::UIElement& element,
+                                const std::set<BeatKey>& moved) const {
+    const auto root = element.XamlRoot();
+    const float scale = root ? static_cast<float>(root.RasterizationScale()) : 1.f;
+    const float2 size = element.ActualSize() * scale;
+    const float2 reach(size.x * std::max(running.origin.X, 1 - running.origin.X),
+                       size.y * std::max(running.origin.Y, 1 - running.origin.Y));
+    int number = -1;
+    for (const th::Animation& loop : running.loops) {
+        if (!loop.onBeat) continue;
+        number++;
+        const auto beat = m_beats.find(KeyOf(loop));
+        if (beat == m_beats.end() || !moved.contains(beat->first)) continue;
+        const composition::Compositor compositor = running.step.Compositor();
+        const composition::StepEasingFunction hold = compositor.CreateStepEasingFunction(1);
+        hold.IsFinalStepSingleFrame(true);  // the value stays until the next key
+        const std::vector<audio::BeatPath::Key> keys = beat->second.Keys();
+        const double lengthMs = keys.back().atMs;
+        std::vector<composition::Vector3KeyFrameAnimation> moves;
+        for (size_t i = 0; i < loop.tracks.size(); i++) moves.push_back(compositor.CreateVector3KeyFrameAnimation());
+        std::vector<th::ChannelValue> shown;
+        for (const audio::BeatPath::Key& key : keys) {
+            std::vector<th::ChannelValue> values = BeatValues(loop, key.level);
+            // Each key has the compositor draw the element again: none for a move too small to see.
+            if (&key != &keys.back() && !th::Shows(shown, values, reach.x, reach.y)) continue;
+            for (size_t i = 0; i < moves.size(); i++) {
+                moves[i].InsertKeyFrame(static_cast<float>(key.atMs / lengthMs), BeatVector(values, loop.tracks[i].channel), hold);
+            }
+            shown = std::move(values);
+        }
+        for (size_t i = 0; i < moves.size(); i++) {
+            moves[i].Duration(Span(lengthMs));
+            running.step.StartAnimation(BeatName(number, loop.tracks[i].channel), moves[i]);
+        }
+    }
 }
 
 void ThemeAnimations::FollowFrames(bool follow) {
@@ -340,7 +461,7 @@ void ThemeAnimations::FollowFrames(bool follow) {
     try {
         m_frames = xaml::Media::CompositionTarget::Rendering(winrt::auto_revoke, [this](auto&&, auto&&) noexcept {
             const auto since = std::chrono::steady_clock::now() - m_stepAt;
-            if (since < std::chrono::duration<double, std::milli>(kBeatStepMs)) return;
+            if (since < std::chrono::duration<double, std::milli>(kDrawnBeatMs)) return;
             try {
                 StepLoops();
             } catch (...) {
@@ -357,7 +478,8 @@ void ThemeAnimations::StepLoops() {
     const bool playing = CurrentNowPlaying().playing;
     const auto now = std::chrono::steady_clock::now();
     m_stepAt = now;
-    const bool onBeat = FollowBeat(shown, now);
+    std::set<BeatKey> moved;  // the beats a new hit moves
+    const bool onBeat = FollowBeat(shown, moved);
     // Paused, an `on-beat` loop goes back to rest first.
     const auto waits = [&](const th::Animation& loop) {
         return !playing && (loop.whilePlaying || (loop.onBeat && BeatOf(loop).Rests()));
@@ -366,6 +488,7 @@ void ThemeAnimations::StepLoops() {
     const bool resumed = playing && !m_wasPlaying;
     m_wasPlaying = playing;
     bool any = false;
+    bool drawsBeat = false;  // a beat is drawn here, step by step
     bool moving = false;  // a loop moves: the `playing` and `on-beat` ones hold still while no song plays
     for (auto& [id, running] : m_running) {
         if (running.loops.empty()) continue;
@@ -409,9 +532,12 @@ void ThemeAnimations::StepLoops() {
             else i++;
         }
         for (const th::Animation& loop : running.loops) {
-            if (loop.onBeat) th::AddBeat(loop, BeatOf(loop).Level(), running.own, values);
+            if (!loop.onBeat || running.step) continue;
+            th::AddBeat(loop, BeatOf(loop).Level(), running.own, values);
+            drawsBeat = true;
         }
         try {
+            if (running.step && !moved.empty()) PlayBeats(running, element, moved);
             if (running.stepCentre) {
                 const float2 size = element.ActualSize();
                 const float3 centre(size.x * running.origin.X, size.y * running.origin.Y, 0.f);
@@ -420,7 +546,7 @@ void ThemeAnimations::StepLoops() {
                     running.steppedCentre = centre;
                 }
             }
-            Apply(element, values);
+            Show(running, element, values);
         } catch (...) {
             // An element that refuses a value keeps what it has: the next step writes it again.
         }
@@ -437,12 +563,26 @@ void ThemeAnimations::StepLoops() {
             running.wantedBackground.reset();
         }
     }
-    FollowFrames(onBeat && moving && InterfacePresence().Seen());
+    FollowFrames(drawsBeat && onBeat && moving && InterfacePresence().Seen());
     if (!any) {
         m_loopTimer.Stop();
         return;
     }
-    m_loopTimer.Interval(Span(shown && moving ? 1000.0 / kLoopFps : kHiddenCheckMs));
+    const double steppedMs = onBeat ? kBeatPollMs : 1000.0 / kLoopFps;
+    m_loopTimer.Interval(Span(shown && moving ? steppedMs : kHiddenCheckMs));
+}
+
+void ThemeAnimations::Show(const Running& running, const xaml::UIElement& element,
+                           const std::vector<th::ChannelValue>& values) {
+    if (!running.step) return Apply(element, values);
+    std::vector<th::ChannelValue> brushes;
+    for (const th::ChannelValue& value : values) {
+        if (value.channel == Channel::Background) brushes.push_back(value);
+        else StepTo(running.step, value);
+        // A box-shadow may have changed the depth the element keeps while it moves.
+        if (value.channel == Channel::Translation) running.step.InsertScalar(L"Depth", element.Translation().z);
+    }
+    Apply(element, brushes);
 }
 
 bool ThemeAnimations::OwnsBackground(theme::NodeId id) const {

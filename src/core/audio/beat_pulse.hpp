@@ -4,6 +4,7 @@
 // bass (bass_hits.hpp), or a swing from one side to the other. Portable: the tests drive it with plain numbers.
 
 #include <cstdint>
+#include <vector>
 
 namespace ampify::audio {
 
@@ -43,6 +44,33 @@ private:
     double m_since = 0;         // seconds since the swing last turned
     bool m_known = false;       // m_count was read: the hit found at the start is an old one
     std::uint32_t m_count = 0;  // the last hit shown
+};
+
+inline constexpr int kBeatStepsPerSecond = 60;  // levels of a path
+inline constexpr double kBeatStepMs = 1000.0 / kBeatStepsPerSecond;
+
+// A pulse or a swing worked out ahead, from a hit to its rest: the interface hands the whole move to the compositor once
+// a hit, instead of drawing every step of it.
+class BeatPath {
+public:
+    struct Key {
+        double atMs = 0;  // from the start of the move
+        double level = 0;
+    };
+
+    explicit BeatPath(double lengthMs = kPulseMs, bool swings = false);
+    // Reads the newest hit, which may play a little later. True when it starts a new move, from where the last one
+    // stands at `nowMs`.
+    bool Follow(const BeatHit& hit, std::int64_t nowMs);
+    const BeatPulse& At(std::int64_t nowMs) const;
+    // The levels to show, each until the next one.
+    std::vector<Key> Keys() const;
+
+private:
+    std::vector<BeatPulse> m_steps;  // kBeatStepMs apart, the last one at rest
+    std::int64_t m_startMs = 0;
+    bool m_known = false;
+    std::uint32_t m_count = 0;
 };
 
 }  // namespace ampify::audio

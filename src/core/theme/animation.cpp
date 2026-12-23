@@ -516,4 +516,35 @@ void AddBeat(const Animation& animation, double level, const std::vector<Channel
     }
 }
 
+bool Shows(const std::vector<ChannelValue>& last, const std::vector<ChannelValue>& next, double reachX, double reachY) {
+    constexpr double kSeenPixels = 0.15;   // an edge that moves less looks still
+    constexpr double kSeenOpacity = 0.008;  // two of the 255 shades
+    constexpr double kDegree = 0.017453292519943295;
+    for (const ChannelValue& value : next) {
+        const auto known = std::find_if(last.begin(), last.end(),
+                                        [&](const ChannelValue& other) { return other.channel == value.channel; });
+        if (known == last.end()) return true;
+        const double x = std::abs(value.x - known->x);
+        const double y = std::abs(value.y - known->y);
+        switch (value.channel) {
+            case Channel::Scale:
+                if (std::max(x * reachX, y * reachY) >= kSeenPixels) return true;
+                break;
+            case Channel::Rotation:
+                if (x * kDegree * std::hypot(reachX, reachY) >= kSeenPixels) return true;
+                break;
+            case Channel::Translation:
+                if (std::max(x, y) >= kSeenPixels) return true;
+                break;
+            case Channel::Opacity:
+                if (x >= kSeenOpacity) return true;
+                break;
+            case Channel::Background:
+                if (x > 0) return true;
+                break;
+        }
+    }
+    return false;
+}
+
 }  // namespace ampify::theme

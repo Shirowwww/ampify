@@ -25,6 +25,7 @@
 #include "../player/apple_player.hpp"
 #include "../player/presence_watch.hpp"
 #include "../apple/apple_tweak.hpp"
+#include "../apple/playing_bars.hpp"
 #include "../artwork/artwork_passthrough.hpp"
 #include "../sidebar/sidebar_hover.hpp"
 #include "../system/kit_command.hpp"
@@ -425,7 +426,10 @@ void ThemeService::Run(HINSTANCE module) {
             // Covered by other windows counts as hidden: nobody sees it (src/core/player/presence.hpp). An inspection asked
             // meanwhile (ampify devtools, from a terminal over the window) still runs.
             const bool covered = !InterfacePresence().Seen() && !request.inspect;
-            if (ui->ticked && (!ui->backend.WindowShown() || covered)) return;
+            if (ui->ticked && (!ui->backend.WindowShown() || covered)) {
+                HoldPlayingBars();  // Apple's dance on, unseen
+                return;
+            }
             bool firstTick = !ui->ticked;
             ui->ticked = true;
             {

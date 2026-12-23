@@ -12,6 +12,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -31,7 +32,7 @@ namespace ampify::win {
 
 // An endless animation does not go to the compositor: it would redraw the whole window at every frame of the screen
 // (about 570 ms of processor a second at 240 Hz, for a turning record). The backend steps it itself, kLoopFps times a
-// second, and not at all while the window is hidden or minimized.
+// second, and not at all while the window is hidden or minimized. A beat goes to the compositor, one hit at a time.
 class ThemeAnimations {
 public:
     ThemeAnimations() = default;
@@ -85,6 +86,8 @@ private:
         // The endless animations, stepped by StepLoops from `started`, and the element's values before them.
         std::vector<theme::Animation> loops;
         std::vector<theme::ChannelValue> own;
+        // What the stepped channels and the beats follow, none for an element stepped by its own properties.
+        winrt::Microsoft::UI::Composition::CompositionPropertySet step{nullptr};
         std::chrono::steady_clock::time_point started;
         // The time the `playing` loops spent holding still since `started`, counted from the step before.
         double heldMs = 0;
@@ -104,12 +107,13 @@ private:
                       std::vector<winrt::Microsoft::UI::Composition::CompositionAnimation> parts);
 
     void StartLoops(Running& running, std::vector<theme::Animation> loops);
+    static void StepByCompositor(Running& running, const winrt::Microsoft::UI::Xaml::UIElement& element);
+    static void Show(const Running& running, const winrt::Microsoft::UI::Xaml::UIElement& element,
+                     const std::vector<theme::ChannelValue>& values);
     void StepLoops();
-    // Steps the loops with the frames of the screen while `follow`: a timer's uneven ticks showed on a pulse.
+    // Steps the loops with the frames of the screen while `follow`: a timer's uneven ticks showed on a pulse. XAML then
+    // goes through a whole frame at each one of the screen's: only for the beats the compositor cannot draw.
     void FollowFrames(bool follow);
-    // Moves the beats to this step for the `on-beat` and `on-song-beat` loops; asks for the analysis only while one is
-    // on screen, and says whether one is.
-    bool FollowBeat(bool shown, std::chrono::steady_clock::time_point now);
     // Where the beat of this loop is: at rest when it does not follow one.
     audio::BeatPulse BeatOf(const theme::Animation& loop) const;
 
@@ -121,8 +125,14 @@ private:
         auto operator<=>(const BeatKey&) const = default;
     };
     static BeatKey KeyOf(const theme::Animation& loop);
-    std::map<BeatKey, audio::BeatPulse> m_beats;
-    std::chrono::steady_clock::time_point m_beatAt{};
+    // Reads the beats for the `on-beat` and `on-song-beat` loops; asks for the analysis only while one is on screen, and
+    // says whether one is. `moved` gets those a new hit moves.
+    bool FollowBeat(bool shown, std::set<BeatKey>& moved);
+    // Starts the move of the beats in `moved` on an element that follows its property set.
+    void PlayBeats(const Running& running, const winrt::Microsoft::UI::Xaml::UIElement& element,
+                   const std::set<BeatKey>& moved) const;
+    std::map<BeatKey, audio::BeatPath> m_beats;
+    std::int64_t m_beatAtMs = 0;  // when they were read, on the clock of the shared sound
     std::map<theme::NodeId, Running> m_running;
     std::function<bool()> m_shown;
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_frames;

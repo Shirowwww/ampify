@@ -197,6 +197,20 @@ TEST_CASE(Animation_TheBeatGoesOnTopOfTheOtherAnimations) {
     }
 }
 
+TEST_CASE(Animation_AMoveTooSmallToSeeIsNotShown) {
+    const std::vector<th::ChannelValue> rest{{Channel::Scale, 1, 1}};
+    CHECK(th::Shows({}, rest, 100, 100));  // nothing shown yet
+    CHECK(!th::Shows(rest, rest, 100, 100));
+    // The same step of the scale: a tenth of a pixel on a small cover, a whole one behind the window.
+    const std::vector<th::ChannelValue> grown{{Channel::Scale, 1.001, 1.001}};
+    CHECK(!th::Shows(rest, grown, 100, 100));
+    CHECK(th::Shows(rest, grown, 1000, 1000));
+    CHECK(th::Shows({{Channel::Rotation, 0, 0}}, {{Channel::Rotation, 0.1, 0}}, 100, 100));
+    CHECK(!th::Shows({{Channel::Rotation, 0, 0}}, {{Channel::Rotation, 0.05, 0}}, 100, 100));
+    CHECK(th::Shows({{Channel::Opacity, 1, 0}}, {{Channel::Opacity, 0.99, 0}}, 1, 1));
+    CHECK(th::Shows({{Channel::Translation, 0, 0}}, {{Channel::Translation, 0, 0.2}}, 1, 1));
+}
+
 TEST_CASE(Animation_RefusesWhatItCannotRunWithTheReason) {
     CHECK(Problem("spin").find("duration") != std::string::npos);
     CHECK(Problem("2s linear").find("name") != std::string::npos);
