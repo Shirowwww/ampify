@@ -622,6 +622,9 @@ controls::GridViewItem TileOf(const winrt::Windows::Foundation::IInspectable& so
 }
 
 void Toggle(const controls::GridViewItem& item) {
+    // Apple selects the tile clicked and frames it in the accent colour, unseen when the click opens a page: here the
+    // panel under it says which album is open.
+    item.IsSelected(false);
     State& state = TheState();
     auto grid = state.grid.get();
     if (!grid || !item) return;

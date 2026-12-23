@@ -15,6 +15,10 @@
 
 - AutoMix: a song that repeats mixes into itself, round after round.
 
+### Other
+
+- Library > Albums, with an album's songs opening in place: no more frame around the album clicked.
+
 ## 1.8.10 (2026-12-23)
 
 One fix, for the Marketplace.
