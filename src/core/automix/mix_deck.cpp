@@ -39,6 +39,7 @@ constexpr double kLowFloor = 0.0316;     // -30 dB: "no lows"
 constexpr double kHighPassOpen = 20, kHighPassShut = 2000;
 constexpr double kLowPassOpen = 20000, kLowPassShut = 400;
 constexpr double kSweepQ = 0.7071;
+constexpr double kPassQ = 1;  // the curves' filters: 0 dB at the cutoff, as Apple's are
 // The crossover: B's high-pass from 2 Hz to 16 kHz, A's low-pass from 20 kHz down to 30 Hz, each a four-pole
 // Butterworth filter (two stages), whose low-pass and high-pass at one cutoff add up to the power of what goes in.
 // B's opens far under the bass: at 20 Hz it still shifted a 40 Hz note by nearly 80 degrees, a thump as it let go.
@@ -56,7 +57,7 @@ constexpr double kMeasureSeconds = 0.25;
 // a slide makes the error grow with the square of the distance, so it is far more.
 constexpr double kSlideMargin = 0.9;
 constexpr double kSlideFar = 2;
-constexpr double kMaxSpeed = 1.2;
+constexpr double kMaxSpeed = 1.5;
 constexpr double kMaxPadSeconds = 0.2;   // of empty frames at the start of a stream: more is the song's own silence
 constexpr double kGainSeconds = 0.02;   // new gains are reached this far ahead of what both streams have written
 // Of the gains: up to 0.8 s given ahead (thirty points at most) and a third of a second behind at the session's pace,
@@ -177,20 +178,30 @@ size_t EmptyFrames(const float* samples, size_t frames, int channels, bool fromE
     return count;
 }
 
+// Between a cutoff and none there is no way: the filter is on until it is gone.
+double LerpHz(double from, double to, double t) {
+    if (t <= 0 || t >= 1) return t <= 0 ? from : to;
+    return from > 0 && to > 0 ? Lerp(from, to, t) : std::max(from, to);
+}
+
 DeckGains Lerp(const DeckGains& from, const DeckGains& to, double t) {
     return {Lerp(from.main, to.main, t),       Lerp(from.tail, to.tail, t),
             Lerp(from.mainLow, to.mainLow, t), Lerp(from.tailLow, to.tailLow, t),
             Lerp(from.mainFilter, to.mainFilter, t), Lerp(from.tailFilter, to.tailFilter, t),
             Lerp(from.echoSend, to.echoSend, t), Lerp(from.echoReturn, to.echoReturn, t),
             Lerp(from.mainThin, to.mainThin, t), Lerp(from.tailMuffle, to.tailMuffle, t),
-            Lerp(from.gate, to.gate, t), Lerp(from.reverbSend, to.reverbSend, t)};
+            Lerp(from.gate, to.gate, t), Lerp(from.reverbSend, to.reverbSend, t),
+            LerpHz(from.mainLowPass, to.mainLowPass, t), LerpHz(from.mainHighPass, to.mainHighPass, t),
+            LerpHz(from.tailLowPass, to.tailLowPass, t), LerpHz(from.tailHighPass, to.tailHighPass, t)};
 }
 
 bool SameGains(const DeckGains& x, const DeckGains& y) {
     return x.main == y.main && x.tail == y.tail && x.mainLow == y.mainLow && x.tailLow == y.tailLow &&
            x.mainFilter == y.mainFilter && x.tailFilter == y.tailFilter && x.echoSend == y.echoSend &&
            x.echoReturn == y.echoReturn && x.mainThin == y.mainThin && x.tailMuffle == y.tailMuffle &&
-           x.gate == y.gate && x.reverbSend == y.reverbSend;
+           x.gate == y.gate && x.reverbSend == y.reverbSend &&
+           x.mainLowPass == y.mainLowPass && x.mainHighPass == y.mainHighPass && x.tailLowPass == y.tailLowPass &&
+           x.tailHighPass == y.tailHighPass;
 }
 
 double Settled(double value) { return std::abs(value) < kDust ? 0 : value; }
@@ -207,6 +218,7 @@ MixDeck::MixDeck() {
     for (int stage = 0; stage < 2; stage++) {
         m_mainThin[stage] = {true, kThinOpen, kThinShut, kStageQ[stage]};
         m_tailMuffle[stage] = {false, kMuffleOpen, kMuffleShut, kStageQ[stage]};
+        m_mainPass[stage] = m_tailPass[stage] = {stage == 1, kLowPassOpen, kLowPassShut, kPassQ};
     }
 }
 MixDeck::~MixDeck() = default;
@@ -243,11 +255,21 @@ void MixDeck::Sweep::Clear() {
 
 // One cutoff per chunk (a few ms), taken halfway through the chunk's move: a sweep lasts seconds, so no step is heard.
 void MixDeck::Sweep::Run(float* samples, size_t frames, int channels, double from, double to, int sampleRate) {
-    const double wetFrom = from > 0 ? 1 : 0;
-    const double wetTo = to > 0 ? 1 : 0;
+    Filter(samples, frames, channels, Cutoff((from + to) * 0.5, open, shut, sampleRate), from > 0 ? 1 : 0,
+           to > 0 ? 1 : 0, sampleRate);
+}
+
+void MixDeck::Sweep::RunAt(float* samples, size_t frames, int channels, double from, double to, int sampleRate) {
+    if (from <= 0 && to <= 0) return Clear();
+    const double hz = from > 0 && to > 0 ? (from + to) * 0.5 : std::max(from, to);
+    Filter(samples, frames, channels, std::min(hz, 0.45 * sampleRate), from > 0 ? 1 : 0, to > 0 ? 1 : 0, sampleRate);
+}
+
+void MixDeck::Sweep::Filter(float* samples, size_t frames, int channels, double hz, double wetFrom, double wetTo,
+                            int sampleRate) {
     const bool used = wetFrom + wetTo > 0;
     const double k = 1 / q;
-    const double g = std::tan(std::numbers::pi * Cutoff((from + to) * 0.5, open, shut, sampleRate) / sampleRate);
+    const double g = std::tan(std::numbers::pi * hz / sampleRate);
     const double a1 = 1 / (1 + g * (g + k));
     const double a2 = g * a1;
     const double a3 = g * a2;
@@ -360,12 +382,15 @@ void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
         m_tailSweep.Clear();
         for (Sweep& stage : m_mainThin) stage.Clear();
         for (Sweep& stage : m_tailMuffle) stage.Clear();
+        for (Sweep& pass : m_mainPass) pass.Clear();
+        for (Sweep& pass : m_tailPass) pass.Clear();
         m_residualDb = NAN;
         m_followed = 0;
         RestartMeasure();
         old = std::move(m_stretch);
         m_state = Stretch::Off;
         m_rateTo = 1;
+        m_glideTo = 0;
         m_open = true;
     }
 }
@@ -562,7 +587,20 @@ void MixDeck::SetStretch(double from, double first, double rate) {
     m_stretch.swap(stretch);  // the old one, if any, goes after the lock
     m_from = from;
     m_rateTo = wanted ? rate : 1;
+    m_glideTo = 0;
     m_rampFrames = wanted ? static_cast<std::uint64_t>(std::llround(2 * (first - from) / (1 + rate) * sampleRate)) : 0;
+}
+
+void MixDeck::SetGlide(double from, double to, double rate) {
+    SetStretch(from, to, rate);
+    std::lock_guard<std::mutex> guard(m_lock);
+    if (m_stretch && m_state == Stretch::Off && m_from == from) m_glideTo = to;
+}
+
+double MixDeck::NextLead(double speed) const {
+    std::lock_guard<std::mutex> guard(m_lock);
+    if (!m_stretch || m_rate <= 0) return 0;
+    return (m_stretch->InputLatency() + m_stretch->OutputLatency() * speed) / m_rate;
 }
 
 bool MixDeck::Nudge(double seconds) {
@@ -862,6 +900,10 @@ size_t MixDeck::UntilEvent(size_t frames) {
         m_rampDone = 0;
         m_state = Stretch::On;
     }
+    if (m_glideTo > 0) {
+        const std::int64_t left = until(m_glideTo);
+        return left > 0 ? std::min(frames, static_cast<size_t>(left)) : frames;
+    }
     if (m_rampDone < m_rampFrames) return std::min(frames, static_cast<size_t>(m_rampFrames - m_rampDone));
     return frames;
 }
@@ -891,7 +933,13 @@ bool MixDeck::NextTail(size_t frames) {
         return true;
     }
     double speed = 1;
-    if (m_state == Stretch::On) {
+    if (m_state == Stretch::On && m_glideTo > 0) {
+        const double bend = (m_rateTo - 1) / (m_glideTo - m_from);
+        const double now = 1 + bend * std::clamp(m_pos - m_from, 0.0, m_glideTo - m_from);
+        // The speed halfway through the chunk, so that the song's time comes out as the plan counts it.
+        const double half = now * static_cast<double>(frames) * 0.5 / m_rate;
+        speed = 1 + bend * std::clamp(m_pos + half - m_from, 0.0, m_glideTo - m_from);
+    } else if (m_state == Stretch::On) {
         const double done = m_rampFrames > 0
                                 ? std::min(1.0, (static_cast<double>(m_rampDone) + frames * 0.5) / m_rampFrames)
                                 : 1.0;
@@ -1056,7 +1104,8 @@ void MixDeck::ProcessMain(float* samples, size_t frames, int sampleRate, const D
     auto counted = [ratio](size_t n) { return static_cast<std::uint64_t>(std::llround(static_cast<double>(n) * ratio)); };
     // Apple's player pads the end of a stream and the start of the next with empty frames: the songs are further
     // apart than the streams.
-    const size_t head = EmptyFrames(samples, frames, channels, false);
+    const size_t head = block.empty < 0 ? EmptyFrames(samples, frames, channels, false)
+                                        : std::min(frames, static_cast<size_t>(block.empty));
     if (m_oldEnd && !m_headCounted) {
         m_emptyHead += counted(head);
         m_headCounted = head < frames;
@@ -1102,9 +1151,12 @@ void MixDeck::GainMain(float* samples, size_t frames, int sampleRate, int channe
         } else {
             m_mainShelf.Clear();
         }
-        const bool filtered = from.mainFilter > 0 || to.mainFilter > 0 || from.mainThin > 0 || to.mainThin > 0;
+        const bool filtered = from.mainFilter > 0 || to.mainFilter > 0 || from.mainThin > 0 || to.mainThin > 0 ||
+                              from.mainLowPass > 0 || to.mainLowPass > 0 || from.mainHighPass > 0 || to.mainHighPass > 0;
         m_mainSweep.Run(chunk, count, channels, from.mainFilter, to.mainFilter, sampleRate);
         for (Sweep& stage : m_mainThin) stage.Run(chunk, count, channels, from.mainThin, to.mainThin, sampleRate);
+        m_mainPass[0].RunAt(chunk, count, channels, from.mainLowPass, to.mainLowPass, sampleRate);
+        m_mainPass[1].RunAt(chunk, count, channels, from.mainHighPass, to.mainHighPass, sampleRate);
         const bool gated = (from.gate > 0 || to.gate > 0) && !m_gate.beats.empty();
         if (from.main != 1 || to.main != 1 || gated) {
             for (size_t i = 0; i < count; i++) {
@@ -1176,6 +1228,8 @@ bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool si
         for (Sweep& stage : m_tailMuffle) {
             stage.Run(m_dry.data(), count, channels, from.tailMuffle, to.tailMuffle, m_rate);
         }
+        m_tailPass[0].RunAt(m_dry.data(), count, channels, from.tailLowPass, to.tailLowPass, m_rate);
+        m_tailPass[1].RunAt(m_dry.data(), count, channels, from.tailHighPass, to.tailHighPass, m_rate);
         if (there) m_reverb.Run(m_dry.data(), count, from.reverbSend, to.reverbSend);
         if (audible) {
             const bool ducked = (from.gate > 0 || to.gate > 0) && m_gate.duck > 0 && !m_gate.beats.empty();

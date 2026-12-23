@@ -91,6 +91,27 @@ struct ReverbSend {
     double send = 0;  // 0: no reverb
 };
 
+// A line through points in time, for what the keys' own shapes cannot follow. From a point to the next it moves along
+// x^power, or, with a negative power, 1 - (1 - x)^-power: 1 is straight, 0.5 an equal-power fade in, -0.5 the fade out
+// it goes with. Before the first point it is at the first, after the last at the last.
+struct CurvePoint {
+    double at = 0;  // A's time
+    double value = 0;
+    double power = 1;
+};
+using Curve = std::vector<CurvePoint>;  // empty: none
+
+// Lines instead of the keys' volumes, and a low-pass and a high-pass of 12 dB an octave for each song, in hertz. They
+// are for the mix alone: B leaves it whole.
+struct Curves {
+    Curve a;
+    Curve b;
+    Curve aLowPass;
+    Curve bLowPass;
+    Curve aHighPass;
+    Curve bHighPass;
+};
+
 // Apple's player moves on to B when A reaches the first key, B at bStart; Ampify's deck carries A's end until the last.
 struct MixPlan {
     std::string next;           // the next song the plan is for, as MixDecks::NextItem names it
@@ -100,11 +121,16 @@ struct MixPlan {
     // from 1 at rateFrom (A's time) to `rate` at the first key. 1 leaves A as recorded and ignores rateFrom.
     double rate = 1;
     double rateFrom = 0;
+    // Both songs change speed instead, as in Apple's own AutoMix: from the first key to A's time `glideTo`, A goes from
+    // its own speed to `rate` and B from 1 / rate to its own, so that their one tempo moves from A's to B's. Each one's
+    // speed moves evenly over its own time, which keeps them on one beat all along. Stereo only. 0: A alone, as above.
+    double glideTo = 0;
     Echo echo;
     Loop loop;
     Gate gate;
     VoiceOut voiceOut;
     ReverbSend reverb;
+    Curves curves;
 };
 
 struct Gains {
@@ -121,6 +147,11 @@ struct Gains {
 inline constexpr size_t kMaxKeys = 64;
 inline constexpr double kMaxMixSeconds = 60;   // first key to last
 inline constexpr double kMaxRateGap = 0.1;     // rate between 0.9 and 1.1
+inline constexpr double kMinGlideRate = 0.7;  // both songs moving share the change
+inline constexpr double kMaxGlideRate = 1.4;
+inline constexpr size_t kMaxCurvePoints = 16;
+inline constexpr double kMinPassHz = 10;
+inline constexpr double kMaxPassHz = 20000;
 inline constexpr double kMaxRampSeconds = 30;  // rateFrom to the first key
 inline constexpr double kMinEchoDelay = 0.05;  // seconds between an echo's repeats
 inline constexpr double kMaxEchoDelay = 2;
@@ -149,6 +180,24 @@ inline constexpr double kGhostEndMargin = 0.3;
 Gains GainsAt(const std::vector<GainKey>& keys, double at);
 
 bool Stretches(const MixPlan& plan);  // A changes speed
+bool Glides(const MixPlan& plan);     // and B with it
+
+// Where a curve is at A's time `at`; `none` without points.
+double CurveAt(const Curve& curve, double at, double none);
+
+// How a song's speed moves from its start in the mix on: from `from` to 1 over its first `seconds`, evenly in its time.
+struct Pace {
+    double from = 1;
+    double seconds = 0;
+    double At(double songSeconds) const;
+};
+Pace NextPace(const MixPlan& plan);  // B's
+
+// A's speed at its time `aTime`, from the first key on; how long the listener takes from A's time `from` to `to`, both
+// from the first key on; and A's time `seconds` later for the listener.
+double SpeedAt(const MixPlan& plan, double aTime);
+double SecondsBetween(const MixPlan& plan, double from, double to);
+double TimeAfter(const MixPlan& plan, double aTime, double seconds);
 
 // A cut: two keys at one time. Apple's player alone leaves A there for B at bStart, end to start, with no overlap and
 // no second player, so A may play on up to its very end (a ballad left to finish, a song that ends on a hit).
@@ -203,8 +252,9 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration);
 // The plan from the object Ampify.automix.schedule takes: {next, bStart, keys: [[at, a, b], [at, a, b, aLow, bLow],
 // [at, a, b, aLow, bLow, aFilter, bFilter] or [at, a, b, aLow, bLow, aFilter, bFilter, aMuffle, bThin], ...], rate,
 // rateFrom, echo: {from, to, delay, feedback}, loop: {from, length, rolls: [[at, length], ...]}, gate: {beats: [...],
-// on, duck, until}, voiceOut: {from, to, keep}, reverb: {from, to, send}}, the last seven optional (and a
-// loop's rolls).
+// on, duck, until}, voiceOut: {from, to, keep}, reverb: {from, to, send}, glideTo, curves: {volume,
+// nextVolume, lowPass, nextLowPass, highPass, nextHighPass}}, all but the first three optional (and a loop's rolls). A
+// curve is [[at, value], [at, value, power], ...].
 std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error);
 
 }  // namespace ampify::automix

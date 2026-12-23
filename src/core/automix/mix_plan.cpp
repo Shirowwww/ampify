@@ -28,7 +28,7 @@ bool InUnit(double value) { return std::isfinite(value) && value >= 0 && value <
 // Seconds of real time the deck plays A for, from CarryFrom to the last key.
 double CarriedSeconds(const MixPlan& plan) {
     if (plan.keys.empty()) return 0;
-    return RampSeconds(plan) + (plan.keys.back().at - plan.keys.front().at) / plan.rate;
+    return RampSeconds(plan) + SecondsBetween(plan, plan.keys.front().at, plan.keys.back().at);
 }
 
 }  // namespace
@@ -54,6 +54,51 @@ Gains GainsAt(const std::vector<GainKey>& keys, double at) {
 }
 
 bool Stretches(const MixPlan& plan) { return plan.rate != 1; }
+
+bool Glides(const MixPlan& plan) { return plan.glideTo != 0 && Stretches(plan); }
+
+double CurveAt(const Curve& curve, double at, double none) {
+    if (curve.empty()) return none;
+    if (at <= curve.front().at) return curve.front().value;
+    auto next = std::upper_bound(curve.begin(), curve.end(), at, [](double t, const CurvePoint& p) { return t < p.at; });
+    if (next == curve.end()) return curve.back().value;
+    const CurvePoint& from = *(next - 1);
+    const double x = (at - from.at) / (next->at - from.at);
+    const double y = from.power > 0 ? std::pow(x, from.power) : 1 - std::pow(1 - x, -from.power);
+    return from.value + (next->value - from.value) * y;
+}
+
+double Pace::At(double songSeconds) const {
+    return seconds > 0 ? from + (1 - from) * std::clamp(songSeconds / seconds, 0.0, 1.0) : 1;
+}
+
+Pace NextPace(const MixPlan& plan) {
+    if (!Glides(plan) || plan.keys.empty()) return {};
+    return {1 / plan.rate, (plan.glideTo - plan.keys.front().at) / plan.rate};
+}
+
+double SpeedAt(const MixPlan& plan, double aTime) {
+    if (!Glides(plan) || plan.keys.empty()) return plan.rate;
+    const double from = plan.keys.front().at;
+    if (!(plan.glideTo > from)) return plan.rate;
+    return 1 + (plan.rate - 1) * std::clamp((aTime - from) / (plan.glideTo - from), 0.0, 1.0);
+}
+
+// While the speed moves evenly over A's time, A's time runs exponentially over the listener's.
+double SecondsBetween(const MixPlan& plan, double from, double to) {
+    if (!Glides(plan) || plan.keys.empty()) return (to - from) / plan.rate;
+    const double turn = std::clamp(plan.glideTo, from, to);
+    const double bend = (plan.rate - 1) / (plan.glideTo - plan.keys.front().at);
+    return std::log(SpeedAt(plan, turn) / SpeedAt(plan, from)) / bend + (to - turn) / plan.rate;
+}
+
+double TimeAfter(const MixPlan& plan, double aTime, double seconds) {
+    if (!Glides(plan) || plan.keys.empty()) return aTime + seconds * plan.rate;
+    const double left = aTime < plan.glideTo ? SecondsBetween(plan, aTime, plan.glideTo) : 0;
+    if (seconds >= left) return std::max(aTime, plan.glideTo) + (seconds - left) * plan.rate;
+    const double bend = (plan.rate - 1) / (plan.glideTo - plan.keys.front().at);
+    return aTime + SpeedAt(plan, aTime) * std::expm1(bend * seconds) / bend;
+}
 
 bool Cuts(const MixPlan& plan) { return plan.keys.size() == 2 && plan.keys[0].at == plan.keys[1].at; }
 
@@ -108,12 +153,12 @@ double EchoAfter(const MixPlan& plan) {
     const double floor = kEchoFloor * kEchoLevel / echo.level;
     const double repeats = echo.feedback > 0 ? 1 + std::ceil(std::log(floor) / std::log(echo.feedback)) : 1;
     const double ring = std::min(echo.delay * repeats, kMaxEchoRing);
-    return std::max(0.0, ring - (plan.keys.back().at - echo.to) / plan.rate);
+    return std::max(0.0, ring - SecondsBetween(plan, echo.to, plan.keys.back().at));
 }
 
 double CarryFrom(const MixPlan& plan) {
     double first = plan.keys.empty() ? 0 : plan.keys.front().at;
-    return Stretches(plan) ? std::min(plan.rateFrom, first) : first;
+    return Stretches(plan) && !Glides(plan) ? std::min(plan.rateFrom, first) : first;
 }
 
 double RampSeconds(const MixPlan& plan) {
@@ -132,10 +177,16 @@ double NextTimeAt(const MixPlan& plan, double aTime) {
 namespace {
 
 // A faster A reads more than a second of song per second: the lead melts by that much.
-double Eaten(const MixPlan& plan) { return std::max(0.0, plan.rate - 1) * CarriedSeconds(plan); }
+double Eaten(const MixPlan& plan) {
+    if (Glides(plan)) return std::max(0.0, plan.keys.back().at - plan.keys.front().at - CarriedSeconds(plan));
+    return std::max(0.0, plan.rate - 1) * CarriedSeconds(plan);
+}
 
 // A slower A reads less than it receives: what waits grows by that much.
-double Kept(const MixPlan& plan) { return std::max(0.0, 1 - plan.rate) * CarriedSeconds(plan); }
+double Kept(const MixPlan& plan) {
+    if (Glides(plan)) return std::max(0.0, CarriedSeconds(plan) - (plan.keys.back().at - plan.keys.front().at));
+    return std::max(0.0, 1 - plan.rate) * CarriedSeconds(plan);
+}
 
 // A roll starts where the loop (or the roll) before it comes round to its start, give or take Apple's milliseconds.
 constexpr double kTurnSlack = 0.002;
@@ -187,6 +238,34 @@ std::string CheckGate(const MixPlan& plan) {
     return {};
 }
 
+std::string CheckCurves(const MixPlan& plan) {
+    const Curves& curves = plan.curves;
+    const double first = plan.keys.front().at, last = plan.keys.back().at;
+    auto fits = [&](const Curve& curve, double least, double most) {
+        if (curve.size() > kMaxCurvePoints) return false;
+        for (size_t i = 0; i < curve.size(); i++) {
+            const CurvePoint& p = curve[i];
+            if (!(p.at >= first && p.at <= last) || (i > 0 && !(p.at > curve[i - 1].at))) return false;
+            if (!(p.value >= least && p.value <= most)) return false;
+            if (!(std::abs(p.power) >= 0.1 && std::abs(p.power) <= 10)) return false;
+        }
+        return true;
+    };
+    if (!fits(curves.a, 0, 1) || !fits(curves.b, 0, 1)) return "a volume curve does not fit the mix";
+    for (const Curve* pass : {&curves.aLowPass, &curves.bLowPass, &curves.aHighPass, &curves.bHighPass}) {
+        if (!fits(*pass, kMinPassHz, kMaxPassHz)) return "a filter's curve does not fit the mix";
+    }
+    if (Cuts(plan) && !(curves.a.empty() && curves.b.empty() && curves.aLowPass.empty() && curves.bLowPass.empty() &&
+                        curves.aHighPass.empty() && curves.bHighPass.empty())) {
+        return "a cut has no curves";
+    }
+    if (!curves.a.empty() && curves.a.back().value != 0) return "A's volume curve must end at 0";
+    if (!curves.b.empty() && curves.b.back().value != 1) return "B's volume curve must end at 1";
+    if (!curves.bLowPass.empty() && curves.bLowPass.back().value != kMaxPassHz) return "B's low-pass must end open";
+    if (!curves.bHighPass.empty() && curves.bHighPass.back().value != kMinPassHz) return "B's high-pass must end open";
+    return {};
+}
+
 }  // namespace
 
 double LeadFor(const MixPlan& plan) {
@@ -222,8 +301,14 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
     if (cut && Stretches(plan)) return "a cut leaves A's speed alone";
     if (last.at - first.at > kMaxMixSeconds) return "the mix is longer than 60 seconds";
     if (!std::isfinite(plan.bStart) || plan.bStart < 0) return "B's start is not a time";
-    if (!(plan.rate >= 1 - kMaxRateGap && plan.rate <= 1 + kMaxRateGap)) return "the rate must be between 0.9 and 1.1";
-    if (Stretches(plan)) {
+    if (plan.glideTo != 0) {
+        if (!(plan.rate >= kMinGlideRate && plan.rate <= kMaxGlideRate)) return "a glide's rate must be between 0.7 and 1.4";
+        if (!(plan.glideTo > first.at && plan.glideTo <= last.at)) return "the glide must end within the mix";
+        if (Loops(plan) || Gates(plan)) return "a glide has neither a loop nor a gate";
+    } else if (!(plan.rate >= 1 - kMaxRateGap && plan.rate <= 1 + kMaxRateGap)) {
+        return "the rate must be between 0.9 and 1.1";
+    }
+    if (Stretches(plan) && !Glides(plan)) {
         if (!std::isfinite(plan.rateFrom) || plan.rateFrom < 0) return "rateFrom is not a time";
         if (plan.rateFrom >= first.at) return "rateFrom must come before the first key";
         if (first.at - plan.rateFrom > kMaxRampSeconds) return "rateFrom is more than 30 seconds before the first key";
@@ -267,6 +352,7 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
     }
     if (const std::string why = CheckRolls(plan); !why.empty()) return why;
     if (const std::string why = CheckGate(plan); !why.empty()) return why;
+    if (const std::string why = CheckCurves(plan); !why.empty()) return why;
     if (VoicesOut(plan)) {
         const VoiceOut& voice = plan.voiceOut;
         if (cut) return "a cut has no voice to turn down";
@@ -306,6 +392,10 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
     if (const Json* rateFrom = json.Find("rateFrom")) {
         if (!rateFrom->AsNumber()) return fail("rateFrom must be a number of seconds");
         plan.rateFrom = *rateFrom->AsNumber();
+    }
+    if (const Json* glideTo = json.Find("glideTo")) {
+        if (!glideTo->AsNumber()) return fail("glideTo must be a number of seconds");
+        plan.glideTo = *glideTo->AsNumber();
     }
     // Optional objects of numbers, each named field required.
     auto readNumbers = [&](const char* name, std::initializer_list<std::pair<const char*, double*>> fields) {
@@ -364,6 +454,28 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
             return fail("gate must be {beats: [times], on, duck, until}, all numbers");
         }
         for (size_t i = 0; i < list->size(); i++) plan.gate.beats.push_back(numberAt(*list, i));
+    }
+    if (const Json* curves = json.Find("curves")) {
+        if (!curves->IsObject()) return fail("curves must be an object");
+        const std::pair<const char*, Curve*> lines[] = {
+            {"volume", &plan.curves.a},          {"nextVolume", &plan.curves.b},
+            {"lowPass", &plan.curves.aLowPass},   {"nextLowPass", &plan.curves.bLowPass},
+            {"highPass", &plan.curves.aHighPass}, {"nextHighPass", &plan.curves.bHighPass}};
+        for (const auto& [name, into] : lines) {
+            const Json* line = curves->Find(name);
+            if (!line) continue;
+            const Json::Array* points = line->AsArray();
+            if (!points || points->empty() || points->size() > kMaxCurvePoints) {
+                return fail("each of the curves must be [[at, value], [at, value, power], ...], 16 points at most");
+            }
+            for (const Json& point : *points) {
+                const Json::Array* numbers = point.AsArray();
+                if (!numbers || numbers->size() < 2 || numbers->size() > 3 || !allNumbers(*numbers)) {
+                    return fail("each of the curves must be [[at, value], [at, value, power], ...], 16 points at most");
+                }
+                into->push_back({numberAt(*numbers, 0), numberAt(*numbers, 1), numbers->size() == 3 ? numberAt(*numbers, 2) : 1});
+            }
+        }
     }
     const Json* keys = json.Find("keys");
     if (!keys || !keys->AsArray()) return fail("keys must be an array of [at, a, b] or longer keys");

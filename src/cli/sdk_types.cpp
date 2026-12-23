@@ -152,7 +152,7 @@ type AutoMixState = {
   next: AutoMixSong | null;
   mix: { phase: AutoMixPhase; next: string | null; reason: string | null; stepErrorDb: number | null; seeks: number };
   // what a plan may ask for beyond volumes, bass and speed; none before Ampify 1.5.5
-  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll" | "atmos" | "voice-out" | "reverb")[];
+  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll" | "atmos" | "voice-out" | "reverb" | "curves" | "glide")[];
 };
 // keys: [time in the current song, its volume, the next song's volume], from [t, 1, 0] to [t2, 0, 1], or the same
 // with the bass of each song (1 kept, 0 taken away), then how far each is filtered (0 not at all), then the current
@@ -161,7 +161,10 @@ type AutoMixState = {
 // `delay` seconds apart, coming back at `level`. loop: its `length` seconds at `from` over and over, rolled shorter
 // at each of `rolls`. gate: the next song in stabs from each of `beats`. voiceOut: the current song's voice turned
 // down from `from` to `to`, to `keep` of it. reverb: the current song sent into a reverb, from none at `from` to
-// `send` of it at `to` and on, until it is gone.
+// `send` of it at `to` and on, until it is gone. glideTo: both songs change speed, the current one from its own to
+// `rate` of it and the next one from 1 / rate to its own, from the first key to `glideTo`. curves: lines instead of the
+// keys' volumes, and low-passes and high-passes in hertz (10 to 20000), each point's power shaping the way to the next.
+type AutoMixCurve = ([number, number] | [number, number, number])[];
 type AutoMixPlan = {
   next: string;
   bStart: number;
@@ -175,6 +178,9 @@ type AutoMixPlan = {
   gate?: { beats: number[]; on: number; duck: number; until: number };
   voiceOut?: { from: number; to: number; keep: number };
   reverb?: { from: number; to: number; send: number };
+  glideTo?: number;
+  curves?: { volume?: AutoMixCurve; nextVolume?: AutoMixCurve; lowPass?: AutoMixCurve; nextLowPass?: AutoMixCurve;
+             highPass?: AutoMixCurve; nextHighPass?: AutoMixCurve };
 };
 type ExtractedColors = {
   PROMINENT: string;

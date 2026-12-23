@@ -45,10 +45,26 @@ float SpeedFor(float rate);  // what AVCFPlayerSetRate's hook passes on for Appl
 // Apple's stereo stream played at that speed by Ampify (player_rate.cpp): Apple's player sends its sound at the normal
 // speed whatever its rate. The hooks ask it for the frames the speed needs, give it StreamSpeedNow()'s staging buffer
 // to write them into, and play them into Windows' buffer, one audio thread at a time (StreamSpeedLock).
-void PrepareStreamSpeed(int sampleRate, unsigned bufferFrames);  // a new stream followed, from GetService: allocates
+// A new stream followed, from GetService: allocates. `next`: it is the one AutoMix armed its next song for.
+void PrepareStreamSpeed(int sampleRate, unsigned bufferFrames, bool next);
 audio::StreamSpeed* StreamSpeedNow();  // null at the normal speed or without one for the stream; audio thread
 bool StreamSpeedReady();               // the followed stream has one
 double StreamSpeedValue();
+unsigned StreamSpeedAsks(unsigned space, unsigned most);  // Apple's frames wanted for that much room; audio thread
+// Apple's frames just played at it, the seconds of the song still held back and those waiting in Windows' buffer; audio
+// thread. Asked for a moment longer than the glide, until its clock is known for good (StreamClockCounted).
+void StreamSpeedPlayed(unsigned frames, double held, double waiting);
+bool StreamClockCounted();
+// The stream of AutoMix's next song (PrepareStreamSpeed's `next`), sent to `start`, begins at the speed `from` and comes
+// to its own evenly over its first `seconds`; a moment later it leaves its StreamSpeed (StreamGlideOver: Straighten, then
+// EndStreamGlide). An armed one is forgotten with DisarmStreamGlide; SettleStreamGlide brings one under way to its own
+// speed within two seconds.
+void ArmStreamGlide(const void* song, double start, double from, double seconds);
+void DisarmStreamGlide();
+void SettleStreamGlide();
+bool StreamGlideOver();
+void EndStreamGlide();  // audio thread; KeepClockMoving journals it
+double GlideClockAhead(const void* song);  // seconds Apple's clock of that song is ahead of its sound; under 0, behind
 bool PitchFollowsSpeed();
 std::mutex& StreamSpeedLock();
 float LastPlayerVolume();    // what Apple Music set on its player last; until then, the slider's stored value
@@ -66,8 +82,9 @@ bool AutoMixOpen();  // a mix is being prepared or played: the two calls below h
 // One block of a stream, on its audio thread, in place. `stream` is the stream's number (each new one gets the
 // next), `queued` is how many frames Windows had not taken from it yet (mix_deck.hpp), `channels` interleaved: 2, or
 // one per Dolby Atmos object.
+// `empty`: frames of nothing it starts with, -1 when its samples tell (DeckBlock).
 void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued,
-                 int channels = 2);  // Apple's
+                 int channels = 2, std::int64_t empty = -1);  // Apple's
 // The second player's: its sound comes in (`silent`: none), the old song goes out. False when that is silence.
 bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
                  int channels = 2);
@@ -142,7 +159,8 @@ const void* CurrentSong();           // the item Apple's queue plays, only to co
 // its asset's options: only when the song changed). False when Apple's player is not known or plays nothing.
 struct SongNow {
     const void* item = nullptr;  // only to compare
-    double time = 0;             // seconds
+    double time = 0;             // seconds, as heard after a glide (GlideClockAhead)
+    double clock = 0;            // as Apple's clock says
     double end = -1;             // where Apple's player leaves it: its end, or a mix's switch; -1 when not known
     std::string catalogId;       // empty outside the catalog or when not asked
     std::string storefront;      // Apple's number for the store, such as 143442
@@ -153,6 +171,10 @@ bool SongPlayingNow(SongNow& out, bool identify);
 void WantStereo(bool want);
 // A speed other than normal asks for the songs' stereo versions too: Ampify plays the stereo stream at that speed.
 void SpeedWantsStereo(bool want);
+void SpeedPlayerPauses();
+// Sent to a point of a song, Apple's clock is right there: what GlideClockAhead took off that song goes. Null: the song
+// that plays, whichever it is.
+void SpeedPlayerSeeks(const void* song);
 void SpeedPlayerPlays();  // Apple's player was told to play: its clock is set going again (KeepClockMoving)
 // Sing (sing.cpp), called from the hooks: one block of Apple's stereo stream, in place, on its audio thread; and a
 // seek or a skip, after which what is held back belongs to another moment of the song.

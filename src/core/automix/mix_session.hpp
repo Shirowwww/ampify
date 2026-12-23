@@ -46,7 +46,8 @@ public:
     virtual void SetGains(const DeckGains& gains) = 0;
     // The gains along the next moments, each at its seconds from now (MixDeck::SetGainsAhead).
     virtual void SetGainsAhead(const std::vector<std::pair<double, DeckGains>>& points) = 0;
-    virtual bool ArmSwitch(double aEnd, double bAt) = 0;  // A stops at aEnd and B takes over at bAt, gaplessly
+    // A stops at aEnd and B takes over at bAt, gaplessly, on `bPace` to its own speed.
+    virtual bool ArmSwitch(double aEnd, double bAt, Pace bPace) = 0;
     // Armed, Apple's player falls silent at once (a Dolby Atmos A, as B is made ready, 16/12/2026): the deck must
     // carry A before the switch is armed, and a cut cannot be made.
     virtual bool ArmingSilencesA() { return false; }
@@ -65,6 +66,8 @@ public:
     virtual void QuietGhost() {}
     // The second player slowed to a crawl, its sound no longer needed: its stream lasts for a loop longer than a pause.
     virtual void SlowGhost() {}
+    // Both songs changing speed (MixPlan::glideTo): a song whose mix broke off brought to its own speed soon.
+    virtual void SettleNext() {}
     virtual bool LoopHeld() { return false; }  // the deck keeps all of the plan's loop
     // What is held back of A goes at once, after a short fade: the user moved on (a pause, a skip, a seek).
     virtual void DropHeldBack() {}

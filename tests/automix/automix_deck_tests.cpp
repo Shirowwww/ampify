@@ -4,6 +4,7 @@
 #include <numbers>
 #include <vector>
 
+#include "../../src/core/audio/stream_speed.hpp"
 #include "../../src/core/automix/mix_deck.hpp"
 #include "../../src/core/automix/mix_plan.hpp"
 #include "../../src/core/automix/mix_session.hpp"
@@ -260,6 +261,33 @@ double Pitch(const std::vector<float>& out, size_t fromFrame, size_t toFrame) {
 // from 2 Hz at 0 to 16 kHz at 1.
 double MuffleFor(double hz) { return std::log(hz / 20000) / std::log(30.0 / 20000); }
 double ThinFor(double hz) { return std::log(hz / 2) / std::log(16000.0 / 2); }
+
+// A song with a knock every `beat` seconds, one of them at `from`.
+std::vector<float> Knocks(double seconds, double from, double beat, unsigned seed) {
+    std::vector<float> song = Song(seconds, seed);
+    for (float& sample : song) sample *= 0.05f;
+    for (double at = std::fmod(from, beat); at < seconds - 0.1; at += beat) {
+        const auto first = static_cast<size_t>(std::llround(at * kRate));
+        for (size_t i = 0; i < static_cast<size_t>(0.03 * kRate); i++) {
+            const double t = static_cast<double>(i) / kRate;
+            const auto knock = static_cast<float>(0.8 * std::sin(2 * kPi * 900 * t) * std::exp(-t / 0.006));
+            song[(first + i) * 2] += knock;
+            song[(first + i) * 2 + 1] += knock;
+        }
+    }
+    return song;
+}
+
+// When the knock nearest to `at` is heard, in seconds of the output: the middle of its energy.
+double KnockAt(const std::vector<float>& out, double at) {
+    double sum = 0, moment = 0;
+    for (auto i = static_cast<size_t>((at - 0.08) * kRate); i < static_cast<size_t>((at + 0.08) * kRate); i++) {
+        const double power = static_cast<double>(out[i * 2]) * out[i * 2];
+        sum += power;
+        moment += power * static_cast<double>(i);
+    }
+    return moment / sum / kRate;
+}
 
 // The loudest step from one frame to the next in the left channel, from `fromFrame` on.
 double WorstStep(const std::vector<float>& out, size_t fromFrame, size_t toFrame) {
@@ -1215,4 +1243,84 @@ TEST_CASE(AutoMixDeck_PlaysTheOldSongFasterAtTheSamePitch) {
     // 4 s at 1.05: 4.2 s of the song, and the note has not moved
     CHECK_NEAR(*rig.deck.Time(), 18.2, 0.012);
     CHECK_NEAR(Pitch(rig.out, switched + kRate / 2, rig.at), 440, 2);
+}
+
+// Apple's own beat mix: the one tempo goes from A's to B's while both play, A by the deck, B by its stream's speed. Each
+// is a chain of its own (another thread, another stretch): what counts is that their beats fall together all along.
+TEST_CASE(AutoMixDeck_TwoSongsGlidingToOneTempoKeepOneBeat) {
+    for (const double rate : {0.8, 1.25}) {
+        constexpr double kBeat = 0.5;
+        MixPlan plan;
+        plan.next = "B";
+        plan.keys = {{8, 1, 0}, {24, 0, 1}};
+        plan.rate = rate;
+        plan.glideTo = 24;
+        plan.bStart = 3;
+        CHECK(Check(plan, 40, 60).empty());
+        const std::vector<float> a = Knocks(40, 8, kBeat, 21), b = Knocks(60, 3, kBeat / rate, 22);
+        std::vector<float> heard[2];
+        for (const bool next : {false, true}) {
+            Rig rig(a);
+            rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
+            rig.Run(6.0);
+            REQUIRE(rig.Align().has_value());
+            rig.deck.SetGlide(plan.keys.front().at, plan.glideTo, plan.rate);
+            const Pace pace = NextPace(plan);
+            // B's stream as Ampify gives it to Windows, from where Apple's player is sought.
+            ampify::audio::StreamSpeed speed(kRate, 4800);
+            const auto start = static_cast<size_t>((plan.bStart + rig.deck.NextLead(pace.from)) * kRate);
+            size_t played = 0;
+            while (rig.b.size() < static_cast<size_t>(24 * kRate) * 2) {
+                const double now = pace.At(static_cast<double>(played) / kRate);
+                const std::uint32_t in = ampify::audio::StreamSpeed::InputFor(kBlock, now, speed.Capacity());
+                std::copy_n(b.begin() + static_cast<std::ptrdiff_t>((start + played) * 2), in * 2, speed.Staging());
+                played += in;
+                std::vector<float> block(speed.OutputFor(in, now, 2 * kBlock) * 2);
+                speed.Render(in, block.data(), static_cast<std::uint32_t>(block.size() / 2), false);
+                rig.b.insert(rig.b.end(), block.begin(), block.end());
+            }
+            rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+            rig.Run(2.0);
+            rig.SwitchToB(0);
+            rig.deck.SetGains({next ? 1.0 : 0.0, next ? 0.0 : 1.0, 1, 1}, rig.volume);
+            rig.Run(SecondsBetween(plan, 8, 24) + 1);
+            heard[next] = rig.out;
+        }
+        for (int beat = 2; beat < 31; beat++) {
+            const double at = 8 + SecondsBetween(plan, 8, 8 + beat * kBeat);
+            const double old = KnockAt(heard[0], at), fresh = KnockAt(heard[1], at);
+            CHECK_NEAR(old, at, 0.03);
+            CHECK_NEAR(fresh - old, 0, 0.004);
+        }
+    }
+}
+
+// The curves' filters are Apple's: 12 dB an octave, 0 dB at the cutoff.
+TEST_CASE(AutoMixDeck_TheCurvesFilterEachSongAtTheirHertz) {
+    auto level = [](double hz, DeckGains gains, bool next) {
+        Rig rig(Tone(12, hz, 0.5), Tone(12, hz, 0.5));
+        const std::vector<float> rustle = Song(12, 9);
+        for (size_t i = 0; i < rig.a.size(); i++) rig.a[i] += rustle[i] * 0.05f;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+        rig.Run(0.5);
+        rig.SwitchToB(0);
+        gains.main = next ? 1 : 0;
+        gains.tail = next ? 0 : 1;
+        rig.deck.SetGains(gains, rig.volume);
+        rig.Run(1.5);
+        return Db(Rms(rig.out, rig.at - kRate, rig.at) / (0.5 * 0.5 / std::sqrt(2)));
+    };
+    DeckGains low, high;
+    low.tailLowPass = low.mainLowPass = 1000;
+    high.tailHighPass = high.mainHighPass = 1000;
+    for (const bool next : {false, true}) {
+        CHECK_NEAR(level(1000, low, next), 0, 0.15);
+        CHECK_NEAR(level(1000, high, next), 0, 0.15);
+        CHECK(level(4000, low, next) < -22);
+        CHECK(level(250, high, next) < -20);
+        CHECK_NEAR(level(250, low, next), 0.3, 0.2);
+        CHECK_NEAR(level(4000, high, next), 0.3, 0.3);
+    }
 }

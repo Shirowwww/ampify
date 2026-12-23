@@ -42,8 +42,8 @@ match with Apple's sound, `null` until measured.
 
 ## Plans
 
-`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut, reverb }`. Times are seconds in the current song;
-`bStart` is where the next song starts, in its own time.
+`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut, reverb, glideTo, curves }`. Times are seconds in the
+current song; `bStart` is where the next song starts, in its own time.
 
 Hand a plan over at least 14 s ahead. A plan whose mix has not begun is replaced by the next one. Pause, seek, skip or a
 queue change cancels it, and Apple's player goes on alone.
@@ -70,6 +70,18 @@ end of the song.
 
 `rate` (0.9 to 1.1) is the current song's speed during the mix, pitch unchanged. It ramps from `rateFrom`, at most 30 s
 before the first key. Key times stay in the song's own time.
+
+With `glideTo`, both songs change speed instead: from the first key to `glideTo`, the current song goes from its own speed
+to `rate` (0.7 to 1.4) and the next one from `1 / rate` to its own, on one beat all along. Without a loop or a gate, and
+not with Dolby Atmos.
+
+### Curves
+
+`curves` draws what keys cannot: `volume` and `nextVolume` (0 to 1) take the place of the keys' volumes, `lowPass`,
+`nextLowPass`, `highPass` and `nextHighPass` filter each song at 12 dB an octave, in hertz (10 to 20000). Each is up to
+16 points `[time, value]` or `[time, value, power]`. The power shapes the way to the next point: 1 is straight, 2 starts
+slowly, -2 ends slowly, 0.5 and -0.5 are an equal-power fade in and out. The next song must end at full volume and
+unfiltered (low-pass 20000, high-pass 10).
 
 ### Effects
 
@@ -108,6 +120,7 @@ refuses the rest.
 | `gate`, `roll` | `gate` and `rolls` | 1.5.9 |
 | `voice-out` | `voiceOut` | 1.8.1 |
 | `reverb` | `reverb` | 1.8.7 |
+| `glide`, `curves` | `glideTo`, `curves` | 1.8.7 |
 | `atmos` | Mixing Dolby Atmos songs | In 1.8.0 |
 
 ## Dolby Atmos
