@@ -1,60 +1,99 @@
-// Explicit or clean: plays one version of the songs Apple has in both, explicit or clean, and skips the other one when
-// it comes up (a clean version added by mistake, or the reverse). Songs Apple marks neither way always play. A song
-// skipped once plays if the user goes back to it. A clean album has nothing else to play: after a few skips in a row
-// its songs play, instead of the queue running to its end and through the songs Apple adds after it.
+// Explicit or clean: when a song comes in the version the user does not want, the other one plays in its place (an album
+// opened in its clean version, a clean song added by mistake, or the reverse). Songs Apple marks neither way, and those
+// it has in one version only, play as they are.
 
-Ampify.i18n.define({
-  en: { title: "Explicit or clean", skipped: "Skipped the {rating} version of \"{song}\"", only: "Only {rating} versions here, so they play", explicit: "explicit", clean: "clean" },
-  fr: { title: "Explicite ou censuré", skipped: "Version {rating} de « {song} » passée", only: "Il n’y a que des versions {rating}s ici : elles se jouent", explicit: "explicite", clean: "censurée" },
-  de: { title: "Explizit oder bereinigt", skipped: "Die {rating} Version von „{song}“ übersprungen", only: "Hier gibt es nur {rating} Versionen, sie werden gespielt", explicit: "explizite", clean: "bereinigte" },
-  es: { title: "Explícita o limpia", skipped: "Se saltó la versión {rating} de «{song}»", only: "Aquí solo hay versiones de tipo {rating}: se reproducen", explicit: "explícita", clean: "limpia" },
-  pt: { title: "Explícita ou limpa", skipped: "A versão {rating} de “{song}” foi pulada", only: "Aqui só há versões do tipo {rating}: elas tocam", explicit: "explícita", clean: "limpa" },
-  ru: { title: "Откровенная или цензурная", skipped: "Пропущена {rating} версия «{song}»", only: "Здесь есть только такие версии ({rating}), они играют", explicit: "откровенная", clean: "цензурная" },
-  ja: { title: "Explicit かクリーンか", skipped: "「{song}」の{rating}版をスキップしました", only: "ここには{rating}版しかないため、そのまま再生します", explicit: "Explicit", clean: "クリーン" },
-  zh: { title: "露骨版或洁净版", skipped: "已跳过《{song}》的{rating}版", only: "这里只有{rating}版，因此照常播放", explicit: "露骨", clean: "洁净" },
-  it: { title: "Esplicita o pulita", skipped: "Saltata la versione {rating} di «{song}»", only: "Qui ci sono solo versioni di tipo {rating}: vengono riprodotte", explicit: "esplicita", clean: "pulita" },
-  ko: { title: "Explicit 또는 클린", skipped: "\"{song}\"의 {rating} 버전을 건너뛰었습니다", only: "여기에는 {rating} 버전만 있어 그대로 재생합니다", explicit: "Explicit", clean: "클린" },
-});
-const t = (key, values) => Ampify.i18n.t(key, values);
+const wanted = () => (Ampify.config.get("keep") === "Clean" ? "clean" : "explicit");
+const SEARCHES_KEPT = 200;
+const SETTLE_MS = 1500;       // Apple's queue may still show the song before as the next one when a song starts
+const LAST_LOOK_MS = 20000;   // before the end: a song added since is seen too
+const LAST_LOOK_EVERY_MS = 5000;
+const TO_COME = new Set(["next-added", "next", "autoplay"]);
 
-// The setting says which version to keep; the other rating is the one skipped.
-const keep = () => (Ampify.config.get("keep") === "Clean" ? "clean" : "explicit");
-const unwanted = () => (keep() === "clean" ? "explicit" : "clean");
-
-const skippedEntries = new Set();  // queue entries skipped once: going back to one plays it
+const searches = new Map();  // "<rating> <catalog id>" -> the promise of its other version
+const replaced = new Set();  // queue entries another version played for: going back to one plays it
+let lastReplaced = "";
+let swapped = [];  // the two catalog ids of a replacement not heard yet: Apple may give the unwanted version again
 let lastSeen = "";
-const SKIPS_IN_A_ROW = 3;
-const PLAYED_MS = 5000;
-let skipsInARow = 0;  // since a song that is not of the unwanted version played
-let unratedSince = 0;
+let lastPlayed = "";  // catalog id of the song before
+
+// The other version of a song, or null: none, already the wanted one, or Apple out of reach.
+function twinOf(catalogId) {
+  if (!catalogId) return Promise.resolve(null);
+  const key = wanted() + " " + catalogId;
+  if (!searches.has(key)) {
+    if (searches.size >= SEARCHES_KEPT) searches.clear();
+    searches.set(key, Ampify.music.twin(catalogId, wanted()).catch((error) => {
+      Ampify.log("the other version of " + catalogId + " could not be looked for: " + error.message);
+      searches.delete(key);  // asked again the next time
+      return null;
+    }));
+  }
+  return searches.get(key);
+}
+
+const entryOf = (track) => track.queueItemId || track.id;
+const isPlaying = (entry) => {
+  const track = Ampify.player.state().track;
+  return Boolean(track) && entryOf(track) === entry;
+};
+// With the whole queue repeated, only the last replaced one: the others come round again, and are replaced again.
+const letsPlay = (entry) => (Ampify.player.repeat() === "all" ? entry === lastReplaced : replaced.has(entry));
+const firstToCome = () => Ampify.player.queue.list().items.find((item) => TO_COME.has(item.section));
+
+// The song playing is in the other version: the wanted one starts in its place.
+async function replacePlaying(track, before) {
+  const entry = entryOf(track);
+  const twin = await twinOf(track.catalogId);
+  if (!twin || !isPlaying(entry) || letsPlay(entry)) return;
+  // Both versions side by side in a playlist: the wanted one has just played, or comes next.
+  const next = firstToCome();
+  const beside = before === twin.id || Boolean(next && next.catalogId === twin.id);
+  if (!beside && !Ampify.player.queue.add(twin.id, { position: "next" })) return;
+  replaced.add(entry);
+  lastReplaced = entry;
+  if (!isPlaying(entry)) return;  // it ended, or the user moved on, while Apple added the other one
+  swapped = [track.catalogId, twin.id];
+  if (!beside) Ampify.log("the " + twin.rating + " version of \"" + twin.title + "\" plays in its place");
+  Ampify.player.next();
+}
+
+// The next song is changed while this one plays, so that it starts without the other version being heard.
+async function replaceNext() {
+  if (Ampify.player.repeat() === "all") return;  // a removed song would be missing the next time round
+  const next = firstToCome();
+  if (!next || replaced.has(next.id)) return;
+  const twin = await twinOf(next.catalogId);
+  const now = firstToCome();
+  if (!twin || !now || now.id !== next.id || replaced.has(next.id)) return;
+  if (!Ampify.player.queue.add(twin.id, { position: "next" })) return;
+  replaced.add(next.id);
+  Ampify.player.queue.remove(next.id);
+}
 
 function follow(state) {
   const track = state && state.track;
   if (!track) return;
-  const entry = track.queueItemId || track.id;
   // The rating is part of the key: when it comes after the song, the same entry is looked at again.
-  const seen = entry + "|" + (track.contentRating || "");
+  const seen = entryOf(track) + "|" + (track.contentRating || "");
   if (seen === lastSeen) return;
+  const before = lastPlayed;
   lastSeen = seen;
-  if (track.contentRating !== unwanted()) {
-    // Apple may give the rating a moment after the song: one without any counts once it has played a little.
-    if (track.contentRating) skipsInARow = 0;
-    unratedSince = track.contentRating ? 0 : Date.now();
-    return;
-  }
-  if (unratedSince && Date.now() - unratedSince > PLAYED_MS) skipsInARow = 0;
-  unratedSince = 0;
-  if (skippedEntries.has(entry) || skipsInARow > SKIPS_IN_A_ROW) return;
-  skipsInARow += 1;
-  const stays = skipsInARow > SKIPS_IN_A_ROW;
-  if (!stays) skippedEntries.add(entry);
-  const message = t(stays ? "only" : "skipped", { rating: t(track.contentRating), song: track.title });
-  Ampify.log(message);
-  Ampify.notify({ title: t("title"), text: message });
-  if (!stays) Ampify.player.next();
+  const other = track.contentRating && track.contentRating !== wanted();
+  const refused = other && swapped.includes(track.catalogId);
+  if (other && !refused && !letsPlay(entryOf(track))) return void replacePlaying(track, before);
+  if (track.contentRating) swapped = [];
+  lastPlayed = track.catalogId || "";
+  replaceNext();
+  setTimeout(replaceNext, SETTLE_MS);
+}
+
+function lastLook() {
+  const { playing, positionMs, durationMs } = Ampify.player.state();
+  if (playing && durationMs > 0 && durationMs - positionMs < LAST_LOOK_MS) replaceNext();
 }
 
 follow(Ampify.player.state());
 Ampify.player.on("trackchange", follow);
 // Apple says the rating with the song, but a song restored at start may come before it: a state change brings it.
 Ampify.player.on("statechange", follow);
+setInterval(lastLook, LAST_LOOK_EVERY_MS);

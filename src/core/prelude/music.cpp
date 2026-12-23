@@ -43,6 +43,15 @@ const char kMusic[] = R"AMPIFYJS(
         return items;
       });
     },
+    // The same song in Apple's "explicit" or "clean" version: { id, title, artist, album, rating }, or null when Apple
+    // has no other version and when the song is in that one already. Rejects when Apple cannot be reached.
+    twin(id, rating = "explicit", options = {}) {
+      if (!/^\d{1,20}$/.test(text(id))) return Promise.resolve(null);
+      return dispatch.request(() => native.musicTwin(text(id), text(rating), storefrontOf(options))).then((answer) => {
+        if (answer.status !== 200) throw new Error("music.twin: " + answer.text);
+        return JSON.parse(answer.text).twin;
+      });
+    },
     // "happy", "calm", "sad" or "tense", or null without valence and energy; part: "beginning", "main", "ending".
     mood: (analysis, part) => moodOf(analysis, part),
     // The beat now and those of the next seconds, in ms from now: from Apple's analysis of the song and the playback

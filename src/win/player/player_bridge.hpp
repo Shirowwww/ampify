@@ -48,6 +48,9 @@ struct PlayerBridgeOptions {
     // The start in ms of the line Apple's lyrics view lights up, or nullopt. Empty: the reader that
     // InstallLyricsLineStart installed (src/win/player/player_buttons.hpp), run on the interface thread. The tests replace it.
     std::function<std::optional<int64_t>()> lyricsLineStart;
+    // Sends a command to Apple's engine and returns its answer. Empty: SendAgentCommand (agent_commands.hpp). The tests
+    // replace it.
+    std::function<std::string(const std::string& command, std::string& failure)> agentCommand;
 };
 
 class PlayerBridge : public QueueHost, public LyricsHost {
@@ -86,7 +89,11 @@ private:
     void LearnTimeUnit(const AmpReading& apple, const SmtcReading* smtc);
     PlayerSnapshot FromApple(const AmpReading& apple, const SmtcReading* smtc);
     void LogCover(const AmpReading& apple);
-    // Apple's whole queue, or nullopt with `failure`.
+    // Sends a command to Apple's engine; its answer, or empty with `failure`.
+    std::string Ask(const std::string& command, std::string& failure);
+    // The queue as Apple's engine tells it, or nullopt with `failure`.
+    std::optional<std::vector<AmpQueueEntry>> EngineQueue(std::string& failure);
+    // Apple's whole queue, or nullopt with `failure`: the window's, or the engine's until the window has built its own.
     std::optional<std::vector<AmpQueueEntry>> AppleQueue(std::string& failure, bool& cut);
 
     std::string m_process;
@@ -98,6 +105,7 @@ private:
     std::unique_ptr<AmpPlayer> m_apple;
     std::unique_ptr<SmtcSession> m_smtc;
 
+    int64_t m_commandId = 0;  // of the last command sent to Apple's engine
     int m_appleAttempts = 0;
     bool m_appleGivenUp = false;
     unsigned long long m_appleNextTry = 0;

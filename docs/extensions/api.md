@@ -182,7 +182,6 @@ one stays for one more minor version, with a warning in the log.
 - Native code (DLLs).
 - Raw XAML in extensions: only themes and snippets ship XAML.
 - Playlists, library changes and Apple's internal services.
-- Adding to the queue: `queue.add` answers `false`.
 
 ## Themes, apps and snippets
 

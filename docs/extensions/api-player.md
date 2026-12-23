@@ -126,12 +126,14 @@ Ampify.player.queue.list()
 //   items: [{ id, title, artist, album, durationMs, section, catalogId, artwork }] }
 Ampify.player.queue.remove(itemId)                   // preview, entries still to come
 Ampify.player.queue.move(itemId, beforeItemId)       // preview (since 1.6)
-Ampify.player.queue.add(catalogId, { position })     // "next" or "last"; answers false for now
+Ampify.player.queue.add(catalogId, { position })     // a catalog song, "next" or "last" (since 1.8.8)
 ```
 
 - `section` is `history`, `current`, `next-added`, `next` or `autoplay`. 500 entries at most.
-- Until the Up Next panel has been opened once, only the current song shows, with `complete: false` and a `reason`.
+- Before Apple Music 1.1795, only the current song shows until the Up Next panel has been opened once, with
+  `complete: false` and a `reason`.
 - `move` needs two entries still to come and waits up to 3 s for Apple. To reorder all, move each before the last.
+- `add` answers `true` once Apple has taken the song. It needs Apple Music 1.1795, and an extension running in its window.
 - `list()` may show the old order for a moment after a move: work with ids, not positions.
 
 `artwork` goes straight into an [`image` node](api-interface.md#nodes): an https address, `"artwork:<id>"` or `""`.
@@ -178,6 +180,16 @@ storefront follows `Ampify.locale`, then the US one.
 | `mood` | Read by Ampify from valence and energy |
 
 A song without analysis is absent from the answer. The promise rejects when Apple cannot be reached.
+
+## The other version
+
+```js
+await Ampify.music.twin(track.catalogId, "explicit")   // or "clean" (since 1.8.8)
+// { id, title, artist, album, rating }, or null
+```
+
+The same song in Apple's explicit or clean version: from the same album first, else by its title and artist. `null` when
+Apple has no other version, and for a song that is in the wanted one already. `{ storefront }` as above.
 
 ## The beat
 

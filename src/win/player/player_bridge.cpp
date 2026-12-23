@@ -7,7 +7,9 @@
 #include <tuple>
 
 #include "../../core/base/settings_catalog.hpp"
+#include "../../core/player/engine_queue.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
+#include "agent_commands.hpp"
 #include "amp_player.hpp"
 #include "../audio/audio_sharing.hpp"
 #include "player_buttons.hpp"
@@ -24,6 +26,7 @@ std::atomic<ReadLyricsLineStartFn> g_readLineStart{nullptr};
 
 constexpr unsigned long long kSmtcRetryMs = 30'000;
 constexpr DWORD kQueueChangeTimeoutMs = 3000;
+constexpr DWORD kQueueCheckMs = 30;
 
 // A media key is handled by the system and by Apple Music, as on a keyboard. It never changes the volume.
 bool SendMediaKey(unsigned short key) {
@@ -80,6 +83,11 @@ void PlayerBridge::TryApple() {
         SayOnce("apple-engine", "Player: AMP.Services.Player lives in AppleMusic.exe, it is not used here; "
                                 "state and commands go through SMTC, then the media keys");
         return;
+    }
+    // As early as the player: the window talks to its engine from its first second.
+    std::string trouble;
+    if (!m_options.agentCommand && !FollowAgentConnection(trouble)) {
+        SayOnce("agent-commands", "Player: songs cannot be added to the queue: " + trouble);
     }
     if (!ToggleOf(m_settings, kPlayerAppleKey)) {
         SayOnce("apple-off", "Player: AMP.Services.Player turned off by the player.apple setting; SMTC instead");
@@ -352,8 +360,15 @@ std::optional<std::vector<AmpQueueEntry>> PlayerBridge::AppleQueue(std::string& 
     cut = read->cut;
     // Checked in Apple Music 1.1792: PlayQueue.Sections stays empty until the queue panel first shows.
     if (read->entries && read->entries->empty()) {
-        read->entries.reset();
-        read->failure = "Apple Music builds its queue the first time its queue panel opens";
+        std::string trouble;
+        read->entries = EngineQueue(trouble);
+        if (!read->entries) read->failure = "Apple Music builds its queue the first time its queue panel opens";
+        else SayOnce("queue-engine", "Player: queue read from Apple's engine, its panel has not opened yet");
+        if (read->entries && read->entries->size() > kMaxQueueEntries) {
+            read->entries->resize(kMaxQueueEntries);
+            cut = true;
+        }
+        if (read->entries) return read->entries;
     }
     if (!read->entries) failure = read->failure;
     else SayOnce("queue-apple", "Player: queue read through AMP.Services.PlayQueue (" +
@@ -388,11 +403,38 @@ QueueSnapshot PlayerBridge::Queue() {
     return queue;
 }
 
-QueueResult PlayerBridge::AddToQueue(const std::string& trackId, QueuePosition) {
+QueueResult PlayerBridge::AddToQueue(const std::string& trackId, QueuePosition position) {
     if (!IsCatalogId(trackId)) return {false, "not an Apple Music catalog id (digits only): " + trackId};
-    // Tried in Apple Music 1.1792: IPlayer.StartOrQueueLibraryPlaybackAsync completes
-    // without queueing a catalog song, whatever the action, so nothing is called.
-    return {false, "adding to the queue is not possible: Apple Music 1.1792 ignores the songs Ampify gives its player"};
+    if (m_process != "ui") return {false, "only the elements of Apple Music's window can add to the queue"};
+    std::string failure;
+    const unsigned long long until = GetTickCount64() + kQueueChangeTimeoutMs;  // the element waits: one limit for all
+    const std::optional<std::vector<AmpQueueEntry>> before = EngineQueue(failure);
+    if (!before) return {false, failure};
+    std::set<uint64_t> known;
+    for (const AmpQueueEntry& entry : *before) known.insert(entry.id);
+    if (!IsCommandDone(Ask(QueueSongCommand(trackId, position, ++m_commandId), failure))) {
+        return {false, failure.empty() ? "Apple refused the song" : failure};
+    }
+    // Apple answers before it has looked the song up: it is in the queue once a new entry shows.
+    while (GetTickCount64() < until) {
+        const std::optional<std::vector<AmpQueueEntry>> now = EngineQueue(failure);
+        if (!now) return {false, failure};
+        for (const AmpQueueEntry& entry : *now) {
+            if (QueueSectionFromKind(entry.sectionKind) == QueueSection::NextAdded && !known.contains(entry.id)) return {true, ""};
+        }
+        Sleep(kQueueCheckMs);
+    }
+    return {false, "Apple did not add " + trackId + " within 3 s: it may not be in the catalog of this country"};
+}
+
+std::string PlayerBridge::Ask(const std::string& command, std::string& failure) {
+    return m_options.agentCommand ? m_options.agentCommand(command, failure) : SendAgentCommand(command, failure);
+}
+
+std::optional<std::vector<AmpQueueEntry>> PlayerBridge::EngineQueue(std::string& failure) {
+    std::optional<std::vector<AmpQueueEntry>> entries = QueueInAnswer(Ask(ReadQueueCommand(++m_commandId), failure));
+    if (!entries && failure.empty()) failure = "Apple's engine did not give its queue";
+    return entries;
 }
 
 QueueResult PlayerBridge::RemoveFromQueue(const std::string& itemId) {

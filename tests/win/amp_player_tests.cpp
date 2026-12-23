@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "../../src/core/airplay/plist.hpp"
 #include "../../src/core/player/amp_abi.hpp"
 #include "../../src/core/player/lyrics_host.hpp"
 #include "../../src/core/player/player_queue.hpp"
@@ -607,6 +608,16 @@ struct Hook {
     ~Hook() { rt::SetActivationHookForTests(nullptr); }
 };
 
+std::string HexOf(const std::string& bytes) {
+    std::string text;
+    for (const char character : bytes) {
+        char digits[3];
+        std::snprintf(digits, sizeof digits, "%02X", static_cast<unsigned char>(character));
+        text += digits;
+    }
+    return text;
+}
+
 ampify::win::PlayerBridgeOptions TestOptions(std::vector<unsigned short>* keys) {
     ampify::win::PlayerBridgeOptions options;
     options.keys = [keys](unsigned short key) {
@@ -1044,18 +1055,40 @@ TEST_CASE(PlayerBridge_RemovesOnlyAnEntryStillToCome) {
     CHECK(g.unexpected == 0);
 }
 
-TEST_CASE(PlayerBridge_RefusesToAddWithAReason) {
+TEST_CASE(PlayerBridge_AddsASongThroughApplesEngineAndSaysWhyNot) {
     Reset();
     Hook hook(FakeActivation);
     ampify::Settings settings;
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("t"); });
     std::vector<unsigned short> keys;
-    ampify::win::PlayerBridge bridge("ui", settings, journal, TestOptions(&keys));
-    ampify::QueueResult added = bridge.AddToQueue("1440833098", ampify::QueuePosition::Next);
-    CHECK(!added.ok && added.reason.find("not possible") != std::string::npos);
-    ampify::QueueResult wrong = bridge.AddToQueue("abc", ampify::QueuePosition::Next);
-    CHECK(!wrong.ok && wrong.reason.find("catalog id") != std::string::npos);
+    // An engine whose queue holds one entry more after each song it takes.
+    std::vector<ampify::airplay::Plist> added;
+    bool takesSongs = true;
+    std::string trouble;
+    int commands = 0;
+    ampify::win::PlayerBridgeOptions options = TestOptions(&keys);
+    options.agentCommand = [&](const std::string&, std::string& failure) {
+        using ampify::airplay::Plist;
+        const bool isSong = ++commands % 3 == 2;  // the queue is read, the song sent, the queue read again
+        if (isSong && takesSongs) added.push_back(Plist::Dict({{"pqiID", Plist::Int(commands)}}));
+        failure = trouble;
+        Plist section = Plist::Dict({{"kind", Plist::String("manual")}, {"items", Plist::Array(added)}});
+        Plist queue = Plist::Dict({{"Sections", Plist::Array({section})}});
+        const bool refused = isSong && !takesSongs;
+        return HexOf(ampify::airplay::EncodePlist(
+            Plist::Dict({{"err", Plist::Int(refused ? -50 : 0)}, {"responseDict", queue}})));
+    };
+    ampify::win::PlayerBridge bridge("ui", settings, journal, options);
+    CHECK(bridge.AddToQueue("1440833098", ampify::QueuePosition::Next).ok);
+    CHECK(commands == 3);
+    takesSongs = false;
+    CHECK(bridge.AddToQueue("1440833098", ampify::QueuePosition::Last).reason == "Apple refused the song");
+    CHECK(bridge.AddToQueue("abc", ampify::QueuePosition::Next).reason.find("catalog id") != std::string::npos);
+    CHECK(commands == 5);
+
+    ampify::win::PlayerBridge engine("engine", settings, journal, options);
+    CHECK(!engine.AddToQueue("1440833098", ampify::QueuePosition::Next).ok && commands == 5);
     CHECK(g.unexpected == 0);
 }
 

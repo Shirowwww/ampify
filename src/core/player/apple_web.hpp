@@ -46,7 +46,12 @@ struct Fetch {
 // kept for the process and fetched again once when Apple refuses it. Any thread; one request at a time.
 HttpResponse Analysis(const Fetch& fetch, const std::string& storefront, const std::vector<std::string>& ids);
 
-// Forgets the kept token and analyses (tests).
+// One of the catalog's answers: `path` starts with the storefront ("fr/songs/123?include=albums"). Apple's own status
+// and text, or status 0 and the reason without a token. The last answers are kept, so the songs of an album asked one
+// after the other cost one request. Any thread; one request at a time.
+HttpResponse CatalogGet(const Fetch& fetch, const std::string& path);
+
+// Forgets the kept token, analyses and answers (tests).
 void ResetCache();
 
 }  // namespace ampify::appleweb

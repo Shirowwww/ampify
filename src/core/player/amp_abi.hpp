@@ -361,6 +361,13 @@ inline constexpr int kScrubberTrackHeightProperty = 7;
 inline constexpr int kScrubberTrackRectRadiusProperty = 8;
 }  // namespace slot
 
+// AMP.Core.IAMPLibrary, Apple's engine seen from its window, and MediaAppExecAgentCommandAsync. The identifier is a fixed
+// one, which says nothing of the layout: the kernel calls it in the family of versions whose AMP.Core.winmd was read,
+// and there only.
+inline constexpr char kIidLibrary[] = "F707A913-E0CE-4FD4-BCE3-425DD153285B";
+inline constexpr int kLibraryExecAgentCommand = 19;
+inline constexpr char kAgentCommandFamily[] = "1.1795";
+
 // Every slot above with its interface and method, for the test against the lists of tests/data/apple/winmd/ (1.1792)
 // and tests/data/apple/winmd/1.1795/: these slots are the same in both versions.
 struct SlotEvidence {
@@ -476,6 +483,7 @@ struct VersionedSlotEvidence {
 };
 
 inline constexpr VersionedSlotEvidence kVersionedSlotEvidence[] = {
+    {kAgentCommandFamily, "AMP.Core.IAMPLibrary", "MediaAppExecAgentCommandAsync", kLibraryExecAgentCommand},
     {"1.1795", "AMP.Services.IPlayer", "PlayAsync", kPlayerLayouts[0].playAsync},
     {"1.1795", "AMP.Services.IPlayer", "PauseAsync", kPlayerLayouts[0].pauseAsync},
     {"1.1795", "AMP.Services.IPlayer", "SkipPreviousAsync", kPlayerLayouts[0].skipPreviousAsync},

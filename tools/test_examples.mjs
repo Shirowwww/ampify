@@ -3953,8 +3953,9 @@ test("queue-flow says why when there is too little to sort, Apple refuses, or Am
   assert.equal(old.world.notes.at(-1), "old");
 });
 
-// Explicit or clean ships with Ampify, in extensions/: it skips the version of a song the user does not want.
-function fakeExplicitFilter(keep) {
+// Explicit or clean ships with Ampify, in extensions/: it plays the version of a song the user wants in place of the
+// other one. `twins` is what Apple has: { "<catalog id>": "<catalog id of the other version>" }.
+function fakeExplicitFilter(keep, twins = {}, { canAdd = true, repeat = "off" } = {}) {
   const dir = join(examples, "..", "extensions", "explicit-filter");
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
   const granted = new Set(manifest.permissions ?? []);
@@ -3963,79 +3964,149 @@ function fakeExplicitFilter(keep) {
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
     used.add(permission);
   };
-  const world = { state: { track: null }, skips: 0, now: 1, notes: [], handlers: { trackchange: [], statechange: [] } };
+  const world = { state: { track: null }, items: [], done: [], notes: [], searches: 0, later: [], every: [], handlers: { trackchange: [], statechange: [] } };
   const ampify = {
     i18n: { define: () => {}, t: (key, values) => key + (values ? ":" + values.rating + ":" + values.song : "") },
     log: () => {},
     config: { get: (key) => (key === "keep" ? keep : undefined) },
     notify: (note) => (need("notifications"), world.notes.push(note.text)),
+    music: {
+      twin: async (id, rating) => {
+        need("player.read");
+        world.searches++;
+        if (world.offline) throw new Error("no network");
+        return twins[id] ? { id: twins[id], title: "Song", artist: "Artist", album: "Album", rating } : null;
+      },
+    },
     player: {
       state: () => (need("player.read"), structuredClone(world.state)),
+      repeat: () => (need("player.read"), repeat),
       on: (event, fn) => (need("player.read"), world.handlers[event].push(fn)),
-      next: () => (need("player.control"), world.skips++, true),
+      next: () => (need("player.control"), world.done.push("next"), true),
+      queue: {
+        list: () => (need("player.read"), { items: structuredClone(world.items) }),
+        add: (id, { position }) => (need("player.control"), world.onAdd?.(), canAdd && world.done.push(`add ${id} ${position}`), canAdd),
+        remove: (id) => (need("player.control"), world.done.push(`remove ${id}`), true),
+      },
     },
   };
-  runIn(readFileSync(join(dir, "main.js"), "utf-8"), { Ampify: ampify, Date: { now: () => world.now } });
-  const emit = (event, next) => {
+  runIn(readFileSync(join(dir, "main.js"), "utf-8"), {
+    Ampify: ampify,
+    setTimeout: (fn) => world.later.push(fn),
+    setInterval: (fn) => world.every.push(fn),
+  });
+  const emit = async (event, next) => {
     world.state = next;
     for (const fn of world.handlers[event]) fn(structuredClone(next));
+    await new Promise((resolve) => setImmediate(resolve));
   };
   return { world, emit, used, manifest };
 }
 
-const rated = (entry, title, contentRating) => ({ track: { ...song("t" + entry, title, "Artist"), queueItemId: entry, contentRating } });
+const rated = (entry, catalogId, contentRating) =>
+  ({ track: { ...song("t" + entry, "Song", "Artist"), queueItemId: entry, catalogId, contentRating } });
 
-test("explicit-filter skips the clean version once, and leaves unmarked songs alone", () => {
-  const fake = fakeExplicitFilter("Explicit");
-  fake.emit("trackchange", rated("1", "Song", ""));
-  fake.emit("trackchange", rated("2", "Song", "explicit"));
-  assert.equal(fake.world.skips, 0);
-  fake.emit("trackchange", rated("3", "Song", "clean"));
-  fake.emit("statechange", rated("3", "Song", "clean"));
-  assert.equal(fake.world.skips, 1, "one skip per entry");
-  assert.equal(fake.world.notes.at(-1), "skipped:clean:Song");
-  fake.emit("trackchange", rated("4", "Other", ""));
-  fake.emit("trackchange", rated("3", "Song", "clean"));
-  assert.equal(fake.world.skips, 1, "going back to a skipped entry plays it");
+test("explicit-filter plays the explicit version in place of the clean one", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11" });
+  await fake.emit("trackchange", rated("1", "10", ""));  // the rating comes a moment later
+  assert.deepEqual(fake.world.done, []);
+  await fake.emit("statechange", rated("1", "10", "clean"));
+  await fake.emit("statechange", rated("1", "10", "clean"));
+  assert.deepEqual(fake.world.done, ["add 11 next", "next"], "once per entry");
+  assert.deepEqual(fake.world.notes, [], "no notification, and its sound, for each song");
+  await fake.emit("trackchange", rated("2", "11", "explicit"));
+  await fake.emit("trackchange", rated("1", "10", "clean"));
+  assert.equal(fake.world.done.length, 2, "going back to a replaced entry plays it");
   assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
 });
 
-test("explicit-filter skips a song whose rating comes after it", () => {
-  const fake = fakeExplicitFilter("Explicit");
-  fake.emit("trackchange", rated("1", "Song", ""));
-  fake.emit("statechange", rated("1", "Song", "clean"));
-  assert.equal(fake.world.skips, 1);
+test("explicit-filter lets a song play that Apple has in one version only, or that it cannot replace", async () => {
+  const alone = fakeExplicitFilter("Explicit");
+  await alone.emit("trackchange", rated("1", "10", "clean"));
+  assert.deepEqual(alone.world.done, []);
+  const refused = fakeExplicitFilter("Explicit", { 10: "11" }, { canAdd: false });
+  await refused.emit("trackchange", rated("1", "10", "clean"));
+  assert.deepEqual(refused.world.done, []);
+  assert.deepEqual(refused.world.notes, []);
 });
 
-test("explicit-filter plays a clean album after three skips, instead of running through the queue", () => {
-  const fake = fakeExplicitFilter("Explicit");
-  for (let entry = 1; entry <= 8; entry++) {
-    fake.emit("trackchange", rated(String(entry), "Song", ""));  // the rating comes a moment later
-    fake.emit("statechange", rated(String(entry), "Song", "clean"));
-  }
-  assert.equal(fake.world.skips, 3);
-  assert.deepEqual(fake.world.notes.map((note) => note.split(":")[0]), ["skipped", "skipped", "skipped", "only"]);
-  fake.emit("trackchange", rated("9", "Song", "explicit"));
-  fake.emit("trackchange", rated("10", "Song", "clean"));
-  assert.equal(fake.world.skips, 4, "back in a queue with both versions, it filters again");
+test("explicit-filter skips once when Apple gives the unwanted version again, and never another song", async () => {
+  const again = fakeExplicitFilter("Explicit", { 10: "11", 11: "11" });
+  await again.emit("trackchange", rated("1", "10", "clean"));
+  await again.emit("trackchange", rated("2", "11", "clean"));
+  await again.emit("trackchange", rated("2", "11", "clean"));
+  assert.deepEqual(again.world.done, ["add 11 next", "next"]);
+
+  const moved = fakeExplicitFilter("Explicit", { 10: "11" });
+  moved.world.onAdd = () => { moved.world.state = rated("5", "50", ""); };
+  await moved.emit("trackchange", rated("1", "10", "clean"));
+  assert.deepEqual(moved.world.done, ["add 11 next"]);
 });
 
-test("explicit-filter counts anew after a song Apple marks neither way has played", () => {
-  const fake = fakeExplicitFilter("Explicit");
-  for (let entry = 1; entry <= 6; entry++) {
-    fake.emit("trackchange", rated("a" + entry, "Song", ""));
-    fake.world.now += 180000;
-    fake.emit("trackchange", rated("b" + entry, "Song", "clean"));
-  }
-  assert.equal(fake.world.skips, 6);
+test("explicit-filter replaces a song again when the whole queue comes round, and removes none from it", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11", 20: "21" }, { repeat: "all" });
+  fake.world.items = [{ id: "2", section: "next", catalogId: "20" }];
+  await fake.emit("trackchange", rated("1", "10", "clean"));
+  await fake.emit("trackchange", rated("8", "11", "explicit"));
+  await fake.emit("trackchange", rated("1", "10", "clean"));  // back to it
+  await fake.emit("trackchange", rated("2", "20", "clean"));
+  await fake.emit("trackchange", rated("9", "21", "explicit"));
+  await fake.emit("trackchange", rated("1", "10", "clean"));  // the second time round
+  assert.deepEqual(fake.world.done, ["add 11 next", "next", "add 21 next", "next", "add 11 next", "next"]);
 });
 
-test("explicit-filter set to clean skips the explicit version", () => {
-  const fake = fakeExplicitFilter("Clean");
-  fake.emit("trackchange", rated("1", "Song", "clean"));
-  assert.equal(fake.world.skips, 0);
-  fake.emit("trackchange", rated("2", "Song", "explicit"));
-  assert.equal(fake.world.skips, 1);
+test("explicit-filter changes the next song before it starts", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 20: "21" });
+  fake.world.items = [{ id: "1", section: "current", catalogId: "10" }, { id: "2", section: "next", catalogId: "20" }];
+  await fake.emit("trackchange", rated("1", "10", "explicit"));
+  assert.deepEqual(fake.world.done, ["add 21 next", "remove 2"]);
+  assert.deepEqual(fake.world.notes, [], "nothing to say about a song nobody heard");
+});
+
+test("explicit-filter looks at the next song again once the queue has settled, and before the end", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 20: "21", 30: "31" });
+  const tick = async (fn) => (fn(), await new Promise((resolve) => setImmediate(resolve)));
+  await fake.emit("trackchange", rated("1", "10", "explicit"));  // the queue does not show what comes yet
+  assert.deepEqual(fake.world.done, []);
+  fake.world.items = [{ id: "2", section: "next", catalogId: "20" }];
+  await tick(fake.world.later[0]);
+  assert.deepEqual(fake.world.done, ["add 21 next", "remove 2"]);
+
+  fake.world.items = [{ id: "3", section: "next-added", catalogId: "30" }];
+  fake.world.state = { ...rated("1", "10", "explicit"), playing: true, positionMs: 60000, durationMs: 180000 };
+  await tick(fake.world.every[0]);
+  assert.equal(fake.world.done.length, 2, "not before the last seconds");
+  fake.world.state.positionMs = 170000;
+  await tick(fake.world.every[0]);
+  assert.deepEqual(fake.world.done.slice(2), ["add 31 next", "remove 3"]);
+});
+
+test("explicit-filter skips the clean version when the explicit one stands beside it", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11" });
+  fake.world.items = [{ id: "2", section: "next", catalogId: "11" }];
+  await fake.emit("trackchange", rated("1", "10", "clean"));
+  await fake.emit("trackchange", rated("2", "11", "explicit"));
+  fake.world.items = [];
+  await fake.emit("trackchange", rated("3", "10", "clean"));
+  assert.deepEqual(fake.world.done, ["next", "next"]);
+});
+
+test("explicit-filter asks Apple again after it was out of reach", async () => {
+  const fake = fakeExplicitFilter("Explicit", { 10: "11" });
+  fake.world.offline = true;
+  await fake.emit("trackchange", rated("1", "10", "clean"));
+  fake.world.offline = false;
+  await fake.emit("trackchange", rated("2", "10", "clean"));
+  assert.equal(fake.world.searches, 2);
+  assert.deepEqual(fake.world.done, ["add 11 next", "next"]);
+});
+
+test("explicit-filter set to clean plays the clean version", async () => {
+  const fake = fakeExplicitFilter("Clean", { 11: "10" });
+  await fake.emit("trackchange", rated("1", "5", "clean"));
+  assert.deepEqual(fake.world.done, []);
+  await fake.emit("trackchange", rated("2", "11", "explicit"));
+  assert.deepEqual(fake.world.done, ["add 10 next", "next"]);
 });
 
 test("the site hides the same retired elements as the kernel", () => {
@@ -4223,7 +4294,7 @@ test("sing says in plain words how far it is", () => {
   fake.emit({ phase: "failed", reason: "download-failed" });
   assert.equal(status().text, "The download failed");
   fake.emit({ phase: "off", reason: "dolby-atmos" });
-  assert.equal(status().text, "Not available for Dolby Atmos songs");
+  assert.equal(status().text, "Dolby Atmos songs need the Studio quality");
   fake.emit({ mode: "light", phase: "on", reason: "too-slow" });
   assert.equal(status().text, "Studio is too slow on this PC, Light plays instead", "a card too slow says so, not just On");
 });

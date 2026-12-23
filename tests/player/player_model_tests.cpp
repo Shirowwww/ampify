@@ -46,7 +46,7 @@ std::map<std::string, std::vector<std::string>> WinmdMethods(const std::string& 
     fs::path folder = fs::path(AMPIFY_SOURCE_DIR) / "tests" / "data" / "apple" / "winmd";
     if (version != "1.1792") folder /= version;
     std::map<std::string, std::vector<std::string>> types;
-    for (const char* name : {"AMP.Services.txt", "AMP.UI.Views.txt", "AMP.UI.Controls.txt"}) {
+    for (const char* name : {"AMP.Core.txt", "AMP.Services.txt", "AMP.UI.Views.txt", "AMP.UI.Controls.txt"}) {
         std::ifstream file(folder / name);
         ReadWinmdList(file, types);
     }

@@ -3,13 +3,16 @@
 // The kernel talks to Apple's public web API itself (src/core/player/apple_web.*),
 // so the element needs no network permission and never sees the token.
 
+#include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../player/apple_web.hpp"
 #include "../player/beat_reading.hpp"
+#include "../player/song_twin.hpp"
 #include "http.hpp"
 
 namespace ampify::natives {
@@ -31,6 +34,20 @@ std::vector<std::string> SplitIds(const std::string& text) {
 }  // namespace
 
 struct MusicNatives : ScriptBridge {
+    // Submits what `ask` asks Apple through the host's own requests.
+    static uint32_t SubmitToApple(ScriptExtension* ext, Host& host,
+                                  std::function<HttpResponse(const appleweb::Fetch&)> ask) {
+        HttpPostHost* sender = host.Capability<HttpPostHost>();
+        return SubmitHttp(ext, [host = &host, sender, ask = std::move(ask)]() -> HttpResponse {
+            if (!sender) return {0, "this host cannot reach Apple's web API"};
+            return ask(appleweb::Fetch{
+                [host](const std::string& url) { return host->HttpGet(url); },
+                [sender](const std::string& url, const HttpHeaders& headers) {
+                    return sender->HttpGetWithHeaders(url, headers);
+                }});
+        });
+    }
+
     // native.musicAnalysis(idsCommaSeparated, storefront): a request whose answer is {"items":{...}}.
     AMPIFY_NATIVE(MusicAnalysis) {
         ScriptExtension* ext = Owner(ctx);
@@ -38,17 +55,24 @@ struct MusicNatives : ScriptBridge {
         if (!Require(ctx, ext, "player.read", &failure)) return failure;
         std::vector<std::string> ids = appleweb::CatalogIds(SplitIds(String(ctx, argc, argv, 0).value_or("")));
         std::string storefront = appleweb::Storefront(String(ctx, argc, argv, 1).value_or(""));
-        Host* host = &HostOf(ext);
-        HttpPostHost* sender = host->Capability<HttpPostHost>();
-        uint32_t id = SubmitHttp(ext, [host, sender, ids, storefront]() -> HttpResponse {
+        uint32_t id = SubmitToApple(ext, HostOf(ext), [ids, storefront](const appleweb::Fetch& fetch) -> HttpResponse {
             if (ids.empty()) return {200, "{\"items\":{}}"};
-            if (!sender) return {0, "this host cannot reach Apple's web API"};
-            appleweb::Fetch fetch{
-                [host](const std::string& url) { return host->HttpGet(url); },
-                [sender](const std::string& url, const HttpHeaders& headers) {
-                    return sender->HttpGetWithHeaders(url, headers);
-                }};
             return appleweb::Analysis(fetch, storefront, ids);
+        });
+        return RequestStarted(ctx, id);
+    }
+
+    // native.musicTwin(id, rating, storefront): a request whose answer is {"twin":{...}} or {"twin":null}.
+    AMPIFY_NATIVE(MusicTwin) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        const std::vector<std::string> ids = appleweb::CatalogIds({String(ctx, argc, argv, 0).value_or("")});
+        const std::string rating = String(ctx, argc, argv, 1).value_or("") == "clean" ? "clean" : "explicit";
+        const std::string storefront = appleweb::Storefront(String(ctx, argc, argv, 2).value_or(""));
+        uint32_t id = SubmitToApple(ext, HostOf(ext), [=](const appleweb::Fetch& fetch) -> HttpResponse {
+            if (ids.empty()) return {200, "{\"twin\":null}"};
+            return appleweb::Twin(fetch, storefront, ids.front(), rating);
         });
         return RequestStarted(ctx, id);
     }
@@ -67,6 +91,7 @@ struct MusicNatives : ScriptBridge {
 
 void DefineMusic(api::NativeScope& scope) {
     scope.Function("musicAnalysis", MusicNatives::MusicAnalysis, 2);
+    scope.Function("musicTwin", MusicNatives::MusicTwin, 3);
     scope.Function("musicBeat", MusicNatives::MusicBeat, 0);
 }
 

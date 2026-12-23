@@ -18,6 +18,7 @@ constexpr char kPlayerHost[] = "https://music.apple.com";
 constexpr char kApi[] = "https://amp-api.music.apple.com/v1/catalog/";
 constexpr auto kTokenLife = std::chrono::hours(24 * 5);  // Apple's web tokens last months; fetched again sooner
 constexpr std::size_t kKeptAnalyses = 500;
+constexpr std::size_t kKeptAnswers = 12;  // up to a few hundred KB each
 static_assert(kMaxIdsPerCall * 2 <= kKeptAnalyses, "a call's answers and their fallback must fit in the cache");
 constexpr std::size_t kMaxIdDigits = 20;
 constexpr int kHttpUnauthorized = 401;
@@ -31,6 +32,7 @@ struct Cache {
     std::chrono::steady_clock::time_point tokenAt{};
     std::map<std::string, std::string> analyses;  // "<storefront>/<id>" -> Apple's attributes as JSON text
     std::deque<std::string> order;                // oldest first, to keep kKeptAnalyses at most
+    std::deque<std::pair<std::string, HttpResponse>> answers;  // CatalogGet's, by path, oldest first
 };
 
 Cache& State() {
@@ -75,19 +77,26 @@ void Keep(Cache& cache, const std::string& key, std::string attributes) {
     }
 }
 
+// A request with the token, renewed once when Apple refuses it. Under the cache's lock.
+HttpResponse GetAuthorized(const Fetch& fetch, Cache& cache, const std::string& url) {
+    HttpResponse answer;
+    for (bool renew : {false, true}) {
+        HttpResponse token = Token(fetch, cache, renew);
+        if (token.status != kHttpOk) return token;
+        HttpHeaders headers{{"authorization", "Bearer " + token.text}, {"origin", kPlayerHost}};
+        answer = fetch.getWithHeaders(url, headers);
+        if (answer.status != kHttpUnauthorized && answer.status != kHttpForbidden) break;
+    }
+    return answer;
+}
+
 // Asks Apple for `ids` in one storefront, the answers kept in the cache. Status 200, or 0 and the reason.
 HttpResponse Ask(const Fetch& fetch, Cache& cache, const std::string& storefront, const std::vector<std::string>& ids) {
     for (std::size_t start = 0; start < ids.size(); start += kMaxIdsPerRequest) {
         std::vector<std::string> chunk(ids.begin() + static_cast<std::ptrdiff_t>(start),
                                        ids.begin() + static_cast<std::ptrdiff_t>(std::min(ids.size(), start + kMaxIdsPerRequest)));
-        HttpResponse answer;
-        for (bool renew : {false, true}) {
-            HttpResponse token = Token(fetch, cache, renew);
-            if (token.status != kHttpOk) return token;
-            HttpHeaders headers{{"authorization", "Bearer " + token.text}, {"origin", kPlayerHost}};
-            answer = fetch.getWithHeaders(AnalysisAddress(storefront, chunk), headers);
-            if (answer.status != kHttpUnauthorized && answer.status != kHttpForbidden) break;
-        }
+        HttpResponse answer = GetAuthorized(fetch, cache, AnalysisAddress(storefront, chunk));
+        if (answer.status == 0) return answer;
         std::vector<std::pair<std::string, std::string>> items;
         if (answer.status != kHttpNotFound) {  // 404: none of these songs is analysed there
             if (answer.status != kHttpOk) return {0, "Apple refused the analysis (status " + std::to_string(answer.status) + ")"};
@@ -208,12 +217,26 @@ HttpResponse Analysis(const Fetch& fetch, const std::string& storefront, const s
     return {kHttpOk, Json(std::move(answer)).Dump()};
 }
 
+HttpResponse CatalogGet(const Fetch& fetch, const std::string& path) {
+    Cache& cache = State();
+    std::lock_guard<std::mutex> lock(cache.mutex);
+    for (const auto& [kept, answer] : cache.answers) {
+        if (kept == path) return answer;
+    }
+    HttpResponse answer = GetAuthorized(fetch, cache, kApi + path);
+    if (answer.status != kHttpOk && answer.status != kHttpNotFound) return answer;
+    cache.answers.emplace_back(path, answer);
+    if (cache.answers.size() > kKeptAnswers) cache.answers.pop_front();
+    return answer;
+}
+
 void ResetCache() {
     Cache& cache = State();
     std::lock_guard<std::mutex> lock(cache.mutex);
     cache.token.clear();
     cache.analyses.clear();
     cache.order.clear();
+    cache.answers.clear();
 }
 
 }  // namespace ampify::appleweb

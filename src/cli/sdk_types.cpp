@@ -204,6 +204,7 @@ type ArtworkKeyframe = {
   rotate?: number;
   easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
 };
+type SongTwin = { id: string; title: string; artist: string; album: string; rating: "explicit" | "clean" };
 type Mood = "happy" | "calm" | "sad" | "tense";
 type SongParts<T> = { beginning: T; main: T; ending: T };
 type SongAnalysis = {
@@ -512,6 +513,8 @@ declare const Ampify: {
   // Apple's audio analysis of catalog songs (permission player.read): Apple's own attributes, plus Ampify's mood.
   music: {
     analysis(catalogIds: string | string[], options?: { storefront?: string }): Promise<Record<string, SongAnalysis>>;
+    // The same song in Apple's other version, null when there is none. Since 1.8.8
+    twin(catalogId: string, rating?: "explicit" | "clean", options?: { storefront?: string }): Promise<SongTwin | null>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
     beat(): SongBeat;  // since 1.8.8; with audio.analyze it also listens to the sound
   };
