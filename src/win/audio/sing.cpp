@@ -1,9 +1,10 @@
-// Sing in AMPLibraryAgent.exe: the singer's voice turned down in Apple's stereo stream, as Apple Music Sing does on
-// the iPhone. Light mode filters the centre of the stereo image in the voice's band, at once. Studio mode separates
-// the voice on the graphics card (sing_model.cpp) with one of two models (src/core/sing/vocal_model.hpp): the standard
-// one, UVR's Voc_FT, or the precise one, Kim's Mel-Band RoFormer. Either needs the sound held back a moment: Apple's
-// player is told that much earlier a time (automix.cpp), so its lyrics stay on what is heard. While AutoMix mixes, the
-// old song plays in a stream of its own (the deck's), which gets the same treatment and the same delay.
+// Sing in AMPLibraryAgent.exe: the singer's voice turned down in Apple's stereo stream or, in studio mode, in each
+// object of its Dolby Atmos stream, as Apple Music Sing does on the iPhone. Light mode filters the centre of the stereo
+// image in the voice's band, at once. Studio mode separates the voice on the graphics card (sing_model.cpp) with one of
+// two models (src/core/sing/vocal_model.hpp): the standard one, UVR's Voc_FT, or the precise one, Kim's Mel-Band
+// RoFormer. Either needs the sound held back a moment: Apple's player is told that much earlier a time (automix.cpp),
+// so its lyrics stay on what is heard. While AutoMix mixes, the old song plays in a stream of its own (the deck's),
+// which gets the same treatment and the same delay.
 // Light mode only takes the voice out where Apple's analysis of the song hears one (core_sing::SungSpans, fetched
 // here), and the light filter also turns the old song's singer down during a mix when the plan asks (voiceOut), with
 // Sing off as well.
@@ -20,6 +21,7 @@
 #include <cmath>
 #include <cstdint>
 #include <filesystem>
+#include <initializer_list>
 #include <memory>
 #include <mutex>
 #include <string>
@@ -42,6 +44,7 @@
 #include "audio_sharing.hpp"
 #include "hooks_detail.hpp"
 #include "nvidia_card.hpp"
+#include "object_items.hpp"
 #include "sing_model.hpp"
 
 namespace ampify::win::audio_hooks {
@@ -67,6 +70,9 @@ using Studios = std::array<std::atomic<core_sing::StudioStream*>, std::size(kRat
 constexpr size_t kModelCount = std::size(core_sing::kModels);
 using ModelStudios = std::array<Studios, kModelCount>;
 
+// The most Dolby Atmos objects studio mode takes: what Apple's player sends (measured 15/12/2026, 16 to 16).
+constexpr size_t kObjects = 16;
+
 // Read by the audio threads for each block.
 std::atomic<int> g_mode{static_cast<int>(Mode::Off)};
 std::atomic<float> g_voice{1.0f};
@@ -82,17 +88,40 @@ constexpr float kSilentSample = 1e-6f;
 std::atomic<bool> g_localMoved{false};
 std::atomic<bool> g_localMoveSeen{false};  // set by the audio thread, noted by Sing's thread
 const char kLocalSong = 0;                 // g_pausedOn while the local file player is paused: its address
-// A rate an audio thread met with no studio stream yet: Sing's thread builds one at its next tick.
-std::atomic<int> g_wantedRate{0};
-std::atomic<int> g_wantedTailRate{0};
-// One studio stream per model and rate for Apple's stream and one for the deck's, built by Sing's thread, never freed:
-// an audio thread may hold one at any time.
-ModelStudios g_studios{};
-ModelStudios g_tailStudios{};
+// One studio stream per model and rate, built by Sing's thread, never freed: an audio thread may hold one at any time.
+struct StudioStore {
+    size_t objects;                // 0: stereo
+    ModelStudios byModel{};
+    std::atomic<int> wanted{0};    // a rate an audio thread met with no stream yet, built at Sing's next tick
+};
+StudioStore g_stereo{0};           // Apple's stereo stream
+StudioStore g_stereoTail{0};       // the deck's
+StudioStore g_atmos{kObjects};     // Apple's Dolby Atmos stream
+StudioStore g_atmosTail{kObjects};  // the deck's
+StudioStore* const kStores[] = {&g_stereo, &g_atmos, &g_stereoTail, &g_atmosTail};
+// Which of Apple's two streams sounded last: one may pass silence on while the other plays the song.
+std::atomic<bool> g_inObjects{false};
+std::atomic<int> g_objectsRate{0};  // of the spatial stream that sounded last: a paused one passes nothing to ask
+// What a stream still held when the other kind took the song over: its end, given out on the silence it passes then.
+struct Leftover {
+    core_sing::StudioStream* studio = nullptr;
+    std::int64_t quiet = 0;  // frames of silence passed since
+};
+Leftover g_stereoLeft;               // Apple's stereo thread only
+Leftover g_objectsLeft;              // under g_objectsBusy
+// A seek may open a spatial stream before the old one stops: only the last to sound goes through the studio stream.
+std::atomic<std::uint64_t> g_objectsStream{0};
+std::atomic<double> g_objectsHeardAt{0};
+constexpr double kStreamLeft = 0.3;  // seconds of silence after which an older stream may sound again
+std::atomic<bool> g_objectsBusy{false};
+// Under g_objectsBusy, as g_objectsLeft: Apple's Atmos stream of now may pass on another thread than the last.
+detail::ObjectItems g_items(detail::ItemsOf::Apple, kObjects);
+detail::ObjectItems g_tailItems(detail::ItemsOf::Tail, kObjects);  // the deck's Atmos thread only
+const core_sing::StudioStream* g_itemsFor = nullptr;  // whose frames g_items counts
 core_sing::LightFilter g_light;      // Apple's audio thread only
 core_sing::LightFilter g_tailLight;  // the deck's audio thread only
-// The rate of Apple's last block in studio mode; StartStudio sets it too, for the stream it flushed itself.
-std::atomic<int> g_lastRate{0};
+// The studio stream Apple's last block went through; StartStudio sets it too, for the one it flushed itself.
+std::atomic<const core_sing::StudioStream*> g_lastStudio{nullptr};
 // Light mode ran on the last block: else its filter still holds a few ms of another moment, which it forgets first.
 bool g_lightOn = false;              // Apple's audio thread only
 bool g_tailLightOn = false;          // the deck's audio thread only
@@ -128,22 +157,34 @@ int RateIndex(int rate) {
 
 const core_sing::ModelSpec& Spec() { return *core_sing::kModels[g_model.load(std::memory_order_relaxed)]; }
 
-// The streams of the model being run.
-Studios& MainStudios() { return g_studios[static_cast<size_t>(g_model.load(std::memory_order_relaxed))]; }
-Studios& TailStudios() { return g_tailStudios[static_cast<size_t>(g_model.load(std::memory_order_relaxed))]; }
-
-core_sing::StudioStream* StudioFor(const Studios& studios, int rate) {
-    const int index = RateIndex(rate);
-    return index < 0 ? nullptr : studios[index].load(std::memory_order_acquire);
+// The store's streams of the model being run.
+Studios& Running(StudioStore& store) {
+    return store.byModel[static_cast<size_t>(g_model.load(std::memory_order_relaxed))];
 }
 
-core_sing::StudioStream* MainStudio() { return StudioFor(MainStudios(), detail::MainStreamRate()); }
+core_sing::StudioStream* StudioFor(StudioStore& store, int rate) {
+    const int index = RateIndex(rate);
+    return index < 0 ? nullptr : Running(store)[index].load(std::memory_order_acquire);
+}
 
-void FlushAll(Studios& studios, Fade fade) {
-    for (auto& slot : studios) {
-        if (core_sing::StudioStream* studio = slot.load(std::memory_order_acquire)) studio->Flush(fade);
+StudioStore& MainStore() { return g_inObjects.load(std::memory_order_relaxed) ? g_atmos : g_stereo; }
+
+// The rate of the stream Apple's song plays in, 0 when there is none.
+int MainRate() {
+    return g_inObjects.load(std::memory_order_relaxed) ? g_objectsRate.load(std::memory_order_relaxed)
+                                                       : detail::MainStreamRate();
+}
+
+core_sing::StudioStream* MainStudio() { return StudioFor(MainStore(), MainRate()); }
+
+void FlushAll(std::initializer_list<StudioStore*> stores, Fade fade) {
+    for (StudioStore* store : stores) {
+        for (auto& slot : Running(*store)) {
+            if (core_sing::StudioStream* studio = slot.load(std::memory_order_acquire)) studio->Flush(fade);
+        }
     }
 }
+void FlushMain(Fade fade) { FlushAll({&g_stereo, &g_atmos}, fade); }
 
 // Seconds the playing stream holds and nobody heard: what Apple's player must go back to stay on the sound.
 double HeldNow() {
@@ -158,17 +199,37 @@ double LagNow() {
 }
 
 // A block in studio mode with no stream for its rate yet: silent, as the stream will be for its delay anyway.
-void Mute(float* samples, unsigned frames) { std::fill(samples, samples + static_cast<size_t>(frames) * 2, 0.0f); }
+void Mute(float* samples, size_t count) { std::fill(samples, samples + count, 0.0f); }
 
-bool Sounds(const float* samples, unsigned frames) {
-    return std::any_of(samples, samples + static_cast<size_t>(frames) * 2,
+bool Sounds(const float* samples, size_t count) {
+    return std::any_of(samples, samples + count,
                        [](float sample) { return std::fabs(sample) > kSilentSample; });
+}
+
+// The studio stream for a block of Apple's, made to forget what it held of an older song when another one played
+// meanwhile. Null: it is being built, and the block is silent.
+core_sing::StudioStream* TakeOver(StudioStore& store, int rate) {
+    core_sing::StudioStream* studio = StudioFor(store, rate);
+    if (!studio) {
+        store.wanted.store(rate, std::memory_order_relaxed);
+    } else if (g_lastStudio.exchange(studio, std::memory_order_relaxed) != studio) {
+        studio->Flush(Fade::None);
+    }
+    return studio;
+}
+
+// The stream another kind took over from, on a silent block of it: null once all it held was heard.
+core_sing::StudioStream* StillHeld(Leftover& left, unsigned frames, int rate) {
+    if (!left.studio || !detail::SingHoldsSound()) return left.studio = nullptr;
+    left.quiet += frames;
+    if (static_cast<double>(left.quiet) > left.studio->Lag() * rate) left.studio = nullptr;
+    return left.studio;
 }
 
 // The main audio thread only: true when the local file player sounds again from another place, what `studio` held
 // then dropped. Before the block is processed, so none of the new place is lost.
 bool LocalPlayerMoved(core_sing::StudioStream& studio, const float* samples, unsigned frames) {
-    if (!g_localMoved.load(std::memory_order_relaxed) || !Sounds(samples, frames)) return false;
+    if (!g_localMoved.load(std::memory_order_relaxed) || !Sounds(samples, size_t{frames} * 2)) return false;
     if (!g_localMoved.exchange(false, std::memory_order_relaxed)) return false;
     studio.Flush(Fade::None);
     g_paused.store(false, std::memory_order_relaxed);
@@ -190,7 +251,28 @@ double GateDepth(core_sing::GateRamp& ramp, int sung, unsigned frames, int rate)
     return ramp.Step(sung != 0, frames, rate);
 }
 
+void SingHearsObjects(std::uint64_t stream, int rate) {
+    g_objectsRate.store(rate, std::memory_order_relaxed);
+    const double now = std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+    if (stream < g_objectsStream.load(std::memory_order_relaxed) &&
+        now - g_objectsHeardAt.load(std::memory_order_relaxed) < kStreamLeft) return;
+    g_objectsStream.store(stream, std::memory_order_relaxed);
+    g_objectsHeardAt.store(now, std::memory_order_relaxed);
+    g_inObjects.store(true, std::memory_order_relaxed);
+}
+
 void SingMain(float* samples, unsigned frames, int rate) {
+    if (g_inObjects.load(std::memory_order_relaxed)) {
+        if (!Sounds(samples, size_t{frames} * 2)) {  // silence beside the Dolby Atmos stream, which plays
+            if (core_sing::StudioStream* studio = StillHeld(g_stereoLeft, frames, rate)) {
+                studio->Process(samples, frames, g_voice.load(std::memory_order_relaxed),
+                                g_paused.load(std::memory_order_relaxed), g_music.load(std::memory_order_relaxed),
+                                LastPlayerVolume());
+            }
+            return;
+        }
+        g_inObjects.store(false, std::memory_order_relaxed);
+    }
     const auto mode = static_cast<Mode>(g_mode.load(std::memory_order_relaxed));
     const int sung = g_sung.load(std::memory_order_relaxed);
     if (mode == Mode::Light && !g_lightOn) {
@@ -207,27 +289,94 @@ void SingMain(float* samples, unsigned frames, int rate) {
         return;
     }
     if (RateIndex(rate) < 0) return;  // a rate studio mode does not run at: the song as it is
-    core_sing::StudioStream* studio = StudioFor(MainStudios(), rate);
-    if (!studio) {
-        g_wantedRate.store(rate, std::memory_order_relaxed);
-        return Mute(samples, frames);
-    }
-    // A stream of another rate played meanwhile: what this one holds is of an older song.
-    if (g_lastRate.exchange(rate, std::memory_order_relaxed) != rate) studio->Flush(Fade::None);
+    core_sing::StudioStream* studio = TakeOver(g_stereo, rate);
+    if (!studio) return Mute(samples, size_t{frames} * 2);
+    g_stereoLeft = {studio};
     bool paused = g_paused.load(std::memory_order_relaxed);
     if (paused && LocalPlayerMoved(*studio, samples, frames)) paused = false;
     // The player's volume as it changes is heard at once, not the delay later: the stream keeps the song without it.
     studio->Process(samples, frames, voice, paused, music, LastPlayerVolume());
 }
 
-// The deck's copy of the old song gets what Apple's stream gets: in studio mode, the same lag, so the mix stays in
-// step as heard, and after the deck falls silent, what its stream still holds.
-bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
-    if (const std::uint32_t mix = g_tailMix.load(std::memory_order_relaxed); mix != g_tailMixSeen) {
-        g_tailMixSeen = mix;
-        g_tailOn = g_tailLightOn = g_tailDucking = false;  // the next sound the deck gives starts a flushed stream
-        g_tailQuiet = 0;
+namespace {
+
+void ObjectsThrough(float* samples, unsigned frames, int rate, size_t width, void* const* items) {
+    core_sing::StudioStream* studio = nullptr;
+    if (g_inObjects.load(std::memory_order_relaxed)) {
+        studio = TakeOver(g_atmos, rate);
+        if (!studio) return Mute(samples, frames * width);
+        g_objectsLeft = {studio};
+    } else {
+        studio = StillHeld(g_objectsLeft, frames, rate);  // the stereo stream plays
+        if (!studio) return;
     }
+    if (g_itemsFor != studio) g_items.Clear();
+    g_itemsFor = studio;
+    g_items.Read(items, width);
+    studio->ProcessObjects(samples, width, frames, g_items.Sides(), g_voice.load(std::memory_order_relaxed),
+                           g_paused.load(std::memory_order_relaxed), g_music.load(std::memory_order_relaxed));
+    const core_sing::StudioStream::Place block = studio->LastBlock();
+    g_items.Hold(block.taken);
+    g_items.Give(items, width, block.heard);
+}
+
+}  // namespace
+
+// Apple's player puts its volume on the objects after this, so what is held back takes the volume of now by itself.
+void SingObjects(std::uint64_t stream, float* samples, unsigned frames, int rate, int channels, void* const* items) {
+    if (!SingHoldsSound()) return;
+    const auto width = static_cast<size_t>(channels);
+    if (RateIndex(rate) < 0 || width > kObjects) return;
+    if (stream != g_objectsStream.load(std::memory_order_relaxed)) return Mute(samples, frames * width);
+    if (g_objectsBusy.exchange(true, std::memory_order_acquire)) return Mute(samples, frames * width);
+    ObjectsThrough(samples, frames, rate, width, items);
+    g_objectsBusy.store(false, std::memory_order_release);
+}
+
+namespace {
+
+// The deck's block through its studio stream, the same lag as Apple's, so the mix stays in step as heard; after the
+// deck falls silent, what that stream still holds. `process` runs the block through the stream.
+template <typename Process>
+bool StudioTail(StudioStore& store, float* samples, size_t count, unsigned frames, int rate, bool heard,
+                Process process) {
+    core_sing::StudioStream* studio = StudioFor(store, rate);
+    if (!studio) {
+        store.wanted.store(rate, std::memory_order_relaxed);
+        if (heard) Mute(samples, count);
+        return false;
+    }
+    if (!heard && !g_tailOn) return false;
+    if (heard && !g_tailOn) {
+        core_sing::StudioStream* main = MainStudio();
+        studio->Flush(Fade::None, main ? main->Lag() : Spec().delaySeconds);
+        g_tailOn = true;
+    }
+    if (heard) {
+        g_tailQuiet = 0;
+    } else {
+        Mute(samples, count);
+        g_tailQuiet += frames;
+        if (static_cast<double>(g_tailQuiet) > studio->Lag() * rate) g_tailOn = false;  // all of it heard
+    }
+    process(*studio);
+    return true;
+}
+
+// A mix's second player started or stopped since the last block: the next sound the deck gives starts a flushed stream.
+void FollowTailMix() {
+    const std::uint32_t mix = g_tailMix.load(std::memory_order_relaxed);
+    if (mix == g_tailMixSeen) return;
+    g_tailMixSeen = mix;
+    g_tailOn = g_tailLightOn = g_tailDucking = false;
+    g_tailQuiet = 0;
+}
+
+}  // namespace
+
+// The deck's copy of the old song gets what Apple's stream gets.
+bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
+    FollowTailMix();
     const auto mode = static_cast<Mode>(g_mode.load(std::memory_order_relaxed));
     if (mode != Mode::Studio) {
         g_tailOn = false;
@@ -255,33 +404,29 @@ bool SingTail(float* samples, unsigned frames, int rate, bool heard) {
     }
     g_tailLightOn = false;  // so that the light filter starts afresh if Studio gives way within this mix
     if (RateIndex(rate) < 0) return heard;
-    core_sing::StudioStream* studio = StudioFor(TailStudios(), rate);
-    if (!studio) {
-        g_wantedTailRate.store(rate, std::memory_order_relaxed);
-        if (heard) Mute(samples, frames);
-        return false;
-    }
-    if (!heard && !g_tailOn) return false;
-    if (heard && !g_tailOn) {
-        core_sing::StudioStream* main = MainStudio();
-        studio->Flush(Fade::None, main ? main->Lag() : Spec().delaySeconds);
-        g_tailOn = true;
-    }
-    if (heard) {
-        g_tailQuiet = 0;
-    } else {
-        Mute(samples, frames);
-        g_tailQuiet += frames;
-        if (static_cast<double>(g_tailQuiet) > studio->Lag() * rate) g_tailOn = false;  // all of it heard
-    }
-    studio->Process(samples, frames, g_voice.load(std::memory_order_relaxed), false,
-                    g_music.load(std::memory_order_relaxed));
-    return true;
+    return StudioTail(g_stereoTail, samples, size_t{frames} * 2, frames, rate, heard,
+                      [&](core_sing::StudioStream& studio) {
+        studio.Process(samples, frames, g_voice.load(std::memory_order_relaxed), false,
+                       g_music.load(std::memory_order_relaxed));
+    });
+}
+
+// The places are the second player's own of now: it plays a song whose objects do not move, ahead of what is heard.
+bool SingTailObjects(float* samples, unsigned frames, int rate, int channels, void* const* items, bool heard) {
+    FollowTailMix();
+    const auto width = static_cast<size_t>(channels);
+    if (!SingHoldsSound()) g_tailOn = false;
+    if (!SingHoldsSound() || RateIndex(rate) < 0 || width > kObjects) return heard;
+    g_tailItems.Read(items, width);
+    return StudioTail(g_atmosTail, samples, frames * width, frames, rate, heard, [&](core_sing::StudioStream& studio) {
+        studio.ProcessObjects(samples, width, frames, g_tailItems.Sides(), g_voice.load(std::memory_order_relaxed),
+                              false, g_music.load(std::memory_order_relaxed));
+    });
 }
 
 void SingSeeked() {
     g_sung.store(-1, std::memory_order_relaxed);  // the voice gate does not know the new place yet
-    FlushAll(MainStudios(), Fade::Held);
+    FlushMain(Fade::Held);
     std::lock_guard lock(g_transition);
     if (g_holding) HoldClockBack(Spec().delaySeconds);  // what a flushed stream lags by
 }
@@ -300,7 +445,7 @@ void SingPlays() {
     std::lock_guard lock(g_transition);
     if (!g_paused.load(std::memory_order_relaxed)) return;
     const bool sameSong = song == g_pausedOn;
-    if (!sameSong) FlushAll(MainStudios(), Fade::None);
+    if (!sameSong) FlushMain(Fade::None);
     if (g_holding) HoldClockBack(sameSong ? LagNow() : Spec().delaySeconds);
     g_localMoved.store(false, std::memory_order_relaxed);  // the local file player is left
     g_paused.store(false, std::memory_order_relaxed);
@@ -311,7 +456,7 @@ void SingLocalPlays() {
     std::lock_guard lock(g_transition);
     const bool sameSpot = g_paused.load(std::memory_order_relaxed) && g_pausedOn == &kLocalSong &&
                           !g_localMoved.load(std::memory_order_relaxed);
-    if (!sameSpot) FlushAll(MainStudios(), Fade::None);
+    if (!sameSpot) FlushMain(Fade::None);
     if (g_holding) HoldClockBack(sameSpot ? LagNow() : Spec().delaySeconds);
     g_localMoved.store(false, std::memory_order_relaxed);
     g_paused.store(false, std::memory_order_relaxed);
@@ -336,7 +481,7 @@ double SingLag() {
 
 void SingTailNewMix() { g_tailMix.fetch_add(1, std::memory_order_relaxed); }
 
-void SingTailDrop() { FlushAll(TailStudios(), Fade::Held); }
+void SingTailDrop() { FlushAll({&g_stereoTail, &g_atmosTail}, Fade::Held); }
 
 }  // namespace detail
 
@@ -619,12 +764,12 @@ private:
 };
 
 // The stream an audio thread asked for, made here for the model being run.
-void Build(Studios& studios, std::atomic<int>& wanted) {
-    const int rate = wanted.exchange(0, std::memory_order_relaxed);
+void Build(StudioStore& store) {
+    const int rate = store.wanted.exchange(0, std::memory_order_relaxed);
     const int index = RateIndex(rate);
-    if (index < 0 || studios[index].load(std::memory_order_acquire)) return;
+    if (index < 0 || Running(store)[index].load(std::memory_order_acquire)) return;
     // Kept for the process's life: an audio thread may hold it at any time.
-    studios[index].store(new core_sing::StudioStream(rate, Spec()), std::memory_order_release);
+    Running(store)[index].store(new core_sing::StudioStream(rate, Spec(), store.objects), std::memory_order_release);
 }
 
 class SingThread {
@@ -637,8 +782,7 @@ public:
                 nextRequest = std::chrono::steady_clock::now() + kRequestEvery;
             }
             if (m_studioOn) {
-                Build(MainStudios(), g_wantedRate);
-                Build(TailStudios(), g_wantedTailRate);
+                for (StudioStore* store : kStores) Build(*store);
             }
             if (!RunModel()) std::this_thread::sleep_for(m_studioOn ? kTick : kRequestEvery);
         }
@@ -688,7 +832,9 @@ private:
         if (wish.mode == Mode::Light && m_studio.failed && m_studio.reason == kTooSlow) reason = m_studio.reason;
         if (effective != Mode::Studio && m_studioOn) StopStudio();
         if (effective == Mode::Studio && !m_studioOn) StartStudio();
-        detail::WantStereo(wish.mode != Mode::Off);  // after StopStudio: its jump lands on the stereo version
+        // Light mode needs the stereo image; studio mode leaves the songs as they are. After StopStudio: its jump lands
+        // on the stereo version.
+        detail::WantStereo(wish.mode == Mode::Light || (wish.mode == Mode::Studio && effective == Mode::Light));
         if (effective != Mode::Studio) g_mode.store(static_cast<int>(effective), std::memory_order_relaxed);
         if (effective != m_reported) Note("Sing: " + ModeName(effective) + (reason.empty() ? "" : " (" + reason + ")"));
         m_reported = effective;
@@ -742,8 +888,8 @@ private:
         m_studio.model.reset();
         m_studio.index = -1;
         m_engine = audio::SingEngine::Auto;
-        for (ModelStudios* models : {&g_studios, &g_tailStudios}) {
-            for (Studios& studios : *models) {
+        for (StudioStore* store : kStores) {
+            for (Studios& studios : store->byModel) {
                 for (auto& slot : studios) {
                     if (core_sing::StudioStream* studio = slot.load(std::memory_order_acquire)) studio->Rest();
                 }
@@ -768,10 +914,9 @@ private:
     }
 
     // Whether studio mode can run now; while it cannot, `reason` says why, or stays empty while it is being prepared
-    // (the sound is then left alone rather than switched to light mode a while). A Dolby Atmos song has no stereo
-    // stream and is never switched under way: Sing waits for a song in stereo (WantStereo).
+    // (the sound is then left alone rather than switched to light mode a while).
     bool StudioUsable(std::string& reason) {
-        if (detail::InAtmosNow()) {
+        if (detail::AppleSpatialObjects() > static_cast<int>(kObjects)) {  // never seen
             reason = "dolby atmos";
             return false;
         }
@@ -780,7 +925,7 @@ private:
             return false;
         }
         // No stream yet (0) is fine: the first one is held from its first block. Another rate is left alone.
-        const int rate = detail::MainStreamRate();
+        const int rate = MainRate();
         const bool rateFits = rate == 0 || RateIndex(rate) >= 0;
         if (m_studio.model) return rateFits;
         const sing_pack::Model& pack = PackModel(m_wishedModel);
@@ -945,15 +1090,16 @@ private:
     // much earlier and jumps to where it is, so that it reads its time again: one short pause, then all in step. With
     // no stream yet (nothing played since the start), the first one is held from its first block, with no jump.
     void StartStudio() {
-        const int rate = detail::MainStreamRate();
-        g_wantedRate.store(rate, std::memory_order_relaxed);
-        Build(MainStudios(), g_wantedRate);
-        core_sing::StudioStream* studio = StudioFor(MainStudios(), rate);
+        StudioStore& store = MainStore();
+        const int rate = MainRate();
+        store.wanted.store(rate, std::memory_order_relaxed);
+        Build(store);
+        core_sing::StudioStream* studio = StudioFor(store, rate);
         bool jump = false;
         {
             std::lock_guard lock(g_transition);
             if (studio) studio->Flush(Fade::Live);  // it was not playing: what it holds is old
-            g_lastRate.store(studio ? rate : 0, std::memory_order_relaxed);  // any other stream met is flushed
+            g_lastStudio.store(studio, std::memory_order_relaxed);  // any other stream met is flushed
             g_holding = true;
             g_mode.store(static_cast<int>(Mode::Studio), std::memory_order_relaxed);
             if (!g_paused.load()) {  // paused, the clock is held back when the player plays (SingPlays)
@@ -984,15 +1130,18 @@ private:
     bool RunModel() {
         if (!m_studioOn || !m_studio.splitter) return false;
         bool worked = false;
-        for (Studios* studios : {&MainStudios(), &TailStudios()}) {
-            for (auto& slot : *studios) {
+        for (StudioStore* store : kStores) {
+            for (auto& slot : Running(*store)) {
                 core_sing::StudioStream* studio = slot.load(std::memory_order_acquire);
                 if (!studio) continue;
                 m_studio.flag->ran = false;
                 const auto started = std::chrono::steady_clock::now();
                 if (studio->Work(*m_studio.splitter)) worked = true;
                 if (m_studio.flag->ran) {
-                    m_pace.Add(std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
+                    // The objects' voices come later than the stereo one: the window has that much less time.
+                    const double late = static_cast<double>(store->objects > 0 ? core_sing::ObjectVoice::kLatency : 0) /
+                                        kRates[&slot - Running(*store).data()];
+                    m_pace.Add(late + std::chrono::duration<double>(std::chrono::steady_clock::now() - started).count());
                 }
             }
         }

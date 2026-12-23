@@ -1,10 +1,11 @@
 #pragma once
 
-// Sing's studio mode on one output stream: the song plays a fixed delay late, its vocals taken away. The model needs
-// seconds of context, so the audio thread only swaps blocks through lock-free single-producer single-consumer rings
-// (every buffer made in the constructor, never a wait) while a worker keeps the song at the model's rate, runs one
-// model window each hop of whole STFT hops (so that the next window takes over most of the last one's spectrum) and
-// publishes the vocals one hop behind the window's end, crossfaded with the previous window's over that hop.
+// Sing's studio mode on one output stream, stereo or the objects of a Dolby Atmos song: the song plays a fixed delay
+// late, its vocals taken away. The model needs seconds of context, so the audio thread only swaps blocks through
+// lock-free single-producer single-consumer rings (every buffer made in the constructor, never a wait) while a worker
+// keeps the song at the model's rate, runs one model window each hop of whole STFT hops (so that the next window takes
+// over most of the last one's spectrum) and publishes the vocals one hop behind the window's end, crossfaded with the
+// previous window's over that hop.
 //
 // The ring is read where the song was taken in a delay ago. A pause stops the reading (after a short fade) while the
 // player's last sound still comes in, so playing again goes on from there at once: what Apple's clock is held back
@@ -13,8 +14,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
+#include "object_voice.hpp"
 #include "resampler.hpp"
 #include "vocal_splitter.hpp"
 
@@ -27,8 +30,10 @@ public:
     // latency after their sound came in: a shorter delay could never be met and is raised to that (Delay() tells). The
     // rest of the delay is the model's time; when it runs late, the song plays as it is (a miss) until the worker
     // catches up.
-    explicit StudioStream(int rate, const ModelSpec& spec = kStandard);
-    StudioStream(int rate, double delaySeconds, double hopSeconds, const ModelSpec& spec = kStandard);
+    // `objects` 0: stereo. Otherwise the stream is that many mono objects, for ProcessObjects.
+    explicit StudioStream(int rate, const ModelSpec& spec = kStandard, size_t objects = 0);
+    StudioStream(int rate, double delaySeconds, double hopSeconds, const ModelSpec& spec = kStandard,
+                 size_t objects = 0);
     ~StudioStream();
     StudioStream(const StudioStream&) = delete;
     StudioStream& operator=(const StudioStream&) = delete;
@@ -41,6 +46,18 @@ public:
     // carries; what is heard takes the volume of now, not of when it came in.
     void Process(float* interleaved, size_t frames, double voice, bool paused = false, double music = 1.0,
                  double volume = 1.0);
+
+    // The same on Dolby Atmos objects, interleaved, `width` of them (at most the stream's; the others are silent). The
+    // model hears them folded to stereo: `sides` holds each one's gain on the left and on the right.
+    void ProcessObjects(float* interleaved, size_t width, size_t frames, const float* sides, double voice,
+                        bool paused = false, double music = 1.0);
+
+    // The last block's first frame as it was taken in and as it was heard, for what must be held back with the sound.
+    struct Place {
+        std::int64_t taken = 0;
+        std::int64_t heard = 0;
+    };
+    Place LastBlock() const { return m_lastBlock; }
 
     // ---- the worker thread
 
@@ -66,24 +83,38 @@ public:
     std::uint64_t Misses() const;  // blocks that played some of the song without its vocals taken away
 
 private:
+    // One call's block and what is asked of it.
+    struct Block {
+        float* samples;
+        size_t width;        // interleaved channels
+        const float* sides;  // objects only
+        double voice;
+        double music;
+        double volume;
+        bool paused;
+    };
+
+    void Run(Block block, size_t frames);
     void TakeFlush();
-    bool Write(const float* interleaved, size_t frames, bool paused, float unscale);
-    void Read(float* interleaved, size_t frames, std::int64_t live, double voice, double music, double volume,
-              bool paused);
+    bool Write(const Block& block, size_t frames, float unscale);
+    void Read(const Block& block, size_t frames, std::int64_t live);
     static double Toward(double& smoothed, double target, double step);
     void Restart(std::int64_t origin);
     bool ReadSong();
     bool RunWindow(VocalSplitter& splitter);
     void Publish(size_t frames);
+    void PublishObjects(size_t frames);
 
     const ModelSpec& m_spec;
     int m_rate;
+    size_t m_channels;       // 2, or the objects
+    double m_compensate;     // on the vocals taken away; the objects' come with it already
     std::int64_t m_delay;    // frames
     size_t m_hopHops;        // STFT hops in one model hop
     size_t m_hop44;          // the model hop at the model's rate
     size_t m_ahead44;        // the vocals are taken this long before the window's end, at the model's rate
     std::int64_t m_hop;      // the same at m_rate, rounded up
-    std::int64_t m_latency;  // of the resamplers' round trip, frames at m_rate
+    std::int64_t m_latency;  // of the resamplers' round trip and of the objects' voices, frames at m_rate
     std::int64_t m_fade;     // between the song as it is and processed, frames
     std::int64_t m_chunk;    // the most the audio thread writes at once
     std::int64_t m_tail;     // the most a paused stream takes in
@@ -97,6 +128,7 @@ private:
     std::int64_t m_capacity;
     std::vector<float> m_dry;
     std::vector<float> m_vocals;
+    std::vector<float> m_fold;     // objects only: the stereo the model hears, a ring as m_dry
     std::atomic<std::int64_t> m_written{0};      // audio -> worker: frames of m_dry written
     std::atomic<std::int64_t> m_played{0};       // audio -> worker: the next frame read, whose vocals it may need
     std::atomic<std::int64_t> m_vocalBegin{0};   // worker -> audio
@@ -121,6 +153,7 @@ private:
     double m_volume = -1;             // the same for the player's volume
     double m_mix = 0;                 // 0 the song as it is, 1 processed
     double m_gain = 1;                // 0 while paused, faded in and out
+    Place m_lastBlock;
 
     // The worker's own.
     std::uint64_t m_workerEpoch = 0;
@@ -140,6 +173,11 @@ private:
     std::vector<float> m_fadeIn;   // np.hanning(2 * hop)
     std::vector<float> m_final;    // the finished hop, interleaved
     std::vector<float> m_upOut;
+    std::unique_ptr<ObjectVoice> m_objectVoice;  // objects only, with the three buffers it works between
+    std::vector<float> m_objectIn;
+    std::vector<float> m_foldIn;
+    std::vector<float> m_objectOut;
+    std::int64_t m_voiced = 0;                   // frames given to it since m_origin
     VocalSplitter::Spectrum m_spectrum;  // the last window's, which the next takes most of
 };
 

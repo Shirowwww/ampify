@@ -108,5 +108,6 @@ windowMs, engineNote, nvidia }`. `mode` to `engine` are what you asked; the rest
 
 With `too-slow`, the card cannot keep up: Light plays until you ask for Studio again or pick the other model.
 
-Sing works on the stereo version of songs. A song already playing in Dolby Atmos keeps playing as is (`dolby-atmos`);
-stereo applies from the next time Apple Music starts playing. Turning Sing off gives Atmos back.
+Studio works on songs in stereo and in Dolby Atmos (since 1.8.8), which stay in Atmos. Light needs their stereo version: a
+song already playing in Atmos keeps playing as is (`dolby-atmos`), and stereo applies from the next time Apple Music
+starts playing. Leaving Light gives Atmos back.

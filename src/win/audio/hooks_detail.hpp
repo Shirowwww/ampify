@@ -119,10 +119,11 @@ void StereoBlockProbed(std::uint64_t stream, bool audible);  // Apple's stereo s
 
 // Dolby Atmos through the deck (spatial_mix.cpp), on each stream's own thread, in place. Apple's pass: its objects
 // before the leveler. The second player's: what the deck gives back, gained like Apple's, or silence; false then.
-void SpatialMainPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
-                     int rate);
-bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
-                     int rate, double gain);
+// `items`: each object's metadata items in this pass (object_items.hpp), null for one without.
+void SpatialMainPass(const SpatialRole& role, const audio::ObjectBuffer* objects, void* const* items, size_t count,
+                     unsigned frames, int rate);
+bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects, void* const* items, size_t count,
+                     unsigned frames, int rate, double gain);
 
 // Sing's studio mode holds the sound back (sing.cpp): Apple's player is told that much earlier a time
 // (AVCFPlayerItemGetCurrentTime), so that its lyrics and position follow what is heard. It reads its time when it
@@ -154,6 +155,12 @@ void SingMain(float* samples, unsigned frames, int rate);
 // One block of the deck's stream (AutoMix's old song), in place, `heard` false when the deck gave silence (then
 // `samples` is written over). True when sound goes out: in studio mode, what it holds plays on after the deck.
 bool SingTail(float* samples, unsigned frames, int rate, bool heard);
+// The same two on Dolby Atmos objects, interleaved, for studio mode alone: light mode needs the stereo image. `items`
+// has one entry per channel, whose places are held back with the sound.
+void SingObjects(std::uint64_t stream, float* samples, unsigned frames, int rate, int channels, void* const* items);
+bool SingTailObjects(float* samples, unsigned frames, int rate, int channels, void* const* items, bool heard);
+// Apple's sound comes out of this spatial stream now, not of its stereo one.
+void SingHearsObjects(std::uint64_t stream, int rate);
 void SingSeeked();
 void SingPaused();  // after Apple's player paused
 void SingPlays();   // before Apple's player plays

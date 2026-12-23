@@ -113,5 +113,5 @@ Without it, a plan is refused while the current song is in Atmos, and an Atmos n
 `audioTraits` in the catalog and skip such songs.
 
 `preferStereo(true)` asks for stereo versions so those songs can mix. It applies from the next time Apple Music starts
-playing, never to a song already in Atmos. `false`, or stopping the element, gives the choice back unless Sing still
-needs it. Check that the function exists.
+playing, never to a song already in Atmos. `false`, or stopping the element, gives the choice back unless Sing's Light
+quality still needs it. Check that the function exists.

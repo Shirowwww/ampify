@@ -37,8 +37,10 @@ struct Layout {
     bool full = false;  // more objects than the deck takes: the stream stays out of it
     std::vector<float> samples;
     std::array<int, audio::ObjectPass::kMaxObjects> channelOf{};  // this pass's objects
+    std::array<void*, kMaxChannels> items{};                      // this pass's metadata items, by channel
     std::unique_ptr<audio::ObjectPass> gain;  // the second player's: Apple's gain, with a state of its own
 };
+constexpr float kSilent = 1e-6f;
 constexpr size_t kLayoutSlots = 8;
 constexpr double kGoneAfterSeconds = 1.0;  // a stream passes every 10 ms: one quiet that long is gone
 std::array<Layout, kLayoutSlots> g_layouts;
@@ -73,7 +75,7 @@ Layout* LayoutOf(std::uint64_t number) {
 void Release(Layout& layout, std::uint64_t number) { layout.number.store(number, std::memory_order_release); }
 
 // The pass's objects interleaved into the layout's samples. False when they do not fit the deck.
-bool Gather(Layout& layout, const audio::ObjectBuffer* objects, size_t count, unsigned frames) {
+bool Gather(Layout& layout, const audio::ObjectBuffer* objects, void* const* items, size_t count, unsigned frames) {
     if (count > layout.channelOf.size()) layout.full = true;
     for (size_t o = 0; o < count && !layout.full; o++) {
         int c = 0;
@@ -90,6 +92,8 @@ bool Gather(Layout& layout, const audio::ObjectBuffer* objects, size_t count, un
     }
     if (layout.full) return false;
     const auto width = static_cast<size_t>(layout.channels);
+    layout.items.fill(nullptr);
+    for (size_t o = 0; o < count; o++) layout.items[layout.channelOf[o]] = items[o];
     layout.samples.assign(frames * width, 0.0f);  // its capacity stays: memory only on the stream's first passes
     for (size_t o = 0; o < count; o++) {
         float* to = layout.samples.data() + layout.channelOf[o];
@@ -106,28 +110,39 @@ void Scatter(const Layout& layout, const audio::ObjectBuffer* objects, size_t co
     }
 }
 
+bool Sounds(const audio::ObjectBuffer* objects, size_t count, unsigned frames) {
+    return std::any_of(objects, objects + count, [frames](const audio::ObjectBuffer& object) {
+        return std::any_of(object.samples, object.samples + frames, [](float s) { return s > kSilent || s < -kSilent; });
+    });
+}
+
 }  // namespace
 
-void SpatialMainPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
-                     int rate) {
-    if (!AutoMixOpen() || role.number == 0 || count == 0) return;
+void SpatialMainPass(const SpatialRole& role, const audio::ObjectBuffer* objects, void* const* items, size_t count,
+                     unsigned frames, int rate) {
+    if (Sounds(objects, count, frames)) SingHearsObjects(role.number, rate);
+    const bool mix = AutoMixOpen();
+    if ((!mix && !SingHoldsSound()) || role.number == 0 || count == 0) return;
     Layout* layout = LayoutOf(role.number);
     if (!layout) return;
-    if (Gather(*layout, objects, count, frames)) {
-        AutoMixMain(layout->samples.data(), frames, rate, kSpatialNumbers + role.number, 0, layout->channels);
+    if (Gather(*layout, objects, items, count, frames)) {
+        if (mix) AutoMixMain(layout->samples.data(), frames, rate, kSpatialNumbers + role.number, 0, layout->channels);
+        // As on the stereo stream: the leveler and the analysis then see the objects as they are heard.
+        SingObjects(role.number, layout->samples.data(), frames, rate, layout->channels, layout->items.data());
         Scatter(*layout, objects, count, frames);
     }
     Release(*layout, role.number);
 }
 
-bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects, size_t count, unsigned frames,
-                     int rate, double gain) {
+bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects, void* const* items, size_t count,
+                     unsigned frames, int rate, double gain) {
     Layout* layout = AutoMixOpen() && role.number != 0 && count > 0 ? LayoutOf(role.number) : nullptr;
     bool heard = false;
-    const bool gathered = layout && Gather(*layout, objects, count, frames);
+    const bool gathered = layout && Gather(*layout, objects, items, count, frames);
     if (gathered) {
         heard = AutoMixTail(layout->samples.data(), frames, rate, false, kSpatialNumbers + role.number, 0,
                             layout->channels);
+        heard = SingTailObjects(layout->samples.data(), frames, rate, layout->channels, layout->items.data(), heard);
         if (heard) Scatter(*layout, objects, count, frames);
     }
     if (!heard) {

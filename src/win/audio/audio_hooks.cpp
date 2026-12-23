@@ -38,6 +38,7 @@
 #include "../system/hook.hpp"
 #include "../system/win_common.hpp"
 #include "hooks_detail.hpp"
+#include "object_items.hpp"
 #include "spatial_metadata.hpp"
 
 namespace ampify::win::audio_hooks {
@@ -63,6 +64,7 @@ constexpr size_t kEndUpdating = 9;              // ISpatialAudioObjectRenderStre
 constexpr size_t kActivateForCommands = 10;     // ...ForMetadata::ActivateSpatialAudioObjectForMetadataCommands
 constexpr size_t kActivateForItems = 11;        // ...ForMetadata::ActivateSpatialAudioObjectForMetadataItems
 constexpr size_t kObjectGetBuffer = 3;          // ISpatialAudioObjectBase::GetBuffer
+constexpr size_t kObjectGetItems = 7;           // ISpatialAudioObjectForMetadataItems::GetSpatialAudioMetadataItems
 constexpr size_t kObjectSetVolume = 8;          // ISpatialAudioObject::SetVolume
 
 constexpr auto kPollPeriod = 300ms;
@@ -194,6 +196,7 @@ using ActivateSpatial_t = HRESULT(STDMETHODCALLTYPE*)(ISpatialAudioClient*, cons
 using BeginUpdating_t = HRESULT(STDMETHODCALLTYPE*)(void* stream, UINT32*, UINT32*);
 using EndUpdating_t = HRESULT(STDMETHODCALLTYPE*)(void* stream);
 using ActivateObject_t = HRESULT(STDMETHODCALLTYPE*)(void* stream, AudioObjectType, void** object);
+using ObjectGetItems_t = HRESULT(STDMETHODCALLTYPE*)(void* object, void** items);
 using ObjectGetBuffer_t = HRESULT(STDMETHODCALLTYPE*)(void* object, BYTE**, UINT32*);
 using ObjectSetVolume_t = HRESULT(STDMETHODCALLTYPE*)(ISpatialAudioObject*, float);
 
@@ -249,6 +252,9 @@ struct SpatialPass {
     UINT32 frames = 0;
     UINT32 available = 0;  // dynamic objects still free, as BeginUpdatingAudioObjects said
     std::vector<audio::ObjectBuffer> objects;
+    // The metadata items each object gave Apple's player, which gets them once a pass: a second call is refused.
+    std::vector<std::pair<const void*, void*>> itemsOf;
+    std::vector<void*> items;  // the same in the order of `objects`, null for one without
 };
 // One per thread: a pass begins, gathers and ends on its stream's thread, and Apple starts a new spatial stream at
 // each seek while the old one may still be in a pass of its own.
@@ -627,6 +633,7 @@ HRESULT STDMETHODCALLTYPE BeginUpdating_Hook(void* self, UINT32* available, UINT
     g_pass.frames = active ? *frames : 0;
     g_pass.available = active && available ? *available : 0;
     g_pass.objects.clear();
+    g_pass.itemsOf.clear();
     return hr;
 }
 
@@ -642,21 +649,42 @@ HRESULT STDMETHODCALLTYPE ObjectGetBuffer_Hook(void* self, BYTE** buffer, UINT32
     return hr;
 }
 
+HRESULT STDMETHODCALLTYPE ObjectGetItems_Hook(void* self, void** items) {
+    auto original = SpatialOriginal<ObjectGetItems_t>(self, kObjectGetItems);
+    if (!original) return E_UNEXPECTED;
+
+    HRESULT hr = original(self, items);
+    if (SUCCEEDED(hr) && items && *items && g_pass.stream && g_pass.itemsOf.size() < audio::ObjectPass::kMaxObjects) {
+        g_pass.itemsOf.push_back({self, *items});  // the object keeps them; read before the pass ends
+    }
+    return hr;
+}
+
+void SortItems() {
+    g_pass.items.clear();
+    for (const audio::ObjectBuffer& object : g_pass.objects) {
+        auto found = std::find_if(g_pass.itemsOf.begin(), g_pass.itemsOf.end(),
+                                  [&](const auto& pair) { return pair.first == object.key; });
+        g_pass.items.push_back(found == g_pass.itemsOf.end() ? nullptr : found->second);
+    }
+}
+
 // Meters the objects and applies the gain, once per update pass.
 void ProcessSpatialPass() {
+    SortItems();
     const detail::SpatialRole role = detail::SpatialPassProbed(g_pass.stream, g_pass.objects.data(),
                                                                g_pass.objects.size(), g_pass.frames, g_pass.available);
     if (role.ghost) {
         // The second player's: the deck's copy of the old song, or silence. Never measured by the leveler. Apple's
         // player puts the user's volume on its objects after this pass, the second player (at full volume) none: here
         // it is given (16/12/2026: 7.4 dB too loud at a volume of 0.422).
-        detail::SpatialTailPass(role, g_pass.objects.data(), g_pass.objects.size(), g_pass.frames,
+        detail::SpatialTailPass(role, g_pass.objects.data(), g_pass.items.data(), g_pass.objects.size(), g_pass.frames,
                                 g_ghostSpatialRate.load(), AppliedGain() * detail::LastPlayerVolume());
         return;
     }
-    // AutoMix first, as on the stereo stream: the leveler and the analysis see the objects as they are heard.
+    // AutoMix and Sing first, as on the stereo stream: the leveler and the analysis see the objects as they are heard.
     const int rate = g_spatialRate.load();
-    detail::SpatialMainPass(role, g_pass.objects.data(), g_pass.objects.size(), g_pass.frames, rate);
+    detail::SpatialMainPass(role, g_pass.objects.data(), g_pass.items.data(), g_pass.objects.size(), g_pass.frames, rate);
     std::lock_guard<std::mutex> passGuard(g_passLock);
     if (!g_objectPass || g_pass.frames == 0) return;
 
@@ -687,6 +715,10 @@ HRESULT ActivateObject(void* self, size_t slot, AudioObjectType type, void** obj
     detail::SpatialObjectOpened(self, slot == kActivateForItems, static_cast<int>(type), hr);
     if (SUCCEEDED(hr) && object && *object) {
         g_spatialOriginals.Hook(VtableEntry(*object, kObjectGetBuffer), AddressOf(ObjectGetBuffer_Hook), name);
+        if (slot == kActivateForItems) {
+            g_spatialOriginals.Hook(VtableEntry(*object, kObjectGetItems), AddressOf(ObjectGetItems_Hook),
+                                    "ISpatialAudioObjectForMetadataItems::GetSpatialAudioMetadataItems");
+        }
     }
     return hr;
 }
@@ -747,6 +779,11 @@ void OnSpatialStreamActivated(const PROPVARIANT* params, REFIID riid, void* stre
          (metadata ? "ISpatialAudioObjectRenderStreamForMetadata" : "ISpatialAudioObjectRenderStream") + " (IID " +
          GuidText(riid) + (metadata && riid != kIidRenderStreamForMetadata ? ", different from the SDK one" : "") + ")");
     if (detail::SpatialProbeOn()) NoteSpatialActivation(params, metadata);
+    if (metadata && params->blob.cbSize >= sizeof(SpatialAudioObjectRenderStreamForMetadataActivationParamsLite)) {
+        detail::PrepareObjectItems(
+            reinterpret_cast<const SpatialAudioObjectRenderStreamForMetadataActivationParamsLite*>(activation)
+                ->MetadataFormatId);
+    }
     if (!IsFloat32(format) || format->nChannels != 1) {
         Note("spatial stream in an unsupported format: no leveling on this stream");
         return;
