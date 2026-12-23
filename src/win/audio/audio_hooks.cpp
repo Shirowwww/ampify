@@ -109,12 +109,19 @@ std::mutex g_streamLock;  // g_clientFormats and the metered render client
 std::map<void*, StreamFormat> g_clientFormats;
 std::atomic<void*> g_meteredRender{nullptr};
 std::atomic<IAudioClient*> g_meteredClient{nullptr};  // the client g_meteredRender came from
-std::atomic<BYTE*> g_meteredBuffer{nullptr};
-std::atomic<UINT32> g_meteredBufferFrames{0};
 std::atomic<int> g_meteredChannels{0};
 std::atomic<UINT32> g_meteredCapacity{0};  // the frames Windows' buffer of that stream holds
 // The block Apple's player writes on this thread went to the speed's staging buffer (GetBuffer), not to Windows'.
 thread_local audio::StreamSpeed* t_speedBlock = nullptr;
+// The block of a followed stream between its GetBuffer and its ReleaseBuffer, which Windows wants on one thread. Kept
+// with its stream, never shared: at a song change, two streams on two threads could swap theirs, and a block of the old
+// one, already freed, was read and written.
+struct StreamBlock {
+    const void* render = nullptr;
+    BYTE* data = nullptr;
+    UINT32 frames = 0;
+};
+thread_local StreamBlock t_block;
 thread_local bool t_windowsAsks = false;          // inside Windows' own GetBuffer (WindowsGetBuffer)
 std::atomic<std::uint64_t> g_speedNoted{0};       // the stream whose speed playback was last written to the journal
 std::atomic<int> g_meteredRate{static_cast<int>(audio::kStartSampleRate)};
@@ -130,8 +137,6 @@ std::vector<float> g_streamCurve;  // audio thread only
 struct TailStream {
     std::atomic<void*> render{nullptr};
     std::atomic<IAudioClient*> client{nullptr};
-    std::atomic<BYTE*> buffer{nullptr};
-    std::atomic<UINT32> frames{0};
     std::atomic<int> rate{0};
     std::atomic<std::uint64_t> number{0};
     std::atomic<bool> mute{false};  // the deck cannot take it: silent, whatever the second player writes there
@@ -415,7 +420,6 @@ void ClaimTailStream(IAudioClient* client, void* render, const StreamFormat* for
     TailStream& tail = g_tailStreams[slot];
     tail.mute = !usable;
     tail.rate = usable ? format->sampleRate : 0;
-    tail.buffer = nullptr;
     tail.client = client;
     tail.number = ++g_streamCount;
     tail.render = render;
@@ -489,6 +493,7 @@ HRESULT WindowsGetBuffer(IAudioRenderClient* self, UINT32 frames, BYTE** data) {
 
 HRESULT STDMETHODCALLTYPE GetBuffer_Hook(IAudioRenderClient* self, UINT32 frames, BYTE** data) {
     t_speedBlock = nullptr;
+    t_block = {};
     if (data && self == g_meteredRender.load(std::memory_order_relaxed)) {
         audio::StreamSpeed* speed = detail::StreamSpeedNow();
         if (speed && frames <= speed->Capacity()) {
@@ -499,13 +504,7 @@ HRESULT STDMETHODCALLTYPE GetBuffer_Hook(IAudioRenderClient* self, UINT32 frames
     }
     HRESULT hr = WindowsGetBuffer(self, frames, data);
     if (FAILED(hr) || !data) return hr;
-    if (self == g_meteredRender.load(std::memory_order_relaxed)) {
-        g_meteredBufferFrames.store(frames, std::memory_order_relaxed);
-        g_meteredBuffer.store(*data, std::memory_order_relaxed);
-    } else if (TailStream* tail = TailStreamOf(self)) {
-        tail->frames.store(frames, std::memory_order_relaxed);
-        tail->buffer.store(*data, std::memory_order_relaxed);
-    }
+    if (self == g_meteredRender.load(std::memory_order_relaxed) || TailStreamOf(self)) t_block = {self, *data, frames};
     return hr;
 }
 
@@ -542,11 +541,10 @@ void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count) {
 
 // One block of the second player's stream: its sound goes to the deck, and what the deck gives back (the old song as
 // it must be heard, or nothing) leaves in its place, with the gain and the equalizer Apple's stream gets.
-DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, UINT32 frames, DWORD flags) {
-    BYTE* data = tail.buffer.exchange(nullptr, std::memory_order_relaxed);
+DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, const StreamBlock& block, UINT32 frames,
+                        DWORD flags) {
     if (tail.mute.load(std::memory_order_relaxed)) return flags | AUDCLNT_BUFFERFLAGS_SILENT;
-    if (frames > tail.frames.load(std::memory_order_relaxed)) data = nullptr;
-    auto* samples = reinterpret_cast<float*>(data);
+    auto* samples = reinterpret_cast<float*>(frames <= block.frames ? block.data : nullptr);
     const int rate = tail.rate.load(std::memory_order_relaxed);
     const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
     bool heard = detail::AutoMixTail(samples, frames, rate, silent, tail.number.load(std::memory_order_relaxed),
@@ -595,9 +593,11 @@ HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 fr
     if (audio::StreamSpeed* speed = std::exchange(t_speedBlock, nullptr)) {
         return ReleaseAtSpeed(self, *speed, frames, flags);
     }
+    StreamBlock block = std::exchange(t_block, {});
+    if (block.render != self) block = {};
     if (frames && self == g_meteredRender.load(std::memory_order_relaxed)) {
-        BYTE* data = g_meteredBuffer.exchange(nullptr, std::memory_order_relaxed);
-        UINT32 count = std::min(frames, g_meteredBufferFrames.load(std::memory_order_relaxed));
+        BYTE* data = block.data;
+        UINT32 count = std::min(frames, block.frames);
         bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
         if (silent && data && count == frames && g_meteredChannels.load() == 2 &&
             (detail::AutoMixOpen() || detail::SingHoldsSound())) {
@@ -611,7 +611,7 @@ HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 fr
             ProcessStream(self, reinterpret_cast<float*>(data), count);
         }
     } else if (TailStream* tail = TailStreamOf(self)) {
-        if (frames) flags = ProcessTailStream(self, *tail, frames, flags);
+        if (frames) flags = ProcessTailStream(self, *tail, block, frames, flags);
     }
     return g_releaseBufferOriginal(self, frames, flags);
 }
