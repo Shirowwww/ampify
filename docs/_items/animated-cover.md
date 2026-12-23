@@ -3,10 +3,10 @@
 item_id: "animated-cover"
 title: "Animated cover"
 element: "extension"
-version: "1.0.1"
+version: "1.1.0"
 author: "Shirowwww"
-description: "The album's animated cover, which Apple only shows on album pages, plays over the artwork of the play bar, of the full-screen player and of the mini player. Each place can be turned off."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/animated-cover-1.0.1.jpg"
+description: "The album's animated cover, which Apple only shows on album pages, plays over the artwork of the play bar, of the full-screen player, of the mini player and of the Song panel. Each place can be turned off."
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/animated-cover-1.1.0.jpg"
 tags: ["artwork", "animation"]
 permissions: ["player.read", "storage", "ui.playbar", "ui.fullscreen", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com"]
 min_ampify: "1.6.2"

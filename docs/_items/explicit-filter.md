@@ -3,13 +3,13 @@
 item_id: "explicit-filter"
 title: "Explicit or clean"
 element: "extension"
-version: "1.0.0"
+version: "1.1.0"
 author: "Shirowwww"
-description: "Plays one version of the songs Apple has in both, explicit or clean, and skips the other one when it comes up, such as a clean version added by mistake. Songs Apple marks neither way always play."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/explicit-filter-1.0.0.jpg"
+description: "Plays the version you want of the songs Apple has in both, explicit or clean: when the other one comes up, yours plays in its place. Songs Apple has in one version only play as they are. Needs Apple Music 1.1795."
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/explicit-filter-1.1.0.jpg"
 tags: []
-permissions: ["player.read", "player.control", "notifications"]
-min_ampify: "1.6.0"
+permissions: ["player.read", "player.control"]
+min_ampify: "1.8.8"
 source: "https://github.com/Shirowwww/ampify-catalog/tree/main/sources/explicit-filter"
 excerpt_separator: ""
 ---

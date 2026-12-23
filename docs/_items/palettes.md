@@ -3,13 +3,13 @@
 item_id: "palettes"
 title: "Palettes"
 element: "theme"
-version: "1.3.3"
+version: "1.4.0"
 author: "Shirowwww"
-description: "One calm layout, one colour scheme per family: Catppuccin, Tokyo Night, Rose Pine, Nord, Gruvbox, Dracula, Rose gold and Midnight. One setting rounds every corner, from square to round; the playback bar goes at the top or across the bottom."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/palettes-1.3.3.jpg"
+description: "One calm layout, one colour scheme per family: Catppuccin (dark and light), Tokyo Night, Rose Pine, Nord, Gruvbox and Rose gold."
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/palettes-1.4.0.jpg"
 tags: ["colors", "dark", "light", "pastel"]
 permissions: []
-min_ampify: "1.3.0"
+min_ampify: "1.8.8"
 source: "https://github.com/Shirowwww/ampify-catalog/tree/main/sources/palettes"
 excerpt_separator: ""
 ---
