@@ -32,6 +32,13 @@ size_t HookImportEverywhere(const char* dll, const char* function, void* replace
 // entries were replaced now. Never undone: meant for hooks that stay for the life of the process.
 size_t HookImportFromNowOn(const char* dll, const char* function, void* replacement, void** original);
 
+// The functions `module` imports from `dll` by number, for those a DLL exports without a name.
+std::vector<void*> ImportedByNumber(HMODULE module, const char* dll);
+
+// Replaces the function at `address` in the import table of `module` alone, whatever it is imported by. Refused when
+// one of the two is protected.
+bool HookImportByAddress(HMODULE module, const char* dll, void* address, void* replacement, void** original);
+
 // The modules of `listed` still loaded, each held by one more reference while this object lives, so that none is
 // freed while its import table is read: Windows' audio stack frees codecs while the kernel starts. A module freed
 // after it was listed is left out. Taking and dropping references asks the loader: never under the hook lock.

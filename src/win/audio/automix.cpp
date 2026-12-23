@@ -94,6 +94,9 @@ struct Api {
     // Optional: without them the second player plays the stream's first version, not Apple's player's.
     unsigned long long(__cdecl* variantPrefs)(void*) = nullptr;
     void(__cdecl* setVariantPrefs)(void*, unsigned long long) = nullptr;
+    // Optional: Apple's Sound Enhancer and equalizer, a tap on the items of its player.
+    const void*(__cdecl* audioTap)(void*) = nullptr;
+    void(__cdecl* setAudioTap)(void*, const void*) = nullptr;
     const void*(__cdecl* copyVariant)(void*) = nullptr;  // optional: which version each player decodes, for the journal
     // Optional: Sing asks for stereo with them on a Dolby Atmos song.
     void(__cdecl* setStrategy)(void*, const void*) = nullptr;
@@ -145,6 +148,8 @@ const Api& A() {
         a.copyDescription = FromAddress<decltype(a.copyDescription)>(get(cf, "CFCopyDescription"));
         a.variantPrefs = FromAddress<decltype(a.variantPrefs)>(get(av, "AVCFPlayerItemGetVariantPreferences"));
         a.setVariantPrefs = FromAddress<decltype(a.setVariantPrefs)>(get(av, "AVCFPlayerItemSetVariantPreferences"));
+        a.audioTap = FromAddress<decltype(a.audioTap)>(get(av, "AVCFPlayerItemGetAudioTapProcessor"));
+        a.setAudioTap = FromAddress<decltype(a.setAudioTap)>(get(av, "AVCFPlayerItemSetAudioTapProcessor"));
         a.copyVariant = FromAddress<decltype(a.copyVariant)>(get(av, "AVCFPlayerItemCopyCurrentStableVariantID"));
         a.setStrategy = FromAddress<decltype(a.setStrategy)>(get(av, "AVCFPlayerSetMultichannelAudioStrategy"));
         a.copyStrategy = FromAddress<decltype(a.copyStrategy)>(get(av, "AVCFPlayerCopyMultichannelAudioStrategy"));
@@ -582,6 +587,14 @@ public:
         // The version of the song Apple's player plays, lossless when it does: left to itself the item plays the
         // stream's first, lossy one (seen: Apple's on its lossless variant, this one on the first compressed).
         if (A().variantPrefs && A().setVariantPrefs) A().setVariantPrefs(m_ghostItem, A().variantPrefs(m_source));
+        // With Apple's Sound Enhancer or equalizer on, this item needs them too, or the copy is another sound than
+        // Apple's (-13.6 dB, 23/12/2026, issue #5).
+        if (const void* apples = A().audioTap && A().setAudioTap ? A().audioTap(m_source) : nullptr) {
+            Ref tap(detail::CreateEffectsTap(apples));
+            if (tap) A().setAudioTap(m_ghostItem, tap.get());
+            Note(tap ? "AutoMix: Apple's sound effects put on the second player"
+                     : "AutoMix: Apple's sound effects could not be put on the second player");
+        }
         m_ghost = A().createPlayer(nullptr, m_ghostItem, OptionsLikeApples(), notify);
         if (!m_ghost) {
             A().release(m_ghostItem);
@@ -1504,6 +1517,7 @@ void StartAutoMixWatch() {
         Note("AutoMix: a function of AVFoundationCF is missing, AutoMix stays off");
         return;
     }
+    WatchSoundEffects();
     size_t clock = Hook("AVCFPlayerItemGetCurrentTime", &ItemTime_Hook, g_itemTime);
     if (clock == 0) Note("Sing: Apple's player time not followed, the studio mode's lyrics would run ahead");
     size_t queue = Hook("AVCFQueuePlayerCreateWithPlayerItemsAndOptions", &CreateQueue_Hook, g_createQueue);

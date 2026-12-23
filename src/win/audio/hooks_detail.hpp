@@ -57,6 +57,11 @@ void FollowPlayerIfNone(void* player);  // Apple's player found after it was mad
 
 // AutoMix (automix.cpp): Apple's queue player followed, and what ends a mix (pause, seek, skip) watched.
 void StartAutoMixWatch();
+// Apple's Sound Enhancer and equalizer (sound_effects.cpp). From the start, before Apple makes its tap.
+void WatchSoundEffects();
+// A tap that gives another item of the song the effects of `apples`, Apple's tap. Released by the caller; null when
+// that tap is not one of those seen.
+const void* CreateEffectsTap(const void* apples);
 bool AutoMixOpen();  // a mix is being prepared or played: the two calls below have work to do
 // One block of a stream, on its audio thread, in place. `stream` is the stream's number (each new one gets the
 // next), `queued` is how many frames Windows had not taken from it yet (mix_deck.hpp), `channels` interleaved: 2, or

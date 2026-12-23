@@ -142,6 +142,26 @@ size_t PatchImportsOf(HMODULE module, const char* dll, const char* function, voi
     return replaced;
 }
 
+// Calls `use` with each regular import of `module` from `dll`: its name entry, and where its address is.
+template <typename Use>
+void ForEachImport(HMODULE module, const char* dll, Use&& use) {
+    const BYTE* base = reinterpret_cast<const BYTE*>(module);
+    const IMAGE_NT_HEADERS* nt = HeadersOf(base);
+    if (!nt) return;
+    const IMAGE_DATA_DIRECTORY& directory = nt->OptionalHeader.DataDirectory[IMAGE_DIRECTORY_ENTRY_IMPORT];
+    if (directory.VirtualAddress == 0) return;
+    const auto* descriptor = reinterpret_cast<const IMAGE_IMPORT_DESCRIPTOR*>(base + directory.VirtualAddress);
+    for (; descriptor->Name != 0; descriptor++) {
+        if (_stricmp(reinterpret_cast<const char*>(base + descriptor->Name), dll) != 0) continue;
+        if (descriptor->OriginalFirstThunk == 0) continue;
+        const auto* names = reinterpret_cast<const IMAGE_THUNK_DATA*>(base + descriptor->OriginalFirstThunk);
+        auto* addresses = reinterpret_cast<IMAGE_THUNK_DATA*>(const_cast<BYTE*>(base + descriptor->FirstThunk));
+        for (size_t i = 0; names[i].u1.AddressOfData != 0; i++) {
+            use(names[i], reinterpret_cast<void**>(&addresses[i].u1.Function));
+        }
+    }
+}
+
 // The function as `dll` exports it, from System32 only (loaded if it is not yet). Null when there is none.
 void* ExportOf(const char* dll, const char* function) {
     HMODULE module = GetModuleHandleA(dll);
@@ -293,6 +313,24 @@ size_t HookImportFromNowOn(const char* dll, const char* function, void* replacem
         }
     }
     return PatchEveryModule(dll, function, replacement, original, exported);
+}
+
+std::vector<void*> ImportedByNumber(HMODULE module, const char* dll) {
+    std::vector<void*> found;
+    ForEachImport(module, dll, [&](const IMAGE_THUNK_DATA& name, void** entry) {
+        if (IMAGE_SNAP_BY_ORDINAL(name.u1.Ordinal)) found.push_back(*entry);
+    });
+    return found;
+}
+
+bool HookImportByAddress(HMODULE module, const char* dll, void* address, void* replacement, void** original) {
+    if (!address || ProtectedPath(module) || ProtectedPath(ModuleHolding(address))) return false;
+    bool replaced = false;
+    std::lock_guard<std::mutex> guard(g_lock);
+    ForEachImport(module, dll, [&](const IMAGE_THUNK_DATA&, void** entry) {
+        if (*entry == address && Replace(entry, replacement, original)) replaced = true;
+    });
+    return replaced;
 }
 
 std::string ModuleOf(const void* address) {
