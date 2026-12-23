@@ -905,7 +905,6 @@ TEST_CASE(UiRender_PlayerReplacesOnlyAMainWindowOnScreen) {
 TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     Settings settings;
     AppleTweaks none = ReadAppleTweaks(settings);
-    CHECK(none.notifications == NotificationRule::Apple);
     CHECK(none.player == PlayerMode::Window);  // what the Now Playing button did before the setting existed
     CHECK(!none.closeToTray);                   // closing quits, as Apple Music does
     CHECK(none.playerControls);                 // shuffle and repeat in the full-screen player
@@ -927,7 +926,6 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK((ReadAppleTweaks(settings).playlistOrder == std::vector<std::string>{"Road trip", "Chill", "Gym"}));
     settings.Set("apple.order.playlists", "");
 
-    settings.Set("apple.notifications", "Background");
     settings.Set("apple.fullscreen", "replace");
     settings.Set("apple.close", "tray");
     settings.Set("apple.playerControls", "hidden");
@@ -949,15 +947,12 @@ TEST_CASE(UiRender_AppleTweaksReadTheirValuesAndFallBackToApplesBehaviour) {
     CHECK(!set.textMarquee);
     CHECK(set.sidebarOnHover);
     CHECK(!set.sidebarSelectionCrosses);
-    CHECK(set.notifications == NotificationRule::Background);
     CHECK(set.player == PlayerMode::Replace);
     CHECK(set.closeToTray);
 
-    settings.Set("apple.notifications", "sometimes");
     settings.Set("apple.fullscreen", "work-area");
     settings.Set("apple.close", "away");
     AppleTweaks odd = ReadAppleTweaks(settings);
-    CHECK(odd.notifications == NotificationRule::Apple);
     CHECK(odd.player == PlayerMode::Window);  // 1.3.3's "above the taskbar", now a button in the player
     CHECK(!odd.closeToTray);
 
@@ -1052,7 +1047,7 @@ TEST_CASE(UiRender_AmpifysEntryGoesInTheHeaderOnlyWhenChosen) {
 }
 
 TEST_CASE(UiRender_TheCardListsTheValuesOfEveryKeyItKnows) {
-    for (const char* key : {"apple.notifications", "apple.fullscreen", "apple.playerControls", "apple.close",
+    for (const char* key : {"apple.fullscreen", "apple.playerControls", "apple.close",
                             "apple.network", "apple.artwork", "apple.marquee", "apple.sidebar", "theme.glass", "ampify.entry",
                             "kit_update", "apple.watchdog", "apple.orphanAgent", "apple.topbar",
                             "apple.sidebarSelection"}) {
@@ -1120,19 +1115,16 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     ampify::test::ScratchDir kit("apple-tweaks");
     WriteFile(kit / "settings.txt", "theme.active = night\n");
     std::string error;
-    CHECK(SetAppleTweak(kit, "apple.notifications", "never", error));
     CHECK(SetAppleTweak(kit, "apple.fullscreen", "screen", error));
     CHECK(SetAppleTweak(kit, "apple.close", "tray", error));
     std::string text = ReadFile(kit / "settings.txt");
-    CHECK(text.find("apple.notifications = never") != std::string::npos);
+    CHECK(text.find("apple.close = tray") != std::string::npos);
     CHECK(text.find("apple.fullscreen = screen") != std::string::npos);
     CHECK(text.find("theme.active = night") != std::string::npos);
 
-    CHECK(!SetAppleTweak(kit, "apple.notifications", "loud", error));
     CHECK(!SetAppleTweak(kit, "theme.active", "screen", error));
 
-    // Three sections: the behaviour (top bar, Ampify's entry, long texts, closing, then the notifications, where
-    // "never" only shows for someone who chose it before: Apple's own switch does it), the full-screen player, and the
+    // Three sections: the behaviour (top bar, Ampify's entry, long texts, closing, the library), the full-screen player, and the
     // network and reliability fixes. The sidebar's selection went to the look, with the sidebar.
     auto keysOf = [&kit](TweakGroup group) {
         std::vector<std::string> keys;
@@ -1142,7 +1134,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK((keysOf(TweakGroup::Window) == std::vector<std::string>{"apple.topbar",
                                                                   "ampify.entry",
                                                                   "apple.marquee", "apple.close",
-                                                                  "apple.notifications", "apple.albumClick", "apple.libraryStatus"}));
+                                                                  "apple.albumClick", "apple.libraryStatus"}));
     CHECK((keysOf(TweakGroup::Player) ==
            std::vector<std::string>{"apple.fullscreen", "apple.playerControls", "apple.lyricsBefore",
                                     "apple.lyricsAfter", "apple.lyricsFill", "apple.lyricsEmphasis",
@@ -1179,10 +1171,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     CHECK(SidebarChoice(kit).value == "open");  // on the Look tab, beside the playback bar
     CHECK(card("apple.topbar").value == "off" && card("apple.topbar").options.size() == 2);  // off by default
     CHECK(card("apple.close").value == "tray" && card("apple.close").options.size() == 2);
-    CHECK(card("apple.notifications").value == "never" && card("apple.notifications").options.size() == 3);
     CHECK(card("apple.network").value == "ipv4-first" && card("apple.network").options.size() == 2);
 
-    CHECK(SetAppleTweak(kit, "apple.notifications", "background", error));
     CHECK(SetAppleTweak(kit, "apple.network", "system", error));
     CHECK(SetAppleTweak(kit, "apple.artwork", "apple", error));
     CHECK(SetAppleTweak(kit, "apple.marquee", "off", error));
@@ -1207,7 +1197,6 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
         ampify::uirender::AppleTweaks read = ampify::uirender::ReadAppleTweaks(saved);
         CHECK(read.lyricsBefore == 1 && read.lyricsAfter == 2);
     }
-    CHECK(card("apple.notifications").options.size() == 2 && card("apple.notifications").value == "background");
     CHECK(card("apple.network").value == "system");
     CHECK(card("apple.artwork").value == "apple" && card("apple.marquee").value == "off");
     CHECK(SidebarChoice(kit).value == "hover");

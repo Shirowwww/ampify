@@ -17,7 +17,7 @@ namespace {
 // The playback bar's place and the sidebar's opening and selection sit on the Look tab instead, under the theme they
 // change (PlaybarChoice, SongRoomChoice, SidebarChoice, SidebarSelectionChoice).
 constexpr const char* kWindowKeys[] = {kTopbarKey, kEntryKey,         kMarqueeKey,    kCloseKey,
-                                       kNotificationsKey, kAlbumClickKey, kLibraryStatusKey};
+                                       kAlbumClickKey, kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
 constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
@@ -49,10 +49,6 @@ TweakChoice ChoiceIn(const fs::path& kit, std::string_view key) {
 
 AppleTweaks ReadAppleTweaks(const Settings& settings) {
     AppleTweaks tweaks;
-    std::string notifications = ChoiceOf(settings, kNotificationsKey);
-    tweaks.notifications = notifications == "background" ? NotificationRule::Background
-                           : notifications == "never"    ? NotificationRule::Never
-                                                         : NotificationRule::Apple;
     std::string player = ChoiceOf(settings, kPlayerModeKey);
     tweaks.player = player == "replace"     ? PlayerMode::Replace
                     : player == "screen"    ? PlayerMode::Screen
@@ -89,12 +85,6 @@ std::vector<TweakChoice> AppleTweakChoices(const fs::path& kit, TweakGroup group
     settings.Load(kit / "settings.txt");
     std::vector<TweakChoice> choices;
     for (const char* key : KeysOf(group)) choices.push_back(ChoiceFrom(settings, key));
-    // Apple's own switch (Settings, General) turns its notifications off: the card offers only what it does not, and
-    // keeps "never" for someone who chose it before.
-    for (TweakChoice& choice : choices) {
-        if (choice.key != kNotificationsKey || choice.value == "never") continue;
-        std::erase_if(choice.options, [](const auto& option) { return option.first == "never"; });
-    }
     return choices;
 }
 

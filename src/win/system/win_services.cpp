@@ -17,7 +17,6 @@
 #include "discord_ipc.hpp"
 #include "midi.hpp"
 #include "remote_server.hpp"
-#include "toast_hold.hpp"
 #include "tray.hpp"
 #include "win_common.hpp"
 
@@ -26,7 +25,6 @@ namespace ampify::win {
 namespace {
 
 constexpr auto kRemoteAnswerTimeout = std::chrono::seconds(2);
-constexpr auto kNotificationRulePeriod = std::chrono::seconds(2);
 
 // No default case: an action not mapped here sends no command, never another one.
 std::optional<PlayerCommand> CommandOf(remote::Action action) {
@@ -78,21 +76,6 @@ void Services::EnsureStarted() {
     if (m_process == "ui" && ServiceEnabled(m_host, kTrayKey)) StartTray();
     if (m_process == "engine" && ServiceEnabled(m_host, kRemoteKey)) StartRemote();
     if (m_process == "engine" && ServiceEnabled(m_host, kMidiKey)) StartMidi();
-}
-
-// The song notifications come from this process (toast_hold.hpp): it follows the card's rule. settings.txt is read
-// again when it changes (looked at every 2 s): the host's copy of the settings is the one of the start.
-void Services::FollowNotificationRule() {
-    auto now = std::chrono::steady_clock::now();
-    if (now < m_nextNotificationRule) return;
-    m_nextNotificationRule = now + kNotificationRulePeriod;
-    std::error_code error;
-    auto written = std::filesystem::last_write_time(m_kit / "settings.txt", error);
-    if (error || (m_settingsStamp && *m_settingsStamp == written)) return;
-    m_settingsStamp = written;
-    Settings settings;
-    settings.Load(m_kit / "settings.txt");
-    SetToastRule(uirender::ReadAppleTweaks(settings).notifications, m_journal);
 }
 
 void Services::Emit(const std::string& entry, const std::string& payload) {
@@ -319,7 +302,6 @@ std::filesystem::path Services::LibraryFile() { return AppleLibraryFile(); }
 
 void Services::Service() {
     EnsureStarted();
-    if (m_process == "engine") FollowNotificationRule();
     m_airplay->Pump([this](const std::string& payload) { Emit(dispatch::kAirPlay, payload); });
 
     std::vector<uint32_t> midiMessages;

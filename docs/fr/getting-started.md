@@ -76,7 +76,7 @@ porte sur tous les onglets.
 | Onglet | Ce qu'on y trouve |
 |---|---|
 | Apparence | Le thème et ses réglages, la couleur d'accent, la barre de lecture, la barre latérale, les snippets |
-| Comportement | Ce que fait Apple Music quand vous le fermez, cliquez sur un album ou recevez une notification |
+| Comportement | Ce que fait Apple Music quand vous le fermez ou cliquez sur un album |
 | Plein écran | Le lecteur plein écran et ses paroles |
 | Son et extensions | Un interrupteur par extension, avec ses réglages |
 | Avancé | Réseau, fiabilité, mises à jour et aide |

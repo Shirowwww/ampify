@@ -61,7 +61,6 @@ or a wrong value. The default is in bold.
 |---|---|
 | `language` | `en`, `fr`, `de`, `es`, `pt`, `ru`, `ja`, `zh`, `it`, `ko`; **empty** follows Windows |
 | `apple.close` | **`quit`**, or `tray` to keep playing in the notification area |
-| `apple.notifications` | **`apple`**, `background` (only when Apple Music is behind) or `never` |
 | `app_launch_flags` | Arguments `ampify launch` gives to Apple Music |
 
 ## Network and reliability

@@ -8,7 +8,6 @@
 #include "../lyrics/lyrics_window.hpp"
 #include "../theme/mix_glow.hpp"
 #include "../sidebar/playlist_order.hpp"
-#include "../system/notifications.hpp"
 #include "../player/player_controls.hpp"
 #include "../theme/scroll_stop.hpp"
 #include "../theme/selection_pill.hpp"
@@ -32,8 +31,8 @@ namespace {
 struct AppleTweak {
     // Takes the tweak's value from the settings; nullptr for a tweak without a setting.
     void (*apply)(const uirender::AppleTweaks& tweaks, Journal& journal);
-    // Puts the tweak back in place in the main window; nullptr for a tweak followed elsewhere (the notification hook,
-    // the full-screen player's buttons and cover, which apple_player.cpp follows while that window is open).
+    // Puts the tweak back in place in the main window; nullptr for a tweak followed elsewhere (the
+    // full-screen player's buttons and cover, which apple_player.cpp follows while that window is open).
     void (*keep)(Journal& journal) noexcept;
 };
 
@@ -51,7 +50,6 @@ constexpr AppleTweak kTweaks[] = {
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarOnHover(t.sidebarOnHover); }, KeepSidebarOnHover},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarWidth(t.sidebarWidth); }, KeepSidebarWidth},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTopbarSearch(t.topbarSearch); }, KeepTopbarSearch},
-    {[](const uirender::AppleTweaks& t, Journal& journal) { SetNotificationRule(t.notifications, journal); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetPlayerControlsShown(t.playerControls); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSharpArtwork(t.sharpArtwork); }, nullptr},
     {[](const uirender::AppleTweaks& t, Journal&) { SetLyricsWindow(t.lyricsBefore, t.lyricsAfter); }, nullptr},

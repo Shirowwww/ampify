@@ -1779,7 +1779,7 @@ class NewSettings(AmpifyTestCase):
         self.assertFalse(os.path.exists(os.path.join(self.kit, "backups")))
 
     def test_the_apple_tweak_keys_of_the_card_are_known(self):
-        for key, value in (("apple.notifications", "never"), ("apple.fullscreen", "replace"), ("apple.close", "tray")):
+        for key, value in (("apple.marquee", "off"), ("apple.fullscreen", "replace"), ("apple.close", "tray")):
             result = self.ampify("config", key, value)
             self.assertEqual(result.returncode, 0, key + ": " + result.stderr)
         self.assertEqual(self.ampify("config", "apple.close").stdout.strip(), "tray")

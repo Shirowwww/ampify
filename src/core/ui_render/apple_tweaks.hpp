@@ -1,7 +1,7 @@
 #pragma once
 
 // What Ampify changes in Apple Music's own behaviour, from the "Apple Music" section of Ampify's settings
-// page: its notifications, where its full-screen player goes and what closing its window does. The keys, their
+// page: where its full-screen player goes and what closing its window does. The keys, their
 // values and their defaults are rows of the settings catalogue (../settings_catalog.hpp); this reads them for the
 // kernel and builds the page's choices. Portable, so the choices are tested under Linux.
 
@@ -16,10 +16,6 @@
 
 namespace ampify::uirender {
 
-// Apple Music's notifications, such as the one of each new song: as Apple Music shows them, only when Apple Music is
-// not the window in front, or never. Apple's own switch (Settings, General, Notifications) still applies first.
-enum class NotificationRule { Apple, Background, Never };
-
 // Where Apple's full-screen player goes, from Ampify's Now Playing button or Apple's own: the whole screen (Apple's
 // way), over the Apple Music window, or in place of that window (one window, not two). Laid out by Ampify, a button
 // beside its close button fills the screen with it and gives the window back.
@@ -32,7 +28,6 @@ constexpr bool PlayerReplacesMain(PlayerMode mode, bool mainVisible, bool mainMi
 }
 
 struct AppleTweaks {
-    NotificationRule notifications = NotificationRule::Apple;
     PlayerMode player = PlayerMode::Window;
     // Closing the window hides it behind an icon of the notification area; the music goes on (win/system/close_to_tray.cpp).
     bool closeToTray = false;
@@ -98,7 +93,7 @@ struct TweakChoice {
     std::string value;
 };
 // The sections of Ampify's settings page that hold Apple Music's own behaviour: the window (top bar, Ampify's entry,
-// long texts, closing, notifications, the library), the full-screen player, and the network and reliability fixes.
+// long texts, closing, the library), the full-screen player, and the network and reliability fixes.
 enum class TweakGroup { Window, Player, Reliability };
 std::vector<TweakChoice> AppleTweakChoices(const std::filesystem::path& kit, TweakGroup group);
 

@@ -57,7 +57,6 @@ inline constexpr char kRemoteTokenKey[] = "remote.token";
 inline constexpr char kMidiKey[] = "midi.enabled";
 inline constexpr char kMidiDeviceKey[] = "midi.device";
 inline constexpr char kGainCeilingSetting[] = "audio.maxGainDb";
-inline constexpr char kNotificationsKey[] = "apple.notifications";
 inline constexpr char kPlayerModeKey[] = "apple.fullscreen";
 inline constexpr char kPlayerControlsKey[] = "apple.playerControls";
 inline constexpr char kCloseKey[] = "apple.close";

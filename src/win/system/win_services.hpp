@@ -112,7 +112,6 @@ private:
     };
 
     void EnsureStarted();
-    void FollowNotificationRule();
     void StartTray();
     void StartRemote();
     void StartMidi();
@@ -139,8 +138,6 @@ private:
     std::map<std::string, std::string> m_remoteStates;  // element id -> JSON object
     double m_remoteGainDb = 0;
     int m_ticks = 0;
-    std::chrono::steady_clock::time_point m_nextNotificationRule{};
-    std::optional<std::filesystem::file_time_type> m_settingsStamp;
 
     std::unique_ptr<AirPlayService> m_airplay;  // Ampify.airplay, in both processes, idle until an element calls it
 

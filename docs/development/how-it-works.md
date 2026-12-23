@@ -114,7 +114,6 @@ Some `apple.*` settings change Apple Music itself:
 
 | Setting | What the kernel does |
 |---|---|
-| `apple.notifications` | Drops song notifications in `AMPLibraryAgent.exe` by the chosen rule |
 | `apple.close = tray` | Hides the window behind a notification-area icon |
 | `apple.fullscreen` | Places Apple's full-screen player window |
 
