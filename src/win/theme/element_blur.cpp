@@ -30,6 +30,7 @@
 
 #include "../../core/theme/css_values.hpp"
 #include "../artwork/image_effects.hpp"
+#include "../lyrics/lyrics_overlay.hpp"
 
 namespace ampify::win {
 
@@ -429,6 +430,7 @@ ElementBlur::Entry* ElementBlur::Start(theme::NodeId id, const xaml::FrameworkEl
     entry.parent = HeldElement(parent);
     entry.host = HeldElement(host);
     entry.ownHost = ownHost;
+    entry.lyrics = HoldsLyricsLines(parent);
     entry.content = HeldElement(content);
     entry.surface = compositor.CreateVisualSurface();
     entry.surface.SourceVisual(xaml::Hosting::ElementCompositionPreview::GetElementVisual(content));
@@ -574,6 +576,7 @@ void ElementBlur::Place(Entry& entry) {
     auto content = entry.content.get().try_as<xaml::FrameworkElement>();
     auto host = entry.host.get();
     if (!content || !host) return;
+    if (entry.lyrics) ShowOwnLines(entry.parent.get(), OwnLines::Filter, true);
     if (auto grid = host.try_as<xaml::FrameworkElement>(); entry.ownHost && grid) {
         if (auto element = entry.element.get()) {
             if (grid.Width() != element.ActualWidth()) grid.Width(element.ActualWidth());
@@ -707,6 +710,11 @@ void ElementBlur::Settle(theme::NodeId id, Entry& entry) {
 void ElementBlur::Drop(Entry& entry) noexcept {
     try {
         if (auto element = entry.element.get()) element.LayoutUpdated(entry.laidOut);
+    } catch (...) {
+        // The element may be torn down already: nothing is left to put back.
+    }
+    try {
+        if (entry.lyrics) ShowOwnLines(entry.parent.get(), OwnLines::Filter, false);
     } catch (...) {
         // The element may be torn down already: nothing is left to put back.
     }

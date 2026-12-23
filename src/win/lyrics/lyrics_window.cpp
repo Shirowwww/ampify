@@ -18,6 +18,7 @@
 
 #include "../../core/ui/lyrics_window.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
+#include "lyrics_overlay.hpp"
 
 namespace ampify::win {
 
@@ -31,8 +32,6 @@ namespace hosting = xaml::Hosting;
 
 constexpr wchar_t kListName[] = L"TimeBasedLyricsItemsControl";  // Apple's list of synced lines (docs/themes/names.md)
 constexpr wchar_t kFooterName[] = L"TimeBasedLyricsFooter";      // the writers' credits after the last line
-constexpr wchar_t kHostName[] = L"TimeBasedLyricsHost";  // what holds Apple's scroller, all but transparent since 1.1795
-constexpr wchar_t kOverlayName[] = L"FadeOverlay";  // beside it, the copy of the lines Apple shows instead, blurred
 constexpr wchar_t kViewName[] = L"RootControl";      // Apple's lyrics view, synced lines and plain text alike
 constexpr wchar_t kScrollerName[] = L"TimeBasedLyrics";
 constexpr wchar_t kPlainName[] = L"StaticLyrics";         // lyrics without times
@@ -50,10 +49,7 @@ std::atomic<int> g_after{kAllLines};
 struct Window {
     winrt::weak_ref<controls::Panel> lines;  // the list's items panel, one container per line
     winrt::weak_ref<controls::ScrollViewer> scroller;  // Apple's scroller around them
-    winrt::weak_ref<xaml::UIElement> host;     // Apple's overlay and what it covers, where there is one (ShowSharp)
-    winrt::weak_ref<xaml::UIElement> overlay;
-    bool sharp = false;                 // Ampify shows the lines without the overlay
-    std::optional<double> hostOpacity;  // Apple's own, put back when Ampify lets go
+    winrt::weak_ref<xaml::UIElement> host;             // what holds that scroller beside Apple's copy (ShowSharp)
     winrt::weak_ref<xaml::UIElement> footer;           // the credits after the last line
     std::vector<xaml::VisualStateGroup> groups;  // each line's group with Apple's "Current" state, by index
     std::vector<xaml::VisualStateGroup::CurrentStateChanged_revoker> watches;
@@ -173,21 +169,7 @@ double RowHeight(Window& state, const controls::Panel& lines, const controls::Sc
 // to 0.9 s after each scroll: a line was sung blurred, a short one to its end. The few lines Ampify leaves need no such
 // focus, so the copy goes and the lines themselves show; Apple dims those not sung.
 void ShowSharp(Window& state, bool sharp) {
-    xaml::UIElement host = state.host.get();
-    xaml::UIElement overlay = state.overlay.get();
-    if (!host || !overlay) return;
-    if (sharp) {
-        if (host.Opacity() != 1) {
-            state.hostOpacity = host.Opacity();
-            host.Opacity(1);
-        }
-        if (overlay.Opacity() != 0) overlay.Opacity(0);
-    } else if (state.sharp) {
-        if (state.hostOpacity) host.Opacity(*state.hostOpacity);
-        overlay.Opacity(1);
-        state.hostOpacity.reset();
-    }
-    state.sharp = sharp;
+    ShowOwnLines(state.host.get(), OwnLines::Window, sharp);
 }
 
 // The lines' top margin (LyricsTopRoom). A margin that is not Ampify's is Apple's, written since: it is followed.
@@ -211,21 +193,6 @@ controls::ScrollViewer ScrollerOf(const controls::Panel& lines) {
         at = media::VisualTreeHelper::GetParent(at);
     }
     return nullptr;
-}
-
-// Apple's overlay over the scroller, and the panel it covers (1.1795): the two are side by side.
-void FindOverlay(Window& state, const controls::ScrollViewer& scroller) {
-    auto host = media::VisualTreeHelper::GetParent(scroller).try_as<xaml::FrameworkElement>();
-    if (!host || host.Name() != kHostName) return;
-    xaml::DependencyObject around = media::VisualTreeHelper::GetParent(host);
-    const int count = around ? media::VisualTreeHelper::GetChildrenCount(around) : 0;
-    for (int child = 0; child < count; child++) {
-        auto element = media::VisualTreeHelper::GetChild(around, child).try_as<xaml::FrameworkElement>();
-        if (!element || element.Name() != kOverlayName) continue;
-        state.host = winrt::make_weak(host.as<xaml::UIElement>());
-        state.overlay = winrt::make_weak(element.as<xaml::UIElement>());
-        return;
-    }
 }
 
 // Apple shows a scroll bar over the lyrics while the pointer is on them, through a visual state that sets the scroller's
@@ -341,9 +308,8 @@ void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
             state.scroller = winrt::make_weak(scroller);
             state.scrolled.reset();
             WatchScroll(state, scroller);
-            state.host = nullptr;
-            state.overlay = nullptr;
-            FindOverlay(state, scroller);
+            auto host = media::VisualTreeHelper::GetParent(scroller).try_as<xaml::UIElement>();
+            state.host = HoldsLyricsLines(host) ? winrt::make_weak(host) : winrt::weak_ref<xaml::UIElement>{};
             auto footer = FindNamed(scroller, kFooterName, kSearchLimit);
             state.footer = footer ? winrt::make_weak(footer.as<xaml::UIElement>()) : winrt::weak_ref<xaml::UIElement>{};
             state.groups.clear();
@@ -385,7 +351,6 @@ void ReleaseLyricsWindow() noexcept {
         state.lines = nullptr;
         state.scroller = nullptr;
         state.host = nullptr;
-        state.overlay = nullptr;
         state.footer = nullptr;
         state.touched = false;
         state.ticks = 0;

@@ -8,6 +8,8 @@
   round the song did.
 - Artwork colours: with the colour of the pages off, a Medium or Soft strength no longer paints them, and the settings
   say what each strength is for.
+- Lyrics style: the blur around the sung line works with Apple Music 1.1795, in the side panel and full screen. The
+  lines it should have blurred were cut off instead.
 
 ## 1.8.10 (2026-12-23)
 

@@ -96,6 +96,7 @@ private:
         // Holds the copies as its child visual: the parent, or Ampify's grid beside the element (ownHost).
         HeldElement<winrt::Microsoft::UI::Xaml::UIElement> host;
         bool ownHost = false;
+        bool lyrics = false;  // Apple's synced lines, which show only while Ampify asks (lyrics_overlay.hpp)
         HeldElement<winrt::Microsoft::UI::Xaml::UIElement> content;   // the element's child, drawn into the surface
         winrt::Microsoft::UI::Composition::CompositionClip clipBefore{nullptr};  // the element's clip before Ampify's
         winrt::Microsoft::UI::Composition::CompositionVisualSurface surface{nullptr};
