@@ -69,7 +69,14 @@ bool HookProxies(std::string& failure) {
     const GUID iid = rt::GuidOf(amp::kIidLibrary);  // the class of the proxies bears the interface's identifier
     rt::Ref factory, buffer, proxy;
     ProxyOwner owner;
-    HRESULT hr = getClassObject ? getClassObject(iid, __uuidof(IPSFactoryBuffer), factory.Put()) : E_NOINTERFACE;
+    // COM makes a proxy from its table of interfaces, null until its channel is set up, which Apple's thread may be
+    // doing right now: asking for a known interface sets it up first, or the process crashes at its start.
+    rt::EnsureMultithreaded();
+    CLSID known;
+    HRESULT hr = CoGetPSClsid(IID_IDispatch, &known);
+    if (SUCCEEDED(hr)) {
+        hr = getClassObject ? getClassObject(iid, __uuidof(IPSFactoryBuffer), factory.Put()) : E_NOINTERFACE;
+    }
     if (SUCCEEDED(hr)) {
         hr = static_cast<IPSFactoryBuffer*>(factory.Get())
                  ->CreateProxy(&owner, iid, reinterpret_cast<IRpcProxyBuffer**>(buffer.Put()), proxy.Put());
