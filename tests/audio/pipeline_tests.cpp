@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <span>
 #include <vector>
@@ -86,6 +87,24 @@ TEST_CASE(ObjectPass_MeasuresLikeAStereoMeter) {
     atmos::LoudnessMeter fromObjects(48000, 1);
     fromObjects.ProcessPower(levels.framePower.data(), levels.framePower.size(), 1.0, levels.peak);
     CHECK_NEAR(fromObjects.IntegratedLufs().value_or(-200.0), reference.IntegratedLufs().value_or(-200.0), 0.01);
+}
+
+TEST_CASE(ObjectPass_LeavesOutWhatIsNoSound) {
+    const auto measured = [](float wrong) {
+        std::vector<float> samples = SineSeconds(48000, 1, 1.0, 1000.0, 0.1);
+        if (wrong != 0) samples[1000] = wrong;
+        ampify::audio::ObjectPass pass(48000);
+        std::vector<ampify::audio::ObjectBuffer> buffers = {{&samples, samples.data()}};
+        const ampify::audio::PassLevels& levels = pass.Process(buffers, samples.size(), 1.0);
+        CHECK(levels.peak < 1.0f);
+        atmos::LoudnessMeter meter(48000, 1);
+        meter.ProcessPower(levels.framePower.data(), levels.framePower.size(), 1.0, levels.peak);
+        return meter.IntegratedLufs().value_or(-200.0);
+    };
+    const double clean = measured(0);
+    for (float wrong : {1e6f, -std::numeric_limits<float>::infinity(), std::numeric_limits<float>::quiet_NaN()}) {
+        CHECK_NEAR(measured(wrong), clean, 0.1);
+    }
 }
 
 TEST_CASE(ObjectPass_MeasuresBeforeTheGain) {

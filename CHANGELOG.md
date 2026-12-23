@@ -7,8 +7,8 @@ A small release, mostly for AutoMix. It was tried on Apple Music 1.1795.15106, t
 - AutoMix works with Apple's Sound Enhancer on (Settings > Playback). Its second player played the song without the
   effect, so every mix was called off with "the second player drifted".
 - At a song change, Ampify could read and write a block of sound that Apple Music had already freed. It no longer can.
-- A song can't be measured at an impossible level anymore (one came out at 676 LUFS), and such levels already saved are
-  ignored.
+- A song can't be measured at an impossible level anymore, in stereo or in Dolby Atmos (one came out at 676 LUFS), and
+  such levels already saved are ignored.
 - If your 1.8.8 made Apple Music crash at every start, you had its first file, replaced within minutes. This version
   repairs it.
 

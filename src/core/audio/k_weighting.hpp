@@ -17,6 +17,11 @@ constexpr double kLoudnessOffset = -0.691;
 // player never filled: one such sample made a song 676 LUFS (23/12/2026), and that level was saved.
 constexpr double kLoudestSample = 100;
 
+// The sample as a measure takes it: silence when it is no sound. Before the filter, which would keep a NaN for good.
+inline double MeasuredSample(double sample) {
+    return std::fabs(sample) <= kLoudestSample ? sample : 0;  // false for NaN too
+}
+
 // The loudest level a song can have. A full-scale square wave in both channels is about +3 LUFS.
 constexpr double kLoudestSong = 10;
 
@@ -86,8 +91,7 @@ float ChunkedPower::Weigh(const float* interleaved, size_t frames, float gain, S
         const float* sample = interleaved + frame * channels;
         double power = 0;
         for (size_t channel = 0; channel < channels; channel++) {
-            double x = static_cast<double>(sample[channel]) * gain;
-            if (!(std::fabs(x) <= kLoudestSample)) x = 0;  // written so that NaN is refused too
+            const double x = MeasuredSample(static_cast<double>(sample[channel]) * gain);
             peak = std::max(peak, static_cast<float>(std::fabs(x)));
             double y = m_filters[channel].Process(x);
             power += y * y;

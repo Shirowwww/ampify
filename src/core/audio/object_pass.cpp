@@ -53,8 +53,8 @@ const PassLevels& ObjectPass::Process(std::span<const ObjectBuffer> objects, siz
     for (const ObjectBuffer& object : objects) {
         KWeighting& weighting = m_filters.try_emplace(object.key, m_sampleRate).first->second;
         for (size_t frame = 0; frame < frames; frame++) {
-            float sample = object.samples[frame];
-            m_levels.peak = std::max(m_levels.peak, std::fabs(sample));
+            const double sample = MeasuredSample(object.samples[frame]);
+            m_levels.peak = std::max(m_levels.peak, static_cast<float>(std::fabs(sample)));
 
             double weighted = weighting.Process(sample);
             m_levels.framePower[frame] += weighted * weighted;
