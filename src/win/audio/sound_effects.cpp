@@ -65,8 +65,9 @@ void __cdecl ApplesPrepare(const void* tap, int track, long long maxFrames, cons
     ampify::automix::EffectSetup setup;
     setup.maxFrames = maxFrames;
     if (format) std::memcpy(setup.format.data(), format, setup.format.size());
-    g_apples.prepare(tap, track, maxFrames, format);
+    // Noted first: an unprepare on another thread in between would leave a track without effects known as ready.
     if (format) g_tracks.Prepared(tap, track, setup);
+    g_apples.prepare(tap, track, maxFrames, format);
 }
 
 void __cdecl ApplesUnprepare(const void* tap, int track) {
