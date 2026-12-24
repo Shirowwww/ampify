@@ -3,6 +3,7 @@
 #include "apple_tweak.hpp"
 
 #include "../artwork/artwork_passthrough.hpp"
+#include "blended_video.hpp"
 #include "lcd_links.hpp"
 #include "playing_bars.hpp"
 #include "../lyrics/lyrics_window.hpp"
@@ -44,6 +45,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepDropHighlight},
     {nullptr, KeepMixGlow},
     {nullptr, KeepPlayingBars},
+    {nullptr, KeepVideosBlended},
     {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarPill(t.sidebarSelectionCrosses); }, KeepSidebarPill},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},

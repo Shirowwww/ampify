@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Apple's moving artworks no longer make some monitors go black for a moment as they come and go, with G-SYNC on for
+  windows.
+
 ## 1.8.11 (2026-12-24)
 
 Fixes for lyrics, albums and the centred player bar, and one setting less.
