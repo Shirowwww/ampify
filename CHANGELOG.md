@@ -32,6 +32,7 @@ Every theme seen again with the snippets and settings on top, and what did not f
 
 ### Other
 
+- With the sidebar in an order of your own, Pinned items no longer opens empty on some starts.
 - A song no longer plays to its end without the Sound Enhancer or the equalizer after a skip, as Apple Music could
   leave it.
 - Apple's moving artworks no longer make some monitors go black for a moment as they come and go, with G-SYNC on for

@@ -485,43 +485,74 @@ namespace {
 
 using Inspectables = winrt::Windows::Foundation::Collections::IVector<winrt::Windows::Foundation::IInspectable>;
 
-// The sidebar's open groups (Library, Playlists), whichever list the entries come from.
-std::vector<controls::NavigationViewItem> OpenGroups(const controls::NavigationView& navigation) {
-    std::vector<controls::NavigationViewItem> groups;
-    auto collect = [&](const Inspectables& items) {
-        if (!items) return;
-        for (const auto& entry : items) {
-            auto group = entry.try_as<controls::NavigationViewItem>();
-            if (!group) group = navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItem>();
-            if (group && group.IsExpanded()) groups.push_back(group);
-        }
-    };
-    collect(navigation.MenuItems());
-    collect(navigation.MenuItemsSource().try_as<Inspectables>());
-    return groups;
+using Groups = std::vector<controls::NavigationViewItem>;
+
+// The open groups among a list's entries, which are the groups themselves or what the sidebar makes them from.
+void CollectOpen(const controls::NavigationView& navigation, const Inspectables& items, Groups& groups) {
+    if (!items) return;
+    for (const auto& entry : items) {
+        auto group = entry.try_as<controls::NavigationViewItem>();
+        if (!group) group = navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItem>();
+        if (group && group.IsExpanded()) groups.push_back(group);
+    }
 }
 
-// WinUI shows a moved group open but without its entries until it is closed and opened again. Both wait for the
-// layout: closed once the move is laid out, opened once the closing is. One round serves all the moves of a pass.
+// The sidebar's open groups (Library, Playlists), or with `inner` the open ones inside them (Library's pins).
+Groups OpenGroups(const controls::NavigationView& navigation, bool inner) noexcept {
+    try {
+        Groups outer;
+        CollectOpen(navigation, navigation.MenuItems(), outer);
+        CollectOpen(navigation, navigation.MenuItemsSource().try_as<Inspectables>(), outer);
+        if (!inner) return outer;
+        Groups groups;
+        for (const auto& group : outer) {
+            CollectOpen(navigation, group.MenuItems(), groups);
+            CollectOpen(navigation, group.MenuItemsSource().try_as<Inspectables>(), groups);
+        }
+        return groups;
+    } catch (...) {
+        return {};  // the sidebar left the window meanwhile
+    }
+}
+
+void ExpandAll(const Groups& groups, bool open) {
+    for (const auto& group : groups) {
+        try {
+            group.IsExpanded(open);
+        } catch (...) {
+            // The sidebar was built again meanwhile: its new groups come filled, the others still go on.
+        }
+    }
+}
+
+// After the layout, or now when the interface takes nothing more.
+template <typename Step>
+void AfterLayout(const controls::NavigationView& navigation, Step step) {
+    if (!TryEnqueueUi(navigation.DispatcherQueue(), winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low,
+                      step)) {
+        step();
+    }
+}
+
+// WinUI shows a moved group open but without its entries until it is closed and opened again. Each step waits for the
+// layout of the one before. Opening a group empties the ones inside it the same way: they go second, once it is open.
 void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
-    using winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority;
-    static bool waiting = false;  // interface thread only
+    static bool waiting = false;  // interface thread only: one round serves all the moves of a pass
     if (waiting) return;
-    waiting = TryEnqueueUi(navigation.DispatcherQueue(), DispatcherQueuePriority::Low, [navigation] {
-        waiting = false;
-        auto expand = [groups = OpenGroups(navigation)](bool open) {
-            for (const auto& group : groups) {
-                try {
-                    group.IsExpanded(open);
-                } catch (...) {
-                    // The sidebar was built again meanwhile: its new groups come filled, the others still go on.
-                }
-            }
-        };
-        expand(false);
-        auto reopen = [expand] { expand(true); };
-        if (!TryEnqueueUi(navigation.DispatcherQueue(), DispatcherQueuePriority::Low, reopen)) reopen();
-    });
+    waiting = TryEnqueueUi(
+        navigation.DispatcherQueue(), winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [navigation] {
+            waiting = false;
+            const Groups outer = OpenGroups(navigation, false);
+            ExpandAll(outer, false);
+            AfterLayout(navigation, [navigation, outer] {
+                ExpandAll(outer, true);
+                AfterLayout(navigation, [navigation] {
+                    const Groups inner = OpenGroups(navigation, true);
+                    ExpandAll(inner, false);
+                    AfterLayout(navigation, [inner] { ExpandAll(inner, true); });
+                });
+            });
+        });
 }
 
 // Reads where `item` sits in `items`, or moves it to `target` first. The selection is put back when it was the
