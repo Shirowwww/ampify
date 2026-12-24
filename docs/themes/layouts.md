@@ -37,7 +37,7 @@ The ones most themes set:
 | `--bar-height` | `72` | The bottom bar's height |
 | `--song-width` | `560` | The song's width on it |
 | `--artwork-veil` | Apple's | 0 to 1: the veil on the bar's artwork under the pointer |
-| `--artist-foot` | `--panel-background` | The color an artist's page fades to under its picture, on a dark scheme. Give a solid one when your panels are glass. From 1.8.12 |
+| `--artist-foot` | `--panel-background` | The color an artist's page fades to under its picture, on a dark scheme. Give a solid one when your panels are glass. From 1.9.0 |
 
 For finer work:
 

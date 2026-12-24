@@ -3,10 +3,10 @@
 item_id: "display-equalizer"
 title: "Animated equalizer"
 element: "snippet"
-version: "1.2.2"
+version: "1.2.3"
 author: "Shirowwww"
 description: "An equalizer that moves with the music: bars, a line, a ring or mirrored bars. Its settings choose where it goes (the song's display, the artwork, the whole playback bar or the page background), its shape, how many bars, how high and how strong it shows, its colour, and thin or thick bars."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/display-equalizer-1.2.2.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/display-equalizer-1.2.3.jpg"
 tags: ["decoration", "gif"]
 permissions: []
 min_ampify: "1.3.0"

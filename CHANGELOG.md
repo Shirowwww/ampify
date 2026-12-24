@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 (2026-12-24)
+
+Every theme seen again with the snippets and settings on top, and what did not fit together put right.
 
 ### Themes
 
@@ -25,9 +27,13 @@
 ### Extensions
 
 - The Marketplace and the other Ampify pages no longer keep the grey of the last artist or album opened.
+- AutoMix: with Apple's Sound Enhancer on, mixes are no longer called off because the second player seemed to have
+  drifted. Its copy was less than a sample away, which nobody hears.
 
 ### Other
 
+- A song no longer plays to its end without the Sound Enhancer or the equalizer after a skip, as Apple Music could
+  leave it.
 - Apple's moving artworks no longer make some monitors go black for a moment as they come and go, with G-SYNC on for
   windows.
 
