@@ -215,13 +215,29 @@ NowPlayingControl#LCD Image#Apple {
     margin: var(--caption-room, 40) var(--gap, 8) var(--bar-room, calc(var(--bar-height, 72) + var(--gap, 8) * 2)) 0;
 }
 
-/* Nothing sits over the top of the pages any more: they start close to the panel's edge. */
-.page-top-spacer {
+/* Nothing sits over the top of the pages any more, nor of the pane: they start close to the panel's edge. */
+.page-top-spacer,
+.lyrics-panel-top-spacer {
     height: var(--page-top, 8);
 }
 
 .stacked-list {
     padding: var(--page-top, 8) 0 0 0;
+}
+
+/* The library's lists keep that room themselves, inside what scrolls: 64 for Apple's bar, 48 for the title, and 30 more
+   over a grid. Albums, Recently Added and Artists started a hand's width under their title. */
+Grid#FixedGridPageContent > GridView,
+Grid#FixedGroupedGridSectionContent > GridView {
+    padding: calc(78 + var(--page-top, 8)) 30 0 30;
+}
+
+ListView#FixedListSectionContent {
+    margin: calc(48 + var(--page-top, 8)) 0 0 0;
+}
+
+Grid#FixedDetailListSectionContent > ListView#List {
+    padding: calc(48 + var(--page-top, 8)) 0 0 0;
 }
 
 .search-header {

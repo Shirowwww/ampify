@@ -27,6 +27,7 @@
 #include <winrt/Microsoft.UI.Xaml.Navigation.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.Foundation.Collections.h>
+#include <winrt/Windows.Graphics.Imaging.h>
 #include <winrt/Windows.Storage.Streams.h>
 #include <winrt/Windows.UI.h>
 #include <winrt/Windows.UI.Text.h>
@@ -112,18 +113,55 @@ void XamlTreeBackend::FollowArtwork(const controls::Image& image, const media::I
     }
 }
 
+namespace {
+
+constexpr int kSampleSize = 48;
+
+using ArtworkRead = std::function<void(std::optional<std::map<std::string, std::string>>, const std::string&)>;
+
+// The colours of an image that is not drawn, from its address: Apple hides the still artwork under a moving one, and
+// the page kept the colours of the one before. An address that does not read gives none, once, rather than wrong ones.
+winrt::fire_and_forget SampleAddress(winrt::Windows::Foundation::Uri address, std::string key, ArtworkRead done) {
+    namespace imaging = winrt::Windows::Graphics::Imaging;
+    std::map<std::string, std::string> variables;
+    try {
+        co_await winrt::resume_background();
+        auto stream = co_await winrt::Windows::Storage::Streams::RandomAccessStreamReference::CreateFromUri(address)
+                          .OpenReadAsync();
+        auto decoder = co_await imaging::BitmapDecoder::CreateAsync(stream);
+        imaging::BitmapTransform scaled;
+        scaled.ScaledWidth(kSampleSize);
+        scaled.ScaledHeight(kSampleSize);
+        auto pixels = co_await decoder.GetPixelDataAsync(
+            imaging::BitmapPixelFormat::Bgra8, imaging::BitmapAlphaMode::Premultiplied, scaled,
+            imaging::ExifOrientationMode::IgnoreExifOrientation, imaging::ColorManagementMode::DoNotColorManage);
+        winrt::com_array<std::uint8_t> bytes = pixels.DetachPixelData();
+        if (auto colors = ExtractColorsFromBgra(bytes.data(), bytes.size(), kSampleSize, kSampleSize)) {
+            variables = ArtworkVariables(*colors);
+        }
+    } catch (...) {
+        // Offline, or an address only Apple's player reads.
+    }
+    done(std::move(variables), key);
+}
+
+}  // namespace
+
 // Reads the colours of an artwork once per image: rendered small, then median cut (color_extract.hpp). Each prefix
 // ("" for the play bar, kPageArtworkPrefix for the page on screen) holds its own variables and key. A blank or failed
 // reading leaves the key unset, so the next pass tries again.
 void XamlTreeBackend::SampleArtwork(const controls::Image& image, const std::string& prefix) {
-    constexpr int kSampleSize = 48;
     media::ImageSource source = image.Source();
-    if (!source || image.ActualWidth() < 1) return;
+    const bool hidden = image.Visibility() == xaml::Visibility::Collapsed;
+    if (!source || (!hidden && image.ActualWidth() < 1)) return;
     std::string key;
+    winrt::Windows::Foundation::Uri address{nullptr};
     if (auto bitmap = source.try_as<media::Imaging::BitmapImage>()) {
-        if (bitmap.PixelWidth() == 0) return;  // not decoded yet
-        if (auto uri = bitmap.UriSource()) key = Utf8(uri.AbsoluteUri());
+        if (!hidden && bitmap.PixelWidth() == 0) return;  // not decoded yet
+        address = bitmap.UriSource();
+        if (address) key = Utf8(address.AbsoluteUri());
     }
+    if (hidden && !address) return;  // nothing drawn to read, and nowhere to read it from
     if (key.empty()) key = std::to_string(reinterpret_cast<std::uintptr_t>(winrt::get_abi(source)));
     std::shared_ptr<ArtworkColours> shared = m_artworkColours;
     bool later = false;
@@ -163,6 +201,10 @@ void XamlTreeBackend::SampleArtwork(const controls::Image& image, const std::str
         }
         shared->changed.notify_all();
     };
+    if (hidden) {
+        SampleAddress(address, key, done);
+        return;
+    }
     try {
         media::Imaging::RenderTargetBitmap target;
         using winrt::Windows::Foundation::AsyncStatus;

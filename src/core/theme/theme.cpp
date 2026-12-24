@@ -328,11 +328,14 @@ Theme ReadTheme(const std::string& id, const std::string& folder, FileSource& fi
     if (!dictionaryOk) return theme;
 
     if (!options.parts.resources) theme.resourceDictionary.clear();
-    if (options.accent) ChooseAccent(colours, *options.accent);
+    if (options.accent) {
+        ChooseAccent(colours, options.accentFromArtwork ? AccentOnPages(theme, options.artwork, *options.accent)
+                                                        : *options.accent);
+    }
     DefineDerivedColors(colours);
     LoadSettings(files, options, theme);
     SetPanelShape(options, theme);
-    for (const auto& [name, value] : options.artwork) theme.variables[name] = value;
+    SetArtworkVariables(options.artwork, theme);
     ValueContext context{theme.palette, files, folder, options.parts.assets};
     // Spicetify's colours paint Apple Music's own elements first; the theme's user.css comes on top.
     if (std::string translated = SpicetifyStylesheet(spicetify); !translated.empty()) {
@@ -376,6 +379,10 @@ Theme ReadSnippet(const std::string& id, const std::string& folder, FileSource& 
         snippet.settings = base->settings;
         snippet.keyframes = base->keyframes;
     }
+    // The theme's accent under the name snippets read (Artwork filters), unless the theme gives one itself.
+    if (std::optional<Argb> accent = snippet.palette.Find("AccentFillColorDefaultBrush")) {
+        snippet.variables.emplace("accent", ToXamlColor(*accent));
+    }
     for (const char* name : kColorsFiles) {
         if (!files.Exists(name)) continue;
         snippet.problems.push_back(std::string(name) + " ignored: a snippet uses the colors of the active theme ($name)");
@@ -394,7 +401,7 @@ Theme ReadSnippet(const std::string& id, const std::string& folder, FileSource& 
     // Its own settings, on top of the theme's: a key both declare is the snippet's in its user.css.
     LoadSettings(files, options, snippet);
     // The artwork's colours, also with no theme to bring them (Album colours over Apple Music's own look).
-    for (const auto& [name, value] : options.artwork) snippet.variables[name] = value;
+    SetArtworkVariables(options.artwork, snippet);
     ValueContext context{snippet.palette, files, folder, true};
     RuleSource source;
     source.file = "snippets/" + id + "/user.css";

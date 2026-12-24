@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+### Themes
+
+- An artist's page fades into the theme's own color under its picture. It ended in a grey block in every dark theme.
+- Cinema: artist pages fill the whole width, and so does the color Artwork colours puts behind an album. Both sat in a
+  box in the middle.
+- The sidebar, the lyrics, Up Next and the Song panel match in Cupertino, Cinema, Artwork and Glass, with the same
+  background and edge, and equal gaps around the Song panel.
+- Library > Albums, Recently Added and Artists: the list starts right under its title, not a hand's width below.
+- The mini player can be read with a light theme. Its text was black on Apple's dark background.
+- An accent taken from a dark cover is made lighter where it was hard to read.
+- The ∞ on the Up Next button is centered in its round and takes the theme's accent.
+- An album with a moving artwork gives the page its own colors. The page kept those of the album or playlist before
+  it.
+- Artwork colours: with the moving background, the sidebar and the lyrics let it through like the pages, and Glass in
+  its light scheme keeps light panels under its dark text.
+- Artwork filters: Duotone uses the accent of the theme on, and the Song panel's artwork gets the filter too.
+- Animated equalizer: more bars along the whole playback bar and behind the page, where they stood far apart.
+- Minimal full screen: hiding the title also hides the "E" and "Dolby Atmos" beside it.
+- Cupertino: the player's smallest width is now 880, below which its right end was cut off.
+
+### Extensions
+
+- The Marketplace and the other Ampify pages no longer keep the grey of the last artist or album opened.
+
 ### Other
 
 - Apple's moving artworks no longer make some monitors go black for a moment as they come and go, with G-SYNC on for

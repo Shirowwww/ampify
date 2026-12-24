@@ -277,6 +277,43 @@ double RoomRight(const controls::Grid& pages) {
     return pages.Margin().Right + (parent ? parent.Padding().Right : 0);
 }
 
+// Whether a brush paints nothing: a theme that lays the pages on the window itself makes their background transparent.
+bool PaintsNothing(const media::Brush& brush) {
+    if (!brush || brush.Opacity() <= 0) return true;
+    auto solid = brush.try_as<media::SolidColorBrush>();
+    return solid && solid.Color().A == 0;
+}
+
+// Apple's own right pane (lyrics, Up Next), there but collapsed while closed: the column's neighbour, dressed by the theme.
+controls::Grid ApplesPane(const WindowContext& context) {
+    constexpr int kPaneRootDepth = 3;
+    std::optional<int> index = uirender::FindByName(context.probe, "ContentSplitView");
+    if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
+    auto split = context.probeObjects[*index].get().try_as<xaml::DependencyObject>();
+    return split ? FindNamedBelow(split, L"PaneRoot", kPaneRootDepth).try_as<controls::Grid>() : nullptr;
+}
+
+// The column reads as one more panel of the window: the pages' fill or, when the theme leaves them bare on the window,
+// that of Apple's pane beside it, else the card colour. Among panels that float it wears the pane's edge, or none as
+// it; on Apple's flat layout a hairline, so it never melts into the page.
+void DressColumn(WindowContext& context, const controls::Grid& pages) {
+    controls::Grid pane = ApplesPane(context);
+    media::Brush background = pages.Background();
+    if (PaintsNothing(background) && pane) background = pane.Background();
+    if (PaintsNothing(background)) {
+        background = ThemeResource(L"CardBackgroundFillColorDefaultBrush").try_as<media::Brush>();
+    }
+    if (context.panelHost.Background() != background) context.panelHost.Background(background);
+    media::Brush edge = ThemeResource(L"CardStrokeColorDefaultBrush").try_as<media::Brush>();
+    xaml::Thickness width{1, 1, 1, 1};
+    if (pane && pages.Margin().Right > 0) {
+        width = pane.BorderThickness();
+        edge = pane.BorderBrush();
+    }
+    if (context.panelHost.BorderBrush() != edge) context.panelHost.BorderBrush(edge);
+    if (context.panelHost.BorderThickness() != width) context.panelHost.BorderThickness(width);
+}
+
 bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Size& size) {
     // Apple has more than one Grid#ContentRoot: the pages are the one given the room on the right.
     controls::Grid pages{nullptr};
@@ -294,9 +331,10 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
                                             static_cast<float>(pages.ActualHeight())};
     // Ampify's own room (PushPages), without a theme that leaves one: the column is part of Apple's flat layout, like
     // its sidebar, so it meets the play bar, the window's right edge and its bottom, and keeps one gap from the pages
-    // only (Victor, 2026-11-10: a frame of grey showed above it and on its right). A theme's room keeps its gaps.
+    // only (a frame of grey showed above it and on its right). A theme's room keeps its gaps, and
+    // so does a theme whose pages float off the window's edge: glued to it, the column lost its right border.
     controls::Grid parent = PagesParent(pages);
-    const bool ours = parent && context.pushedPages == parent && parent.Padding().Right >= kPanelWidth + 8;
+    const bool ours = parent && context.pushedPages == parent && parent.Padding().Right >= kPanelWidth;
     // Without a theme, Apple's pages run under its see-through play bar at the window's top: the column starts below
     // the bar instead of over its buttons, a gap below it in a theme's room.
     const float barGap = ours ? 0.0f : 8.0f;
@@ -318,7 +356,7 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
     // between the pages and the room, so the column takes the parent's right edge.
     double start = bounds.X + bounds.Width;
     double room = std::min(RoomRight(pages), static_cast<double>(size.Width) - start);
-    if (double padding = parent ? parent.Padding().Right : 0; padding >= kPanelWidth + 8) {
+    if (double padding = parent ? parent.Padding().Right : 0; padding >= kPanelWidth) {
         double parentRight = parent.TransformToVisual(nullptr).TransformPoint({0, 0}).X + parent.ActualWidth();
         room = std::min(padding, static_cast<double>(size.Width) - (parentRight - padding));
         start = parentRight - padding;
@@ -328,22 +366,17 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
     // as long as a panel fits, the gap shrinking first.
     const double least = ours ? kPanelWidth : kPanelWidth + 8;
     if (room + 0.5 < least) return false;
-    double gap = ours ? std::max(0.0, room - kPanelWidth) : (room - kPanelWidth) / 2;  // ours: on the pages' side only
+    double gap = (room - kPanelWidth) / 2;
+    if (ours) {  // on the pages' side only, unless their own margin is that gap already
+        gap = pages.Margin().Right > 0 ? 0.0 : std::max(0.0, room - kPanelWidth);
+    }
     double width = kPanelWidth;
     if (context.panelHost.Width() != width) context.panelHost.Width(width);
     if (context.panelHost.Height() != bounds.Height) context.panelHost.Height(bounds.Height);
     double left = start + gap;
     if (context.panelPopup.HorizontalOffset() != left) context.panelPopup.HorizontalOffset(left);
     if (context.panelPopup.VerticalOffset() != bounds.Y) context.panelPopup.VerticalOffset(bounds.Y);
-    // The column reads as a panel of its own: the pages' fill, or the card colour when the theme leaves them bare (the
-    // pages on the window itself), and a hairline edge, so it never melts into the page beside it.
-    media::Brush background = pages.Background();
-    if (!background) background = ThemeResource(L"CardBackgroundFillColorDefaultBrush").try_as<media::Brush>();
-    if (context.panelHost.Background() != background) context.panelHost.Background(background);
-    if (!context.panelHost.BorderBrush()) {
-        context.panelHost.BorderBrush(ThemeResource(L"CardStrokeColorDefaultBrush").try_as<media::Brush>());
-        context.panelHost.BorderThickness(xaml::Thickness{1, 1, 1, 1});
-    }
+    DressColumn(context, pages);
     // The pages' corners, or the theme's panel radius when the pages are square on the window.
     xaml::CornerRadius corners = pages.CornerRadius();
     if (corners.TopLeft <= 0 && corners.BottomRight <= 0) {
@@ -386,6 +419,13 @@ controls::Grid PagesGrid(const WindowContext& context) {
 
 constexpr double kPushedRoom = kPanelWidth + kPushGap;  // what the pages give the column
 
+// The same for the pages of a theme that floats them off the window's edge: their margin parts them from the column
+// already, and the column keeps as much from the edge. Flat pages, as Apple's, let it meet the edge.
+double PushedRoom(const controls::Grid& pages) {
+    const double margin = pages.Margin().Right;
+    return margin > 0 ? kPanelWidth + margin : kPushedRoom;
+}
+
 // Apple's sidebar: the NavigationView inside Sidebar#MainSidebar.
 controls::NavigationView SidebarNavigation(const WindowContext& context) {
     std::optional<int> index = uirender::FindByName(context.probe, "NavView");
@@ -424,14 +464,16 @@ void GiveSidebarThresholdBack(WindowContext& context) {
 }
 
 // Panels take a column of their own instead of floating over the pages: the room on the pages' right grows by a panel
-// and a gap, and DockPanelPopup docks them there, against the window's right edge. Apple's sidebar folds meanwhile as
+// and a gap, and DockPanelPopup docks them there, at the window's right edge. Apple's sidebar folds meanwhile as
 // for its own pane, checked again on every refresh since Apple writes its threshold back.
 void PushPages(WindowContext& context) {
-    if (context.pushedPages && context.pushedPages.Padding().Right == context.pushedRight) {
-        FoldSidebarForRoom(context, kPushedRoom);
+    controls::Grid pages = PagesGrid(context);
+    const double room = pages ? PushedRoom(pages) : kPushedRoom;
+    if (context.pushedPages && context.pushedPages.Padding().Right == context.pushedRight &&
+        context.pushedRight == context.pagesPadding.Right + room) {
+        FoldSidebarForRoom(context, room);
         return;
     }
-    controls::Grid pages = PagesGrid(context);
     if (!pages) return;
     if (!context.pushedPages && pages.Margin().Right >= kPanelWidth) return;  // the theme left a column already
     controls::Grid parent = context.pushedPages ? context.pushedPages : PagesParent(pages);
@@ -439,10 +481,10 @@ void PushPages(WindowContext& context) {
     xaml::Thickness padding = parent.Padding();
     if (!context.pushedPages) context.pagesPadding = padding;
     context.pushedPages = parent;
-    context.pushedRight = context.pagesPadding.Right + kPushedRoom;  // the column meets the window's edge
+    context.pushedRight = context.pagesPadding.Right + room;
     padding.Right = context.pushedRight;
     parent.Padding(padding);
-    FoldSidebarForRoom(context, kPushedRoom);
+    FoldSidebarForRoom(context, room);
     parent.UpdateLayout();  // so the column docks at once rather than floating for one refresh
 }
 
@@ -487,7 +529,8 @@ double ApplesPaneBeside(const WindowContext& context) {
 // buttons (2026-11-24), and in a narrow window Apple keeps its pages at their least width and the window cuts them,
 // so their ActualWidth stayed wide while the column had no room left.
 bool ColumnFits(const WindowContext& context, double windowWidth) {
-    return ColumnStandsBesidePages(windowWidth, kPushedRoom, ApplesPaneBeside(context),
+    controls::Grid pages = PagesGrid(context);
+    return ColumnStandsBesidePages(windowWidth, pages ? PushedRoom(pages) : kPushedRoom, ApplesPaneBeside(context),
                                    static_cast<bool>(context.pushedPages), kDockMargin);
 }
 

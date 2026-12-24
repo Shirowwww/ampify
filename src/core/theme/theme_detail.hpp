@@ -78,6 +78,13 @@ std::set<std::string> LoadColors(FileSource& files, const std::string& wanted, C
 // stay: Ampify does not rewrite a theme's own XAML.
 void ChooseAccent(Colours& colours, Argb accent);
 
+// The cover's accent made to read on the theme's pages, themselves often tinted by the cover (var(--art-3)): a dark
+// blue cover gave a dark blue artist's name on a dark blue page. As it came for a theme that names no page colour.
+Argb AccentOnPages(const Theme& theme, const std::map<std::string, std::string>& artwork, Argb accent);
+
+// The cover's colours as variables (art-1...), and art-accent: its vivid colour made to read on the pages.
+void SetArtworkVariables(const std::map<std::string, std::string>& artwork, Theme& theme);
+
 // Returns false when the theme must be refused. Refusing is the rule the API sets: a bad key breaks the theme.
 bool LoadDictionary(FileSource& files, const LoadOptions& options, Theme& theme);
 

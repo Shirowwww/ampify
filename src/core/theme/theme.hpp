@@ -94,6 +94,8 @@ struct LoadOptions {
     std::map<std::string, std::string> artwork;
     // theme.accent: the accent the user chose, over the scheme's. What Ampify derives from the accent follows it.
     std::optional<Argb> accent;
+    // The accent comes from the song's cover, not from a person's choice: it is made to read on the theme's pages.
+    bool accentFromArtwork = false;
     GlassLevel glass = GlassLevel::Full;
     // apple.playbar: top, bottom or centred for every theme; theme (or empty) leaves the place to the theme's manifest.
     std::string playbar;

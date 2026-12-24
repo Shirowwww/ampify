@@ -140,8 +140,10 @@ void TickOn(Binding& binding, const theme::SessionRequest& request, Journal& jou
     // Its own theme's wish for its window (--mini-window): the main window's does not tick while it hides behind it.
     std::shared_ptr<const theme::Theme> applied = side.session.Applied();
     PublishMiniWindowLayout(applied ? MiniWindowLayoutOf(applied->variables) : MiniWindowLayout::Apple);
-    // The window's own light or dark mode follows the scheme, as the main window's does.
-    side.backend.SetAppMode(request.theme ? request.theme->dark : std::nullopt);
+    // Dark under any scheme, as Apple keeps its full-screen player: its moving artwork is dark behind both, and a light
+    // scheme's dark text could not be read on it.
+    const bool themeSetsMode = request.theme && request.theme->dark.has_value();
+    side.backend.SetAppMode(themeSetsMode ? std::optional(true) : std::nullopt);
     if (std::string note = side.backend.TakeCaptionNote(); !note.empty()) side.journal.Write(note);
     if (std::string note = side.backend.TakeArtworkNote(); !note.empty()) side.journal.Write(note);
     if (inspection) WriteInspection(side, *inspection, request.themeId);

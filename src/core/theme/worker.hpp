@@ -43,6 +43,7 @@ struct LoadInputs {
     std::string scheme;  // as ChooseScheme names it
     ThemeParts parts;
     std::optional<Argb> accent;
+    bool accentFromArtwork = false;
     GlassLevel glass = GlassLevel::Full;
     std::map<std::string, std::string> values;  // themes.<active>.<key>
     std::string playbar;                        // apple.playbar

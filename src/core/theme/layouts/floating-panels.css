@@ -210,6 +210,25 @@ ContentControl#PaneHeaderContentBorder MenuButton#MoreButton > Grid#LayoutRoot {
     margin: -64 0 0 0;
 }
 
+/* An artist's page is Apple's own colour from top to bottom, whatever the theme: a grey slab among its panels. Under the
+   picture it goes to the theme's page colour instead (--artist-foot names another, for glass). Dark schemes only: Apple
+   keeps that page dark, its text white, in a light one too. */
+@media (prefers-color-scheme: dark) {
+    .page-background:has(ArtistPageBackgroundView) + ListView > Border > ScrollViewer > #Root {
+        background: linear-gradient(180deg, #00000000 0%, #00000000 35%, var(--artist-foot, var(--panel-background, #17171A)) 82%, var(--artist-foot, var(--panel-background, #17171A)) 100%);
+    }
+}
+
+/* In a light scheme that page stays Apple's, dark: what a theme's secondary colour writes there sank into it. */
+@media (prefers-color-scheme: light) {
+    .page-background:has(ArtistPageBackgroundView) + ListView #SubtitleTextBlock,
+    .page-background:has(ArtistPageBackgroundView) + ListView #HyperlinkTextBlock,
+    .page-background:has(ArtistPageBackgroundView) + ListView HoverGrid#RootGrid StackPanel > TextBlock,
+    .page-background:has(ArtistPageBackgroundView) + ListView HoverGrid#RootGrid Button FontIcon {
+        color: #A3FFFFFF;
+    }
+}
+
 /* The lyrics and queue pane: a third panel on the right, below the bar like the pages, instead of a strip glued to the
    window's edge and running up under its buttons. Its first 64 were room for Apple's bar: the panel starts below it.
    Apple gives it a fixed width, which a margin only clipped (the queue's durations and its autoplay button cut at the
@@ -223,6 +242,11 @@ ContentControl#PaneHeaderContentBorder MenuButton#MoreButton > Grid#LayoutRoot {
 
 .lyrics-panel-top-spacer {
     height: var(--page-top, 8);
+}
+
+/* Apple's line down its left side, where the strip met the pages: on a rounded panel it stopped short at the corners. */
+.lyrics-panel > Border > Grid {
+    border-width: 0;
 }
 
 /* The column titles of the Songs list stay at the top as it scrolls: they take the panel's colour, not Apple's grey. */
@@ -243,6 +267,21 @@ ContentControl#PaneHeaderContentBorder MenuButton#MoreButton > Grid#LayoutRoot {
 
 .stacked-list {
     padding: var(--page-top, 8) 0 0 0;
+}
+
+/* The library's lists keep that room themselves, inside what scrolls: 64 for Apple's bar, 48 for the title, and 30 more
+   over a grid. Albums, Recently Added and Artists started a hand's width under their title. */
+Grid#FixedGridPageContent > GridView,
+Grid#FixedGroupedGridSectionContent > GridView {
+    padding: calc(78 + var(--page-top, 8)) 30 0 30;
+}
+
+ListView#FixedListSectionContent {
+    margin: calc(48 + var(--page-top, 8)) 0 0 0;
+}
+
+Grid#FixedDetailListSectionContent > ListView#List {
+    padding: calc(48 + var(--page-top, 8)) 0 0 0;
 }
 
 /* The search page's header is the top of the panel, and the results scroll in from under it (48 high). */

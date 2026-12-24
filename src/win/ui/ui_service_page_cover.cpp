@@ -37,6 +37,7 @@ void UncoverApplePage(WindowContext& context, Selection selection) noexcept {
             frame.Navigating(context.coveredNavigating);
             frame.Opacity(context.coveredOpacity);
         }
+        if (auto tint = std::exchange(context.coveredTint, nullptr)) tint.Visibility(xaml::Visibility::Visible);
         if (auto sidebar = std::exchange(context.coveredSidebar, nullptr)) {
             sidebar.ItemInvoked(context.coveredInvoked);
             if (selection == Selection::GiveBack && context.coveredSelection && !sidebar.SelectedItem()) {
@@ -279,6 +280,21 @@ void GoBackInPage(const WeakShared& weakShared, const std::shared_ptr<WindowCont
     QueueRefresh(weakShared, context);
 }
 
+namespace {
+
+// Apple Music paints a panel behind its sidebar in the colour of the album or artist shown (a theme may spread it over
+// the window). It goes with the page it belongs to: it stayed under the Marketplace, in the last artist's grey.
+void HidePageTint(WindowContext& context) {
+    std::optional<int> index = uirender::FindByName(context.probe, "SidebarTintPanel");
+    if (!index || *index >= static_cast<int>(context.probeObjects.size())) return;
+    auto tint = context.probeObjects[*index].get().try_as<xaml::UIElement>();
+    if (!tint || tint.Visibility() != xaml::Visibility::Visible) return;
+    tint.Visibility(xaml::Visibility::Collapsed);
+    context.coveredTint = tint;
+}
+
+}  // namespace
+
 // Hides Apple Music's page under the shown app page: the host turns see-through, so the app page sits on the theme's
 // panel (its colour, acrylic, corners) as Apple Music's pages do. A navigation of Apple Music (sidebar, back arrow,
 // search) closes the app page, as leaving a Spicetify app does.
@@ -334,6 +350,7 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
             ClearSidebarSelection(owner, sidebar);
         }
     }
+    HidePageTint(context);
     context.coveredFrame = frame;
     context.coveredOpacity = frame.Opacity();
     if (leaveAs) {

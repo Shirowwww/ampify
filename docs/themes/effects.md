@@ -103,7 +103,8 @@ screen, so leave some rest between beats when you can.
 | Variable | Color |
 |---|---|
 | `--art-1` | The most common one |
-| `--art-2` | The most vivid one, for accents |
+| `--art-2` | The most vivid one |
+| `--art-accent` | The same, made to read on your pages: for text, lines and bars. From 1.8.12 |
 | `--art-3` | A dark, vivid one, for backgrounds |
 | `--art-text` | Black or white, whichever reads best on `--art-1` |
 | `--art-1-hex` and so on | Without `#`, to add an opacity: `#80var(--art-2-hex, FFFFFF)` |
@@ -178,7 +179,7 @@ background, which is already blurred.
 ```css
 .lcd::after {
     content: bars(16, line, 60%);
-    color: var(--art-2, #FA2D48);
+    color: var(--art-accent, #FA2D48);
     width: 44px;
     height: 26px;
 }

@@ -2128,6 +2128,10 @@ TEST_CASE(Theme_UpNextClearAndAutoplayTakeTheAccent) {
     CHECK(Assigned(Load(accent), ".queue-clear", "Foreground") == "#FF4FD1FF");
     CHECK(Assigned(Load(accent), ".queue-autoplay", "CheckedForeground") == "#FF4FD1FF");
 
+    // So does the round of autoplay on the queue button, its sign dark on this light accent.
+    CHECK(Assigned(Load(accent), ".autoplay-badge", "Background") == "#FF4FD1FF");
+    CHECK(Assigned(Load(accent), ".autoplay-badge FontIcon", "Foreground") == "#FF000000");
+
     // A theme's own rules win; without an accent, Apple's red and blue stay.
     MemoryFiles own;
     own.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 4FD1FF\n";
@@ -3170,6 +3174,21 @@ TEST_CASE(Snippets_ASnippetReadsItsOwnSettings) {
     CHECK(hidden != nullptr);
 }
 
+TEST_CASE(Snippets_ReadTheThemesAccentByName) {
+    MemoryFiles snippet;
+    snippet.files["user.css"] = ".scrubber { color: var(--accent, #FFFA2D48); }\n";
+    MemoryFiles plain;
+    plain.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 4FD1FF\n";
+    th::Theme theme = Load(plain);
+    CHECK(Assigned(th::LoadSnippet("s", "", snippet, &theme, {}), ".scrubber", "Foreground") == "#FF4FD1FF");
+    CHECK(Assigned(th::LoadSnippet("s", "", snippet, nullptr, {}), ".scrubber", "Foreground") == "#FFFA2D48");
+
+    // The name a theme gives itself wins.
+    plain.files["user.css"] = ":root { --accent: #FF00FF00; }\n";
+    theme = Load(plain);
+    CHECK(Assigned(th::LoadSnippet("s", "", snippet, &theme, {}), ".scrubber", "Foreground") == "#FF00FF00");
+}
+
 TEST_CASE(Snippets_TheEqualizerTakesItsShapeHeightAndOpacity) {
     std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "snippets" / "display-equalizer";
     th::FolderFiles files(folder);
@@ -3177,7 +3196,7 @@ TEST_CASE(Snippets_TheEqualizerTakesItsShapeHeightAndOpacity) {
     options.settings = {{"position", "Whole playback bar"}, {"shape", "Line"}, {"height", "60"}, {"opacity", "50"}};
     th::Theme bar = th::LoadSnippet("display-equalizer", folder.generic_string(), files, nullptr, options);
     for (const std::string& problem : bar.problems) ampify::test::ReportFailure(__FILE__, __LINE__, problem);
-    CHECK(Assigned(bar, ".playbar::before", "Content") == "bars:10:line:60");
+    CHECK(Assigned(bar, ".playbar::before", "Content") == "bars:24:line:60");  // more over that width
     CHECK(Assigned(bar, ".playbar::before", "Opacity") == "0.1");
     CHECK(AssignmentFor(bar, ".lcd::before", "Visibility") != nullptr);
 
@@ -4279,8 +4298,9 @@ TEST_CASE(Parts_ColoursResourcesAndAssetsCanBeSwitchedOff) {
     CHECK(!full.resourceDictionary.empty());
     // With the album's artist in the accent, in its two forms (ArtistInLinkColour), the progress line in the accent
     // (ScrubberInAccent), the now-playing bars (NowPlayingBarsInAccent), the shuffle icon while on (ShuffleInAccent),
-    // Up Next's Clear and autoplay (UpNextInAccent), repeat while on (RepeatInAccent).
-    CHECK(OwnRules(full) == 10);
+    // Up Next's Clear and autoplay (UpNextInAccent), repeat while on (RepeatInAccent), the queue button's autoplay
+    // round (AutoplayBadgeInAccent).
+    CHECK(OwnRules(full) == 11);
 
     th::LoadOptions none{"", &allowed, {false, false, false}};
     th::Theme off = Load(files, none);
@@ -4292,7 +4312,7 @@ TEST_CASE(Parts_ColoursResourcesAndAssetsCanBeSwitchedOff) {
 
     th::LoadOptions noAssets{"", &allowed, {true, true, false}};
     th::Theme withoutImages = Load(files, noAssets);
-    CHECK(OwnRules(withoutImages) == 9);  // the font and accent rules stay, not the image's
+    CHECK(OwnRules(withoutImages) == 10);  // the font and accent rules stay, not the image's
     CHECK(!ProblemContaining(withoutImages, "assets").empty());
 }
 
@@ -7509,6 +7529,27 @@ TEST_CASE(Accent_ArtworkValueIsRecognisedAndKeptLegible) {
     // A black and white cover's grey is no accent: the theme's own stays.
     CHECK(!th::ArtworkAccent({{"art-2", "#818877"}}));
     CHECK(th::ArtworkAccent({{"art-2", "#8a7a62"}}).has_value());  // a faded sepia is one
+}
+
+TEST_CASE(Accent_OfADarkCoverReadsOnTheThemesPages) {
+    MemoryFiles files;
+    files.files["colors.ini"] = "[Night]\nSolidBackgroundFillColorBaseBrush = 0B0F14\nAccentFillColorDefaultBrush = 4FD1FF\n";
+    files.files["user.css"] = ".scrubber { color: var(--art-accent, #FFFFFF); }\n";
+    th::LoadOptions options;
+    options.artwork = {{"art-2", "#1f4e79"}, {"art-3", "#16324a"}};
+    options.accent = th::Argb{0xFF, 0x1F, 0x4E, 0x79};
+
+    // From the cover: lighter, until small text in it reads on a page tinted by the cover.
+    options.accentFromArtwork = true;
+    th::Theme fromCover = Load(files, options);
+    std::optional<th::Argb> accent = th::ParseColor(ResourceValue(fromCover, "AccentFillColorDefaultBrush"));
+    const th::Argb page{0xFF, 0x16, 0x32, 0x4A};
+    CHECK(accent && (th::RelativeLuminance(*accent) + 0.05) / (th::RelativeLuminance(page) + 0.05) >= 4.5);
+    CHECK(Assigned(fromCover, ".scrubber", "Foreground") == th::ToXamlColor(*accent));
+
+    // Chosen by a person: left as it is.
+    options.accentFromArtwork = false;
+    CHECK(ResourceValue(Load(files, options), "AccentFillColorDefaultBrush") == "#FF1F4E79");
 }
 
 TEST_CASE(Worker_AccentArtworkFollowsTheSongAndReloadsOnlyWhenItMoves) {

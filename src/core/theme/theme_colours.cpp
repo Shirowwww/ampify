@@ -1,5 +1,6 @@
 // A theme's colours: colors.ini, the accent, the derived resources and resources.xaml.
 
+#include "accent.hpp"
 #include "theme.hpp"
 #include "theme_detail.hpp"
 
@@ -29,12 +30,18 @@ bool IsSpicetifyName(std::string_view key) {
     return !key.empty();
 }
 
-// Light or dark, from the background the scheme gives: Spicetify's main, or the app's page background.
-std::optional<bool> DarkFromPalette(const Palette& palette) {
+// The background the scheme gives: Spicetify's main, or the app's page background.
+std::optional<Argb> PageColour(const Palette& palette) {
     for (const char* key : {"main", "SolidBackgroundFillColorBaseBrush", "ApplicationPageBackgroundThemeBrush"}) {
-        if (std::optional<Argb> color = palette.Find(key)) return RelativeLuminance(*color) < kDarkBelowLuminance;
+        if (std::optional<Argb> color = palette.Find(key)) return color;
     }
     return std::nullopt;
+}
+
+std::optional<bool> DarkFromPalette(const Palette& palette) {
+    std::optional<Argb> page = PageColour(palette);
+    if (!page) return std::nullopt;
+    return RelativeLuminance(*page) < kDarkBelowLuminance;
 }
 
 // Light or dark, from the background the scheme gives (Spicetify's main, or the app's page background), else from the
@@ -365,6 +372,28 @@ void ChooseAccent(Colours& colours, Argb accent) {
         theme.palette.Set(spicetify, accent);
         theme.variables[std::string("spice-") + spicetify] = ToXamlColor(accent);
     }
+}
+
+Argb AccentOnPages(const Theme& theme, const std::map<std::string, std::string>& artwork, Argb accent) {
+    constexpr double kTextContrast = 4.5;  // the accent colours small text too: links, the song playing
+    std::optional<Argb> page = PageColour(theme.palette);
+    if (!page) return accent;
+    // A dark theme's glass and pages take the cover's dark colour: the lighter of the two is the harder to read on.
+    if (auto tint = artwork.find("art-3"); tint != artwork.end() && RelativeLuminance(*page) < kDarkBelowLuminance) {
+        std::optional<Argb> dark = ParseColor(tint->second);
+        if (dark && RelativeLuminance(*dark) < kDarkBelowLuminance && RelativeLuminance(*dark) > RelativeLuminance(*page)) {
+            page = dark;
+        }
+    }
+    return ReadableOn(accent, *page, kTextContrast);
+}
+
+void SetArtworkVariables(const std::map<std::string, std::string>& artwork, Theme& theme) {
+    for (const auto& [name, value] : artwork) theme.variables[name] = value;
+    auto vivid = artwork.find("art-2");
+    if (vivid == artwork.end()) return;
+    std::optional<Argb> color = ParseColor(vivid->second);
+    if (color) theme.variables["art-accent"] = ToXamlColor(AccentOnPages(theme, artwork, LegibleAccent(*color)));
 }
 
 // Returns false when the theme must be refused. Refusing is the rule the API sets: a bad key breaks the theme.

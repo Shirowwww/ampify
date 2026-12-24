@@ -79,6 +79,7 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
     // theme.accent = artwork: the colour follows the song; the theme reloads only when that colour changes.
     // A theme may start on the artwork's accent too ("accent": "artwork" in its manifest) until the user picks one.
     const bool artworkAccent = IsArtworkAccent(wanted.accent) || (wanted.accent.empty() && themeArtworkAccent);
+    inputs.accentFromArtwork = artworkAccent;
     inputs.accent = artworkAccent ? ArtworkAccent(m_artwork) : ParseAccent(wanted.accent);
     inputs.glass = GlassLevelOf(wanted.glass);
     inputs.values = ReadThemeValues(settings, wanted.active);
@@ -120,6 +121,7 @@ SessionRequest ThemeWorker::Load(const LoadInputs& inputs) const {
     options.settings = inputs.values;
     options.artwork = inputs.artwork;
     options.accent = inputs.accent;
+    options.accentFromArtwork = inputs.accentFromArtwork;
     options.glass = inputs.glass;
     options.playbar = inputs.playbar;
     options.songRoom = inputs.songRoom;

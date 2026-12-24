@@ -548,6 +548,8 @@ void CentreIcons(WindowContext& context) {
             icons.push_back(icon);
             continue;
         }
+        // The round of autoplay sits over the corner of the queue button: its sign belongs in its middle, not on the line.
+        if (auto badge = queue[i].try_as<controls::Border>(); badge && badge.Name() == L"AutoPlayBadge") continue;
         const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
         for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
     }
