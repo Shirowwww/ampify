@@ -6,7 +6,8 @@ list(APPEND AMPIFY_CORE_SOURCES src/core/automix/mix_plan.cpp src/core/automix/m
 list(APPEND AMPIFY_WIN_SOURCES src/win/audio/automix.cpp src/win/audio/sound_effects.cpp
      src/win/audio/spatial_probe.cpp
                                        src/win/audio/spatial_mix.cpp)
-list(APPEND AMPIFY_TESTS_SOURCES tests/automix/automix_tests.cpp tests/automix/automix_deck_tests.cpp)
+list(APPEND AMPIFY_TESTS_SOURCES tests/automix/automix_tests.cpp tests/automix/automix_deck_tests.cpp
+     tests/automix/effect_tracks_tests.cpp)
 
 # Signalsmith Stretch, vendored unchanged (MIT, see vendor/signalsmith/UPSTREAM.txt): header only, compiled in the
 # one file that wraps it, with its own warnings silenced.

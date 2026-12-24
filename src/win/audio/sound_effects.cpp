@@ -8,11 +8,13 @@
 #include <algorithm>
 #include <atomic>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <mutex>
 #include <string>
 #include <vector>
 
+#include "../../core/automix/effect_tracks.hpp"
 #include "../system/hook.hpp"
 #include "hooks_detail.hpp"
 
@@ -56,19 +58,55 @@ TapCallbacks g_apples;                           // written once, before g_known
 std::atomic<bool> g_known{false};
 thread_local const void* t_ownTap = nullptr;     // the second player's tap this audio thread is in
 
+// Apple's own tap, watched: a track that lost its effects on a skip gets them back at its next block (EffectTracks).
+ampify::automix::EffectTracks g_tracks;
+
+void __cdecl ApplesPrepare(const void* tap, int track, long long maxFrames, const void* format) {
+    ampify::automix::EffectSetup setup;
+    setup.maxFrames = maxFrames;
+    if (format) std::memcpy(setup.format.data(), format, setup.format.size());
+    g_apples.prepare(tap, track, maxFrames, format);
+    if (format) g_tracks.Prepared(tap, track, setup);
+}
+
+void __cdecl ApplesUnprepare(const void* tap, int track) {
+    g_apples.unprepare(tap, track);
+    g_tracks.Unprepared(tap, track);
+}
+
+void __cdecl ApplesProcess(const void* tap, int track, long long frames, std::uint32_t flags, void* buffers,
+                           long long* framesOut, std::uint32_t* flagsOut) {
+    if (const auto lost = g_tracks.TakeLost(tap, track)) {
+        g_apples.prepare(tap, track, lost->maxFrames, lost->format.data());
+        Note("Sound effects: put back on a song that Apple Music had left without them");
+    }
+    g_apples.process(tap, track, frames, flags, buffers, framesOut, flagsOut);
+}
+
 int __cdecl Create_Hook(const void* allocator, const TapCallbacks* callbacks, std::uint32_t flags, void** tap) {
-    const int error = g_create(allocator, callbacks, flags, tap);
-    if (error != 0 || !tap || !*tap || !callbacks || callbacks->version != 0 || !callbacks->client ||
-        !callbacks->init || !callbacks->finalize || !callbacks->prepare || !callbacks->unprepare ||
-        !callbacks->process) {
-        return error;
+    if (!callbacks || callbacks->version != 0 || !callbacks->client || !callbacks->init || !callbacks->finalize ||
+        !callbacks->prepare || !callbacks->unprepare || !callbacks->process) {
+        return g_create(allocator, callbacks, flags, tap);
     }
+    {
+        std::lock_guard<std::mutex> guard(g_lock);
+        if (!g_known) {
+            g_apples = *callbacks;
+            g_known = true;
+        }
+    }
+    if (callbacks->process != g_apples.process || callbacks->prepare != g_apples.prepare ||
+        callbacks->unprepare != g_apples.unprepare) {
+        return g_create(allocator, callbacks, flags, tap);
+    }
+    TapCallbacks watched = *callbacks;
+    watched.prepare = &ApplesPrepare;
+    watched.unprepare = &ApplesUnprepare;
+    watched.process = &ApplesProcess;
+    const int error = g_create(allocator, &watched, flags, tap);
+    if (error != 0 || !tap || !*tap) return error;
     std::lock_guard<std::mutex> guard(g_lock);
-    if (!g_known) {
-        g_apples = *callbacks;
-        g_known = true;
-    }
-    if (callbacks->process == g_apples.process) g_clients[*tap] = callbacks->client;
+    g_clients[*tap] = callbacks->client;
     return error;
 }
 
