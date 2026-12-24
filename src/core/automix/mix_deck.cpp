@@ -729,6 +729,7 @@ std::int64_t MixDeck::FramesFollowed() const {
 
 void MixDeck::RestartMeasure() {
     m_residualErrors.fill(0);
+    m_residualCrosses.fill(0);
     m_residualPower = 0;
     m_residualFrames = 0;
 }
@@ -911,8 +912,8 @@ bool MixDeck::NextTail(size_t frames) {
 // few seconds, and a copy measured -24 dB when found was -15 dB seven seconds later (issue #15). Tens of microseconds
 // are never heard, and the deck is not while it measures: when the copy a frame one way is clearly nearer Apple's sound
 // and the copy a frame the other way far off, the deck moves there. A copy off in another way (another decoder's, a
-// wrong place) is about as far a frame either side: the deck stays. -1, 0 or 1: the frames it moved.
-int MixDeck::Follow() {
+// wrong place) is about as far a frame either side: the deck stays.
+void MixDeck::Follow() {
     const std::array<double, 3>& error = m_residualErrors;
     int step = 0;
     if (error[0] < error[1] * kSlideMargin && error[2] > error[1] * kSlideFar) step = -1;
@@ -920,7 +921,22 @@ int MixDeck::Follow() {
     m_delay += step;
     m_cursor += step;
     m_followed += step;
-    return step;
+}
+
+// The error left once the copy is read between two frames, where it comes nearest Apple's sound. The two players lie a
+// fraction of a frame apart, which is not heard, yet half a frame measured -12.6 dB once Apple's Sound Enhancer had
+// lifted the treble (issue #5). A lost block, a wrong place or another level stays as far between two frames.
+double MixDeck::NearestError() const {
+    double least = m_residualErrors[1];
+    for (size_t side = 0; side < 2; side++) {
+        const double here = m_residualErrors[1], there = m_residualErrors[side * 2], cross = m_residualCrosses[side];
+        const double spread = here - 2 * cross + there;
+        if (spread <= 0) continue;
+        const double part = std::clamp((here - cross) / spread, 0.0, 1.0);
+        const double left = (1 - part) * (1 - part) * here + 2 * part * (1 - part) * cross + part * part * there;
+        least = std::min(least, std::max(left, 0.0));
+    }
+    return least;
 }
 
 // While Apple's player still plays A alone: how far the deck's copy is from it, for the journal and the session.
@@ -957,12 +973,14 @@ void MixDeck::Measure(const float* samples, std::uint64_t mainFrame, size_t fram
             error2[lag] += coef * (error1[lag] - error2[lag]);
             m_residualErrors[lag] += error2[lag] * error2[lag];
         }
+        m_residualCrosses[0] += error2[0] * error2[1];
+        m_residualCrosses[1] += error2[1] * error2[2];
     }
     m_residualFrames += frames;
     if (m_residualFrames < static_cast<size_t>(kMeasureSeconds * m_rate)) return;
     if (m_residualPower / static_cast<double>(m_residualFrames) > kQuiet) {
-        const int step = Follow();
-        m_residualDb = 10 * std::log10(std::max(m_residualErrors[1 + step] / m_residualPower, 1e-12));
+        m_residualDb = 10 * std::log10(std::max(NearestError() / m_residualPower, 1e-12));
+        Follow();
         m_unmeasured = "";
     } else if (std::isnan(m_residualDb)) {
         m_unmeasured = "Apple's sound too quiet to compare";

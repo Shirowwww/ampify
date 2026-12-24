@@ -87,7 +87,8 @@ std::vector<float> Partials(double seconds, unsigned seed, double delay = 0, dou
 
 // Music as bright as can be, as loud mastered dance music nearly is (issue #15): partials spread evenly over the band
 // up to near its top, all as loud. Read `delay` frames later, or sliding by `drift`, the same music exactly, as Partials.
-std::vector<float> Bright(double seconds, unsigned seed, double delay = 0, double drift = 0) {
+// With `treble`, the highs are that many times as loud, as Apple's Sound Enhancer makes them.
+std::vector<float> Bright(double seconds, unsigned seed, double delay = 0, double drift = 0, double treble = 1) {
     constexpr int kCount = 256;
     unsigned state = seed;
     auto next = [&state] {
@@ -104,7 +105,9 @@ std::vector<float> Bright(double seconds, unsigned seed, double delay = 0, doubl
     for (size_t i = 0; i < frames; i++) {
         const double t = (static_cast<double>(i) * (1 + drift) - delay) / kRate;
         double value = 0;
-        for (const auto& [hz, phase] : partials) value += std::sin(2 * kPi * hz * t + phase);
+        for (const auto& [hz, phase] : partials) {
+            value += (hz > kRate / 8.0 ? treble : 1) * std::sin(2 * kPi * hz * t + phase);
+        }
         song[i * 2] = song[i * 2 + 1] = static_cast<float>(value * 0.03);
     }
     return song;
@@ -370,6 +373,17 @@ TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
         rig.Run(1.0);
         CHECK(rig.deck.ResidualDb() < MixSession::kMaxCopyErrorDb);
     }
+}
+
+TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsApplesSoundWithTheSoundEnhancerOn) {
+    // Two mixes of seven called off in a report with Apple's Sound Enhancer on: -12.6 and -14.6 dB (issue #5).
+    constexpr double kTreble = 3;
+    Rig rig(Bright(8, 3, 0, 0, kTreble));
+    rig.ghost = Bright(8, 3, 0.5, 0, kTreble);
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    rig.Run(1.0);
+    CHECK(rig.deck.ResidualDb() < MixSession::kMaxCopyErrorDb);
 }
 
 TEST_CASE(AutoMixDeck_ACopyThatSlidesAwayStaysMeasuredAsApplesSound) {

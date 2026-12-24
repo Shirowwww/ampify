@@ -228,7 +228,8 @@ private:
     void GainMain(float* samples, size_t frames, int sampleRate, int channels, std::uint64_t first);
     void Measure(const float* samples, std::uint64_t mainFrame, size_t frames, double scale);
     void RestartMeasure();
-    int Follow();
+    void Follow();
+    double NearestError() const;
 
     mutable std::mutex m_lock;
     int m_rate = 0;
@@ -303,6 +304,7 @@ private:
 
     // Apple's sound against the deck's copy one frame earlier, in step and one frame later (Measure).
     std::array<double, 3> m_residualErrors{};
+    std::array<double, 2> m_residualCrosses{};  // the errors of two neighbours multiplied: earlier, then later
     std::int64_t m_followed = 0;  // frames the copy slid since it was found, which the deck followed
     double m_residualPower = 0;
     size_t m_residualFrames = 0;
