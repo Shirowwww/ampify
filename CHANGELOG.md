@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.8.11 (2026-12-24)
+
+Fixes for lyrics, albums and the centred player bar, and one setting less.
 
 ### Themes
 
