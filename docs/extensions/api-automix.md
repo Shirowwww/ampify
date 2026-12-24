@@ -87,14 +87,16 @@ unfiltered (low-pass 20000, high-pass 10).
 
 | Option | Shape |
 |---|---|
-| `echo` | `{ from, to, delay, feedback, level }` |
+| `echo` | `{ from, to, delay, feedback, level, rises, lowPass, fade }` |
 | `loop` | `{ from, length, rolls }` |
 | `gate` | `{ beats, on, duck, until }` |
 | `voiceOut` | `{ from, to, keep }` |
 | `reverb` | `{ from, to, send }` |
 
 **`echo`** repeats the current song from `from` to `to`, and the repeats ring on after it is gone. `delay` is 0.05 to 2
-s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most.
+s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most. With
+`rises: true` the song goes into it more and more, from nothing at `from` to all of it at `to`. `lowPass` (10 to 20000 Hz)
+is then the only filter the repeats go through, and `fade: [from, to]` takes the echo away within the mix.
 
 **`loop`** repeats `length` seconds (0.2 to 8) starting at `from`, until the mix ends. Song time runs on, so later keys
 may pass the end of the song. The loop ends a second before the song does. `rolls` (up to 8) is `[[at, length], ...]`:
@@ -121,6 +123,7 @@ refuses the rest.
 | `voice-out` | `voiceOut` | 1.8.1 |
 | `reverb` | `reverb` | 1.8.7 |
 | `glide`, `curves` | `glideTo`, `curves` | 1.8.7 |
+| `echo-fade` | `rises`, `lowPass` and `fade` of `echo` | 1.8.7 |
 | `atmos` | Mixing Dolby Atmos songs | In 1.8.0 |
 
 ## Dolby Atmos

@@ -628,7 +628,7 @@ public:
         } else if (automix::Stretches(plan)) {
             g_deck.SetStretch(automix::CarryFrom(plan), plan.keys.front().at, plan.rate);
         }
-        if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level);
+        if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level, plan.echo.lowPass);
         if (automix::Loops(plan)) g_deck.SetLoop(plan.loop.from, plan.loop.length, plan.loop.rolls);
         if (automix::Gates(plan)) g_deck.SetGate(plan.gate);
         if (automix::VoicesOut(plan)) g_deck.SetVoiceOut(plan.voiceOut);

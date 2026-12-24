@@ -296,8 +296,8 @@ void MixDeck::Sweep::Filter(float* samples, size_t frames, int channels, double 
 bool MixDeck::Echo::Run(const float* in, float* out, size_t frames, int channels, const DeckGains& from,
                         const DeckGains& to, double scale, int sampleRate) {
     if (line.empty()) return false;
-    const double lowCoef = 1 - std::exp(-2 * std::numbers::pi * kEchoLowPassHz / sampleRate);
-    const double baseCoef = 1 - std::exp(-2 * std::numbers::pi * kEchoHighPassHz / sampleRate);
+    const double lowCoef = 1 - std::exp(-2 * std::numbers::pi * (lowPass > 0 ? lowPass : kEchoLowPassHz) / sampleRate);
+    const double baseCoef = lowPass > 0 ? 0 : 1 - std::exp(-2 * std::numbers::pi * kEchoHighPassHz / sampleRate);
     const auto stride = static_cast<size_t>(channels);
     const size_t length = line.size() / stride;
     bool sounding = false;
@@ -613,7 +613,7 @@ bool MixDeck::Nudge(double seconds) {
     return true;
 }
 
-void MixDeck::SetEcho(double delay, double feedback, double level) {
+void MixDeck::SetEcho(double delay, double feedback, double level, double lowPass) {
     int sampleRate = 0;
     int channels = 0;
     {
@@ -629,6 +629,7 @@ void MixDeck::SetEcho(double delay, double feedback, double level) {
     m_echo.at = 0;
     m_echo.feedback = std::clamp(feedback, 0.0, 0.95);
     m_echo.level = std::clamp(level, 0.0, kMaxEchoLevel);
+    m_echo.lowPass = lowPass;
     m_echo.low.fill(0);
     m_echo.base.fill(0);
 }

@@ -142,11 +142,19 @@ double ReverbSendAt(const MixPlan& plan, double aTime) {
 }
 
 double EchoSendAt(const MixPlan& plan, double aTime) {
-    return Echoes(plan) && aTime >= plan.echo.from && aTime < plan.echo.to ? 1 : 0;
+    const Echo& echo = plan.echo;
+    if (!Echoes(plan) || aTime < echo.from || aTime >= echo.to) return 0;
+    return echo.rises ? (aTime - echo.from) / (echo.to - echo.from) : 1;
+}
+
+double EchoReturnAt(const MixPlan& plan, double aTime) {
+    const Echo& echo = plan.echo;
+    if (!Echoes(plan)) return 0;
+    return echo.fadeTo == 0 ? 1 : 1 - std::clamp((aTime - echo.fadeFrom) / (echo.fadeTo - echo.fadeFrom), 0.0, 1.0);
 }
 
 double EchoAfter(const MixPlan& plan) {
-    if (!Echoes(plan) || plan.keys.empty()) return 0;
+    if (!Echoes(plan) || plan.keys.empty() || plan.echo.fadeTo != 0) return 0;
     const Echo& echo = plan.echo;
     // Each repeat is `feedback` of the one before: that many repeats until they are under the floor, and the first.
     // A louder echo takes longer to get there: the floor is the default level's.
@@ -338,6 +346,12 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
         if (!(echo.from >= first.at && echo.from < echo.to && echo.to <= last.at)) {
             return "the echo must start and end within the mix";
         }
+        if (echo.lowPass != 0 && !(echo.lowPass >= kMinPassHz && echo.lowPass <= kMaxPassHz)) {
+            return "the echo's low-pass must be between 10 and 20000 Hz";
+        }
+        if (echo.fadeTo != 0 && !(echo.fadeFrom >= echo.from && echo.fadeTo > echo.fadeFrom && echo.fadeTo <= last.at)) {
+            return "the echo must fade within the mix";
+        }
     }
     if (loops) {
         const Loop& loop = plan.loop;
@@ -419,6 +433,21 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
         const Json* level = echo->Find("level");
         if (!level->AsNumber()) return fail("the echo's level must be a number");
         plan.echo.level = *level->AsNumber();
+    }
+    if (const Json* echo = json.Find("echo")) {
+        if (const Json* rises = echo->Find("rises")) plan.echo.rises = rises->AsBool() && *rises->AsBool();
+        if (const Json* lowPass = echo->Find("lowPass")) {
+            if (!lowPass->AsNumber()) return fail("the echo's lowPass must be a number");
+            plan.echo.lowPass = *lowPass->AsNumber();
+        }
+        if (const Json* fade = echo->Find("fade")) {
+            const Json::Array* span = fade->AsArray();
+            if (!span || span->size() != 2 || !(*span)[0].AsNumber() || !(*span)[1].AsNumber() || *(*span)[1].AsNumber() == 0) {
+                return fail("the echo's fade must be [from, to], both numbers");
+            }
+            plan.echo.fadeFrom = *(*span)[0].AsNumber();
+            plan.echo.fadeTo = *(*span)[1].AsNumber();
+        }
     }
     if (!readNumbers("loop", {{"from", &plan.loop.from}, {"length", &plan.loop.length}})) {
         return fail("loop must be {from, length}, both numbers");

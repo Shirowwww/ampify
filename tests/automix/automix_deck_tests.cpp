@@ -933,6 +933,38 @@ TEST_CASE(AutoMixDeck_AnEchoComesBackAtThePlansLevel) {
     CHECK_NEAR(Db(loud[1] / plain[1]), 6.02, 0.1);  // the level is the return's: the loop rings as before
 }
 
+// With one low-pass in its loop an echo keeps the lows: each repeat of a low tone is the feedback's share of the one before,
+// of a high one that and what the filter takes each time, as measured of Apple's delay (-2.97 dB at its cutoff).
+TEST_CASE(AutoMixDeck_AnEchoWithOneLowPassKeepsTheLows) {
+    auto repeats = [](double hertz) {
+        std::vector<float> tone(12 * kRate * 2);
+        for (size_t i = 0; i < tone.size(); i++) {
+            tone[i] = static_cast<float>(0.3 * std::sin(2 * std::numbers::pi * hertz * static_cast<double>(i / 2) / kRate) +
+                                         0.02 * std::sin(static_cast<double>(i / 2) * static_cast<double>(i / 2) * 1e-7));
+        }
+        Rig rig(tone);
+        rig.volume = 1;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetEcho(0.5, 0.5, 1, 2500);
+        rig.deck.SetGains({0, 1, 1, 1, 0, 0, 1, 1}, 1);
+        const size_t thrown = rig.at;
+        rig.Run(0.25);
+        const double level = Rms(rig.out, thrown + kRate / 10, rig.at);
+        rig.deck.SetGains({0, 0, 1, 1, 0, 0, 0, 1}, 1);
+        rig.Run(1.5);
+        auto window = [&](double from, double to) {
+            return Rms(rig.out, thrown + static_cast<size_t>(from * kRate), thrown + static_cast<size_t>(to * kRate));
+        };
+        return std::array<double, 2>{Db(window(0.6, 0.74) / level), Db(window(1.1, 1.24) / level)};
+    };
+    const std::array<double, 2> low = repeats(100), high = repeats(2500);
+    CHECK_NEAR(low[0], 0, 0.2);
+    CHECK_NEAR(low[1], -6.02, 0.3);
+    CHECK_NEAR(high[0], -2.97, 0.3);
+    CHECK_NEAR(high[1], -5.94 - 6.02, 0.5);
+}
+
 // The reverb is part of the old song: added under it while fed, still heard once the song itself is silent, gone with its
 // volume.
 TEST_CASE(AutoMixDeck_AReverbFillsWhatTheOldSongLeavesAndGoesWithItsVolume) {

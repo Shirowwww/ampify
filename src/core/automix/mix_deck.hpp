@@ -113,8 +113,8 @@ public:
     // moved (SetStretch): a copy played as recorded would jump. False when it cannot.
     bool Nudge(double seconds);
     // An echo whose repeats come `delay` seconds apart, each `feedback` of the one before, the first `level` of what was
-    // thrown. After Open.
-    void SetEcho(double delay, double feedback, double level = kEchoLevel);
+    // thrown. `lowPass`: hertz of the one filter in its loop, 0 for the usual two. After Open.
+    void SetEcho(double delay, double feedback, double level = kEchoLevel, double lowPass = 0);
     // From `from` (A's time) on, the deck plays the `length` seconds of A there over and over, kept as the second
     // player's sound of them comes in. After Open, before Align.
     void SetLoop(double from, double length, const std::vector<LoopRoll>& rolls = {});
@@ -203,6 +203,7 @@ private:
         size_t at = 0;
         double feedback = 0;
         double level = kEchoLevel;
+        double lowPass = 0;   // hertz of the only filter, 0: the two
         ChannelState low{};   // the low-pass's state
         ChannelState base{};  // what the high-pass takes away
         // Adds the echo to `out` (times `scale`), feeding it `in`; send and return move in a line over the chunk.

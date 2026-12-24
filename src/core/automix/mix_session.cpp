@@ -173,7 +173,7 @@ void MixSession::GainAhead(double heard) {
         const Curves& curves = m_plan.curves;
         return DeckGains{CurveAt(curves.b, aTime, gains.b), CurveAt(curves.a, aTime, gains.a),
                          gains.bLow, gains.aLow, gains.bFilter, gains.aFilter,
-                         EchoSendAt(m_plan, aTime), Echoes(m_plan) ? 1.0 : 0.0, gains.bThin, gains.aMuffle,
+                         EchoSendAt(m_plan, aTime), EchoReturnAt(m_plan, aTime), gains.bThin, gains.aMuffle,
                          GateAt(m_plan, aTime), ReverbSendAt(m_plan, aTime),
                          CurveAt(curves.bLowPass, aTime, 0), CurveAt(curves.bHighPass, aTime, 0),
                          CurveAt(curves.aLowPass, aTime, 0), CurveAt(curves.aHighPass, aTime, 0)};
@@ -187,6 +187,9 @@ void MixSession::GainAhead(double heard) {
     std::vector<double> edges;
     for (const GainKey& key : m_plan.keys) edges.push_back(key.at);
     if (Echoes(m_plan)) edges.insert(edges.end(), {m_plan.echo.from, m_plan.echo.to});
+    // An echo fed more and more is cut off at its fullest, not let down over a step.
+    if (m_plan.echo.rises) edges.push_back(m_plan.echo.to - kGateEdge);
+    if (m_plan.echo.fadeTo != 0) edges.insert(edges.end(), {m_plan.echo.fadeFrom, m_plan.echo.fadeTo});
     if (Reverbs(m_plan)) edges.insert(edges.end(), {m_plan.reverb.from, m_plan.reverb.to});
     const Curves& curves = m_plan.curves;
     for (const Curve* curve : {&curves.a, &curves.b, &curves.aLowPass, &curves.bLowPass, &curves.aHighPass, &curves.bHighPass}) {

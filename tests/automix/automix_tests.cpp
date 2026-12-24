@@ -1828,6 +1828,41 @@ TEST_CASE(AutoMix_CheckKeepsAGlideAndItsCurvesWithinWhatCanBePlayed) {
     CHECK(refused([](MixPlan& p) { p.curves.a = Curve(kMaxCurvePoints + 1); }));
 }
 
+TEST_CASE(AutoMix_AnEchoCanGrowAndFadeWithinTheMix) {
+    std::string error;
+    auto read = [&](const char* echo) {
+        return PlanFromJson(*ampify::Json::Parse(std::string(R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"echo":)") +
+                                                 echo + "}"), &error);
+    };
+    const std::optional<MixPlan> plan =
+        read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"level":0.5,"rises":true,"lowPass":3500,"fade":[106,108]})");
+    REQUIRE(plan.has_value());
+    CHECK(Check(*plan, 200, 200).empty());
+    CHECK(plan->echo.lowPass == 3500);
+    CHECK_NEAR(EchoSendAt(*plan, 101), 0.25, 1e-9);
+    CHECK_NEAR(EchoSendAt(*plan, 103.99), 0.9975, 1e-9);
+    CHECK(EchoSendAt(*plan, 104) == 0 && EchoSendAt(*plan, 99) == 0);
+    CHECK(EchoReturnAt(*plan, 105) == 1 && EchoReturnAt(*plan, 108) == 0);
+    CHECK_NEAR(EchoReturnAt(*plan, 107), 0.5, 1e-9);
+    CHECK(EchoAfter(*plan) == 0);  // gone with the mix
+
+    const std::optional<MixPlan> usual = read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6})");
+    REQUIRE(usual.has_value());
+    CHECK(EchoSendAt(*usual, 100) == 1 && EchoReturnAt(*usual, 108) == 1 && usual->echo.lowPass == 0);
+
+    auto refused = [&](auto change) {
+        MixPlan other = *plan;
+        change(other.echo);
+        return !Check(other, 200, 200).empty();
+    };
+    CHECK(refused([](Echo& e) { e.lowPass = 5; }));
+    CHECK(refused([](Echo& e) { e.fadeTo = 109; }));
+    CHECK(refused([](Echo& e) { e.fadeFrom = 108; }));
+    CHECK(refused([](Echo& e) { e.fadeFrom = 99; }));
+    CHECK(!read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"fade":[106]})").has_value());
+    CHECK(!read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"lowPass":"low"})").has_value());
+}
+
 TEST_CASE(AutoMix_ThePlanReadsAGlideAndItsCurves) {
     std::string error;
     std::optional<MixPlan> plan = PlanFromJson(*ampify::Json::Parse(

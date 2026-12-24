@@ -43,6 +43,13 @@ struct Echo {
     double delay = 0;  // 0: no echo
     double feedback = 0;
     double level = kEchoLevel;
+    // Apple's own way, each by itself: A goes in more and more, from nothing at `from` to all of it at `to`; one low-pass at
+    // `lowPass` hertz darkens the repeats, in place of the deck's two filters; and the echo goes away from `fadeFrom` to
+    // `fadeTo`, with nothing of it left to ring after.
+    bool rises = false;
+    double lowPass = 0;  // 0: the deck's filters
+    double fadeFrom = 0;
+    double fadeTo = 0;  // 0: it rings on
 };
 
 // The loop rolled shorter, as a DJ rolls a bar into a drop: from `at` (A's time, which runs on through the loop) the
@@ -221,8 +228,10 @@ double GateAt(const MixPlan& plan, double aTime);
 // How open a stab leaves B at A's time `aTime`, 0..1: 1 from each beat for `on` seconds, with short edges.
 double StabAt(const Gate& gate, double aTime);
 
-// 1 while A goes into the echo, at A's time `aTime`, else 0.
+// How much of A goes into the echo at A's time `aTime`, 0..1.
 double EchoSendAt(const MixPlan& plan, double aTime);
+// How much of the echo is heard then, 0..1.
+double EchoReturnAt(const MixPlan& plan, double aTime);
 // Seconds the echo's repeats still ring after the last key, as they pass for the listener: until they are 40 dB down,
 // 8 s at most.
 double EchoAfter(const MixPlan& plan);

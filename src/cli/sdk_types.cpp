@@ -152,13 +152,14 @@ type AutoMixState = {
   next: AutoMixSong | null;
   mix: { phase: AutoMixPhase; next: string | null; reason: string | null; stepErrorDb: number | null; seeks: number };
   // what a plan may ask for beyond volumes, bass and speed; none before Ampify 1.5.5
-  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll" | "atmos" | "voice-out" | "reverb" | "curves" | "glide")[];
+  features?: ("cut" | "filter" | "echo" | "loop" | "crossover" | "gate" | "roll" | "atmos" | "voice-out" | "reverb" | "curves" | "glide" | "echo-fade")[];
 };
 // keys: [time in the current song, its volume, the next song's volume], from [t, 1, 0] to [t2, 0, 1], or the same
 // with the bass of each song (1 kept, 0 taken away), then how far each is filtered (0 not at all), then the current
 // song's low-pass and the next song's high-pass (crossover); two keys at the same time are a cut. rate: the current
 // song's speed in the mix, reached from rateFrom. echo: the current song from `from` to `to` also into an echo,
-// `delay` seconds apart, coming back at `level`. loop: its `length` seconds at `from` over and over, rolled shorter
+// `delay` seconds apart, coming back at `level`; when it `rises`, fed from nothing at `from` to all at `to`; `lowPass` its
+// only filter, in hertz; gone over `fade`. loop: its `length` seconds at `from` over and over, rolled shorter
 // at each of `rolls`. gate: the next song in stabs from each of `beats`. voiceOut: the current song's voice turned
 // down from `from` to `to`, to `keep` of it. reverb: the current song sent into a reverb, from none at `from` to
 // `send` of it at `to` and on, until it is gone. glideTo: both songs change speed, the current one from its own to
@@ -173,7 +174,8 @@ type AutoMixPlan = {
          [number, number, number, number, number, number, number, number, number])[];
   rate?: number;
   rateFrom?: number;
-  echo?: { from: number; to: number; delay: number; feedback: number; level?: number };
+  echo?: { from: number; to: number; delay: number; feedback: number; level?: number;
+           rises?: boolean; lowPass?: number; fade?: [number, number] };
   loop?: { from: number; length: number; rolls?: [number, number][] };
   gate?: { beats: number[]; on: number; duck: number; until: number };
   voiceOut?: { from: number; to: number; keep: number };
