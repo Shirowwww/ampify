@@ -1,19 +1,31 @@
 # Changelog
 
-## Unreleased
+## 1.9.1 (2026-12-25)
+
+Fixes for the Marketplace, theme imports and what a theme leaves behind.
+
+### Themes
 
 - `ampify theme import --yes` keeps the theme it replaces until the new one works. A failed import deleted it, and so did
   importing a theme from its own folder.
+- Resizing the window or the sidebar after removing a theme no longer moves the playback bar back to where the theme had
+  put it.
+
+### Extensions
+
 - The Marketplace keeps its last good catalog when a network answers with a sign-in page instead.
 - Marketplace pages no longer wait for an install running at the same time, and a download on a dead connection stops
   after a minute.
 - Installing from the Marketplace works when `themes`, `extensions`, `apps` or `snippets` is a link to a folder on
   another drive.
 - An extension's web requests stay on the hosts it declares: a redirect to another host is no longer followed.
-- Resizing the sidebar after removing a theme no longer moves the playback bar back to where the theme had put it.
 - A card whose color changes under the pointer keeps the new one when the pointer leaves.
+
+### Other
+
 - Dragging the sidebar's entries into another order keeps a copy of a `sidebar.json` that could not be read, as
   `sidebar.json.invalid`. The entries it hid were lost.
+- On the Ampify page, a setting you are led to twice in a row no longer stays highlighted.
 - A folder with a broken name in `themes` no longer stops the `ampify` command.
 
 ## 1.9.0 (2026-12-24)
