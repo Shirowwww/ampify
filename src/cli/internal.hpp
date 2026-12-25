@@ -117,8 +117,12 @@ int CmdInstallKit(Context& ctx);
 // Downloads an https address with curl, or copies a file:// address. The caller has checked the address policy.
 bool FetchTo(const std::string& url, const std::filesystem::path& destination, std::string& error, int maxSeconds = 0);
 
+// Moves the folder `staged` to `destination`, on the same drive. The folder that was there is kept beside it until the
+// new one is in place, and comes back when that fails.
+bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error);
+
 // Reads the catalogue given by --catalog, by catalog.url in the settings, or by default. A remote catalogue that
-// cannot be downloaded falls back to the last copy that worked. Prints the problem and returns false on failure.
+// cannot be downloaded or read falls back to the last copy that worked. Prints the problem and returns false on failure.
 bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local);
 
 // The GitHub address of the latest kit release, or of the release tagged v<version>.

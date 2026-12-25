@@ -78,6 +78,29 @@ void RemoveQuietly(const std::filesystem::path& path) {
 
 }  // namespace
 
+bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error) {
+    std::error_code ec;
+    const std::filesystem::path previous =
+        destination.parent_path() / Utf8ToPath("." + Utf8(destination.filename()) + ".previous");
+    std::filesystem::create_directories(destination.parent_path(), ec);
+    RemoveQuietly(previous);
+    if (std::filesystem::exists(destination, ec)) {
+        std::filesystem::rename(destination, previous, ec);
+        if (ec) {
+            error = "cannot replace: " + Utf8(destination);
+            return false;
+        }
+    }
+    std::filesystem::rename(staged, destination, ec);
+    if (ec) {
+        if (std::filesystem::exists(previous, ec)) std::filesystem::rename(previous, destination, ec);
+        error = "cannot install: " + Utf8(destination);
+        return false;
+    }
+    RemoveQuietly(previous);
+    return true;
+}
+
 bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
     Settings settings;
     settings.Load(ctx.kit.Settings());
@@ -85,6 +108,7 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
 
     std::vector<std::string> errors;
     std::string text;
+    std::optional<Catalog> parsed;
     std::filesystem::path cached = ctx.kit.Cache() / "catalog.json";
 
     if (source.starts_with("https://")) {
@@ -96,19 +120,23 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
         std::filesystem::create_directories(ctx.kit.Downloads(), ec);
         RemoveLeftovers(ctx.kit.Downloads() / "catalog.json");
         std::string error;
-        if (!platform::DownloadHttps(source, part, error) || !ReadWholeFile(part, text)) {
-            RemoveQuietly(part);
-            if (!ReadWholeFile(cached, text)) {
-                ctx.err << "ampify: catalog unreachable: " << error
-                        << ". Check the internet connection, then try again.\n";
-                return false;
-            }
-            ctx.err << "ampify: remote catalog unreachable, using the local copy\n";
-        } else {
-            RemoveQuietly(part);
+        const bool fetched = platform::DownloadHttps(source, part, error) && ReadWholeFile(part, text);
+        RemoveQuietly(part);
+        // Parsed before it is kept: a hotel's sign-in page answers 200 too, and took the place of the good copy.
+        if (fetched) parsed = ParseCatalog(text, local, errors);
+        std::string copy;
+        if (parsed) {
             std::filesystem::create_directories(ctx.kit.Cache(), ec);
             std::string writeError;
             WriteTextFile(cached, text, writeError);
+        } else if (ReadWholeFile(cached, copy)) {
+            ctx.err << "ampify: remote catalog " << (fetched ? "unreadable" : "unreachable")
+                    << ", using the local copy\n";
+            text = std::move(copy);
+        } else if (!fetched) {
+            ctx.err << "ampify: catalog unreachable: " << error
+                    << ". Check the internet connection, then try again.\n";
+            return false;
         }
     } else {
         local = true;
@@ -119,7 +147,10 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
         }
     }
 
-    std::optional<Catalog> parsed = ParseCatalog(text, local, errors);
+    if (!parsed) {
+        errors.clear();
+        parsed = ParseCatalog(text, local, errors);
+    }
     if (!parsed) {
         ctx.err << "ampify: invalid catalog\n";
         for (const std::string& problem : errors) ctx.err << "  - " << problem << "\n";
@@ -230,26 +261,9 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
         return Failure(ctx, mismatch);
     }
 
-    // Swap the folders: the previous version is kept until the new one is in place.
-    std::filesystem::path destination = ctx.kit.Element(ToString(entry.kind), entry.id);
-    std::filesystem::path previous = ctx.kit.Folder(ToString(entry.kind)) / ("." + entry.id + ".previous");
-    std::filesystem::create_directories(ctx.kit.Folder(ToString(entry.kind)), ec);
-    RemoveQuietly(previous);
-    if (std::filesystem::exists(destination, ec)) {
-        std::filesystem::rename(destination, previous, ec);
-        if (ec) {
-            RemoveQuietly(staging);
-            return Failure(ctx, "cannot replace: " + Utf8(destination));
-        }
-    }
-    std::filesystem::rename(extracted, destination, ec);
-    if (ec) {
-        if (std::filesystem::exists(previous, ec)) std::filesystem::rename(previous, destination, ec);
-        RemoveQuietly(staging);
-        return Failure(ctx, "cannot install: " + Utf8(destination));
-    }
+    const bool replaced = ReplaceFolder(extracted, ctx.kit.Element(ToString(entry.kind), entry.id), error);
     RemoveQuietly(staging);
-    RemoveQuietly(previous);
+    if (!replaced) return Failure(ctx, error);
     // A running kernel loads the new folder at once (installed disabled), or restarts the updated element.
     RequestReload(ctx, {isUpdate ? "restart " + ReloadTarget(ToString(entry.kind), entry.id) : std::string("rescan")});
 

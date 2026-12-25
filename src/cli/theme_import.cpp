@@ -273,29 +273,30 @@ int CmdThemeImport(Context& ctx) {
             std::filesystem::remove_all(work, ec);
             return Failure(ctx, "the theme " + id + " already exists: use --yes to replace it, or give another id");
         }
-        std::filesystem::remove_all(target, ec);
     }
 
+    // Made and checked apart from the theme it replaces, which may be the source itself, and swapped in once it works.
+    std::filesystem::path staged = work / "staged";
     bool kitTheme = std::filesystem::is_regular_file(folder / "manifest.json", ec);
     if (kitTheme) {
-        std::filesystem::copy(folder, target, std::filesystem::copy_options::recursive, ec);
+        std::filesystem::copy(folder, staged, std::filesystem::copy_options::recursive, ec);
         if (ec) error = "cannot copy: " + ec.message();
     } else {
         std::string author = source.owner.empty() ? "spicetify" : source.owner;
-        if (!ConvertSpicetifyTheme(folder, target, id, author, source.url.empty() ? args[2] : source.url, error)) {
-            std::filesystem::remove_all(target, ec);
+        ConvertSpicetifyTheme(folder, staged, id, author, source.url.empty() ? args[2] : source.url, error);
+    }
+    theme::Theme loaded;
+    if (error.empty()) {
+        theme::FolderFiles files(staged);
+        loaded = theme::LoadTheme(id, GenericPathToUtf8(staged), files);
+        if (!loaded.usable) {
+            error = "theme refused by the theme engine: " +
+                    (loaded.problems.empty() ? std::string("unknown reason") : loaded.problems.front());
         }
     }
+    if (error.empty()) ReplaceFolder(staged, target, error);
     std::filesystem::remove_all(work, ec);
     if (!error.empty()) return Failure(ctx, error);
-
-    theme::FolderFiles files(target);
-    theme::Theme loaded = theme::LoadTheme(id, GenericPathToUtf8(target), files);
-    if (!loaded.usable) {
-        std::filesystem::remove_all(target, ec);
-        return Failure(ctx, "theme refused by the theme engine: " +
-                                (loaded.problems.empty() ? std::string("unknown reason") : loaded.problems.front()));
-    }
     for (const std::string& problem : loaded.problems) ctx.out << "Warning: " << problem << "\n";
     ctx.out << "Theme " << id << " imported" << (kitTheme ? "" : " (Spicetify colors)") << ".\n";
     if (!loaded.schemes.empty()) {

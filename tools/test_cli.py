@@ -413,6 +413,22 @@ class SpicetifyImport(AmpifyTestCase):
         self.assertEqual(self.ampify("theme", "import", folder, "--yes").returncode, 0)
         self.assertEqual(self.ampify("theme", "import", folder, "other").returncode, 0)
 
+    def test_import_of_the_theme_itself_keeps_it(self):
+        self.assertEqual(self.ampify("theme", "import", self.write_spicetify_theme("mine")).returncode, 0)
+        installed = os.path.join(self.kit, "themes", "mine")
+        result = self.ampify("theme", "import", installed, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("main = 2E3440", self.read("themes", "mine", "color.ini"))
+
+    def test_import_that_fails_keeps_the_theme_it_would_replace(self):
+        self.assertEqual(self.ampify("theme", "import", self.write_spicetify_theme("kept")).returncode, 0)
+        broken = os.path.join(self.tmp, "broken")
+        os.makedirs(broken)
+        with open(os.path.join(broken, "user.css"), "w", encoding="utf-8") as handle:
+            handle.write(".main-view { color: red; }\n")
+        self.assertEqual(self.ampify("theme", "import", broken, "kept", "--yes").returncode, 1)
+        self.assertIn("main = 2E3440", self.read("themes", "kept", "color.ini"))
+
     def test_import_asks_which_theme_when_a_folder_holds_several(self):
         self.write_spicetify_theme("One")
         self.write_spicetify_theme("Two")

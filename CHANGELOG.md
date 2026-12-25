@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- `ampify theme import --yes` keeps the theme it replaces until the new one works. A failed import deleted it, and so did
+  importing a theme from its own folder.
+- The Marketplace keeps its last good catalog when a network answers with a sign-in page instead.
+- Marketplace pages no longer wait for an install running at the same time, and a download on a dead connection stops
+  after a minute.
+- An extension's web requests stay on the hosts it declares: a redirect to another host is no longer followed.
+
 ## 1.9.0 (2026-12-24)
 
 Every theme seen again with the snippets and settings on top, and what did not fit together put right.
