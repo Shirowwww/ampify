@@ -2,6 +2,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <functional>
 #include <map>
 #include <memory>
@@ -21,6 +22,12 @@ inline constexpr std::size_t kMaxOutputBytes = std::size_t{8} << 20;
 // Reads a command's pipe (a HANDLE) to the end whatever the size, so the command never blocks on a full pipe.
 // `complete` is false when the text was cut at kMaxOutputBytes.
 std::string ReadCommandOutput(void* pipe, bool& complete);
+
+// Starts a program with no window and these standard handles (HANDLEs), the only ones it inherits: the Marketplace runs
+// several commands at once, and one that also held another's pipe kept that one from ending. Returns the process, which
+// the caller closes, or null with the reason in GetLastError.
+void* StartCommand(const std::filesystem::path& program, std::wstring commandLine, void* input, void* output,
+                   void* error);
 
 // Runs ampify.exe with these arguments on a thread of its own, with no window, and calls `done` there with its exit code.
 void RunAmpifyInBackground(const std::vector<std::string>& arguments, std::function<void(int code)> done);

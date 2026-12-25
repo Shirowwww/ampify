@@ -42,6 +42,13 @@ std::vector<std::string> ReadLines(const std::filesystem::path& file) {
     return lines;
 }
 
+// curl waits forever on a connection that went dead. A download under 100 bytes a second for a minute is given up; a
+// slow one that still moves goes on.
+void AddLimits(std::vector<std::string>& command, int maxSeconds) {
+    command.insert(command.end() - 1, {"--connect-timeout", "30", "--speed-limit", "100", "--speed-time", "60"});
+    if (maxSeconds > 0) command.insert(command.end() - 1, {"--max-time", std::to_string(maxSeconds)});
+}
+
 }  // namespace
 
 std::filesystem::path TemporaryFile(const std::string& stem) {
@@ -106,7 +113,7 @@ bool DownloadHttps(const std::string& url, const std::filesystem::path& destinat
                                         "--output",
                                         PathToUtf8(destination),
                                         url};
-    if (maxSeconds > 0) command.insert(command.end() - 1, {"--max-time", std::to_string(maxSeconds)});
+    AddLimits(command, maxSeconds);
     int code = Run(command);
     if (code != 0) {
         error = "download failed (code " + std::to_string(code) + "): " + url;
@@ -126,7 +133,7 @@ bool DownloadHttpsRange(const std::string& url, std::uint64_t first, std::uint64
                                         std::to_string(first) + "-" + std::to_string(first + count - 1),
                                         "--max-filesize", std::to_string(count), "--output", PathToUtf8(destination),
                                         url};
-    if (maxSeconds > 0) command.insert(command.end() - 1, {"--max-time", std::to_string(maxSeconds)});
+    AddLimits(command, maxSeconds);
     int code = Run(command);
     if (code != 0) {
         error = "download failed (code " + std::to_string(code) + "): " + url;

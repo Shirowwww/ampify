@@ -2,6 +2,8 @@
 
 #include <windows.h>
 
+#include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <thread>
 
@@ -12,7 +14,9 @@ namespace ampify::win {
 
 namespace {
 
-constexpr DWORD kRunLimitMs = 5 * 60 * 1000;
+// How long a command may take to end once it has closed its output. The work itself has no limit here: installing Sing
+// downloads for many minutes, and curl gives up on a dead connection (src/cli/platform.cpp).
+constexpr DWORD kExitLimitMs = 5 * 60 * 1000;
 
 struct RunResult {
     int code = -1;
@@ -50,23 +54,15 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
     SetHandleInformation(errRead, HANDLE_FLAG_INHERIT, 0);
     HANDLE input = CreateFileW(L"NUL", GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, &inherit, OPEN_EXISTING, 0, nullptr);
 
-    STARTUPINFOW startup{};
-    startup.cb = sizeof(startup);
-    startup.dwFlags = STARTF_USESTDHANDLES;
-    startup.hStdInput = input;
-    startup.hStdOutput = outWrite;
-    startup.hStdError = errWrite;
-    PROCESS_INFORMATION process{};
-    std::wstring mutableLine = commandLine;
-    BOOL started = CreateProcessW(program.c_str(), mutableLine.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW, nullptr,
-                                  program.parent_path().c_str(), &startup, &process);
+    HANDLE process = StartCommand(program, commandLine, input, outWrite, errWrite);
+    const DWORD failure = process ? ERROR_SUCCESS : GetLastError();
     CloseHandle(outWrite);
     CloseHandle(errWrite);
     if (input != INVALID_HANDLE_VALUE) CloseHandle(input);
-    if (!started) {
+    if (!process) {
         CloseHandle(outRead);
         CloseHandle(errRead);
-        result.err = std::string(kCliFile) + " did not start (error " + std::to_string(GetLastError()) + ")";
+        result.err = std::string(kCliFile) + " did not start (error " + std::to_string(failure) + ")";
         return result;
     }
 
@@ -74,12 +70,12 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
     bool errComplete = true, outComplete = true;
     std::thread errReader([&errText, &errComplete, errRead] { errText = ReadCommandOutput(errRead, errComplete); });
     result.out = ReadCommandOutput(outRead, outComplete);
-    if (WaitForSingleObject(process.hProcess, kRunLimitMs) == WAIT_TIMEOUT) {
-        TerminateProcess(process.hProcess, 1);
-        WaitForSingleObject(process.hProcess, 5000);
+    if (WaitForSingleObject(process, kExitLimitMs) == WAIT_TIMEOUT) {
+        TerminateProcess(process, 1);
+        WaitForSingleObject(process, 5000);
     } else {
         DWORD code = 1;
-        GetExitCodeProcess(process.hProcess, &code);
+        GetExitCodeProcess(process, &code);
         result.code = static_cast<int>(code);
     }
     errReader.join();
@@ -87,12 +83,48 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
     if (!outComplete) result.err += "\nthe answer of " + std::string(kCliFile) + " is too long and was cut";
     CloseHandle(outRead);
     CloseHandle(errRead);
-    CloseHandle(process.hThread);
-    CloseHandle(process.hProcess);
+    CloseHandle(process);
     return result;
 }
 
 }  // namespace
+
+void* StartCommand(const std::filesystem::path& program, std::wstring commandLine, void* input, void* output,
+                   void* error) {
+    std::vector<HANDLE> handles;
+    for (HANDLE handle : {input, output, error}) {
+        const bool usable = handle != nullptr && handle != INVALID_HANDLE_VALUE;
+        if (usable && std::find(handles.begin(), handles.end(), handle) == handles.end()) handles.push_back(handle);
+    }
+    SIZE_T size = 0;
+    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);  // asks for the size only
+    std::vector<std::byte> storage(size);
+    auto* attributes = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(storage.data());
+    if (!InitializeProcThreadAttributeList(attributes, 1, 0, &size)) return nullptr;
+
+    STARTUPINFOEXW startup{};
+    startup.StartupInfo.cb = sizeof(startup);
+    startup.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
+    startup.StartupInfo.hStdInput = input;
+    startup.StartupInfo.hStdOutput = output;
+    startup.StartupInfo.hStdError = error;
+    startup.lpAttributeList = attributes;
+    PROCESS_INFORMATION process{};
+    const bool started =
+        UpdateProcThreadAttribute(attributes, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, handles.data(),
+                                  handles.size() * sizeof(HANDLE), nullptr, nullptr) &&
+        CreateProcessW(program.c_str(), commandLine.data(), nullptr, nullptr, TRUE,
+                       CREATE_NO_WINDOW | EXTENDED_STARTUPINFO_PRESENT, nullptr, program.parent_path().c_str(),
+                       &startup.StartupInfo, &process);
+    const DWORD failure = started ? ERROR_SUCCESS : GetLastError();
+    DeleteProcThreadAttributeList(attributes);
+    if (!started) {
+        SetLastError(failure);
+        return nullptr;
+    }
+    CloseHandle(process.hThread);
+    return process.hProcess;
+}
 
 std::string ReadCommandOutput(void* pipe, bool& complete) {
     std::string text;
