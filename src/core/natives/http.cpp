@@ -34,6 +34,23 @@ std::string HttpsHost(const std::string& url) {
     return ToLowerAscii(host);
 }
 
+std::string SameHostRedirect(const std::string& url, const std::string& location) {
+    const std::string host = HttpsHost(url);
+    const std::string to = location.substr(0, location.find('#'));
+    if (host.empty() || to.empty()) return {};
+    const size_t mark = to.find_first_of(":/?");
+    const bool hasScheme = mark != std::string::npos && to[mark] == ':';
+    if (hasScheme || to.starts_with("//")) {
+        const std::string absolute = hasScheme ? to : "https:" + to;
+        return HttpsHost(absolute) == host ? absolute : std::string();
+    }
+    const std::string base = url.substr(0, url.find_first_of("?#"));
+    const size_t path = base.find('/', std::string_view("https://").size());
+    if (to.front() == '/') return base.substr(0, path) + to;
+    if (to.front() == '?') return base + to;
+    return (path == std::string::npos ? base + "/" : base.substr(0, base.rfind('/') + 1)) + to;
+}
+
 }  // namespace ampify
 
 namespace ampify::natives {

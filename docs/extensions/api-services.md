@@ -23,7 +23,7 @@ Ampify.clipboard.paste()                     // clipboard.read; string, or null 
 
 ## Web requests
 
-Permission `network:<host>`. https only, to declared hosts.
+Permission `network:<host>`. https only, to declared hosts. A redirect is followed on the same host only.
 
 ```js
 Ampify.http.get(url, { headers })            // Promise: { status, text }

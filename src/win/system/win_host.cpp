@@ -50,6 +50,7 @@ namespace {
 // Apple Music's web player script, read for its public token every few weeks, weighs about 3.3 MB.
 constexpr size_t kMaxResponseBytes = size_t{8} << 20;
 constexpr std::chrono::seconds kAnswerDeadline{15};       // reading the answer, after the headers came
+constexpr int kMaxRedirects = 5;
 constexpr auto kBalloonDuration = std::chrono::seconds(8);
 
 // Returns the virtual key of a key name written by Ampify's normalizer (see src/core/prelude/keyboard.cpp), or 0.
@@ -555,8 +556,23 @@ HttpResponse WinHost::Send(const wchar_t* verb, const std::string& url, const st
     return win::SendHttps(verb, url, body, headers);
 }
 
-HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const std::string& body,
-                            const HttpHeaders& headers) {
+namespace {
+
+// Where the answer redirects to, as the server wrote it; empty when it does not.
+std::string RedirectOf(HINTERNET request, DWORD status) {
+    if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return {};
+    wchar_t location[4096];
+    DWORD bytes = sizeof location;
+    if (!WinHttpQueryHeaders(request, WINHTTP_QUERY_LOCATION, WINHTTP_HEADER_NAME_BY_INDEX, location, &bytes,
+                             WINHTTP_NO_HEADER_INDEX)) {
+        return {};
+    }
+    return win::ToUtf8(std::wstring(location, bytes / sizeof(wchar_t)));
+}
+
+// One request, whose redirect goes to `redirect` instead of being followed.
+HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::string& body, const HttpHeaders& headers,
+                      std::string& redirect) {
     std::wstring wide = win::FromUtf8(url);
     wchar_t host[256] = {};
     wchar_t path[2048] = {};
@@ -586,7 +602,9 @@ HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const s
     // The names were checked by the http module (content-type, authorization, accept), the values have no line break.
     std::wstring extra;
     for (const auto& [name, value] : headers) extra += win::FromUtf8(name) + L": " + win::FromUtf8(value) + L"\r\n";
+    DWORD never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
     bool ok = request &&
+              WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &never, sizeof never) &&
               WinHttpSendRequest(request, extra.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : extra.c_str(),
                                  extra.empty() ? 0 : static_cast<DWORD>(-1L),
                                  body.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char*>(body.data()),
@@ -599,6 +617,7 @@ HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const s
         WinHttpQueryHeaders(request, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, WINHTTP_HEADER_NAME_BY_INDEX,
                             &status, &size, WINHTTP_NO_HEADER_INDEX);
         response.status = static_cast<int>(status);
+        redirect = RedirectOf(request, status);
 
         // The receive timeout counts per read: a host that sends a byte every few seconds would keep the request, and
         // the element's restart that waits for it, going for minutes. The whole answer gets a deadline instead.
@@ -621,6 +640,30 @@ HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const s
     if (connection) WinHttpCloseHandle(connection);
     WinHttpCloseHandle(session);
     return response;
+}
+
+}  // namespace
+
+HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const std::string& body,
+                            const HttpHeaders& headers) {
+    const std::string noBody;
+    std::wstring method = verb;
+    std::string target = url;
+    const std::string* sent = &body;
+    for (int hop = 0; hop <= kMaxRedirects; hop++) {
+        std::string redirect;
+        HttpResponse response = SendOnce(method.c_str(), target, *sent, headers, redirect);
+        if (redirect.empty()) return response;
+        target = SameHostRedirect(target, redirect);
+        if (target.empty()) return {0, "network: redirected to another host, which is not followed"};
+        // As browsers do: what follows a 303, or a POST answered 301 or 302, is a GET.
+        const bool becomesGet = response.status == 303 || (response.status < 303 && method == L"POST");
+        if (becomesGet) {
+            method = L"GET";
+            sent = &noBody;
+        }
+    }
+    return {0, "network: too many redirects"};
 }
 
 }  // namespace ampify

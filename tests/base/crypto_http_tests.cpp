@@ -67,6 +67,23 @@ TEST_CASE(HttpPost_FollowsTheRulesOfGet) {
     }
 }
 
+TEST_CASE(SameHostRedirect_StaysOnTheHostOfTheFirstUrl) {
+    const std::string from = "https://api.example.org/v1/list?page=1";
+    using ampify::SameHostRedirect;
+    CHECK(SameHostRedirect(from, "https://API.example.org/v2#top") == "https://API.example.org/v2");
+    CHECK(SameHostRedirect(from, "//api.example.org/v2") == "https://api.example.org/v2");
+    CHECK(SameHostRedirect(from, "/us/new?a=b") == "https://api.example.org/us/new?a=b");
+    CHECK(SameHostRedirect(from, "other") == "https://api.example.org/v1/other");
+    CHECK(SameHostRedirect(from, "?page=2") == "https://api.example.org/v1/list?page=2");
+    CHECK(SameHostRedirect("https://api.example.org", "other") == "https://api.example.org/other");
+
+    for (const char* elsewhere : {"https://evil.example/?d=1", "//evil.example/", "http://api.example.org/v2",
+                                  "https://api.example.org@evil.example/", "https://api.example.org.evil.example/",
+                                  "file:///C:/x", ""}) {
+        CHECK(SameHostRedirect(from, elsewhere).empty());
+    }
+}
+
 TEST_CASE(HttpSend_PutPatchAndDeleteFollowTheRulesOfPost) {
     ampify::test::ServiceFixture<> f;
     auto element = f.Make("sender", R"(

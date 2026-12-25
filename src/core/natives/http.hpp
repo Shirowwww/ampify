@@ -17,6 +17,10 @@ using HttpHeaders = std::vector<std::pair<std::string, std::string>>;
 // The host of an https URL, lowercase, or empty when the URL has another form (src/core/natives/http.cpp).
 std::string HttpsHost(const std::string& url);
 
+// Where the redirect `location` of an answer from `url` leads, when that is https on the same host; else empty. Only
+// the first URL is checked against the manifest, so a redirect must not lead to a host it does not declare.
+std::string SameHostRedirect(const std::string& url, const std::string& location);
+
 struct HttpPostHost {
     static constexpr std::string_view kCapabilityName = "http.post";
     virtual ~HttpPostHost() = default;
