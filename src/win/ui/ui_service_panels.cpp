@@ -362,7 +362,7 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
         start = parentRight - padding;
     }
     // Ours is exactly a panel and a gap wide: at 125 % the measures round, and a room a hair short of it sent the
-    // column floating over the squeezed pages, on their left (Victor, 2026-11-10, 1.3.1 in a narrow window). It docks
+    // column floating over the squeezed pages, on their left (seen 2026-11-10, 1.3.1 in a narrow window). It docks
     // as long as a panel fits, the gap shrinking first.
     const double least = ours ? kPanelWidth : kPanelWidth + 8;
     if (room + 0.5 < least) return false;
@@ -435,7 +435,7 @@ controls::NavigationView SidebarNavigation(const WindowContext& context) {
 
 // Apple folds its sidebar for its own right pane as if the window were the pane narrower (MainPage raises the
 // threshold from 1325 to 1685 for its 360 pixels); the column takes room the same way, so the threshold grows by it
-// while the pages make it (Victor, 2026-11-24: a playlist's Share and More buttons cut off in a 1509-pixel window).
+// while the pages make it (seen 2026-11-24: a playlist's Share and More buttons cut off in a 1509-pixel window).
 // Apple writes its own threshold again as its pane opens or closes: that is the new base.
 void FoldSidebarForRoom(WindowContext& context, double room) {
     controls::NavigationView sidebar = context.roomSidebar.get();

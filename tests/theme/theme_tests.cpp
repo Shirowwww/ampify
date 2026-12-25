@@ -4598,7 +4598,7 @@ TEST_CASE(Engine_MovesItemsInOrderAndUndoesTheMoves) {
 }
 
 // A later `order: revert` over an earlier `order` puts the item back where Apple Music has it, even when the same theme
-// is saved again (Copilot's finding on OrderRules).
+// is saved again (OrderRules).
 TEST_CASE(Session_RevertOfAnOrderGivesTheItemItsPlaceBack) {
     ListTree tree({"A", "B", "C", "D"});
     MemoryFiles moved;

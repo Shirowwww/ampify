@@ -86,7 +86,7 @@ TEST_CASE(SidebarHold_PinPushesThePagesOnlyWhereAppleOpensItsSidebar) {
 
 TEST_CASE(SidebarFold_PanelsStandBesideThePagesWhereApplesOwnPaneWould) {
     // Ampify's column takes 388 pixels (a panel and its gap); Apple's pane, 360 of a 1440-pixel window.
-    CHECK(ampify::ColumnStandsBesidePages(1509, 388, 0, false, 8));  // Victor's window, 2026-11-24
+    CHECK(ampify::ColumnStandsBesidePages(1509, 388, 0, false, 8));  // a window seen 2026-11-24
     CHECK(ampify::ColumnStandsBesidePages(1476, 388, 0, false, 8));
     CHECK(!ampify::ColumnStandsBesidePages(1475, 388, 0, false, 8));
     CHECK(!ampify::ColumnStandsBesidePages(1200, 388, 0, true, 8));
