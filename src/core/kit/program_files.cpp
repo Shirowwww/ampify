@@ -3,6 +3,7 @@
 #include <system_error>
 
 #include "../base/text_util.hpp"
+#include "kit_layout.hpp"
 
 namespace ampify {
 
@@ -48,6 +49,21 @@ void RemoveCopies(const std::vector<ProgramFile>& files) {
 }
 
 }  // namespace
+
+std::vector<ProgramFile> FilesToInstall(const fs::path& source, const fs::path& target) {
+    std::vector<ProgramFile> files;
+    auto add = [&](std::string_view name) {
+        std::error_code ec;
+        const ProgramFile file{source / name, target / name};
+        if (!fs::equivalent(file.source, file.destination, ec)) files.push_back(file);
+    };
+    for (std::string_view name : InstalledFiles()) add(name);
+    for (std::string_view name : PackageTextFiles()) {
+        std::error_code ec;
+        if (fs::exists(source / name, ec)) add(name);
+    }
+    return files;
+}
 
 std::string ReplaceProgramFiles(const std::vector<ProgramFile>& files) {
     std::error_code ec;

@@ -530,13 +530,7 @@ Outcome CopyProgramFiles(const fs::path& source, const fs::path& target, Log& lo
         log.Write("Could not create the folder: " + error.message());
         return stopHere(kExitError, Tr("setup.folderFailed"));
     }
-    std::vector<ampify::ProgramFile> files;
-    for (std::string_view name : ampify::InstalledFiles()) {
-        const std::wstring wideName = ampify::win::FromUtf8(name);
-        // The installed copy run again to repair: it is its own source.
-        if (fs::exists(target / wideName, error) && fs::equivalent(source / wideName, target / wideName, error)) continue;
-        files.push_back({source / wideName, target / wideName});
-    }
+    const std::vector<ampify::ProgramFile> files = ampify::FilesToInstall(source, target);
     if (const std::string stopped = ampify::ReplaceProgramFiles(files); !stopped.empty()) {
         log.Write("Files left as they were: " + stopped);
         return stopHere(kExitRefused, Tr("setup.copyFailed", {{"name", "Ampify"}}));

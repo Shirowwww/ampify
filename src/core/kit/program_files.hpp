@@ -13,6 +13,10 @@ struct ProgramFile {
     std::filesystem::path destination;
 };
 
+// What the installer copies from `source`, an extracted package, to `target`: InstalledFiles(), and the text files the
+// package has. A file that already is its own destination, as when the installed copy runs again, is left out.
+std::vector<ProgramFile> FilesToInstall(const std::filesystem::path& source, const std::filesystem::path& target);
+
 // Puts every file in place, or none: Windows starts the installed launcher with Apple Music, so a launcher missing or
 // cut short would keep Apple Music from starting. All are first copied beside their destination (name.new), then only
 // renamed; when one cannot be, those already replaced are put back. A program that runs can be renamed, not

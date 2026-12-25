@@ -215,6 +215,25 @@ std::size_t FilesIn(const std::filesystem::path& folder) {
 
 }  // namespace
 
+TEST_CASE(ProgramFiles_TheInstallerAlsoReplacesTheTextFilesOfThePackage) {
+    ScratchDir package("package"), installed("installed");
+    for (std::string_view name : ampify::InstalledFiles()) Put(package.path() / name, "new");
+    for (std::string_view name : ampify::PackageTextFiles()) {
+        Put(package.path() / name, "new");
+        Put(installed.path() / name, "old");
+    }
+
+    CHECK(ampify::ReplaceProgramFiles(ampify::FilesToInstall(package.path(), installed.path())).empty());
+    CHECK(TextOf(installed.path() / "ampify.exe") == "new");
+    CHECK(TextOf(installed.path() / "BUILD_INFO.txt") == "new");
+    CHECK(TextOf(installed.path() / "SHA256SUMS.txt") == "new");
+
+    // A build folder has no text files, and the installed copy that repairs itself has nothing to copy.
+    std::filesystem::remove(package.path() / "BUILD_INFO.txt");
+    CHECK(ampify::FilesToInstall(package.path(), installed.path()).size() == 6);
+    CHECK(ampify::FilesToInstall(installed.path(), installed.path()).empty());
+}
+
 TEST_CASE(ProgramFiles_AreReplacedAndTheOldOnesKept) {
     ScratchDir staged("staged"), installed("installed");
     Put(staged.path() / "a.exe", "new a");

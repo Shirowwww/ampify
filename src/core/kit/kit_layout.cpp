@@ -11,9 +11,15 @@ std::vector<std::string_view> InstalledFiles() {
     return {kLauncherFile, kKernelFile, kSetupFile, kCliFile};
 }
 
+std::vector<std::string_view> PackageTextFiles() {
+    return {"BUILD_INFO.txt", "README.txt", "SHA256SUMS.txt"};
+}
+
 bool IsUpdateLeftover(std::string_view fileName) {
     const std::string name = ToLowerAscii(fileName);
-    if (name == "build_info.txt" || name == "readme.txt" || name == "sha256sums.txt") return true;
+    for (std::string_view text : PackageTextFiles()) {
+        if (name == ToLowerAscii(text)) return true;
+    }
     constexpr std::string_view kOld = ".old";
     return name.size() > kOld.size() && name.compare(name.size() - kOld.size(), kOld.size(), kOld) == 0;
 }

@@ -22,9 +22,12 @@ inline constexpr std::string_view kDisplayName = "Ampify for Apple Music";
 // The files that make up the installed kit, in the order they are copied.
 std::vector<std::string_view> InstalledFiles();
 
-// True for a file that `ampify update --apply` leaves in the install folder besides InstalledFiles(): the old copy of
-// a program it replaced (name.old, name.1.old, name.last.old) and the text files of the package (BUILD_INFO.txt,
-// README.txt, SHA256SUMS.txt). The uninstaller removes them, and nothing else it did not put there.
+// The text files of the package that go beside them: which version this is, how to use it and its hashes.
+std::vector<std::string_view> PackageTextFiles();
+
+// True for a file of the install folder besides InstalledFiles(): the old copy of a program an update replaced
+// (name.old, name.1.old, name.last.old) and PackageTextFiles(). The uninstaller removes them, and nothing else it did
+// not put there.
 bool IsUpdateLeftover(std::string_view fileName);
 
 // True for the user's data folder, such as C:\Users\User\Ampify. The uninstaller only deletes a

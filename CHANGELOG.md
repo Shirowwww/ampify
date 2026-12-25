@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- Running `ampify_setup.exe` over an older version also replaces `BUILD_INFO.txt`, `README.txt` and `SHA256SUMS.txt`. They
+  kept describing the old one.
+
 ## 1.9.1 (2026-12-25)
 
 Fixes for the Marketplace, theme imports and what a theme leaves behind.
