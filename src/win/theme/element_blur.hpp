@@ -79,6 +79,7 @@ private:
     struct Look {
         std::string colours;  // FormatMatrix of the matrix, empty for none
         bool blurs = false;
+        float scale = 0;  // the pixels of the screen in one unit, as last shaped
         winrt::Microsoft::UI::Composition::ContainerVisual visual{nullptr};
         winrt::Microsoft::UI::Composition::SpriteVisual sharp{nullptr};
         winrt::Microsoft::UI::Composition::SpriteVisual blurred{nullptr};

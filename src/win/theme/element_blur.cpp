@@ -28,6 +28,7 @@
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../../core/theme/blur_band.hpp"
 #include "../../core/theme/css_values.hpp"
 #include "../artwork/image_effects.hpp"
 #include "../lyrics/lyrics_overlay.hpp"
@@ -81,11 +82,10 @@ comp::CompositionLinearGradientBrush EdgeBandMask(const comp::Compositor& compos
     mask.EndPoint({0, 1});
     const winrt::Windows::UI::Color shown{255, 0, 0, 0};
     const winrt::Windows::UI::Color clear{0, 0, 0, 0};
-    constexpr float kStep = 0.0005f;  // two stops this close make a hard edge where the element takes over
     const float top = edges.top;
     const float bottom = 1.0f - edges.bottom;
     for (auto [offset, colour] : {std::pair{0.0f, edges.top > 0 ? clear : shown}, std::pair{top, shown},
-                                  std::pair{top + kStep, clear}, std::pair{bottom - kStep, clear},
+                                  std::pair{top, clear}, std::pair{bottom, clear},  // hard edges: the element's own
                                   std::pair{bottom, shown}, std::pair{1.0f, edges.bottom > 0 ? clear : shown}}) {
         mask.ColorStops().Append(compositor.CreateColorGradientStop(offset, colour));
     }
@@ -96,6 +96,11 @@ comp::CompositionLinearGradientBrush EdgeBandMask(const comp::Compositor& compos
 // it is blurred (and a colour filter must cover all of it).
 bool ShowsOwnMiddle(const ImageFilter& filter) {
     return filter.amount > 0 && !(filter.edges == BlurEdges{}) && !filter.colours;
+}
+
+float ScreenScale(const xaml::UIElement& element) {
+    const xaml::XamlRoot root = element ? element.XamlRoot() : nullptr;
+    return root ? static_cast<float>(root.RasterizationScale()) : 1.0f;
 }
 
 comp::CompositionMaskBrush Masked(const comp::Compositor& compositor, const comp::CompositionBrush& source,
@@ -306,9 +311,9 @@ void ElementBlur::ClipAway(Entry& entry) {
     if (sized && ShowsOwnMiddle(entry.filter)) {
         const float width = static_cast<float>(sized.ActualWidth());
         const float height = static_cast<float>(sized.ActualHeight());
-        const float top = std::round(height * entry.filter.edges.top);
-        const float bottom = std::round(height * (1.0f - entry.filter.edges.bottom));
-        band = {0, top, width, std::max(0.0f, bottom - top)};
+        const auto [top, bottom] = theme::SharpBandOf(height, entry.filter.edges.top, entry.filter.edges.bottom,
+                                                      ScreenScale(clipped));
+        band = {0, top, width, bottom - top};
     }
     if (entry.scroll) entry.place.InsertScalar(L"Band", band.Y + band.Height);
     if (band == entry.kept) return;
@@ -598,11 +603,14 @@ void ElementBlur::Place(Entry& entry) {
         entry.layer.Offset({origin.X, origin.Y, 0});
     }
     if (entry.surface.SourceSize() != size) entry.surface.SourceSize(size);
+    const float scale = ScreenScale(content);
     for (Look& look : entry.looks) {
-        if (look.sharp.Size() == size) continue;
+        if (look.sharp.Size() == size && look.scale == scale) continue;
+        look.scale = scale;
         look.sharp.Size(size);
         look.blurred.Size(size);
         if (look.below) look.below.Size(size);
+        Shape(entry, look, entry.filter.edges);  // the masks meet the element's clip on a whole pixel of this size
     }
     FollowFooter(entry);
     if (!entry.clipPending) ClipAway(entry);  // the element's sharp middle follows its size
@@ -624,6 +632,10 @@ void ElementBlur::Shape(Entry& entry, Look& look, BlurEdges edges) {
         look.sharp.IsVisible(false);
         look.blurred.Brush(look.blurBrush);
         return;
+    }
+    if (const float height = look.sharp.Size().y; height > 0) {
+        const auto [top, bottom] = theme::SharpBandOf(height, edges.top, edges.bottom, look.scale);
+        edges = {top / height, 1.0f - bottom / height};
     }
     look.sharp.IsVisible(true);
     const bool ownMiddle = look.colours.empty();  // as ShowsOwnMiddle: a colour filter covers the whole element
