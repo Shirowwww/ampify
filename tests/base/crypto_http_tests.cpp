@@ -76,9 +76,14 @@ TEST_CASE(SameHostRedirect_StaysOnTheHostOfTheFirstUrl) {
     CHECK(SameHostRedirect(from, "other") == "https://api.example.org/v1/other");
     CHECK(SameHostRedirect(from, "?page=2") == "https://api.example.org/v1/list?page=2");
     CHECK(SameHostRedirect("https://api.example.org", "other") == "https://api.example.org/other");
+    CHECK(SameHostRedirect(from, "https://api.example.org:443/v2") == "https://api.example.org/v2");
+    CHECK(SameHostRedirect(from, "../v2/list?up=../x") == "https://api.example.org/v2/list?up=../x");
+    CHECK(SameHostRedirect(from, "./other/..") == "https://api.example.org/v1/");
+    CHECK(SameHostRedirect(from, "../../../top") == "https://api.example.org/top");
 
     for (const char* elsewhere : {"https://evil.example/?d=1", "//evil.example/", "http://api.example.org/v2",
                                   "https://api.example.org@evil.example/", "https://api.example.org.evil.example/",
+                                  "https://api.example.org:443@evil.example/", "https://api.example.org:8443/",
                                   "file:///C:/x", ""}) {
         CHECK(SameHostRedirect(from, elsewhere).empty());
     }

@@ -629,6 +629,7 @@ HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::st
             response.text.append(chunk.data(), read);
             if (std::chrono::steady_clock::now() > deadline) {
                 response = {0, "network: the answer took longer than 15 s"};
+                redirect.clear();  // a failure, not an answer to follow
                 break;
             }
         }

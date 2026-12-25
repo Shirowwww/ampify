@@ -25,13 +25,32 @@
 
 namespace ampify {
 
+static constexpr std::string_view kHttps = "https://";
+
 std::string HttpsHost(const std::string& url) {
-    constexpr std::string_view kPrefix = "https://";
-    if (url.compare(0, kPrefix.size(), kPrefix) != 0) return {};
-    size_t end = url.find_first_of("/?#", kPrefix.size());
-    std::string host = url.substr(kPrefix.size(), end == std::string::npos ? std::string::npos : end - kPrefix.size());
+    if (url.compare(0, kHttps.size(), kHttps) != 0) return {};
+    size_t end = url.find_first_of("/?#", kHttps.size());
+    std::string host = url.substr(kHttps.size(), end == std::string::npos ? std::string::npos : end - kHttps.size());
     if (host.empty() || host.find_first_of("@:[") != std::string::npos) return {};
     return ToLowerAscii(host);
+}
+
+// `path`, from its first '/', without its . and .. segments: a server gets the address they lead to.
+static std::string WithoutDotSegments(std::string_view path) {
+    std::string out;
+    for (size_t at = 0; at < path.size();) {
+        const size_t next = std::min(path.find('/', at + 1), path.size());
+        const std::string_view segment = path.substr(at, next - at);  // with the '/' before it
+        const bool up = segment == "/..";
+        if (up && !out.empty()) out.resize(out.rfind('/'));
+        if (!up && segment != "/.") {
+            out += segment;
+        } else if (next == path.size()) {
+            out += '/';
+        }
+        at = next;
+    }
+    return out;
 }
 
 std::string SameHostRedirect(const std::string& url, const std::string& location) {
@@ -41,14 +60,22 @@ std::string SameHostRedirect(const std::string& url, const std::string& location
     const size_t mark = to.find_first_of(":/?");
     const bool hasScheme = mark != std::string::npos && to[mark] == ':';
     if (hasScheme || to.starts_with("//")) {
-        const std::string absolute = hasScheme ? to : "https:" + to;
+        std::string absolute = hasScheme ? to : "https:" + to;
+        // The port https has anyway, which HttpsHost refuses as it does any other.
+        constexpr std::string_view kDefaultPort = ":443";
+        const size_t hostEnd = std::min(absolute.find_first_of("/?", kHttps.size()), absolute.size());
+        if (std::string_view(absolute).substr(0, hostEnd).ends_with(kDefaultPort)) {
+            absolute.erase(hostEnd - kDefaultPort.size(), kDefaultPort.size());
+        }
         return HttpsHost(absolute) == host ? absolute : std::string();
     }
     const std::string base = url.substr(0, url.find_first_of("?#"));
-    const size_t path = base.find('/', std::string_view("https://").size());
+    const size_t path = std::min(base.find('/', kHttps.size()), base.size());
     if (to.front() == '/') return base.substr(0, path) + to;
     if (to.front() == '?') return base + to;
-    return (path == std::string::npos ? base + "/" : base.substr(0, base.rfind('/') + 1)) + to;
+    const std::string folder = path == base.size() ? "/" : base.substr(path, base.rfind('/') + 1 - path);
+    const size_t query = std::min(to.find('?'), to.size());
+    return base.substr(0, path) + WithoutDotSegments(folder + to.substr(0, query)) + to.substr(query);
 }
 
 }  // namespace ampify
