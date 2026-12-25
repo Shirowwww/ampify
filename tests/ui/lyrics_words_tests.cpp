@@ -34,3 +34,11 @@ TEST_CASE(LyricsWords_AWordMissingFromTheLineKeepsItsText) {
     const auto twice = ampify::KeepWordsWhole(u"na-na na-na", Words{u"na-na", u"na-na"});
     CHECK(twice && twice->line == u"na\u2011na na\u2011na");  // each word at its own place
 }
+
+TEST_CASE(LyricsWords_BackgroundWordsChangeOnTheirOwnAndOnlyOnce) {
+    const Words words{u"uh-huh", u"yeah", u"oh no"};
+    const Words whole = ampify::UnbreakableWords(words);
+    CHECK((whole == Words{u"uh\u2011huh", u"yeah", u"oh\u00A0no"}));
+    CHECK(ampify::UnbreakableWords(whole) == whole);
+    CHECK(ampify::UnbreakableWords(Words{}).empty());
+}

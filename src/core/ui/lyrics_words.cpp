@@ -21,6 +21,13 @@ std::u16string UnbreakableWord(std::u16string_view word) {
     return whole;
 }
 
+std::vector<std::u16string> UnbreakableWords(std::span<const std::u16string> words) {
+    std::vector<std::u16string> whole;
+    whole.reserve(words.size());
+    for (const std::u16string& word : words) whole.push_back(UnbreakableWord(word));
+    return whole;
+}
+
 std::optional<WholeWords> KeepWordsWhole(std::u16string_view line, std::span<const std::u16string> words) {
     WholeWords whole{std::u16string(line), {words.begin(), words.end()}};
     bool changed = false;

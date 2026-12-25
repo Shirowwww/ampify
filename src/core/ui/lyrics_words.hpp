@@ -21,6 +21,9 @@ inline constexpr size_t kLongestWholeWord = 20;
 // line may break after it, between two words. Unchanged past kLongestWholeWord characters.
 std::u16string UnbreakableWord(std::u16string_view word);
 
+// The same for each of `words`, in order: background words, whose line has no text of its own to agree with.
+std::vector<std::u16string> UnbreakableWords(std::span<const std::u16string> words);
+
 struct WholeWords {
     std::u16string line;
     std::vector<std::u16string> words;  // as many as given, in order
