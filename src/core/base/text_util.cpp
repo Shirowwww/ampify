@@ -30,6 +30,27 @@ std::string_view WithoutVersionPrefix(std::string_view version) {
     return !version.empty() && (version.front() == 'v' || version.front() == 'V') ? version.substr(1) : version;
 }
 
+#ifdef _WIN32
+// UTF-16 as UTF-8. path::u8string() throws on half a surrogate pair, which Windows allows in a file name: it becomes
+// U+FFFD here, and the text then names no file.
+std::string Utf16ToUtf8(std::wstring_view wide) {
+    std::string out;
+    out.reserve(wide.size());
+    for (size_t at = 0; at < wide.size(); at++) {
+        uint32_t code = wide[at];
+        const uint32_t next = at + 1 < wide.size() ? wide[at + 1] : 0;
+        if (code >= 0xD800 && code < 0xDC00 && next >= 0xDC00 && next < 0xE000) {
+            code = 0x10000 + ((code - 0xD800) << 10) + (next - 0xDC00);
+            at++;
+        } else if (code >= 0xD800 && code < 0xE000) {
+            code = 0xFFFD;
+        }
+        AppendUtf8(out, code);
+    }
+    return out;
+}
+#endif
+
 }  // namespace
 
 std::string_view TrimSpace(std::string_view text) {
@@ -132,13 +153,19 @@ std::filesystem::path Utf8ToPath(std::string_view text) {
 }
 
 std::string PathToUtf8(const std::filesystem::path& path) {
-    const std::u8string utf8 = path.u8string();
-    return std::string(utf8.begin(), utf8.end());
+#ifdef _WIN32
+    return Utf16ToUtf8(path.native());
+#else
+    return path.string();
+#endif
 }
 
 std::string GenericPathToUtf8(const std::filesystem::path& path) {
-    const std::u8string utf8 = path.generic_u8string();
-    return std::string(utf8.begin(), utf8.end());
+#ifdef _WIN32
+    return Utf16ToUtf8(path.generic_wstring());
+#else
+    return path.generic_string();
+#endif
 }
 
 void AppendUtf8(std::string& out, uint32_t code) {

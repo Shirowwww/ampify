@@ -20,10 +20,8 @@ constexpr std::string_view kSourceExtensions[] = {".ts", ".tsx", ".jsx", ".mts"}
 // What a source imports goes into main.js too, and so does what tells esbuild how to read it.
 constexpr std::string_view kBundledExtensions[] = {".js", ".mjs", ".cjs", ".json"};
 
-// A path as UTF-8 text, in C++17 and in C++20 (where u8string is its own type).
 std::string Text(const std::filesystem::path& path) {
-    auto text = path.u8string();
-    return std::string(text.begin(), text.end());
+    return PathToUtf8(path);
 }
 constexpr int kParentLevels = 4;  // where node_modules is looked for above the element's folder
 

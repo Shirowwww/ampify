@@ -93,6 +93,15 @@ TEST_CASE(TextUtil_PathToUtf8KeepsLettersBeyondAscii) {
     CHECK(ampify::GenericPathToUtf8(ampify::Utf8ToPath("José") / ampify::Utf8ToPath("한글")) == "José/한글");
 }
 
+#ifdef _WIN32
+// Windows takes any 16-bit units in a file name, half a surrogate pair included: a theme folder named so ended the app.
+TEST_CASE(TextUtil_PathToUtf8TakesAnyWindowsFileName) {
+    const std::filesystem::path broken(L"a\xD83Cz\xDFB5/b\xD83C");
+    CHECK(ampify::GenericPathToUtf8(broken) == "a\xEF\xBF\xBDz\xEF\xBF\xBD/b\xEF\xBF\xBD");
+    CHECK(ampify::PathToUtf8(std::filesystem::path(L"\xD83C\xDFB5")) == "\xF0\x9F\x8E\xB5");
+}
+#endif
+
 TEST_CASE(TextUtil_IsUtf8RefusesWhatWindowsCannotConvert) {
     CHECK(ampify::IsUtf8(""));
     CHECK(ampify::IsUtf8("plain"));

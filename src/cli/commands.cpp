@@ -529,8 +529,7 @@ int Usage(Context& ctx, const std::string& message) {
 }
 
 std::string Utf8(const std::filesystem::path& path) {
-    std::u8string utf8 = path.u8string();
-    return std::string(reinterpret_cast<const char*>(utf8.data()), utf8.size());
+    return PathToUtf8(path);
 }
 
 bool LoadSettings(const Context& ctx, Settings& settings, std::string& error) {

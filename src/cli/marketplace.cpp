@@ -184,7 +184,10 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
     std::filesystem::create_directories(ctx.kit.Downloads(), ec);
     std::string stem = entry.id + "-" + entry.version;
     std::filesystem::path archive = ctx.kit.Downloads() / (stem + ".zip");
-    std::filesystem::path staging = ctx.kit.Downloads() / (stem + ".staging");
+    // Beside its place, which may be a link to another drive: a folder is not renamed from one drive to the other. The
+    // dot prefix keeps it out of `ampify list` and of the kernel.
+    const std::filesystem::path target = ctx.kit.Element(ToString(entry.kind), entry.id);
+    std::filesystem::path staging = target.parent_path() / (".install-" + entry.id);
     RemoveQuietly(staging);
     RemoveQuietly(archive);
 
@@ -239,7 +242,7 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
         return Failure(ctx, mismatch);
     }
 
-    const bool replaced = ReplaceFolder(extracted, ctx.kit.Element(ToString(entry.kind), entry.id), error);
+    const bool replaced = ReplaceFolder(extracted, target, error);
     RemoveQuietly(staging);
     if (!replaced) return Failure(ctx, error);
     // A running kernel loads the new folder at once (installed disabled), or restarts the updated element.

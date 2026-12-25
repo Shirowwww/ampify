@@ -11,6 +11,7 @@
 #include <string_view>
 
 #include "../core/base/json.hpp"
+#include "../core/base/text_util.hpp"
 #include "../core/theme/inspector.hpp"
 #include "../core/theme/properties.hpp"
 #include "../core/theme/replay.hpp"
@@ -20,8 +21,7 @@ namespace ampify::theme::replay {
 namespace fs = std::filesystem;
 
 inline std::string Utf8(const fs::path& path) {
-    std::u8string text = path.generic_u8string();
-    return std::string(text.begin(), text.end());
+    return GenericPathToUtf8(path);
 }
 
 inline fs::path PathOf(std::string_view text) {
