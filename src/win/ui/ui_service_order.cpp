@@ -75,16 +75,31 @@ std::vector<std::string> KeysInOrder(const OrderList& order) {
     return keys;
 }
 
-// sidebar.json keeps the entries it hides; the order follows the list, the entries it holds besides come after.
-bool WriteSidebar(const std::filesystem::path& kit, const std::vector<std::string>& keys, bool reorder) {
+// sidebar.json keeps the entries it hides; the order follows the list, the entries it holds besides come after. One
+// that cannot be parsed is copied beside before it is replaced: the entries it hides are only there.
+bool WriteSidebar(UiService::Shared& shared, const std::vector<std::string>& keys, bool reorder, std::string& error) {
     namespace th = theme;
-    const std::filesystem::path file = kit / std::string(th::LayoutFileName(th::LayoutKind::Sidebar));
+    const std::filesystem::path file = shared.kit / std::string(th::LayoutFileName(th::LayoutKind::Sidebar));
     std::optional<th::LayoutConfig> existing;
+    std::error_code failed;
     if (std::ifstream in(file, std::ios::binary); in) {
         std::stringstream text;
         text << in.rdbuf();
         std::vector<std::string> problems;
         existing = th::ParseLayout(text.str(), problems);
+        if (!existing) {
+            std::filesystem::path aside = file;
+            aside += ".invalid";
+            std::filesystem::copy_file(file, aside, std::filesystem::copy_options::overwrite_existing, failed);
+            if (failed) {
+                error = "(sidebar.json is not valid and could not be copied)";
+                return false;
+            }
+            shared.journal.Write("Settings: sidebar.json was not valid, copied to sidebar.json.invalid");
+        }
+    } else if (std::filesystem::exists(file, failed)) {
+        error = "(sidebar.json could not be read)";
+        return false;
     }
     th::LayoutConfig config;
     config.reorder = reorder;
@@ -103,7 +118,9 @@ bool WriteSidebar(const std::filesystem::path& kit, const std::vector<std::strin
         }
     }
     // Through a temporary file: the theme engine may read sidebar.json at any pass, never half written.
-    return WriteFileAtomically(file, th::WriteLayout(config)) == WriteResult::Written;
+    if (WriteFileAtomically(file, th::WriteLayout(config)) == WriteResult::Written) return true;
+    error = "(sidebar.json could not be replaced)";
+    return false;
 }
 
 // The list in its first order again, when Ampify moved something since Apple Music started.
@@ -126,8 +143,7 @@ void Save(OrderList& order, bool reset) {
     std::string error;
     if (!order.kind->setting) {
         // Apple's order is written out when Ampify moved the entries, so the sidebar takes it back now.
-        written = WriteSidebar(shared.kit, keys, !reset || !AppleSidebarOrder().empty());
-        if (!written) error = "(sidebar.json could not be replaced)";
+        written = WriteSidebar(shared, keys, !reset || !AppleSidebarOrder().empty(), error);
     } else {
         written = Settings::UpdateFile(shared.kit / "settings.txt", order.kind->setting,
                                        reset ? std::string() : JoinOrder(keys), error);

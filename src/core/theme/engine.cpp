@@ -751,6 +751,10 @@ void ThemeEngine::Refuse(const std::string& key, const std::string& message, Rep
 }
 
 void ThemeEngine::Restore(TreeBackend& tree, bool keepMoves) {
+    // First: a change of size meanwhile would write the theme's margin again.
+    tree.WatchPlacement({});
+    tree.WatchSize({});
+    tree.WatchSidebarOverPages(false);
     tree.WatchStates(false);
     int restored = 0;
     int gone = 0;

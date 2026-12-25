@@ -128,10 +128,10 @@ std::vector<ElementRef> MoveRetiredElements(const std::filesystem::path& kit, Jo
         if (ParseManifest(*text, "", kKitApiMajor, nullptr).partial.author != "Shirowwww") continue;
         // Set aside in kit/retired, never deleted: the copy may hold changes made by hand.
         std::filesystem::path aside = kit / "retired" / std::filesystem::path(retired);
-        for (int copy = 2; std::filesystem::exists(aside) && copy < kMaxAsideCopies; ++copy) {
+        std::error_code error;
+        for (int copy = 2; std::filesystem::exists(aside, error) && copy < kMaxAsideCopies; ++copy) {
             aside = kit / "retired" / std::filesystem::path(std::string(retired) + "-" + std::to_string(copy));
         }
-        std::error_code error;
         std::filesystem::create_directories(aside.parent_path(), error);
         if (!error) std::filesystem::rename(folder, aside, error);
         journal.Write("Themes: retired " + std::string(retired) +
@@ -272,7 +272,16 @@ ThemeService::~ThemeService() {
 
 void ThemeService::Start(HINSTANCE module) {
     if (m_running.exchange(true)) return;
-    m_worker = std::thread([this, module] { Run(module); });
+    m_worker = std::thread([this, module] {
+        // An exception that left this thread would close Apple Music: the theme stays as it is until the next start.
+        try {
+            Run(module);
+        } catch (const std::exception& error) {
+            m_journal.Write(std::string("Themes: stopped, ") + error.what());
+        } catch (...) {
+            m_journal.Write("Themes: stopped, unknown error");
+        }
+    });
 }
 
 void ThemeService::Stop() {

@@ -1872,6 +1872,28 @@ TEST_CASE(Engine_WindowInsetsHoldAnElementFromTheWindowEdgesWhereverItsColumnSta
 
     engine.Restore(tree);
     CHECK(tree.Shown(bar, "Margin").text == "0,0,0,0");
+    CHECK(tree.placementWatched.empty());  // or the next drag of the sidebar would write the theme's margin again
+}
+
+TEST_CASE(Engine_RestoreStopsWatchingTheWindowForTheTheme) {
+    MemoryFiles files;
+    files.files["user.css"] = "@media (min-width: 900px) { Button { opacity: 0.5; } }\n";
+    th::Theme theme = Load(files);
+
+    FakeTree tree;
+    tree.Add(-1, "Button", "Play", {{"Opacity", {th::ValueKind::Number, "1"}}});
+    tree.size = th::ViewSize{1000, 700};
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+
+    engine.Apply(theme, tree);
+    CHECK(tree.watched.size() == 1);
+    tree.watchedOverPages = true;
+
+    engine.Restore(tree);
+    CHECK(tree.watched.empty());
+    CHECK(!tree.watchedOverPages);
 }
 
 TEST_CASE(Engine_FitsASplitViewPaneInsteadOfLettingItFollowItsContent) {

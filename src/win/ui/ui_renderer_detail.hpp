@@ -281,6 +281,29 @@ inline void SetPanelBackground(const xaml::FrameworkElement& element, const medi
     else if (auto border = element.try_as<controls::Border>()) border.Background(brush);
 }
 
+inline constexpr wchar_t kCardLight[] = L"SubtleFillColorSecondaryBrush";
+
+// The light laid over the card's own colour. A theme's card is often opaque (Cinema's, Cosy's) and the light a
+// translucent white: swapping one for the other, the fade ran through a bright mid-grey and ended on a faint white over
+// the page, darker than the card it replaced. Laid over a plain colour, the card keeps its opacity and only lightens.
+// Anything else (a gradient, an acrylic) takes the light itself, as before.
+inline media::Brush LitBrush(const media::Brush& rest, const media::Brush& light) {
+    auto under = rest.try_as<xaml::Media::SolidColorBrush>();
+    auto over = light.try_as<xaml::Media::SolidColorBrush>();
+    if (!under || !over) return light;
+    const winrt::Windows::UI::Color d = under.Color();
+    const winrt::Windows::UI::Color s = over.Color();
+    const double sa = s.A / 255.0 * over.Opacity();
+    const double da = d.A / 255.0 * under.Opacity();
+    const double outA = sa + da * (1.0 - sa);
+    if (outA <= 0) return light;
+    auto mix = [&](uint8_t top, uint8_t below) {
+        return static_cast<uint8_t>(std::lround((top * sa + below * da * (1.0 - sa)) / outA));
+    };
+    winrt::Windows::UI::Color lit{static_cast<uint8_t>(std::lround(outA * 255.0)), mix(s.R, d.R), mix(s.G, d.G), mix(s.B, d.B)};
+    return xaml::Media::SolidColorBrush(lit);
+}
+
 inline void SetPanelPadding(const xaml::FrameworkElement& element, const xaml::Thickness& padding) {
     if (auto stack = element.try_as<controls::StackPanel>()) stack.Padding(padding);
     else if (auto grid = element.try_as<controls::Grid>()) grid.Padding(padding);
@@ -366,6 +389,7 @@ struct XamlRenderer::Mounted {
     bool centered = false;         // the scale centre follows the size
     double baseOpacity = 1;        // a dimmed secondary text: the opacity attribute scales it
     media::Brush baseBackground{nullptr};  // a card's own look, put back when the attribute goes
+    std::shared_ptr<media::Brush> resting;  // a card: the background under its light, null inside while it is not lit
     xaml::Thickness basePadding{};
     xaml::CornerRadius baseCorner{};
     // All strong: in Apple Music a weak reference to a XAML object Ampify made never resolves, even while the object

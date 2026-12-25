@@ -656,10 +656,8 @@ void FindHosts(View& view, const xaml::FrameworkElement& element) {
         hosts.push_back(std::move(host));
         return true;
     });
-    for (Host& gone : view.hosts) {
-        if (gone.border.get()) continue;
-        Release(gone);
-    }
+    // One that still exists but left the list too: nothing would drive its rows any more. Those moved above hold none.
+    for (Host& gone : view.hosts) Release(gone);
     if (hosts.size() != view.hosts.size()) view.lastBound = -1;
     view.hosts = std::move(hosts);
 }

@@ -124,7 +124,14 @@ void XamlRenderer::SetBox(Mounted& mounted, const RenderNode& node) {
     std::string background = node.Text("background");
     if (background != mounted.background) {
         media::Brush brush = background.empty() ? mounted.baseBackground : MakeBackground(background);
-        SetPanelBackground(element, brush ? brush : mounted.baseBackground);
+        if (!brush) brush = mounted.baseBackground;
+        if (mounted.resting && *mounted.resting) {
+            // Under the pointer, the light goes over the new background, which is the one to come back when it leaves.
+            *mounted.resting = brush;
+            media::Brush light = BrushResource(kCardLight);
+            if (brush && light) brush = LitBrush(brush, light);
+        }
+        SetPanelBackground(element, brush);
         mounted.background = background;
     }
     xaml::Thickness padding = mounted.basePadding;

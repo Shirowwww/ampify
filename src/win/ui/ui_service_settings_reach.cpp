@@ -96,11 +96,11 @@ void LightUp(const controls::StackPanel& row) {
     fade.Duration(kFadeFor);
     row.BackgroundTransition(fade);
     row.CornerRadius(xaml::CornerRadius{6, 6, 6, 6});
-    media::Brush before = row.Background();
     if (auto lit = ThemeResource(L"SubtleFillColorSecondaryBrush").try_as<media::Brush>()) row.Background(lit);
-    // Fades to clear, then gives the row its own background back (none: no hit area of its own).
+    // Fades to clear, then to no background, as rows are made (no hit area of its own). Not to the one read here: a
+    // second click on the same button would read the light.
     After(kLitFor, [row]() { row.Background(media::SolidColorBrush(winrt::Windows::UI::Color{0, 0, 0, 0})); });
-    After(kLitFor + kFadeFor, [row, before]() { row.Background(before); });
+    After(kLitFor + kFadeFor, [row]() { row.Background(nullptr); });
 }
 
 }  // namespace

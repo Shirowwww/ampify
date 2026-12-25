@@ -132,7 +132,8 @@ void XamlTreeBackend::WatchSidebarOverPages(bool watch) {
 }
 
 void XamlTreeBackend::WatchPlacement(const std::vector<theme::Placement>& placements) {
-    if (placements == m_placements) return;
+    // None may also follow a list with one missed, kept as an empty m_placements: its handlers go all the same.
+    if (placements == m_placements && !placements.empty()) return;
     m_placementSizes.clear();
     bool all = true;
     std::weak_ptr<bool> alive = m_alive;
