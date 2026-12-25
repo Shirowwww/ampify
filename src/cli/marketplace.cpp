@@ -78,29 +78,6 @@ void RemoveQuietly(const std::filesystem::path& path) {
 
 }  // namespace
 
-bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error) {
-    std::error_code ec;
-    const std::filesystem::path previous =
-        destination.parent_path() / Utf8ToPath("." + Utf8(destination.filename()) + ".previous");
-    std::filesystem::create_directories(destination.parent_path(), ec);
-    RemoveQuietly(previous);
-    if (std::filesystem::exists(destination, ec)) {
-        std::filesystem::rename(destination, previous, ec);
-        if (ec) {
-            error = "cannot replace: " + Utf8(destination);
-            return false;
-        }
-    }
-    std::filesystem::rename(staged, destination, ec);
-    if (ec) {
-        if (std::filesystem::exists(previous, ec)) std::filesystem::rename(previous, destination, ec);
-        error = "cannot install: " + Utf8(destination);
-        return false;
-    }
-    RemoveQuietly(previous);
-    return true;
-}
-
 bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
     Settings settings;
     settings.Load(ctx.kit.Settings());
@@ -132,6 +109,7 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
         } else if (ReadWholeFile(cached, copy)) {
             ctx.err << "ampify: remote catalog " << (fetched ? "unreadable" : "unreachable")
                     << ", using the local copy\n";
+            for (const std::string& problem : errors) ctx.err << "  - " << problem << "\n";
             text = std::move(copy);
         } else if (!fetched) {
             ctx.err << "ampify: catalog unreachable: " << error

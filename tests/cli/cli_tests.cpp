@@ -1319,3 +1319,25 @@ TEST_CASE(Compile_IgnoresNodeModulesAndHiddenFolders) {
     CHECK(ampify::cli::CompileSources(dir, message, program.Runner()) == ampify::cli::CompileOutcome::UpToDate);
     CHECK(program.calls == 0);
 }
+
+TEST_CASE(ReplaceFolder_BringsBackTheCopyAnInterruptedSwapLeft) {
+    ampify::test::ScratchDir themes("replace-folder");
+    const std::filesystem::path root = themes;
+    WriteFile(root / ".mine.previous" / "color.ini", "[Nord]");
+    std::string error;
+    CHECK(!ampify::ReplaceFolder(root / "missing", root / "mine", error));
+    CHECK(!error.empty());
+    CHECK(std::filesystem::exists(root / "mine" / "color.ini"));
+}
+
+TEST_CASE(ReplaceFolder_LeavesOnlyTheNewFolder) {
+    ampify::test::ScratchDir themes("replace-folder");
+    const std::filesystem::path root = themes;
+    WriteFile(root / "mine" / "old.ini", "old");
+    WriteFile(root / ".import-mine" / "new.ini", "new");
+    std::string error;
+    CHECK(ampify::ReplaceFolder(root / ".import-mine", root / "mine", error));
+    CHECK(std::filesystem::exists(root / "mine" / "new.ini"));
+    CHECK(!std::filesystem::exists(root / "mine" / "old.ini"));
+    CHECK(!std::filesystem::exists(root / ".mine.previous"));
+}

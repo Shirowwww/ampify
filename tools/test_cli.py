@@ -428,6 +428,7 @@ class SpicetifyImport(AmpifyTestCase):
             handle.write(".main-view { color: red; }\n")
         self.assertEqual(self.ampify("theme", "import", broken, "kept", "--yes").returncode, 1)
         self.assertIn("main = 2E3440", self.read("themes", "kept", "color.ini"))
+        self.assertNotIn(".import-kept", os.listdir(os.path.join(self.kit, "themes")))
 
     def test_import_asks_which_theme_when_a_folder_holds_several(self):
         self.write_spicetify_theme("One")

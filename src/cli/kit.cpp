@@ -174,4 +174,31 @@ bool WriteTextFile(const std::filesystem::path& file, const std::string& text, s
     return true;
 }
 
+bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error) {
+    std::error_code ec;
+    const std::filesystem::path previous =
+        destination.parent_path() / Utf8ToPath("." + PathToUtf8(destination.filename()) + ".previous");
+    std::filesystem::create_directories(destination.parent_path(), ec);
+    if (std::filesystem::exists(destination, ec)) {
+        // Only now: without `destination`, a swap was cut short and `previous` is the last copy.
+        std::filesystem::remove_all(previous, ec);
+        std::filesystem::rename(destination, previous, ec);
+        if (ec) {
+            error = "cannot replace: " + PathToUtf8(destination);
+            return false;
+        }
+    }
+    std::filesystem::rename(staged, destination, ec);
+    if (ec) {
+        error = "cannot install: " + PathToUtf8(destination);
+        if (std::filesystem::exists(previous, ec)) {
+            std::filesystem::rename(previous, destination, ec);
+            if (ec) error += " (the version before is in " + PathToUtf8(previous) + ")";
+        }
+        return false;
+    }
+    std::filesystem::remove_all(previous, ec);
+    return true;
+}
+
 }  // namespace ampify

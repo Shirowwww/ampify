@@ -275,8 +275,11 @@ int CmdThemeImport(Context& ctx) {
         }
     }
 
-    // Made and checked apart from the theme it replaces, which may be the source itself, and swapped in once it works.
-    std::filesystem::path staged = work / "staged";
+    // Made and checked beside the theme it replaces, which may be the source itself, and swapped in once it works. In the
+    // themes folder: moving it there from Downloads fails when themes is a link to another drive.
+    std::filesystem::path staged = target.parent_path() / (".import-" + id);
+    std::filesystem::remove_all(staged, ec);
+    std::filesystem::create_directories(target.parent_path(), ec);
     bool kitTheme = std::filesystem::is_regular_file(folder / "manifest.json", ec);
     if (kitTheme) {
         std::filesystem::copy(folder, staged, std::filesystem::copy_options::recursive, ec);
@@ -295,6 +298,7 @@ int CmdThemeImport(Context& ctx) {
         }
     }
     if (error.empty()) ReplaceFolder(staged, target, error);
+    std::filesystem::remove_all(staged, ec);
     std::filesystem::remove_all(work, ec);
     if (!error.empty()) return Failure(ctx, error);
     for (const std::string& problem : loaded.problems) ctx.out << "Warning: " << problem << "\n";

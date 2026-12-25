@@ -88,4 +88,8 @@ bool WriteTextFile(const std::filesystem::path& file, const std::string& text, s
 // pass, so a request is never lost by a later write, unless the file was over kReloadFileLimit and starts again.
 bool AppendReloadRequests(const KitLayout& kit, const std::vector<std::string>& lines, std::string& error);
 
+// Moves the folder `staged` to `destination`, on the same drive. The folder that was there is kept beside it until the
+// new one is in place, and comes back when that fails.
+bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error);
+
 }  // namespace ampify
