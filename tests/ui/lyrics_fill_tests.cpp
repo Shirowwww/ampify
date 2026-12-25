@@ -169,6 +169,22 @@ TEST_CASE(LyricsFill_ARowPlanIsWholeOrNone) {
     CHECK(Near(soft->LastMs(), 1200));
 }
 
+// Apple measures a word it broke over two rows as the box around both pieces: the light ran back to the row's start.
+TEST_CASE(LyricsFill_AWordBrokenOverTwoRowsStartsWhereTheOneBeforeItEnds) {
+    std::vector<LyricWord> words{Word(0, 300), Word(300, 600), Word(600, 900)};
+    const std::vector<WordSpan> spans{{0.0, 0.3}, {0.35, 0.8}, {0.0, 1.0}};
+    const auto plan = ampify::RowFillPlan::Of(words, spans, 0, 0);
+    CHECK(plan.has_value());
+    double last = 0;
+    for (double at = 0; at <= 900; at += 10) {
+        const double edge = ampify::EdgeAt(plan->Sung(), at);
+        CHECK(edge >= last - 1e-9);
+        last = edge;
+    }
+    CHECK(Near(last, 1.0));
+    CHECK(ampify::RowFillPlan::Of(words, spans, 0, 0.1).has_value());
+}
+
 // Right-to-left lyrics: words laid from the right are in order along a gradient drawn from the right, and a row whose
 // words do not follow one another along its gradient is left to Apple (the stops would cross).
 TEST_CASE(LyricsFill_RightToLeftWordsAreReadAlongTheGradient) {

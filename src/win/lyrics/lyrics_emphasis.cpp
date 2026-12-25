@@ -10,6 +10,7 @@
 #include <unordered_map>
 
 #include "../../core/player/amp_abi.hpp"
+#include "lyrics_model.hpp"
 #include "../system/hook.hpp"  // last: windows.h's macros would rename members of the projection headers above
 
 namespace ampify::win {
@@ -87,57 +88,21 @@ void Unlist(const std::vector<rt::Ref>& words) {
     ReleaseSRWLockExclusive(&g_silencedLock);
 }
 
-uint32_t SizeOf(const rt::Ref& vector) {
-    uint32_t size = 0;
-    return SUCCEEDED(rt::CallSlot(vector, rt::kVectorSizeSlot, &size)) ? size : 0;
-}
-
-rt::Ref At(const rt::Ref& vector, uint32_t index) {
-    rt::Ref item;
-    if (FAILED(rt::CallSlot(vector, rt::kVectorGetAtSlot, index, item.Put()))) item.Reset();
-    return item;
-}
-
-// The view model's lines, as IVector<KaraokeLyricsLine>, or empty: the view holds its model through x:Bind.
-rt::Ref LinesOf(const winrt::Microsoft::UI::Xaml::FrameworkElement& view) {
-    rt::Ref unknown(winrt::detach_abi(view.as<winrt::Windows::Foundation::IUnknown>()));
-    rt::Ref viewInterface, inspectable, model, object, lines;
-    const amp::KaraokeLyricsViewLayout* layout = rt::QueryLayout(unknown, amp::kKaraokeLyricsViewLayouts, viewInterface);
-    if (!layout || FAILED(rt::CallSlot(viewInterface, layout->viewModel, inspectable.Put())) || !inspectable ||
-        !rt::Query(inspectable, rt::GuidOf(amp::kIidKaraokeLyricsViewModel), model) ||
-        FAILED(rt::CallSlot(model, amp::kKaraokeLyricsViewModelLines, object.Put())) || !object ||
-        !rt::Query(object, rt::GuidOf(amp::kIidVectorOfKaraokeLyricsLine), lines)) {
-        return {};
-    }
-    return lines;
-}
-
 bool KeepsLine(LyricsEmphasis mode, const rt::Ref& line) {
     winrt::hstring text;
     if (FAILED(rt::CallSlot(line, amp::kKaraokeLyricsLineText, winrt::put_abi(text)))) return true;
     return KeepsEmphasis(mode, std::u16string_view(reinterpret_cast<const char16_t*>(text.c_str()), text.size()));
 }
 
-// The words of one of a line's word lists, as the view reads them: the list's items are IKaraokeLyricsWord.
-void AddWords(const rt::Ref& line, int slot, std::vector<rt::Ref>& words) {
-    rt::Ref object, list;
-    if (FAILED(rt::CallSlot(line, slot, object.Put())) || !object ||
-        !rt::Query(object, rt::GuidOf(amp::kIidVectorOfKaraokeLyricsWord), list)) {
-        return;
-    }
-    const uint32_t count = SizeOf(list);
-    for (uint32_t i = 0; i < count; i++) {
-        if (rt::Ref word = At(list, i)) words.push_back(std::move(word));
-    }
-}
-
 std::vector<rt::Ref> SilencedWords(LyricsEmphasis mode, const rt::Ref& lines, uint32_t count) {
     std::vector<rt::Ref> words;
     if (mode == LyricsEmphasis::Always) return words;
     for (uint32_t i = 0; i < count; i++) {
-        rt::Ref line = At(lines, i);
+        rt::Ref line = LyricsAt(lines, i);
         if (!line || KeepsLine(mode, line)) continue;
-        for (int list : kWordLists) AddWords(line, list, words);
+        for (int list : kWordLists) {
+            for (rt::Ref& word : WordsOf(line, list)) words.push_back(std::move(word));
+        }
     }
     return words;
 }
@@ -159,8 +124,8 @@ LyricsEmphasis CurrentLyricsEmphasis() noexcept { return static_cast<LyricsEmpha
 std::optional<EmphasisLook> FollowEmphasis(const winrt::Microsoft::UI::Xaml::FrameworkElement& view,
                                            const std::string& trackKey, uint64_t nowMs, EmphasisMemo& memo) {
     const LyricsEmphasis mode = CurrentLyricsEmphasis();
-    rt::Ref lines = LinesOf(view);
-    const uint32_t count = lines ? SizeOf(lines) : 0;
+    rt::Ref lines = LyricsLinesOf(view);
+    const uint32_t count = lines ? LyricsCount(lines) : 0;
     const bool sameLines = lines ? memo.lines && memo.lines.SameObject(lines) : !memo.lines;
     const bool fresh = !sameLines || count != memo.count || trackKey != memo.trackKey || mode != memo.mode;
     if (!fresh && nowMs < memo.nextLookMs) return std::nullopt;

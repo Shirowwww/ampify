@@ -28,6 +28,7 @@
 #include "../../core/ui/lyrics_fill.hpp"
 #include "../../core/player/now_playing.hpp"
 #include "lyrics_emphasis.hpp"
+#include "lyrics_words.hpp"
 #include "../player/presence_watch.hpp"
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
@@ -614,6 +615,7 @@ struct View {
     bool shown = false;
     int lastBound = -1;  // the index of the main host bound last, -1 before any
     EmphasisMemo emphasis;
+    WholeWordsMemo wholeWords;
 };
 
 // Interface thread of its windows only; never destroyed, like the other static services.
@@ -759,10 +761,11 @@ bool EmphasisToFollow(const Follower& follower) {
 
 void TickFollower(Follower& follower) {
     NowPlaying now = CurrentNowPlaying();
-    const bool fill = g_smooth.load() && WordTimed(now);
+    const bool words = WordTimed(now);
+    const bool fill = g_smooth.load() && words;
     const bool emphasis = EmphasisToFollow(follower);
     if (!fill) ReleaseAll(follower);
-    if (!fill && !emphasis) return;
+    if (!words && !emphasis) return;
     if (const bool soft = g_softEdge.load(); soft != follower.softEdge) {
         ReleaseAll(follower);
         follower.softEdge = soft;
@@ -794,6 +797,10 @@ void TickFollower(Follower& follower) {
             view.nextSearch = clock;
         }
         if (emphasis) NoteEmphasis(FollowEmphasis(element, now.trackKey, GetTickCount64(), view.emphasis), view.emphasis);
+        if (words) {
+            const size_t kept = KeepLyricsWordsWhole(element, now.trackKey, GetTickCount64(), view.wholeWords);
+            if (kept > 0) Note(std::to_string(kept) + " line(s) with words kept on one row");
+        }
         if (!fill) continue;
         if (clock >= view.nextSearch) {
             const bool settling = view.hosts.empty() || clock - view.builtAt < kLinesSettle;

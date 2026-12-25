@@ -94,11 +94,16 @@ inline constexpr int kKaraokeLyricsLineStartTime = 17;
 inline constexpr int kKaraokeLyricsViewModelLines = 12;
 inline constexpr int kKaraokeLyricsLineWords = 19;
 inline constexpr int kKaraokeLyricsLineText = 20;
+inline constexpr int kKaraokeLyricsLinePutText = 21;
+inline constexpr int kKaraokeLyricsLinePronunciationText = 24;
+inline constexpr int kKaraokeLyricsLinePutPronunciationText = 25;
 inline constexpr int kKaraokeLyricsLineBackgroundWords = 42;
 inline constexpr int kKaraokeLyricsLinePronunciationWords = 43;
 inline constexpr int kKaraokeLyricsLinePronunciationBackgroundWords = 44;
 // IKaraokeLyricsWord (291C0608-078A-5CA2-BF99-7BA6EB1548EB): Apple's view reads this as a word starts.
 inline constexpr int kKaraokeLyricsWordGetEmphasisEligible = 10;
+inline constexpr int kKaraokeLyricsWordGetWord = 6;  // its text (src/win/lyrics/lyrics_words.cpp)
+inline constexpr int kKaraokeLyricsWordPutWord = 7;
 inline constexpr char kIidVectorOfKaraokeLyricsLine[] = "BF013A89-E4A0-54F7-A7BE-00FA56565B9B";
 inline constexpr char kIidVectorOfKaraokeLyricsWord[] = "428207DD-26A4-5F5D-8399-FB06A57F38C5";
 // The view of one line (AMP.UI.Views.KaraokeLyricsLine, a control) gives the start Apple bound it to, a TimeSpan:
@@ -463,6 +468,11 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.Services.CommonModels.IKaraokeLyricsViewModel", "get_Lines", kKaraokeLyricsViewModelLines},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_Words", kKaraokeLyricsLineWords},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_Text", kKaraokeLyricsLineText},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "put_Text", kKaraokeLyricsLinePutText},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_PronunciationText", kKaraokeLyricsLinePronunciationText},
+    {"AMP.Services.CommonModels.IKaraokeLyricsLine", "put_PronunciationText", kKaraokeLyricsLinePutPronunciationText},
+    {"AMP.Services.CommonModels.IKaraokeLyricsWord", "get_Word", kKaraokeLyricsWordGetWord},
+    {"AMP.Services.CommonModels.IKaraokeLyricsWord", "put_Word", kKaraokeLyricsWordPutWord},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_BackgroundWords", kKaraokeLyricsLineBackgroundWords},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_PronunciationWords", kKaraokeLyricsLinePronunciationWords},
     {"AMP.Services.CommonModels.IKaraokeLyricsLine", "get_PronunciationBackgroundWords",

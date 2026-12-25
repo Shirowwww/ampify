@@ -156,8 +156,18 @@ std::vector<WordSpan> SpansAlong(std::span<const WordSpan> spans, double startX,
     return along;
 }
 
-std::optional<RowFillPlan> RowFillPlan::Of(std::span<const LyricWord> words, std::span<const WordSpan> spans,
+std::vector<WordSpan> MendBrokenWord(std::span<const WordSpan> spans) {
+    std::vector<WordSpan> mended(spans.begin(), spans.end());
+    if (mended.size() < 2) return mended;
+    const WordSpan before = mended[mended.size() - 2];
+    WordSpan& last = mended.back();
+    if (last.from < before.from - kSameOffset && last.to > before.to + kSameOffset) last.from = before.to;
+    return mended;
+}
+
+std::optional<RowFillPlan> RowFillPlan::Of(std::span<const LyricWord> words, std::span<const WordSpan> measured,
                                            int64_t lineStartMs, double softWidth) {
+    const std::vector<WordSpan> spans = MendBrokenWord(measured);
     for (size_t i = 1; i < spans.size(); i++) {
         if (spans[i].from < spans[i - 1].from - kSameOffset || spans[i].to < spans[i - 1].to - kSameOffset) {
             return std::nullopt;

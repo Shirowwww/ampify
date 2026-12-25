@@ -79,6 +79,10 @@ std::vector<FillKey> LiftPath(double startMs, double endMs);
 // Empty when the gradient does not cross the row.
 std::vector<WordSpan> SpansAlong(std::span<const WordSpan> spans, double startX, double endX);
 
+// The last word of a row, broken over two rows by Apple (one too long for lyrics_words.hpp to keep whole), is measured
+// over the box around both pieces, back to the row's start: here it starts where the word before it ends.
+std::vector<WordSpan> MendBrokenWord(std::span<const WordSpan> spans);
+
 // What one row's gradient follows: one edge for both middle stops (Apple's crisp edge, RowFillPath), or with a soft
 // edge a path for each (SoftRowFillPaths). Only Of makes one, and its paths are never empty.
 class RowFillPlan {

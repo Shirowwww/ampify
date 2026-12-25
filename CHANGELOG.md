@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+### Lyrics
+
+- A word that Apple Music broke over two rows, at a hyphen or a space, now stays on one row. The light ran back to the
+  start of the line and the end of the word never showed.
+- The Lyrics style snippet's blur no longer leaves a thin bright line across the words.
+
 ### Other
 
 - Running `ampify_setup.exe` over an older version also replaces `BUILD_INFO.txt`, `README.txt` and `SHA256SUMS.txt`. They
