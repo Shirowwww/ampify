@@ -26,8 +26,10 @@
 
 #include "../../core/player/amp_abi.hpp"
 #include "../../core/ui/lyrics_fill.hpp"
+#include "../../core/ui/lyrics_sharp.hpp"
 #include "../../core/player/now_playing.hpp"
 #include "lyrics_emphasis.hpp"
+#include "lyrics_sharp.hpp"
 #include "lyrics_words.hpp"
 #include "../player/presence_watch.hpp"
 #include "../xaml/winrt_abi.hpp"
@@ -58,6 +60,7 @@ constexpr int kMaxWrapperDepth = 3;             // containers holding a single c
 constexpr int64_t kDriftMs = 60;                // the compositor's edge is moved back on the song when further off
 constexpr int64_t kRetryMs = 500;               // a host whose rows matched no line is looked at again after this
 constexpr int64_t kIdleMs = 300;                // a host far from the line sung, found idle, is read again after this
+constexpr int64_t kSharpMs = 1000;              // the words of a host far from the line sung are looked at this often
 constexpr int kHotBefore = 4;                   // hosts read at every tick around the last bound one (main and
 constexpr int kHotAfter = 8;                    // background hosts alternate: about two lines before, four after)
 constexpr int kLineSearchDepth = 12;            // parents walked up from a host to its line
@@ -101,8 +104,9 @@ struct Row {
     std::vector<comp::AnimationController> controllers;  // the edge's (or both stops'), the lifts': one timeline
     std::vector<comp::Visual> lifted;
     std::vector<bool> emphasised;   // whether Apple emphasises each lifted word, which Ampify then leaves alone
-    float liftRest = 0;             // where the lifted words rest, and how far they rise
+    float liftRest = 0;             // where the lifted words rest, and how far they rise: on whole pixels
     float liftHeight = 0;
+    float scale = 1;                // of the screen the row is on
     int64_t lineStartMs = 0;
     double durationMs = 1;
     int64_t syncedPositionMs = 0;  // the song's position the animation was last put at, and when
@@ -120,6 +124,7 @@ struct Host {
     int64_t lineStartMs = 0;
     int64_t lineEndMs = 0;
     int64_t retryAt = 0;  // after rows no line matched, the next try
+    int64_t sharpAt = 0;  // when its words are looked at again (KeepWordsSharp)
 };
 
 // What one of Apple's rows holds: the sprite that shows it, its mask (the words, drawn into a visual surface) and the
@@ -326,12 +331,15 @@ bool Emphasised(const comp::Visual& word) {
 // With the soft edge, Ampify lifts the row's words as the iPhone app does (LiftPath), on the row's timeline: a scalar
 // "Lift<i>" of the row's property set for each word. Apple keeps animating each word's Offset its own way (issue #5: up
 // kAppleLift in 400 ms to 3 s, started again at each step of its once-a-second clock); each word's TransformMatrix
-// takes that motion back out, read from the Offset the compositor draws, and puts Ampify's lift in its place.
+// takes that motion back out, read from the Offset the compositor draws, and puts Ampify's lift in its place. It lays
+// the word on whole pixels before and after its rise.
 void StartLift(const Row& row, const comp::Visual& word, size_t index) {
+    const float across = word.Offset().x;
     const std::wstring name = kLift + std::to_wstring(index);
     auto lift = word.Compositor().CreateExpressionAnimation(
-        L"Matrix4x4.CreateTranslation(Vector3(0, rest - this.Target.Offset.Y - height * fill." + name + L", 0))");
+        L"Matrix4x4.CreateTranslation(Vector3(across, rest - this.Target.Offset.Y - height * fill." + name + L", 0))");
     lift.SetReferenceParameter(L"fill", row.edge);
+    lift.SetScalarParameter(L"across", OnPixel(across, row.scale) - across);
     lift.SetScalarParameter(L"rest", row.liftRest);
     lift.SetScalarParameter(L"height", row.liftHeight);
     word.StartAnimation(L"TransformMatrix", lift);
@@ -340,8 +348,8 @@ void StartLift(const Row& row, const comp::Visual& word, size_t index) {
 void LiftWords(Row& row, const FoundRow& found, std::span<const LyricWord> words, int64_t lineStartMs, double atMs) {
     if (found.words.size() != words.size() || found.words.empty()) return;
     comp::Compositor compositor = found.sprite.Compositor();
-    row.liftRest = RestOf(found, words, lineStartMs, atMs);
-    row.liftHeight = kLiftRowHeights * found.sprite.Size().y;
+    row.liftRest = OnPixel(RestOf(found, words, lineStartMs, atMs), row.scale);
+    row.liftHeight = RiseOnPixels(kLiftRowHeights * found.sprite.Size().y, row.scale);
     for (size_t i = 0; i < words.size(); i++) {
         const double start = static_cast<double>(words[i].startMs - lineStartMs);
         const double end = static_cast<double>(words[i].endMs - lineStartMs);
@@ -514,6 +522,7 @@ void BindRows(Host& host, std::vector<FoundRow>& found, bool spoken, const std::
         if (!plan) continue;
         Row bound = MakeRow(row, *plan, line.startMs);
         if (plan->Soft()) {
+            bound.scale = ScreenScaleOf(host.border.get());
             LiftWords(bound, row, rowWords, line.startMs, static_cast<double>(now.PositionAt(tick) - line.startMs));
         }
         Sync(bound, now, tick, true);
@@ -613,7 +622,7 @@ struct View {
     std::chrono::steady_clock::time_point builtAt{};
     std::string trackKey;
     bool shown = false;
-    int lastBound = -1;  // the index of the main host bound last, -1 before any
+    int lastBound = -1;  // the index of the main host bound last, or left to Apple as it is sung; -1 before any
     EmphasisMemo emphasis;
     WholeWordsMemo wholeWords;
 };
@@ -685,6 +694,21 @@ void FollowHosts(View& view, const NowPlaying& now, int64_t tick, bool softEdge)
     }
     for (Host& host : view.hosts) {
         if (host.background) Follow(host, now, tick, MainOf(view, host), false, softEdge);
+    }
+}
+
+// Every line's words on whole pixels: at once around the line sung, which Apple draws anew, now and then elsewhere.
+void KeepHostsSharp(View& view, int64_t tick, bool softEdge) {
+    const int last = view.lastBound;
+    for (size_t i = 0; i < view.hosts.size(); i++) {
+        Host& host = view.hosts[i];
+        const int at = static_cast<int>(i);
+        const bool hot = last >= 0 && at >= last - kHotBefore && at <= last + kHotAfter;
+        if (!hot && tick < host.sharpAt) continue;
+        host.sharpAt = tick + kSharpMs;
+        controls::Border border = host.border.get();
+        const bool sung = border && KeepWordsSharp(border, softEdge && !host.rows.empty());
+        if (sung && !host.background) view.lastBound = at;  // Apple keeps background rows masked all along
     }
 }
 
@@ -801,13 +825,14 @@ void TickFollower(Follower& follower) {
             const size_t kept = KeepLyricsWordsWhole(element, now.trackKey, GetTickCount64(), view.wholeWords);
             if (kept > 0) Note(std::to_string(kept) + " line(s) with words kept on one row");
         }
-        if (!fill) continue;
+        if (!words) continue;
         if (clock >= view.nextSearch) {
             const bool settling = view.hosts.empty() || clock - view.builtAt < kLinesSettle;
             view.nextSearch = clock + (settling ? kHostSearchEvery : kHostCheckEvery);
             FindHosts(view, element);
         }
-        FollowHosts(view, now, tick, follower.softEdge);
+        if (fill) FollowHosts(view, now, tick, follower.softEdge);
+        KeepHostsSharp(view, tick, follower.softEdge);
     }
 }
 
