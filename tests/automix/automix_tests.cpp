@@ -54,6 +54,7 @@ public:
     int slows = 0;          // SlowGhost calls
     double quietAt = -1;    // the second player's time at the last one
     int drops = 0;          // DropHeldBack calls
+    int remixesEnded = 0;   // EndRemix calls
     bool loopHeld = false;  // the deck keeps all of the plan's loop
     std::vector<double> gainClock;  // the test's clock at every SetGains
 
@@ -110,6 +111,7 @@ public:
         slows++;
     }
     void DropHeldBack() override { drops++; }
+    void EndRemix() override { remixesEnded++; }
     bool LoopHeld() override { return loopHeld; }
     std::optional<DeckStep> Align() override {
         aligns++;
@@ -1363,6 +1365,27 @@ TEST_CASE(AutoMix_AFailedMixFadesItsEchoOutWithA) {
     CHECK(decks.ApplesAlone() && decks.gains.back().echoReturn == 0);
 }
 
+TEST_CASE(AutoMix_TheDeckStaysForTheWayOutOfTheNextSongsEffects) {
+    MixPlan remixed = Plan();
+    remixed.remix.emplace().tempo = 120;
+    remixed.remix->next.filters.push_back({remixed.keys.front().at, true, {{remixed.keys.front().at, 20}}, {}});
+    FakeDecks plain, effects, failing;
+    MixSession plainSession(plain), effectsSession(effects), failingSession(failing);
+    REQUIRE(plainSession.Start(Plan(), 200, 200).empty());
+    REQUIRE(effectsSession.Start(remixed, 200, 200).empty());
+    REQUIRE(failingSession.Start(remixed, 200, 200).empty());
+    Run(plainSession, plain, 60);
+    Run(effectsSession, effects, 60);
+    CHECK(effectsSession.GetStatus().phase == Phase::Done);
+    CHECK_NEAR(effects.stoppedAt - plain.stoppedAt, 0.1, 0.02);
+    CHECK(effects.remixesEnded == 0);
+    Run(failingSession, failing, 25);
+    REQUIRE(failingSession.GetStatus().phase == Phase::Mixing);
+    failingSession.Cancel("the queue changed");
+    Run(failingSession, failing, 40);
+    CHECK(failing.remixesEnded == 1);
+}
+
 TEST_CASE(AutoMix_ALoopSlowsTheSecondPlayerOnceHeldAndMayOutlastTheSong) {
     FakeDecks decks;
     decks.loopHeld = true;  // the deck holds the loop early: nothing changes until its copy is heard
@@ -1846,6 +1869,13 @@ TEST_CASE(AutoMix_AnEchoCanGrowAndFadeWithinTheMix) {
     CHECK_NEAR(EchoReturnAt(*plan, 107), 0.5, 1e-9);
     CHECK(EchoAfter(*plan) == 0);  // gone with the mix
 
+    const std::optional<MixPlan> late = read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.35,"level":1,"grow":[103,105],"fade":[106,108]})");
+    REQUIRE(late.has_value());
+    CHECK(Check(*late, 200, 200).empty());
+    CHECK(EchoSendAt(*late, 101) == 1 && EchoReturnAt(*late, 102) == 0 && EchoReturnAt(*late, 105.5) == 1);
+    CHECK_NEAR(EchoReturnAt(*late, 104), 0.5, 1e-9);
+    CHECK_NEAR(EchoReturnAt(*late, 107), 0.5, 1e-9);
+
     const std::optional<MixPlan> usual = read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6})");
     REQUIRE(usual.has_value());
     CHECK(EchoSendAt(*usual, 100) == 1 && EchoReturnAt(*usual, 108) == 1 && usual->echo.lowPass == 0);
@@ -1857,6 +1887,8 @@ TEST_CASE(AutoMix_AnEchoCanGrowAndFadeWithinTheMix) {
     };
     CHECK(refused([](Echo& e) { e.lowPass = 5; }));
     CHECK(refused([](Echo& e) { e.fadeTo = 109; }));
+    CHECK(refused([](Echo& e) { e.growFrom = 103, e.growTo = 109; }));
+    CHECK(refused([](Echo& e) { e.growFrom = 103, e.growTo = 102; }));
     CHECK(refused([](Echo& e) { e.fadeFrom = 108; }));
     CHECK(refused([](Echo& e) { e.fadeFrom = 99; }));
     CHECK(!read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"fade":[106]})").has_value());

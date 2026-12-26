@@ -71,6 +71,8 @@ public:
     virtual bool LoopHeld() { return false; }  // the deck keeps all of the plan's loop
     // What is held back of A goes at once, after a short fade: the user moved on (a pause, a skip, a seek).
     virtual void DropHeldBack() {}
+    // The mix is called off while it is heard: its remix goes out, ahead of what Gain gives back.
+    virtual void EndRemix() {}
     // A set `seconds` further back (on, when negative) over a second, at the same pitch: MixDeck::Nudge.
     virtual bool Nudge(double seconds) { return false; }
     // Seconds by which Apple's stream is heard later than where the deck placed it (MixDeck::ApartDrift).

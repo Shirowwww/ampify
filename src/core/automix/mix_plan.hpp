@@ -10,6 +10,8 @@
 #include <vector>
 
 #include "../base/json.hpp"
+#include "curve.hpp"
+#include "remix_plan.hpp"
 
 namespace ampify::automix {
 
@@ -50,6 +52,8 @@ struct Echo {
     double lowPass = 0;  // 0: the deck's filters
     double fadeFrom = 0;
     double fadeTo = 0;  // 0: it rings on
+    double growFrom = 0;  // the echo comes in from here to there, silent before; growTo 0: it is heard at once
+    double growTo = 0;
 };
 
 // The loop rolled shorter, as a DJ rolls a bar into a drop: from `at` (A's time, which runs on through the loop) the
@@ -98,16 +102,6 @@ struct ReverbSend {
     double send = 0;  // 0: no reverb
 };
 
-// A line through points in time, for what the keys' own shapes cannot follow. From a point to the next it moves along
-// x^power, or, with a negative power, 1 - (1 - x)^-power: 1 is straight, 0.5 an equal-power fade in, -0.5 the fade out
-// it goes with. Before the first point it is at the first, after the last at the last.
-struct CurvePoint {
-    double at = 0;  // A's time
-    double value = 0;
-    double power = 1;
-};
-using Curve = std::vector<CurvePoint>;  // empty: none
-
 // Lines instead of the keys' volumes, and a low-pass and a high-pass of 12 dB an octave for each song, in hertz. They
 // are for the mix alone: B leaves it whole.
 struct Curves {
@@ -138,6 +132,7 @@ struct MixPlan {
     VoiceOut voiceOut;
     ReverbSend reverb;
     Curves curves;
+    std::optional<Remix> remix;  // effects in time with the beat, on both songs. Stereo only.
 };
 
 struct Gains {
@@ -156,7 +151,6 @@ inline constexpr double kMaxMixSeconds = 60;   // first key to last
 inline constexpr double kMaxRateGap = 0.1;     // rate between 0.9 and 1.1
 inline constexpr double kMinGlideRate = 0.7;  // both songs moving share the change
 inline constexpr double kMaxGlideRate = 1.4;
-inline constexpr size_t kMaxCurvePoints = 16;
 inline constexpr double kMinPassHz = 10;
 inline constexpr double kMaxPassHz = 20000;
 inline constexpr double kMaxRampSeconds = 30;  // rateFrom to the first key
@@ -188,9 +182,6 @@ Gains GainsAt(const std::vector<GainKey>& keys, double at);
 
 bool Stretches(const MixPlan& plan);  // A changes speed
 bool Glides(const MixPlan& plan);     // and B with it
-
-// Where a curve is at A's time `at`; `none` without points.
-double CurveAt(const Curve& curve, double at, double none);
 
 // How a song's speed moves from its start in the mix on: from `from` to 1 over its first `seconds`, evenly in its time.
 struct Pace {
@@ -235,6 +226,7 @@ double EchoReturnAt(const MixPlan& plan, double aTime);
 // Seconds the echo's repeats still ring after the last key, as they pass for the listener: until they are 40 dB down,
 // 8 s at most.
 double EchoAfter(const MixPlan& plan);
+double RemixAfter(const MixPlan& plan);  // the same for the next song's effects
 
 // A's time from which the deck must carry A: where its speed starts to move, or the first key.
 double CarryFrom(const MixPlan& plan);
@@ -262,7 +254,7 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration);
 // [at, a, b, aLow, bLow, aFilter, bFilter] or [at, a, b, aLow, bLow, aFilter, bFilter, aMuffle, bThin], ...], rate,
 // rateFrom, echo: {from, to, delay, feedback}, loop: {from, length, rolls: [[at, length], ...]}, gate: {beats: [...],
 // on, duck, until}, voiceOut: {from, to, keep}, reverb: {from, to, send}, glideTo, curves: {volume,
-// nextVolume, lowPass, nextLowPass, highPass, nextHighPass}}, all but the first three optional (and a loop's rolls). A
+// nextVolume, lowPass, nextLowPass, highPass, nextHighPass}, remix: see ReadRemix}, all but the first three optional (and a loop's rolls). A
 // curve is [[at, value], [at, value, power], ...].
 std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error);
 

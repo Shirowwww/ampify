@@ -339,11 +339,14 @@ void MixDeck::Open(int sampleRate, double holdSeconds, int channels) {
     std::vector<Roll> oldRolls;
     Gate oldGate;
     Reverb oldReverb;
+    Remixed oldMainRemix, oldTailRemix;
     {
         std::lock_guard<std::mutex> guard(m_lock);
         m_echo.line.swap(oldEcho);
         m_echo = Echo{};
         std::swap(m_reverb, oldReverb);
+        std::swap(m_mainRemix, oldMainRemix);
+        std::swap(m_tailRemix, oldTailRemix);
         m_loop.swap(oldLoop);
         m_loopFrames = m_loopSeam = m_loopKept = 0;
         m_loopAt = -1;
@@ -400,6 +403,7 @@ void MixDeck::Close() {
     std::vector<Roll> rolls;
     Gate gate;
     Reverb reverb;
+    Remixed mainRemix, tailRemix;
     std::unique_ptr<TempoStretch> stretch;
     {
         std::lock_guard<std::mutex> guard(m_lock);
@@ -409,6 +413,8 @@ void MixDeck::Close() {
         m_history.swap(history);
         m_echo.line.swap(echo);
         std::swap(m_reverb, reverb);
+        std::swap(m_mainRemix, mainRemix);
+        std::swap(m_tailRemix, tailRemix);
         m_loop.swap(loop);
         m_rolls.swap(rolls);
         std::swap(m_gate, gate);
@@ -644,6 +650,46 @@ void MixDeck::SetReverb() {
     Reverb reverb(sampleRate);
     std::lock_guard<std::mutex> guard(m_lock);  // released before `reverb`, now the old one, is freed
     if (m_open && m_rate == sampleRate && m_channels == 2) std::swap(m_reverb, reverb);
+}
+
+void MixDeck::SetRemix(const Remix& remix, double nextTempo, double first, double last) {
+    int sampleRate = 0;
+    {
+        std::lock_guard<std::mutex> guard(m_lock);
+        if (!m_open || m_channels != 2) return;
+        sampleRate = m_rate;
+    }
+    Remixed main{RemixFx(sampleRate, nextTempo), remix.next, first, last};
+    Remixed tail{RemixFx(sampleRate, remix.tempo), remix.current, first, last};
+    std::lock_guard<std::mutex> guard(m_lock);  // released before `main` and `tail`, now the old ones, are freed
+    if (!m_open || m_rate != sampleRate || m_channels != 2) return;
+    std::swap(m_mainRemix, main);
+    std::swap(m_tailRemix, tail);
+}
+
+void MixDeck::EndRemix() {
+    std::lock_guard<std::mutex> guard(m_lock);
+    m_mainRemix.leaving = m_tailRemix.leaving = true;
+}
+
+// The effects count their beats from the very frame at which A is at the first key.
+void MixDeck::Remixed::Run(float* samples, size_t frames, double from, double to, int sampleRate) {
+    if (fx.Empty() || frames == 0) return;
+    size_t skipped = 0;
+    if (!started) {
+        if (!(to > first)) return;
+        if (from < first) skipped = std::min(frames, static_cast<size_t>(std::llround((first - from) / (to - from) * static_cast<double>(frames))));
+        started = true;
+    }
+    const bool over = leaving || to >= last;
+    if (over && after > static_cast<size_t>(kRemixOutSeconds * sampleRate)) return;
+    if (over) after += frames;
+    RemixSettings now = SettingsAt(song, std::clamp(from, first, last));
+    if (over) {
+        for (RemixSettings::Filter& filter : now.filters) filter.on = false;
+        now.repeater.on = now.gate.on = now.flanger.on = now.delay.on = now.reverb.on = false;
+    }
+    fx.Run(samples + skipped * 2, frames - skipped, now);
 }
 
 void MixDeck::SetLoop(double from, double length, const std::vector<LoopRoll>& rolls) {
@@ -929,6 +975,7 @@ bool MixDeck::NextTail(size_t frames) {
     };
     if (m_state == Stretch::Off) {
         if (!ReadSong(static_cast<std::uint64_t>(m_cursor), frames, m_dry.data())) return starved();
+        m_tailRemix.Run(m_dry.data(), frames, m_pos, m_pos + static_cast<double>(frames) / m_rate, m_rate);
         m_cursor += static_cast<double>(frames);
         m_pos += static_cast<double>(frames) / m_rate;
         return true;
@@ -952,6 +999,9 @@ bool MixDeck::NextTail(size_t frames) {
     // Read before the stretch is fed: starved, it must not be given the same sound twice.
     const bool warming = m_state == Stretch::Warming;
     if (warming && !ReadSong(static_cast<std::uint64_t>(m_cursor), frames, m_dry.data())) return starved();
+    // Its effects before the stretch, in the song's own time: their beats then move with the song's as its speed does.
+    const double inTime = m_pos + (static_cast<double>(m_feed) - m_cursor) / m_rate;
+    m_tailRemix.Run(m_in.data(), take, inTime, inTime + static_cast<double>(take) / m_rate, m_rate);
     m_stretch->Process(m_in.data(), take, m_wet.data(), frames);
     if (warming) {
         // Both copies say the same thing at the same time: the stretched one replaces the plain one just before A
@@ -1156,6 +1206,9 @@ void MixDeck::GainMain(float* samples, size_t frames, int sampleRate, int channe
                               from.mainLowPass > 0 || to.mainLowPass > 0 || from.mainHighPass > 0 || to.mainHighPass > 0;
         m_mainSweep.Run(chunk, count, channels, from.mainFilter, to.mainFilter, sampleRate);
         for (Sweep& stage : m_mainThin) stage.Run(chunk, count, channels, from.mainThin, to.mainThin, sampleRate);
+        if (channels == 2 && sampleRate == m_rate) {
+            m_mainRemix.Run(chunk, count, HeardAt(at), HeardAt(place(done + count)), sampleRate);
+        }
         m_mainPass[0].RunAt(chunk, count, channels, from.mainLowPass, to.mainLowPass, sampleRate);
         m_mainPass[1].RunAt(chunk, count, channels, from.mainHighPass, to.mainHighPass, sampleRate);
         const bool gated = (from.gate > 0 || to.gate > 0) && !m_gate.beats.empty();

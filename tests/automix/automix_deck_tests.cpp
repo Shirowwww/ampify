@@ -1003,6 +1003,104 @@ TEST_CASE(AutoMixDeck_AReverbFillsWhatTheOldSongLeavesAndGoesWithItsVolume) {
     CHECK(Rms(added, 0, at - s(1.3)) == 0);  // nothing before it is fed
 }
 
+// Each song's effects are on it alone, from the very frame of the first key to the last key, and in A's time.
+TEST_CASE(AutoMixDeck_ARemixIsOnEachSongFromTheFirstKeyToTheLast) {
+    const std::vector<float> song = Song(12, 8), next = Song(8, 9);
+    constexpr double kFirst = 4.003, kLast = 6;
+    auto play = [&](bool remixed) {
+        Rig rig(song, next);
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        if (remixed) {
+            ampify::automix::Remix remix;
+            remix.tempo = 120;
+            remix.current.gate = {kFirst, 1, {{kFirst, 1}}};
+            remix.next.filters.push_back({kFirst, true, {{kFirst, 5000}}, {}});
+            rig.deck.SetRemix(remix, remix.tempo, kFirst, kLast);
+        }
+        rig.deck.SetGains({0, 1, 1, 1}, 0.5);
+        rig.Run(1.0);
+        rig.onB = true;  // B plays under A, unheard but for what the deck leaves in its stream
+        rig.deck.SetGains({1, 1, 1, 1}, 0.5);
+        rig.Run(3.0);
+        return std::pair{rig.tailOut, rig.mainOut};
+    };
+    const auto [dryTail, dryMain] = play(false);
+    const auto [wetTail, wetMain] = play(true);
+    REQUIRE(dryTail.size() == wetTail.size() && dryMain.size() == wetMain.size());
+    // The copy of A is untouched up to the first key, to the frame.
+    size_t changed = 0;
+    while (changed < dryTail.size() && dryTail[changed] == wetTail[changed]) changed++;
+    const size_t tailStart = 3 * kBlock;  // the second player's stream was that much ahead of the test
+    const auto first = static_cast<size_t>(std::llround(kFirst * kRate)) + tailStart;
+    CHECK(changed / 2 >= first);
+    CHECK(changed / 2 < first + 20);
+    // After the last key both are whole again, but for the way out.
+    const auto gone = static_cast<size_t>((kLast + 0.06) * kRate);
+    CHECK(std::equal(dryTail.begin() + static_cast<std::ptrdiff_t>((gone + tailStart) * 2), dryTail.end(),
+                     wetTail.begin() + static_cast<std::ptrdiff_t>((gone + tailStart) * 2)));
+    CHECK(std::equal(dryMain.begin() + static_cast<std::ptrdiff_t>((gone + 2 * kBlock) * 2), dryMain.end(),
+                     wetMain.begin() + static_cast<std::ptrdiff_t>((gone + 2 * kBlock) * 2)));
+    // Between them B has lost its lows.
+    const auto from = static_cast<size_t>(4.5 * kRate), to = static_cast<size_t>(5.5 * kRate);
+    CHECK(Rms(wetMain, from, to) < 0.9 * Rms(dryMain, from, to));
+    CHECK(std::equal(dryMain.begin(), dryMain.begin() + 3 * kRate * 2, wetMain.begin()));
+}
+
+// While A's speed moves, its effects keep to its own beats: a gate shut for the second half of each beat is shut there
+// from the first beat to the last, whatever the speed is by then.
+TEST_CASE(AutoMixDeck_ARemixStaysOnTheBeatOfASongWhoseSpeedMoves) {
+    for (const double rate : {0.8, 1.25}) {
+        constexpr double kFirst = 6, kLast = 14, kBeat = 0.5;
+        MixPlan plan;
+        plan.next = "B";
+        plan.keys = {{kFirst, 1, 0}, {kLast, 0, 1}};
+        plan.rate = rate;
+        plan.glideTo = kLast;
+        Rig rig(Song(24, 8));
+        rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
+        rig.Run(4.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetGlide(kFirst, kLast, rate);
+        ampify::automix::Remix remix;
+        remix.tempo = 60 / kBeat;
+        remix.current.gate = {kFirst, 1, {{kFirst, 1}}};
+        rig.deck.SetRemix(remix, remix.tempo * rate, kFirst, kLast);
+        rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+        rig.Run(kFirst - 4 + SecondsBetween(plan, kFirst, kLast) + 0.5);
+        auto level = [&](double from, double to) {
+            const auto frame = [&](double at) { return static_cast<size_t>((kFirst + SecondsBetween(plan, kFirst, at)) * kRate); };
+            return Rms(rig.out, frame(from), frame(to));
+        };
+        for (int beat = 0; beat < 16; beat++) {
+            const double at = kFirst + beat * kBeat;
+            CHECK(level(at + 0.65 * kBeat, at + 0.88 * kBeat) < 0.05 * level(at + 0.12 * kBeat, at + 0.4 * kBeat));
+        }
+    }
+}
+
+// Called off, its effects go out at once instead of being left on until the last key, or cut.
+TEST_CASE(AutoMixDeck_ARemixCalledOffGoesOut) {
+    Rig rig(Song(12, 8), Song(8, 9));
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    ampify::automix::Remix remix;
+    remix.tempo = 120;
+    remix.next.filters.push_back({4, true, {{4, 5000}}, {}});
+    rig.deck.SetRemix(remix, 120, 4, 9);
+    rig.deck.SetGains({0, 1, 1, 1}, 0.5);
+    rig.Run(1.0);
+    rig.onB = true;
+    rig.deck.SetGains({1, 0, 1, 1}, 0.5);
+    rig.Run(1.0);
+    const size_t off = rig.mainOut.size() / 2;
+    rig.deck.EndRemix();
+    rig.Run(1.0);
+    const double thin = Rms(rig.mainOut, off - kRate / 2, off), whole = Rms(rig.mainOut, off + kRate / 5, off + kRate / 2);
+    CHECK(thin < 0.9 * whole);
+    CHECK(Rms(rig.mainOut, off + kRate / 5, off + kRate / 2) > 0);
+}
+
 TEST_CASE(AutoMixDeck_ALoopPlaysTheSameBarOverAndOverWithoutAClick) {
     // A note of 101 Hz turns half a cycle in the half second looped, and the loop starts on its crest: joined end to
     // start as they are, the wave would jump from trough to crest at each turn.

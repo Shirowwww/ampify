@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
+#include <tuple>
 #include <utility>
 
 namespace ampify::automix {
@@ -56,17 +57,6 @@ Gains GainsAt(const std::vector<GainKey>& keys, double at) {
 bool Stretches(const MixPlan& plan) { return plan.rate != 1; }
 
 bool Glides(const MixPlan& plan) { return plan.glideTo != 0 && Stretches(plan); }
-
-double CurveAt(const Curve& curve, double at, double none) {
-    if (curve.empty()) return none;
-    if (at <= curve.front().at) return curve.front().value;
-    auto next = std::upper_bound(curve.begin(), curve.end(), at, [](double t, const CurvePoint& p) { return t < p.at; });
-    if (next == curve.end()) return curve.back().value;
-    const CurvePoint& from = *(next - 1);
-    const double x = (at - from.at) / (next->at - from.at);
-    const double y = from.power > 0 ? std::pow(x, from.power) : 1 - std::pow(1 - x, -from.power);
-    return from.value + (next->value - from.value) * y;
-}
 
 double Pace::At(double songSeconds) const {
     return seconds > 0 ? from + (1 - from) * std::clamp(songSeconds / seconds, 0.0, 1.0) : 1;
@@ -150,7 +140,9 @@ double EchoSendAt(const MixPlan& plan, double aTime) {
 double EchoReturnAt(const MixPlan& plan, double aTime) {
     const Echo& echo = plan.echo;
     if (!Echoes(plan)) return 0;
-    return echo.fadeTo == 0 ? 1 : 1 - std::clamp((aTime - echo.fadeFrom) / (echo.fadeTo - echo.fadeFrom), 0.0, 1.0);
+    auto along = [&](double from, double to) { return std::clamp((aTime - from) / (to - from), 0.0, 1.0); };
+    const double grown = echo.growTo == 0 ? 1 : along(echo.growFrom, echo.growTo);
+    return echo.fadeTo == 0 ? grown : grown * (1 - along(echo.fadeFrom, echo.fadeTo));
 }
 
 double EchoAfter(const MixPlan& plan) {
@@ -163,6 +155,9 @@ double EchoAfter(const MixPlan& plan) {
     const double ring = std::min(echo.delay * repeats, kMaxEchoRing);
     return std::max(0.0, ring - SecondsBetween(plan, echo.to, plan.keys.back().at));
 }
+
+// The next song's effects go out after the last key, which the deck must be there for.
+double RemixAfter(const MixPlan& plan) { return plan.remix && !NoEffects(plan.remix->next) ? kRemixOutSeconds : 0; }
 
 double CarryFrom(const MixPlan& plan) {
     double first = plan.keys.empty() ? 0 : plan.keys.front().at;
@@ -249,16 +244,7 @@ std::string CheckGate(const MixPlan& plan) {
 std::string CheckCurves(const MixPlan& plan) {
     const Curves& curves = plan.curves;
     const double first = plan.keys.front().at, last = plan.keys.back().at;
-    auto fits = [&](const Curve& curve, double least, double most) {
-        if (curve.size() > kMaxCurvePoints) return false;
-        for (size_t i = 0; i < curve.size(); i++) {
-            const CurvePoint& p = curve[i];
-            if (!(p.at >= first && p.at <= last) || (i > 0 && !(p.at > curve[i - 1].at))) return false;
-            if (!(p.value >= least && p.value <= most)) return false;
-            if (!(std::abs(p.power) >= 0.1 && std::abs(p.power) <= 10)) return false;
-        }
-        return true;
-    };
+    auto fits = [&](const Curve& curve, double least, double most) { return CurveFits(curve, first, last, least, most); };
     if (!fits(curves.a, 0, 1) || !fits(curves.b, 0, 1)) return "a volume curve does not fit the mix";
     for (const Curve* pass : {&curves.aLowPass, &curves.bLowPass, &curves.aHighPass, &curves.bHighPass}) {
         if (!fits(*pass, kMinPassHz, kMaxPassHz)) return "a filter's curve does not fit the mix";
@@ -352,6 +338,9 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
         if (echo.fadeTo != 0 && !(echo.fadeFrom >= echo.from && echo.fadeTo > echo.fadeFrom && echo.fadeTo <= last.at)) {
             return "the echo must fade within the mix";
         }
+        if (echo.growTo != 0 && !(echo.growFrom >= echo.from && echo.growTo > echo.growFrom && echo.growTo <= last.at)) {
+            return "the echo must grow within the mix";
+        }
     }
     if (loops) {
         const Loop& loop = plan.loop;
@@ -367,6 +356,14 @@ std::string Check(const MixPlan& plan, double aDuration, double bDuration) {
     if (const std::string why = CheckRolls(plan); !why.empty()) return why;
     if (const std::string why = CheckGate(plan); !why.empty()) return why;
     if (const std::string why = CheckCurves(plan); !why.empty()) return why;
+    if (plan.remix) {
+        if (cut) return "a cut has no effects";
+        if (const std::string why = CheckRemix(*plan.remix, first.at, last.at); !why.empty()) return why;
+        // While its speed moves, the next song's beats come in from the player already stretched.
+        if (Glides(plan) && KeepsTime(plan.remix->next)) {
+            return "with glideTo, the next song takes filters and a reverb only";
+        }
+    }
     if (VoicesOut(plan)) {
         const VoiceOut& voice = plan.voiceOut;
         if (cut) return "a cut has no voice to turn down";
@@ -440,13 +437,17 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
             if (!lowPass->AsNumber()) return fail("the echo's lowPass must be a number");
             plan.echo.lowPass = *lowPass->AsNumber();
         }
-        if (const Json* fade = echo->Find("fade")) {
-            const Json::Array* span = fade->AsArray();
+        const std::tuple<const char*, double*, double*> spans[] = {{"fade", &plan.echo.fadeFrom, &plan.echo.fadeTo},
+                                                                   {"grow", &plan.echo.growFrom, &plan.echo.growTo}};
+        for (const auto& [name, from, to] : spans) {
+            const Json* given = echo->Find(name);
+            if (!given) continue;
+            const Json::Array* span = given->AsArray();
             if (!span || span->size() != 2 || !(*span)[0].AsNumber() || !(*span)[1].AsNumber() || *(*span)[1].AsNumber() == 0) {
-                return fail("the echo's fade must be [from, to], both numbers");
+                return fail("the echo's fade and grow must be [from, to], both numbers");
             }
-            plan.echo.fadeFrom = *(*span)[0].AsNumber();
-            plan.echo.fadeTo = *(*span)[1].AsNumber();
+            *from = *(*span)[0].AsNumber();
+            *to = *(*span)[1].AsNumber();
         }
     }
     if (!readNumbers("loop", {{"from", &plan.loop.from}, {"length", &plan.loop.length}})) {
@@ -493,18 +494,13 @@ std::optional<MixPlan> PlanFromJson(const Json& json, std::string* error) {
         for (const auto& [name, into] : lines) {
             const Json* line = curves->Find(name);
             if (!line) continue;
-            const Json::Array* points = line->AsArray();
-            if (!points || points->empty() || points->size() > kMaxCurvePoints) {
+            if (!ReadCurve(*line, *into)) {
                 return fail("each of the curves must be [[at, value], [at, value, power], ...], 16 points at most");
             }
-            for (const Json& point : *points) {
-                const Json::Array* numbers = point.AsArray();
-                if (!numbers || numbers->size() < 2 || numbers->size() > 3 || !allNumbers(*numbers)) {
-                    return fail("each of the curves must be [[at, value], [at, value, power], ...], 16 points at most");
-                }
-                into->push_back({numberAt(*numbers, 0), numberAt(*numbers, 1), numbers->size() == 3 ? numberAt(*numbers, 2) : 1});
-            }
         }
+    }
+    if (const Json* remix = json.Find("remix"); remix && !ReadRemix(*remix, plan.remix.emplace())) {
+        return fail("remix must be {tempo, current, next}, with each effect's fields as documented");
     }
     const Json* keys = json.Find("keys");
     if (!keys || !keys->AsArray()) return fail("keys must be an array of [at, a, b] or longer keys");

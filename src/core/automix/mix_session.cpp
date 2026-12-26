@@ -136,7 +136,7 @@ bool MixSession::HeldBackPlayed(double now) {
 
 // A failed mix fades its echo out with A: only the sound held back is waited for.
 double MixSession::LeftToPlay() const {
-    return m_decks.SoundHeldBack() + (m_status.phase == Phase::Mixing ? EchoAfter(m_plan) : 0);
+    return m_decks.SoundHeldBack() + (m_status.phase == Phase::Mixing ? std::max(EchoAfter(m_plan), RemixAfter(m_plan)) : 0);
 }
 
 // Called once nothing more of the second player's sound is needed. Playing on, it would reach the end of A and stop
@@ -275,6 +275,7 @@ void MixSession::Fail(const std::string& reason, double now, bool quick) {
         // The deck's copy is heard: back to Apple's player alone without a jump. Before the switch both play A, so
         // the crossing is short; after it the deck's A fades out under B.
         m_recoverFrom = m_gains;
+        if (m_plan.remix) m_decks.EndRemix();
         m_recoverSeconds = quick ? kQuickRecoverSeconds : switched ? kRecoverSeconds : kTakeOverSeconds;
         // The user moved on: what is held back of A is of a song left, not the end of a fade to hear out.
         if (quick) {

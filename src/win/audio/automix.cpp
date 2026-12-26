@@ -644,6 +644,9 @@ public:
         if (automix::Gates(plan)) g_deck.SetGate(plan.gate);
         if (automix::VoicesOut(plan)) g_deck.SetVoiceOut(plan.voiceOut);
         if (automix::Reverbs(plan)) g_deck.SetReverb();
+        if (plan.remix) {
+            g_deck.SetRemix(*plan.remix, plan.remix->tempo * plan.rate, plan.keys.front().at, plan.keys.back().at);
+        }
         g_feed.start = 0;
         g_feed.live = false;
         g_feed.quiet = g_feed.crawling = false;
@@ -716,6 +719,7 @@ public:
     bool LoopHeld() override { return g_deck.LoopHeld(); }
 
     void DropHeldBack() override { detail::SingTailDrop(); }
+    void EndRemix() override { g_deck.EndRemix(); }
 
     // The user's volume as the deck must follow it. Stereo, Apple's stream comes after it and the second player's
     // before. Dolby Atmos, both players' objects come before it, and SpatialTailPass gives the second player's theirs.

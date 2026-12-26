@@ -29,6 +29,8 @@
 #include <vector>
 
 #include "mix_plan.hpp"
+#include "remix_fx.hpp"
+#include "remix_plan.hpp"
 #include "reverb.hpp"
 
 namespace ampify::automix {
@@ -124,6 +126,11 @@ public:
     void SetVoiceOut(const VoiceOut& voiceOut);
     // A reverb for A, fed as the gains' `reverbSend` says. Stereo only: none on another number of channels. After Open.
     void SetReverb();
+    // Effects on both songs from A's time `first` to `last`, each before its song's volume. A's are on it before its speed
+    // moves, so that their beats stay its beats; B's count `nextTempo` as it is heard. Stereo only. After Open.
+    void SetRemix(const Remix& remix, double nextTempo, double first, double last);
+    // The mix is called off: the effects go out now, over 50 ms.
+    void EndRemix();
     bool LoopHeld() const;  // all of the loop came in: nothing more of the second player's sound is needed
 
     // Reached in a straight line a fiftieth of a second from now, at the same instant in both streams. `volume` is
@@ -301,6 +308,20 @@ private:
     Sweep m_tailPass[2];   // and for A
     Echo m_echo;
     Reverb m_reverb;
+    // The remix: one song's effects, and what they are told, in A's time.
+    struct Remixed {
+        RemixFx fx;
+        RemixSong song;
+        double first = 0;
+        double last = 0;
+        bool started = false;
+        bool leaving = false;  // before the end: EndRemix
+        size_t after = 0;  // frames since the end: the effects go out, then rest
+        // On `frames` frames, over which A's time goes from `from` to `to`.
+        void Run(float* samples, size_t frames, double from, double to, int sampleRate);
+    };
+    Remixed m_mainRemix;
+    Remixed m_tailRemix;
 
     // The loop: the second player's frames from a seam before it to its end, the seam blended into its last frames
     // once all came in, so that the loop's end leads into its start as A led into it.
