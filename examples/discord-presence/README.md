@@ -15,6 +15,7 @@ cover, title and artist.
   PC (200 pixels, 15 frames a second, lighter for a busy video; about a second of work) and puts it on the same free
   host as the covers below, once per album. Apple gives a motion artwork to few albums (Currents, SOS or Midnights
   have one, most albums and singles do not): the others keep their still cover.
+  When the host is down, the GIF goes to the next one; if none works, the album keeps its still cover.
 - **Put your own files' covers online**: a song neither catalog has (a file of your own) has its cover sent to a free
   host that deletes it later (x0.at keeps a cover about 100 days; Ampify sends it again after 60).
 - **Show the album when the cover is hovered**: the album's name as the cover's tooltip.
@@ -23,7 +24,10 @@ cover, title and artist.
   only: Apple Music's search for it).
 - **Stay visible while paused**: keeps the status, with a pause badge.
 - **First and second button**: Apple Music, Other platforms (a song.link page with the song on Spotify, YouTube Music,
-  Deezer, Tidal and others), YouTube Music, Spotify, or none.
+  Deezer, Tidal and others), YouTube Music, Spotify, your own button, or none.
+- **Custom button: label** and **Custom button: link (https)**: the button shown when "Custom button" is chosen above,
+  as in Music Presence. Discord keeps the first 32 characters of the label; the link must start with `https://`.
+  Discord shows buttons to the people who look at your profile, not to you.
 
 ## What leaves your PC
 

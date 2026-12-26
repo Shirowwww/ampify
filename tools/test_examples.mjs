@@ -930,6 +930,24 @@ test("discord-presence follows the card: status line, cover, album, progress, li
   assert.equal(fake.world.activities.at(-1).smallImage, "paused");
 });
 
+test("discord-presence shows your own button, and leaves it out without a label or a plain https link", async () => {
+  const { manifest, source } = load("discord-presence");
+  const buttons = (label, url) => {
+    const config = { "button-1": "Custom button", "button-2": "None", "custom-label": label, "custom-url": url };
+    const fake = serviceAmpify(manifest, { config });
+    runIn(source, fake.context);
+    fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
+    fake.runTimeouts();
+    return fake.world.activities.at(-1).buttons;
+  };
+  const url = "https://example.com/me";
+  assert.deepEqual(buttons(" My page ", url), [{ label: "My page", url }]);
+  assert.equal(buttons("🎵".repeat(40), url)[0].label, "🎵".repeat(32));
+  assert.deepEqual(buttons("", url), []);
+  assert.deepEqual(buttons("My page", "http://example.com/me"), []);
+  assert.deepEqual(buttons("My page", "https://example.com/é"), []);
+});
+
 test("discord-presence needs nothing set: it goes through Ampify's Discord application", () => {
   const { manifest, source } = load("discord-presence");
   const fake = serviceAmpify(manifest, { language: "en" });
