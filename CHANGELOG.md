@@ -1,17 +1,29 @@
 # Changelog
 
-## Unreleased
+## 1.9.4 (2026-12-27)
+
+AutoMix now mixes as Apple's own does by default, and Dolby Atmos songs no longer stop the music at the end of a mix.
 
 ### Extensions
 
-- AutoMix 1.6.1 mixes as Apple's own AutoMix does on a Mac by default: what was the Like Apple style is now **Auto**.
+- AutoMix 1.6.2 mixes as Apple's own AutoMix does on a Mac by default: what was the Like Apple style is now **Auto**.
   Long blends, Short blends and the older DJ transitions are gone, and whoever had picked a removed style is on Auto.
   Albums stay unmixed, Dolby Atmos songs still mix, and Crossfade only and Off are still there. It needs Ampify 1.9.3;
   older versions keep AutoMix 1.6.0.
+- A crossfade is again 12 seconds at most, and turns the current song's singer down as it leaves. AutoMix 1.6.1, out for
+  a few hours, had lost both.
+- AutoMix leaves classical music, opera, comedy and speech alone whatever the language of your Apple Music store, and
+  keeps an album unmixed when some of its songs have guest artists.
+- AutoMix no longer gives up on a pair of songs when you go back in the first one after it was too late for a mix, when
+  the next song is missing from the queue for a moment, or when a last section fades for more than a minute.
+- For extensions, `Ampify.config.get` gives the default when the stored value is one the manifest no longer takes, as
+  the settings page already showed it.
 
 ### Other
 
 - Apple Music's playback no longer stops dead now and then at the end of a mix out of a Dolby Atmos song.
+- A mix called off just as Apple Music moved on to the next song could leave that song too fast or too slow for up to
+  a minute. It is back at its own speed within two seconds.
 
 ## 1.9.3 (2026-12-26)
 
