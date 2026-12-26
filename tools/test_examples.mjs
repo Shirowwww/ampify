@@ -974,6 +974,7 @@ test("scrobbler signs its Last.fm calls and scrobbles after half the track", asy
   assert.equal(fake.world.posts.length, 0);
 
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 180_000));
+  await settle();
   assert.equal(fake.world.posts.length, 1);
   const nowPlaying = new URLSearchParams(fake.world.posts[0].body);
   assert.equal(nowPlaying.get("method"), "track.updateNowPlaying");
@@ -999,6 +1000,45 @@ test("scrobbler signs its Last.fm calls and scrobbles after half the track", asy
   fake.tick(20_000);
   fake.emit("trackchange", playing(song("3", "Sequel", "Artist"), 300_000));
   assert.equal(fake.storage.get("total"), 1);
+});
+
+// Apple's lookup: song 11 is credited to `credit`, and its first artist is `name`.
+const firstArtist = (name) => (url) => ({
+  status: 200,
+  text: JSON.stringify({ results: url.includes("id=11&") ? [{ artistId: 7 }] : [{ artistName: name }] }),
+});
+
+async function scrobbledArtists(credit, getAnswer, catalogId = "11") {
+  const { manifest, source } = load("scrobbler");
+  const fake = serviceAmpify(manifest, { config: { sessionKey: "session" } });
+  fake.world.getAnswer = getAnswer;
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing({ ...song("1", "Title", credit), catalogId }, 180_000));
+  await settle();
+  fake.tick(90_000);
+  await settle();
+  const sent = fake.world.posts.map((post) => new URLSearchParams(post.body));
+  assert.deepEqual(sent.map((post) => post.get("method")), ["track.updateNowPlaying", "track.scrobble"]);
+  assert.ok(sent.every((post) => !post.has("catalogId")));
+  return { artists: sent.map((post) => post.get("artist")), gets: fake.world.gets };
+}
+
+test("scrobbler sends the first artist of a song by several", async () => {
+  const several = await scrobbledArtists("Ellie Goulding & Juice WRLD", firstArtist("Ellie Goulding"));
+  assert.deepEqual(several.artists, ["Ellie Goulding", "Ellie Goulding"]);
+  assert.equal(several.gets.length, 2, "asked once per song");
+  const band = await scrobbledArtists("Earth, Wind & Fire", firstArtist("Earth, Wind & Fire"));
+  assert.deepEqual(band.artists, ["Earth, Wind & Fire", "Earth, Wind & Fire"]);
+});
+
+test("scrobbler keeps the whole credit when Apple cannot tell the first artist", async () => {
+  const credit = "One & Two";
+  for (const answer of [() => ({ status: 0, text: "" }), () => ({ status: 200, text: "{}" }), firstArtist("Other")]) {
+    assert.deepEqual((await scrobbledArtists(credit, answer)).artists, [credit, credit]);
+  }
+  const local = await scrobbledArtists(credit, firstArtist("One"), "");
+  assert.deepEqual(local.artists, [credit, credit]);
+  assert.deepEqual(local.gets, []);
 });
 
 test("scrobbler keeps a refused listen for later", async () => {
@@ -1106,6 +1146,7 @@ test("scrobbler connects a Last.fm account from the page it opens", async () => 
   assert.equal(fake.world.posts.length, asked, "it stops asking once connected");
 
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 180_000));
+  await settle();
   assert.equal(new URLSearchParams(fake.world.posts.at(-1).body).get("sk"), "sk1");
 });
 
@@ -1145,7 +1186,7 @@ test("the service examples declare exactly the permissions they use", () => {
     "discord-presence": ["network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com",
       "network:itunes.apple.com",
       "network:api.deezer.com", "network:x0.at", "network:uguu.se", "network:litterbox.catbox.moe"],
-    scrobbler: ["network:ws.audioscrobbler.com", "network:www.last.fm"],
+    scrobbler: ["network:ws.audioscrobbler.com", "network:www.last.fm", "network:itunes.apple.com"],
   };
   for (const name of ["discord-presence", "scrobbler"]) {
     const { manifest, source } = load(name);
