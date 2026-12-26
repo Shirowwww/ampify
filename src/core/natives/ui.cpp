@@ -276,9 +276,9 @@ struct UiNatives : ScriptBridge {
         return JS_UNDEFINED;
     }
 
-    // native.uiAnimatedCover(video, playbar, fullscreen, mini, panel): the album's animated cover over the artwork of
-    // the places asked, "" for none. The play bar needs ui.playbar, Apple's players ui.fullscreen; the panels are
-    // Ampify's own and need nothing.
+    // native.uiAnimatedCover(video, playbar, fullscreen, mini, panel, always): the album's animated cover over the
+    // artwork of the places asked, "" for none, `always` also while Windows' animation effects are off. The play bar
+    // needs ui.playbar, Apple's players ui.fullscreen; the panels are Ampify's own and need nothing.
     AMPIFY_NATIVE(UiAnimatedCover) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -290,7 +290,7 @@ struct UiNatives : ScriptBridge {
         if (!video.empty() && !IsMotionArtworkAddress(video)) {
             return Throw(ctx, "RangeError", "animatedCover.set: video is not an animated cover of Apple's");
         }
-        HostOf(ext).Ui().SetAnimatedCover(ext->id(), video, places);
+        HostOf(ext).Ui().SetAnimatedCover(ext->id(), video, places, argc >= 6 && JS_ToBool(ctx, argv[5]) != 0);
         return JS_UNDEFINED;
     }
 
@@ -387,7 +387,7 @@ void DefineUi(api::NativeScope& scope) {
     scope.Function("uiMiniPlayer", UiNatives::UiMiniPlayer, 1);
     scope.Function("uiMiniPlayerSet", UiNatives::UiMiniPlayerSet, 3);
     scope.Function("uiGoTo", UiNatives::UiGoTo, 1);
-    scope.Function("uiAnimatedCover", UiNatives::UiAnimatedCover, 5);
+    scope.Function("uiAnimatedCover", UiNatives::UiAnimatedCover, 6);
     scope.Function("uiPage", UiNatives::UiPage, 2);
     scope.Function("uiNavigate", UiNatives::UiNavigate, 1);
     scope.Function("uiTitle", UiNatives::UiTitle, 1);

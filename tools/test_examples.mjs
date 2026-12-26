@@ -4598,7 +4598,7 @@ test("mini-player declares exactly the permissions it uses", () => {
 test("animated-cover plays the cover in every place by default, and asks nothing with every place off", async () => {
   const fake = fakeAnimatedCover();
   for (let i = 0; i < 6; i++) await settle();
-  assert.deepEqual(fake.world.covers.at(-1), { video: MINI_FILE, playbar: true, fullscreen: true, mini: true, panel: true });
+  assert.deepEqual(fake.world.covers.at(-1), { video: MINI_FILE, playbar: true, fullscreen: true, mini: true, panel: true, always: false });
   const off = fakeAnimatedCover({ config: { playbar: false, fullscreen: false, mini: false, panel: false } });
   for (let i = 0; i < 6; i++) await settle();
   assert.equal(off.world.gets.length, 0);
@@ -4606,9 +4606,9 @@ test("animated-cover plays the cover in every place by default, and asks nothing
 });
 
 test("animated-cover only names the places that are on", async () => {
-  const fake = fakeAnimatedCover({ config: { fullscreen: false, mini: false, panel: false } });
+  const fake = fakeAnimatedCover({ config: { fullscreen: false, mini: false, panel: false, always: true } });
   for (let i = 0; i < 6; i++) await settle();
-  assert.deepEqual(fake.world.covers.at(-1), { video: MINI_FILE, playbar: true, fullscreen: false, mini: false, panel: false });
+  assert.deepEqual(fake.world.covers.at(-1), { video: MINI_FILE, playbar: true, fullscreen: false, mini: false, panel: false, always: true });
 });
 
 test("animated-cover finds the album's animated cover, its H.264 file at 486 px, once per song", async () => {

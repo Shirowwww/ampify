@@ -221,8 +221,9 @@ void FollowMiniPlayer(UiService::Shared& shared, const std::shared_ptr<WindowCon
     FollowPlayerRow(shared, context, surfaces);
     context->miniWindow =
         FollowMiniOpacity(WindowHandle(context->window.get()), wish.opacity, context->miniWindow, &shared.journal);
-    const std::string& motion = wish.motion.empty() && cover.places.mini ? cover.video : wish.motion;
-    FollowArtworkMotion(context->miniMotion, MotionPlace::Mini, context->root.get(), motion, shared.journal);
+    const bool animatedCover = wish.motion.empty() && cover.places.mini;
+    FollowArtworkMotion(context->miniMotion, MotionPlace::Mini, context->root.get(),
+                        animatedCover ? cover.video : wish.motion, animatedCover && cover.always, shared.journal);
 }
 
 void ReleaseMiniPlayer(WindowContext& context) noexcept {

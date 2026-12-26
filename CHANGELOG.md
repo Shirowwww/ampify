@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- Animated cover can play while Windows' animation effects are off, with its new setting **Even without Windows'
+  animations**. Without it the covers stay still, and the log now says why.
+- The Last.fm scrobbler sends a song by several artists to the first one, as Apple's catalog names it.
+
 ## 1.9.2 (2026-12-26)
 
 Sharper word-by-word lyrics, with every word on one row.

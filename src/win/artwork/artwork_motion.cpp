@@ -356,12 +356,24 @@ winrt::fire_and_forget Load(std::string address, std::uint64_t generation, std::
     });
 }
 
+// Once per process: this runs at each refresh of each window, all on the interface thread.
+void SayStoppedByWindows(Journal& journal) {
+    static bool said = false;
+    if (said) return;
+    said = true;
+    journal.Write("Animated covers stay still: Windows' animation effects are off (Windows Settings > Accessibility > "
+                  "Visual effects). The Animated cover extension has a setting to play them anyway");
+}
+
 }  // namespace
 
 bool FollowArtworkMotion(std::shared_ptr<ArtworkMotionState>& state, MotionPlace place,
-                         const xaml::DependencyObject& root, const std::string& address, Journal& journal) noexcept {
+                         const xaml::DependencyObject& root, const std::string& address, bool always,
+                         Journal& journal) noexcept {
     try {
-        if (address.empty() || !MotionAllowed()) {
+        const bool stopped = !address.empty() && !always && !MotionAllowed();
+        if (stopped) SayStoppedByWindows(journal);
+        if (address.empty() || stopped) {
             if (state) ReleaseArtworkMotion(state);
             return true;
         }

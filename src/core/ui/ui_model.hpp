@@ -89,11 +89,13 @@ struct AnimatedCoverPlaces {
 
 // The album's animated cover (Ampify.ui.animatedCover): `video` is one of Apple's motion artwork files
 // (IsMotionArtworkAddress), played muted and looping over the artwork in `places`. Set by the last element that asked;
-// `elementId` empty when none does. `serial` changes each time it changes.
+// `elementId` empty when none does. `always`: also while Windows' animation effects are off. `serial` changes each
+// time it changes.
 struct UiAnimatedCover {
     std::string elementId;
     std::string video;
     AnimatedCoverPlaces places;
+    bool always = false;
     std::uint64_t serial = 0;
 };
 
@@ -223,7 +225,8 @@ public:
 
     // What the element asks of the animated cover (Ampify.ui.animatedCover.set): a video IsMotionArtworkAddress refuses,
     // or no place to play it, takes the element's request away. The last element to ask is the one shown.
-    void SetAnimatedCover(const std::string& elementId, const std::string& video, AnimatedCoverPlaces places);
+    void SetAnimatedCover(const std::string& elementId, const std::string& video, AnimatedCoverPlaces places,
+                          bool always = false);
     UiAnimatedCover AnimatedCover() const;
 
     void RemoveElement(const std::string& elementId);

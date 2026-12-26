@@ -580,6 +580,9 @@ TEST_CASE(Interface_TheAnimatedCoverTakesTheLastElementsVideoAndItsPlaces) {
     CHECK(model.AnimatedCover().elementId.empty());
     model.SetAnimatedCover("one", kMotion, {.panel = true});  // Ampify's own panels alone are a place too
     CHECK(model.AnimatedCover().places.panel);
+    CHECK(!model.AnimatedCover().always);
+    model.SetAnimatedCover("one", kMotion, {.panel = true}, true);  // with Windows' animation effects off too
+    CHECK(model.AnimatedCover().always);
     model.SetAnimatedCover("one", kMotion, {.mini = true});
     serial = model.AnimatedCover().serial;
     model.RemoveElement("one");
@@ -601,6 +604,7 @@ TEST_CASE(Interface_TheAnimatedCoverSetChecksItsOptionsAndPermissions) {
     CHECK(f.host.ui.AnimatedCover().places.playbar);
     CHECK(f.host.ui.AnimatedCover().places.fullscreen);
     CHECK(!f.host.ui.AnimatedCover().places.mini);
+    CHECK(!f.host.ui.AnimatedCover().always);
     CHECK(f.Logged("[set] TypeError"));
     CHECK(f.Logged("[set] RangeError"));
     element->Stop();
@@ -608,11 +612,12 @@ TEST_CASE(Interface_TheAnimatedCoverSetChecksItsOptionsAndPermissions) {
 
     // The play bar asks for ui.playbar, Apple's players for ui.fullscreen.
     auto barOnly = f.Make("cover-bar", "extension", R"("ui.playbar")", R"(
-        Ampify.ui.animatedCover.set({ video: ")" + kMotion + R"(", playbar: true, panel: true });
+        Ampify.ui.animatedCover.set({ video: ")" + kMotion + R"(", playbar: true, panel: true, always: true });
         try { Ampify.ui.animatedCover.set({ video: ")" + kMotion + R"(", mini: true }); } catch (e) { Ampify.log("[perm] " + e.message); }
     )");
     CHECK(barOnly->Start());
     CHECK(f.host.ui.AnimatedCover().places.playbar);
+    CHECK(f.host.ui.AnimatedCover().always);
     CHECK(f.Logged("[perm]"));
 }
 

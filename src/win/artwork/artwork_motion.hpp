@@ -7,7 +7,8 @@
 // Apple's host, checked by IsMotionArtworkAddress); Ampify downloads it once, keeps the last few in memory, and plays
 // it muted and looping in an Image (fed by VideoFrames) laid over the artwork, inside the artwork's own frame, so it follows the
 // artwork when Apple grows it (the mini player's album view) and takes its shape when a theme rounds or turns it.
-// Nothing plays while Windows' animation effects are off. Interface thread of the window that holds the artwork.
+// Nothing plays while Windows' animation effects are off, unless the element asks for it (`always`).
+// Interface thread of the window that holds the artwork.
 // Compiled only with AMPIFY_WITH_XAML.
 
 #if defined(AMPIFY_WITH_XAML)
@@ -29,10 +30,10 @@ enum class MotionPlace { Mini, Playbar, FullScreen, Panel };
 
 // Shows `address` over the artwork of `place` under `root` (empty: none, and Apple's still cover shows again). Called
 // at each refresh of the window: it only acts when something changed or the artwork's frame was rebuilt. False while
-// a video is wanted and the artwork is not laid out yet (the caller may look again a moment later).
+// a video is wanted and the artwork is not laid out yet (the caller may look again a moment later). `always`: also while Windows' animation effects are off.
 bool FollowArtworkMotion(std::shared_ptr<ArtworkMotionState>& state, MotionPlace place,
                          const winrt::Microsoft::UI::Xaml::DependencyObject& root, const std::string& address,
-                         Journal& journal) noexcept;
+                         bool always, Journal& journal) noexcept;
 
 // Stops the video and takes its element out. Interface thread of the window.
 void ReleaseArtworkMotion(std::shared_ptr<ArtworkMotionState>& state) noexcept;

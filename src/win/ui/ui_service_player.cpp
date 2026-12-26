@@ -254,7 +254,8 @@ void FollowPanelCover(UiService::Shared& shared, const std::shared_ptr<WindowCon
         ReleaseArtworkMotion(context->panelMotion);
         return;
     }
-    FollowArtworkMotion(context->panelMotion, MotionPlace::Panel, artworks.back(), cover.video, shared.journal);
+    FollowArtworkMotion(context->panelMotion, MotionPlace::Panel, artworks.back(), cover.video, cover.always,
+                        shared.journal);
 }
 
 }  // namespace
@@ -268,7 +269,7 @@ void FollowAnimatedCover(UiService::Shared& shared, const std::shared_ptr<Window
     }
     const std::string none;
     FollowArtworkMotion(context->playbarMotion, MotionPlace::Playbar, context->root.get(),
-                        cover.places.playbar ? cover.video : none, shared.journal);
+                        cover.places.playbar ? cover.video : none, cover.always, shared.journal);
     FollowPanelCover(shared, context, cover);
     // Hidden, the full-screen player lets its video go: it comes back from the cache when the player shows again.
     xaml::UIElement player = cover.places.fullscreen ? ShownPlayerContent() : nullptr;
@@ -277,7 +278,8 @@ void FollowAnimatedCover(UiService::Shared& shared, const std::shared_ptr<Window
         context->coverTries = 0;
         return;
     }
-    if (FollowArtworkMotion(context->fullScreenMotion, MotionPlace::FullScreen, player, cover.video, shared.journal)) {
+    if (FollowArtworkMotion(context->fullScreenMotion, MotionPlace::FullScreen, player, cover.video, cover.always,
+                            shared.journal)) {
         context->coverTries = 0;
     } else {
         RetryLater(shared, context, context->coverRetry, context->coverTries);

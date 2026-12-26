@@ -627,10 +627,13 @@ UiMiniPlayer UiModel::MiniPlayer() const {
     return wish;
 }
 
-void UiModel::SetAnimatedCover(const std::string& elementId, const std::string& video, AnimatedCoverPlaces places) {
+void UiModel::SetAnimatedCover(const std::string& elementId, const std::string& video, AnimatedCoverPlaces places,
+                               bool always) {
     Edit edit(*this);
     std::erase_if(m_animatedCovers, [&](const UiAnimatedCover& wish) { return wish.elementId == elementId; });
-    if (IsMotionArtworkAddress(video) && places.Any()) m_animatedCovers.push_back(UiAnimatedCover{elementId, video, places, 0});
+    if (IsMotionArtworkAddress(video) && places.Any()) {
+        m_animatedCovers.push_back(UiAnimatedCover{elementId, video, places, always, 0});
+    }
     m_animatedCoverSerial++;
 }
 

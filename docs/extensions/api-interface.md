@@ -110,7 +110,7 @@ Ampify.ui.miniPlayer.open()          // Apple's mini player (since 1.6)
 Ampify.ui.miniPlayer.close()         // the main window comes back
 Ampify.ui.miniPlayer.toggle()
 Ampify.ui.miniPlayer.set({ opacity, favorite, motion })     // null: Apple's window back
-Ampify.ui.animatedCover.set({ video, playbar, fullscreen, mini, panel })  // null: still covers (since 1.6.2)
+Ampify.ui.animatedCover.set({ video, playbar, fullscreen, mini, panel, always })  // null: still covers (since 1.6.2)
 ```
 
 | Option | Value |
@@ -120,9 +120,10 @@ Ampify.ui.animatedCover.set({ video, playbar, fullscreen, mini, panel })  // nul
 | `motion`, `video` | An MP4 address on `https://mvod.itunes.apple.com/`; others throw |
 | `playbar`, `fullscreen`, `mini` | Where the video plays |
 | `panel` | Also over the cover of the song playing (`src: "artwork"`) in Ampify's panels and pages (since 1.8.8) |
+| `always` | `true`: also while Windows' animation effects are off (since 1.9.3) |
 
 `animatedCover` needs `ui.playbar` for the play bar, `ui.fullscreen` for `fullscreen` and `mini`. Videos are muted, looped, and off
-when Windows animations are off. The last element to ask wins.
+when Windows animations are off, unless `always` says otherwise. The last element to ask wins.
 
 ## A theme's artwork
 
