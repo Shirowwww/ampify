@@ -4,6 +4,7 @@
 #include <numbers>
 #include <vector>
 
+#include "../../src/core/audio/stream_speed.hpp"
 #include "../../src/core/automix/mix_deck.hpp"
 #include "../../src/core/automix/mix_plan.hpp"
 #include "../../src/core/automix/mix_session.hpp"
@@ -260,6 +261,33 @@ double Pitch(const std::vector<float>& out, size_t fromFrame, size_t toFrame) {
 // from 2 Hz at 0 to 16 kHz at 1.
 double MuffleFor(double hz) { return std::log(hz / 20000) / std::log(30.0 / 20000); }
 double ThinFor(double hz) { return std::log(hz / 2) / std::log(16000.0 / 2); }
+
+// A song with a knock every `beat` seconds, one of them at `from`.
+std::vector<float> Knocks(double seconds, double from, double beat, unsigned seed) {
+    std::vector<float> song = Song(seconds, seed);
+    for (float& sample : song) sample *= 0.05f;
+    for (double at = std::fmod(from, beat); at < seconds - 0.1; at += beat) {
+        const auto first = static_cast<size_t>(std::llround(at * kRate));
+        for (size_t i = 0; i < static_cast<size_t>(0.03 * kRate); i++) {
+            const double t = static_cast<double>(i) / kRate;
+            const auto knock = static_cast<float>(0.8 * std::sin(2 * kPi * 900 * t) * std::exp(-t / 0.006));
+            song[(first + i) * 2] += knock;
+            song[(first + i) * 2 + 1] += knock;
+        }
+    }
+    return song;
+}
+
+// When the knock nearest to `at` is heard, in seconds of the output: the middle of its energy.
+double KnockAt(const std::vector<float>& out, double at) {
+    double sum = 0, moment = 0;
+    for (auto i = static_cast<size_t>((at - 0.08) * kRate); i < static_cast<size_t>((at + 0.08) * kRate); i++) {
+        const double power = static_cast<double>(out[i * 2]) * out[i * 2];
+        sum += power;
+        moment += power * static_cast<double>(i);
+    }
+    return moment / sum / kRate;
+}
 
 // The loudest step from one frame to the next in the left channel, from `fromFrame` on.
 double WorstStep(const std::vector<float>& out, size_t fromFrame, size_t toFrame) {
@@ -905,6 +933,174 @@ TEST_CASE(AutoMixDeck_AnEchoComesBackAtThePlansLevel) {
     CHECK_NEAR(Db(loud[1] / plain[1]), 6.02, 0.1);  // the level is the return's: the loop rings as before
 }
 
+// With one low-pass in its loop an echo keeps the lows: each repeat of a low tone is the feedback's share of the one before,
+// of a high one that and what the filter takes each time, as measured of Apple's delay (-2.97 dB at its cutoff).
+TEST_CASE(AutoMixDeck_AnEchoWithOneLowPassKeepsTheLows) {
+    auto repeats = [](double hertz) {
+        std::vector<float> tone(12 * kRate * 2);
+        for (size_t i = 0; i < tone.size(); i++) {
+            tone[i] = static_cast<float>(0.3 * std::sin(2 * std::numbers::pi * hertz * static_cast<double>(i / 2) / kRate) +
+                                         0.02 * std::sin(static_cast<double>(i / 2) * static_cast<double>(i / 2) * 1e-7));
+        }
+        Rig rig(tone);
+        rig.volume = 1;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetEcho(0.5, 0.5, 1, 2500);
+        rig.deck.SetGains({0, 1, 1, 1, 0, 0, 1, 1}, 1);
+        const size_t thrown = rig.at;
+        rig.Run(0.25);
+        const double level = Rms(rig.out, thrown + kRate / 10, rig.at);
+        rig.deck.SetGains({0, 0, 1, 1, 0, 0, 0, 1}, 1);
+        rig.Run(1.5);
+        auto window = [&](double from, double to) {
+            return Rms(rig.out, thrown + static_cast<size_t>(from * kRate), thrown + static_cast<size_t>(to * kRate));
+        };
+        return std::array<double, 2>{Db(window(0.6, 0.74) / level), Db(window(1.1, 1.24) / level)};
+    };
+    const std::array<double, 2> low = repeats(100), high = repeats(2500);
+    CHECK_NEAR(low[0], 0, 0.2);
+    CHECK_NEAR(low[1], -6.02, 0.3);
+    CHECK_NEAR(high[0], -2.97, 0.3);
+    CHECK_NEAR(high[1], -5.94 - 6.02, 0.5);
+}
+
+// The reverb is part of the old song: added under it while fed, still heard once the song itself is silent, gone with its
+// volume.
+TEST_CASE(AutoMixDeck_AReverbFillsWhatTheOldSongLeavesAndGoesWithItsVolume) {
+    std::vector<float> song = Song(12, 8);
+    const size_t dies = static_cast<size_t>(4.5 * kRate);
+    std::fill(song.begin() + static_cast<std::ptrdiff_t>(dies * 2), song.end(), 0.0f);  // A ends on a stop
+    auto play = [&](bool reverb) {
+        Rig rig(song);
+        rig.volume = 0.5;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        if (reverb) rig.deck.SetReverb();
+        DeckGains gains{0, 1, 1, 1};
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(0.25);
+        gains.reverbSend = 0.75;
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(2.25);
+        gains.tail = 0;
+        rig.deck.SetGains(gains, 0.5);
+        rig.Run(0.5);
+        return rig.out;
+    };
+    const std::vector<float> dry = play(false), wet = play(true);
+    const size_t at = dies;
+    const auto s = [](double seconds) { return static_cast<size_t>(seconds * kRate); };
+    CHECK(Rms(dry, at + s(0.1), at + s(0.9)) == 0);
+    const double under = Db(Rms(wet, at + s(0.1), at + s(0.9)) / Rms(dry, at - s(1), at - s(0.1)));
+    CHECK(under > -30);
+    CHECK(under < -5);
+    CHECK(Rms(wet, wet.size() / 2 - s(0.2), wet.size() / 2) == 0);
+    // The song itself is as before: what the reverb adds is well under it.
+    std::vector<float> added(wet.size());
+    for (size_t i = 0; i < wet.size(); i++) added[i] = wet[i] - dry[i];
+    CHECK(Db(Rms(added, at - s(1), at - s(0.1)) / Rms(dry, at - s(1), at - s(0.1))) < -5);
+    CHECK(Rms(added, 0, at - s(1.3)) == 0);  // nothing before it is fed
+}
+
+// Each song's effects are on it alone, from the very frame of the first key to the last key, and in A's time.
+TEST_CASE(AutoMixDeck_ARemixIsOnEachSongFromTheFirstKeyToTheLast) {
+    const std::vector<float> song = Song(12, 8), next = Song(8, 9);
+    constexpr double kFirst = 4.003, kLast = 6;
+    auto play = [&](bool remixed) {
+        Rig rig(song, next);
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        if (remixed) {
+            ampify::automix::Remix remix;
+            remix.tempo = 120;
+            remix.current.gate = {kFirst, 1, {{kFirst, 1}}};
+            remix.next.filters.push_back({kFirst, true, {{kFirst, 5000}}, {}});
+            rig.deck.SetRemix(remix, remix.tempo, kFirst, kLast);
+        }
+        rig.deck.SetGains({0, 1, 1, 1}, 0.5);
+        rig.Run(1.0);
+        rig.onB = true;  // B plays under A, unheard but for what the deck leaves in its stream
+        rig.deck.SetGains({1, 1, 1, 1}, 0.5);
+        rig.Run(3.0);
+        return std::pair{rig.tailOut, rig.mainOut};
+    };
+    const auto [dryTail, dryMain] = play(false);
+    const auto [wetTail, wetMain] = play(true);
+    REQUIRE(dryTail.size() == wetTail.size() && dryMain.size() == wetMain.size());
+    // The copy of A is untouched up to the first key, to the frame.
+    size_t changed = 0;
+    while (changed < dryTail.size() && dryTail[changed] == wetTail[changed]) changed++;
+    const size_t tailStart = 3 * kBlock;  // the second player's stream was that much ahead of the test
+    const auto first = static_cast<size_t>(std::llround(kFirst * kRate)) + tailStart;
+    CHECK(changed / 2 >= first);
+    CHECK(changed / 2 < first + 20);
+    // After the last key both are whole again, but for the way out.
+    const auto gone = static_cast<size_t>((kLast + 0.06) * kRate);
+    CHECK(std::equal(dryTail.begin() + static_cast<std::ptrdiff_t>((gone + tailStart) * 2), dryTail.end(),
+                     wetTail.begin() + static_cast<std::ptrdiff_t>((gone + tailStart) * 2)));
+    CHECK(std::equal(dryMain.begin() + static_cast<std::ptrdiff_t>((gone + 2 * kBlock) * 2), dryMain.end(),
+                     wetMain.begin() + static_cast<std::ptrdiff_t>((gone + 2 * kBlock) * 2)));
+    // Between them B has lost its lows.
+    const auto from = static_cast<size_t>(4.5 * kRate), to = static_cast<size_t>(5.5 * kRate);
+    CHECK(Rms(wetMain, from, to) < 0.9 * Rms(dryMain, from, to));
+    CHECK(std::equal(dryMain.begin(), dryMain.begin() + 3 * kRate * 2, wetMain.begin()));
+}
+
+// While A's speed moves, its effects keep to its own beats: a gate shut for the second half of each beat is shut there
+// from the first beat to the last, whatever the speed is by then.
+TEST_CASE(AutoMixDeck_ARemixStaysOnTheBeatOfASongWhoseSpeedMoves) {
+    for (const double rate : {0.8, 1.25}) {
+        constexpr double kFirst = 6, kLast = 14, kBeat = 0.5;
+        MixPlan plan;
+        plan.next = "B";
+        plan.keys = {{kFirst, 1, 0}, {kLast, 0, 1}};
+        plan.rate = rate;
+        plan.glideTo = kLast;
+        Rig rig(Song(24, 8));
+        rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
+        rig.Run(4.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetGlide(kFirst, kLast, rate);
+        ampify::automix::Remix remix;
+        remix.tempo = 60 / kBeat;
+        remix.current.gate = {kFirst, 1, {{kFirst, 1}}};
+        rig.deck.SetRemix(remix, remix.tempo * rate, kFirst, kLast);
+        rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+        rig.Run(kFirst - 4 + SecondsBetween(plan, kFirst, kLast) + 0.5);
+        auto level = [&](double from, double to) {
+            const auto frame = [&](double at) { return static_cast<size_t>((kFirst + SecondsBetween(plan, kFirst, at)) * kRate); };
+            return Rms(rig.out, frame(from), frame(to));
+        };
+        for (int beat = 0; beat < 16; beat++) {
+            const double at = kFirst + beat * kBeat;
+            CHECK(level(at + 0.65 * kBeat, at + 0.88 * kBeat) < 0.05 * level(at + 0.12 * kBeat, at + 0.4 * kBeat));
+        }
+    }
+}
+
+// Called off, its effects go out at once instead of being left on until the last key, or cut.
+TEST_CASE(AutoMixDeck_ARemixCalledOffGoesOut) {
+    Rig rig(Song(12, 8), Song(8, 9));
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    ampify::automix::Remix remix;
+    remix.tempo = 120;
+    remix.next.filters.push_back({4, true, {{4, 5000}}, {}});
+    rig.deck.SetRemix(remix, 120, 4, 9);
+    rig.deck.SetGains({0, 1, 1, 1}, 0.5);
+    rig.Run(1.0);
+    rig.onB = true;
+    rig.deck.SetGains({1, 0, 1, 1}, 0.5);
+    rig.Run(1.0);
+    const size_t off = rig.mainOut.size() / 2;
+    rig.deck.EndRemix();
+    rig.Run(1.0);
+    const double thin = Rms(rig.mainOut, off - kRate / 2, off), whole = Rms(rig.mainOut, off + kRate / 5, off + kRate / 2);
+    CHECK(thin < 0.9 * whole);
+    CHECK(Rms(rig.mainOut, off + kRate / 5, off + kRate / 2) > 0);
+}
+
 TEST_CASE(AutoMixDeck_ALoopPlaysTheSameBarOverAndOverWithoutAClick) {
     // A note of 101 Hz turns half a cycle in the half second looped, and the loop starts on its crest: joined end to
     // start as they are, the wave would jump from trough to crest at each turn.
@@ -1177,4 +1373,84 @@ TEST_CASE(AutoMixDeck_PlaysTheOldSongFasterAtTheSamePitch) {
     // 4 s at 1.05: 4.2 s of the song, and the note has not moved
     CHECK_NEAR(*rig.deck.Time(), 18.2, 0.012);
     CHECK_NEAR(Pitch(rig.out, switched + kRate / 2, rig.at), 440, 2);
+}
+
+// Apple's own beat mix: the one tempo goes from A's to B's while both play, A by the deck, B by its stream's speed. Each
+// is a chain of its own (another thread, another stretch): what counts is that their beats fall together all along.
+TEST_CASE(AutoMixDeck_TwoSongsGlidingToOneTempoKeepOneBeat) {
+    for (const double rate : {0.8, 1.25}) {
+        constexpr double kBeat = 0.5;
+        MixPlan plan;
+        plan.next = "B";
+        plan.keys = {{8, 1, 0}, {24, 0, 1}};
+        plan.rate = rate;
+        plan.glideTo = 24;
+        plan.bStart = 3;
+        CHECK(Check(plan, 40, 60).empty());
+        const std::vector<float> a = Knocks(40, 8, kBeat, 21), b = Knocks(60, 3, kBeat / rate, 22);
+        std::vector<float> heard[2];
+        for (const bool next : {false, true}) {
+            Rig rig(a);
+            rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
+            rig.Run(6.0);
+            REQUIRE(rig.Align().has_value());
+            rig.deck.SetGlide(plan.keys.front().at, plan.glideTo, plan.rate);
+            const Pace pace = NextPace(plan);
+            // B's stream as Ampify gives it to Windows, from where Apple's player is sought.
+            ampify::audio::StreamSpeed speed(kRate, 4800);
+            const auto start = static_cast<size_t>((plan.bStart + rig.deck.NextLead(pace.from)) * kRate);
+            size_t played = 0;
+            while (rig.b.size() < static_cast<size_t>(24 * kRate) * 2) {
+                const double now = pace.At(static_cast<double>(played) / kRate);
+                const std::uint32_t in = ampify::audio::StreamSpeed::InputFor(kBlock, now, speed.Capacity());
+                std::copy_n(b.begin() + static_cast<std::ptrdiff_t>((start + played) * 2), in * 2, speed.Staging());
+                played += in;
+                std::vector<float> block(speed.OutputFor(in, now, 2 * kBlock) * 2);
+                speed.Render(in, block.data(), static_cast<std::uint32_t>(block.size() / 2), false);
+                rig.b.insert(rig.b.end(), block.begin(), block.end());
+            }
+            rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+            rig.Run(2.0);
+            rig.SwitchToB(0);
+            rig.deck.SetGains({next ? 1.0 : 0.0, next ? 0.0 : 1.0, 1, 1}, rig.volume);
+            rig.Run(SecondsBetween(plan, 8, 24) + 1);
+            heard[next] = rig.out;
+        }
+        for (int beat = 2; beat < 31; beat++) {
+            const double at = 8 + SecondsBetween(plan, 8, 8 + beat * kBeat);
+            const double old = KnockAt(heard[0], at), fresh = KnockAt(heard[1], at);
+            CHECK_NEAR(old, at, 0.03);
+            CHECK_NEAR(fresh - old, 0, 0.004);
+        }
+    }
+}
+
+// The curves' filters are Apple's: 12 dB an octave, 0 dB at the cutoff.
+TEST_CASE(AutoMixDeck_TheCurvesFilterEachSongAtTheirHertz) {
+    auto level = [](double hz, DeckGains gains, bool next) {
+        Rig rig(Tone(12, hz, 0.5), Tone(12, hz, 0.5));
+        const std::vector<float> rustle = Song(12, 9);
+        for (size_t i = 0; i < rig.a.size(); i++) rig.a[i] += rustle[i] * 0.05f;
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+        rig.Run(0.5);
+        rig.SwitchToB(0);
+        gains.main = next ? 1 : 0;
+        gains.tail = next ? 0 : 1;
+        rig.deck.SetGains(gains, rig.volume);
+        rig.Run(1.5);
+        return Db(Rms(rig.out, rig.at - kRate, rig.at) / (0.5 * 0.5 / std::sqrt(2)));
+    };
+    DeckGains low, high;
+    low.tailLowPass = low.mainLowPass = 1000;
+    high.tailHighPass = high.mainHighPass = 1000;
+    for (const bool next : {false, true}) {
+        CHECK_NEAR(level(1000, low, next), 0, 0.15);
+        CHECK_NEAR(level(1000, high, next), 0, 0.15);
+        CHECK(level(4000, low, next) < -22);
+        CHECK(level(250, high, next) < -20);
+        CHECK_NEAR(level(250, low, next), 0.3, 0.2);
+        CHECK_NEAR(level(4000, high, next), 0.3, 0.3);
+    }
 }

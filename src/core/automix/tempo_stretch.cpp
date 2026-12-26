@@ -35,7 +35,11 @@ TempoStretch::TempoStretch(int sampleRate, int channels) : m_engine(std::make_un
 
 TempoStretch::~TempoStretch() = default;
 
-int TempoStretch::Latency() const { return m_engine->stretch.inputLatency() + m_engine->stretch.outputLatency(); }
+int TempoStretch::InputLatency() const { return m_engine->stretch.inputLatency(); }
+
+int TempoStretch::OutputLatency() const { return m_engine->stretch.outputLatency(); }
+
+int TempoStretch::Latency() const { return InputLatency() + OutputLatency(); }
 
 void TempoStretch::Reset() { m_engine->stretch.reset(); }
 

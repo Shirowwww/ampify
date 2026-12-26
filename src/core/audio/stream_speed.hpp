@@ -35,6 +35,9 @@ public:
     // at most `most` (the buffer Apple knows of).
     static uint32_t InputFor(uint32_t space, double speed, uint32_t most);
 
+    // The same, fewer while what this holds of the song drains (Straighten).
+    uint32_t InputNow(uint32_t space, double speed, uint32_t most) const;
+
     // Where Apple's player writes its frames: Capacity() frames of interleaved stereo.
     float* Staging() { return m_staging.data(); }
 
@@ -46,11 +49,23 @@ public:
     // speed (`pitchFollows`). A change of way starts the other one afresh.
     void Render(uint32_t inFrames, float* out, uint32_t outFrames, bool pitchFollows);
 
+    // For a song back at the normal speed, its pitch kept all along: out of the stretcher for good, nothing skipped nor
+    // said twice. The sound crosses to Apple's own frames, as far behind as the stretcher is; then what is held of them
+    // drains, Apple's player asked for half the frames, until each goes out as it comes (Straight).
+    void Straighten();
+    bool Straight() const { return m_leaving && m_held == 0 && m_crossed >= m_crossing; }
+
+    // Seconds of the song this holds at `speed`: written by Apple's player, not yet given to Windows.
+    double Held(double speed) const;
+
     // A new stream (a song, a seek): nothing of the old one is played.
     void Reset();
 
 private:
     void Resample(uint32_t inFrames, float* out, uint32_t outFrames);
+    void Keep(uint32_t inFrames);
+    void RenderHeld(uint32_t inFrames, float* out, uint32_t outFrames);
+    bool Draining() const { return m_leaving && m_crossed >= m_crossing; }
 
     int m_rate;
     uint32_t m_capacity;
@@ -59,6 +74,13 @@ private:
     std::unique_ptr<automix::TempoStretch> m_stretch;
     double m_carry = 0;  // output frames owed, less than one
     bool m_lastFollowed = false;
+
+    std::vector<float> m_past;  // Apple's last frames, a ring, for Straighten
+    uint64_t m_kept = 0;        // frames put there since the stream started
+    size_t m_held = 0;          // of them, those not yet played, once leaving
+    bool m_leaving = false;
+    uint32_t m_crossing;        // frames the crossing takes, and how far it is
+    uint32_t m_crossed = 0;
 };
 
 }  // namespace ampify::audio

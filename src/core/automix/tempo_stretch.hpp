@@ -18,6 +18,10 @@ public:
 
     // How far the sound that comes out is behind the sound that goes in, in frames, at normal speed.
     int Latency() const;
+    // The two parts of it: `InputLatency` frames of the sound that goes in, `OutputLatency` of what comes out. At another
+    // speed the first are as many, the second are that many times the speed of what went in.
+    int InputLatency() const;
+    int OutputLatency() const;
 
     void Reset();
 

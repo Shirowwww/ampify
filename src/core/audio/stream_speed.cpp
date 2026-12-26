@@ -9,6 +9,7 @@ namespace ampify::audio {
 
 namespace {
 
+constexpr double kCrossingSeconds = 0.03;  // from the stretcher to Apple's own frames
 constexpr uint32_t kHistory = 3;  // frames of the block before that the resampler reads around its first ones
 
 // Catmull-Rom between b and c, at t from 0 to 1.
@@ -23,7 +24,9 @@ StreamSpeed::StreamSpeed(int sampleRate, uint32_t capacityFrames)
       m_capacity(capacityFrames),
       m_staging(static_cast<size_t>(capacityFrames) * 2),
       m_joined((static_cast<size_t>(capacityFrames) + kHistory) * 2),
-      m_stretch(std::make_unique<automix::TempoStretch>(sampleRate)) {}
+      m_stretch(std::make_unique<automix::TempoStretch>(sampleRate)),
+      m_past((static_cast<size_t>(m_stretch->Latency()) + 2 * static_cast<size_t>(capacityFrames)) * 2),
+      m_crossing(static_cast<uint32_t>(kCrossingSeconds * sampleRate)) {}
 
 StreamSpeed::~StreamSpeed() = default;
 
@@ -33,7 +36,18 @@ uint32_t StreamSpeed::InputFor(uint32_t space, double speed, uint32_t most) {
     return static_cast<uint32_t>(std::min(wanted, static_cast<double>(most)));
 }
 
+uint32_t StreamSpeed::InputNow(uint32_t space, double speed, uint32_t most) const {
+    if (!m_leaving) return InputFor(space, speed, most);
+    if (!Draining()) return std::min(space, most);
+    const uint32_t half = space / 2;
+    return std::min(m_held > space - half ? half : space - static_cast<uint32_t>(m_held), most);
+}
+
 uint32_t StreamSpeed::OutputFor(uint32_t inFrames, double speed, uint32_t space) {
+    if (m_leaving) {
+        const size_t there = Draining() ? m_held + inFrames : inFrames;
+        return static_cast<uint32_t>(std::min<size_t>(there, space));
+    }
     if (!(speed > 0) || !std::isfinite(speed)) return 0;
     const double owed = static_cast<double>(inFrames) / speed + m_carry;
     const double frames = std::floor(owed);
@@ -45,7 +59,54 @@ uint32_t StreamSpeed::OutputFor(uint32_t inFrames, double speed, uint32_t space)
     return static_cast<uint32_t>(frames);
 }
 
+void StreamSpeed::Straighten() {
+    if (m_leaving || m_lastFollowed) return;
+    m_leaving = true;
+    m_crossed = 0;
+    m_held = static_cast<size_t>(std::min<uint64_t>(m_kept, static_cast<uint64_t>(m_stretch->Latency())));
+}
+
+double StreamSpeed::Held(double speed) const {
+    const double frames = m_leaving ? static_cast<double>(m_held)
+                                    : m_stretch->InputLatency() + m_stretch->OutputLatency() * speed;
+    return frames / m_rate;
+}
+
+// Adds the block to the ring.
+void StreamSpeed::Keep(uint32_t inFrames) {
+    const size_t size = m_past.size() / 2;
+    for (uint32_t i = 0; i < inFrames; i++) {
+        const size_t at = static_cast<size_t>((m_kept + i) % size) * 2;
+        m_past[at] = m_staging[i * 2];
+        m_past[at + 1] = m_staging[i * 2 + 1];
+    }
+    m_kept += inFrames;
+}
+
+void StreamSpeed::RenderHeld(uint32_t inFrames, float* out, uint32_t outFrames) {
+    const bool crossing = m_crossed < m_crossing;
+    if (crossing) m_stretch->Process(m_staging.data(), inFrames, out, outFrames);
+    m_held += inFrames;
+    const size_t size = m_past.size() / 2;
+    for (uint32_t j = 0; j < outFrames; j++) {
+        const size_t at = static_cast<size_t>((m_kept - m_held) % size) * 2;
+        const float apples = crossing ? std::min(1.0f, static_cast<float>(m_crossed + j + 1) / m_crossing) : 1.0f;
+        for (size_t channel = 0; channel < 2; channel++) {
+            float& sample = out[j * 2 + channel];
+            const float held = m_held ? m_past[at + channel] : 0.0f;
+            sample = crossing ? sample + (held - sample) * apples : held;
+        }
+        if (m_held) m_held--;
+    }
+    if (crossing) m_crossed += outFrames;
+}
+
 void StreamSpeed::Render(uint32_t inFrames, float* out, uint32_t outFrames, bool pitchFollows) {
+    if (m_leaving) {
+        inFrames = std::min(inFrames, m_capacity);
+        Keep(inFrames);
+        return RenderHeld(inFrames, out, outFrames);
+    }
     if (pitchFollows != m_lastFollowed) {
         if (pitchFollows) {
             std::fill_n(m_joined.begin(), kHistory * 2, 0.0f);
@@ -62,6 +123,7 @@ void StreamSpeed::Render(uint32_t inFrames, float* out, uint32_t outFrames, bool
     if (pitchFollows) {
         Resample(inFrames, out, outFrames);
     } else {
+        Keep(inFrames);
         m_stretch->Process(m_staging.data(), inFrames, out, outFrames);
     }
 }
@@ -87,6 +149,10 @@ void StreamSpeed::Reset() {
     std::fill_n(m_joined.begin(), kHistory * 2, 0.0f);
     m_stretch->Reset();
     m_carry = 0;
+    m_kept = 0;
+    m_held = 0;
+    m_leaving = false;
+    m_crossed = 0;
 }
 
 }  // namespace ampify::audio

@@ -6,9 +6,11 @@
 #include <numbers>
 #include <vector>
 
+#include "../../src/core/audio/glide_clock.hpp"
 #include "../../src/core/audio/stream_speed.hpp"
 #include "../test.hpp"
 
+using ampify::audio::GlideClock;
 using ampify::audio::StreamSpeed;
 
 namespace {
@@ -96,6 +98,74 @@ TEST_CASE(StreamSpeed_ARecordPlayedAtNormalSpeedIsTheSoundTwoFramesLate) {
         static_cast<float>(i) / kSpeedBlock;
     speed.Render(kSpeedBlock, out.data(), kSpeedBlock, true);
     for (uint32_t i = 2; i < kSpeedBlock; i++) CHECK_NEAR(out[i * 2], in[(i - 2) * 2], 1e-6);
+}
+
+// A song that came to its own speed: out of the stretcher without a skip, a repeat or a hole, then sample for sample.
+TEST_CASE(StreamSpeed_LeavesTheStretcherWithoutASkip) {
+    for (const uint32_t block : {480u, 441u, 1056u}) {
+        StreamSpeed speed(kSpeedRate, 4800);
+        // Slow sweeps: the place in the song shows in the sound.
+        std::vector<float> song(kSpeedRate * 6 * 2);
+        double phase = 0;
+        for (size_t i = 0; i < song.size() / 2; i++) {
+            const double t = static_cast<double>(i) / kSpeedRate;
+            phase += 2 * std::numbers::pi * (300 + 100 * t) / kSpeedRate;
+            song[i * 2] = song[i * 2 + 1] = static_cast<float>(0.5 * std::sin(phase));
+        }
+        std::vector<float> out;
+        size_t taken = 0, left = 0;
+        while (out.size() < static_cast<size_t>(kSpeedRate) * 5 * 2) {
+            const double now = std::min(1.0, 0.8 + 0.2 * static_cast<double>(taken) / kSpeedRate);
+            if (taken > kSpeedRate * 2) speed.Straighten();
+            const uint32_t in = speed.InputNow(block, now, speed.Capacity());
+            std::copy_n(song.begin() + static_cast<std::ptrdiff_t>(taken * 2), in * 2, speed.Staging());
+            taken += in;
+            const uint32_t frames = speed.OutputFor(in, now, block);
+            CHECK(frames + 1 >= block);  // Windows never runs short
+            const size_t at = out.size();
+            out.resize(at + frames * 2);
+            speed.Render(in, out.data() + at, frames, false);
+            if (!left && speed.Straight()) left = out.size() / 2;
+        }
+        REQUIRE(left > 0);
+        CHECK(left < static_cast<size_t>(kSpeedRate) * 3);
+        CHECK(taken < song.size() / 2);
+        // Once out, the last frame heard is the last one Apple wrote.
+        for (size_t i = 0; i < kSpeedRate; i++) CHECK(out[out.size() - 2 - i * 2] == song[(taken - 1 - i) * 2]);
+        // And nothing jumps before: no step between two samples larger than the sweep's own.
+        const double steepest = 0.5 * 2 * std::numbers::pi * 900 / kSpeedRate * 1.3;
+        for (size_t i = kSpeedRate; i < out.size() / 2; i++) CHECK(std::abs(out[i * 2] - out[i * 2 - 2]) < steepest);
+        for (size_t i = kSpeedRate; i + 480 < out.size() / 2; i += 480) {
+            double loudest = 0;
+            for (size_t j = i; j < i + 480; j++) loudest = std::max<double>(loudest, std::abs(out[j * 2]));
+            CHECK(loudest > 0.25);  // no hole; the stretcher turned the tone's phase, so the crossing dips
+        }
+    }
+}
+
+// A song sent to 60 s, from `from` to its own speed over 12 s: Apple's clock gains `gains` on the sound for good, from
+// the start on; the 0.15 s the stretcher holds are heard late until it is left.
+double AheadAfterAGlide(double from, double gains) {
+    GlideClock clock(60);
+    CHECK(clock.Ahead() == 0);
+    double heard = 0;
+    for (int tick = 0; tick < 200; tick++) {
+        const double at = tick * 0.1;
+        const double speed = from + (1 - from) * std::min(1.0, at / 12);
+        const double held = at < 14 ? 0.15 : 0;
+        const double waiting = 0.02 * speed;
+        const double ahead = held + gains * std::min(1.0, at / 10);
+        clock.Sample(60 + heard + ahead - 0.03, heard + waiting + held, waiting, held);
+        if (at > 1) CHECK_NEAR(clock.Ahead(), ahead, 0.05);
+        heard += 0.1 * speed;
+    }
+    return clock.Ahead();
+}
+
+TEST_CASE(GlideClock_TellsHowFarApplesClockIsAheadOfTheSound) {
+    CHECK_NEAR(AheadAfterAGlide(0.79, 0.86), 0.86, 0.002);
+    CHECK_NEAR(AheadAfterAGlide(1.23, -0.97), -0.97, 0.002);
+    CHECK_NEAR(AheadAfterAGlide(1.03, 0), 0, 0.002);  // what was held is given back: nothing is left to take off
 }
 
 TEST_CASE(StreamSpeed_AResetForgetsTheOldStream) {

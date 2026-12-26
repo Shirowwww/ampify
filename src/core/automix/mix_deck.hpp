@@ -29,6 +29,9 @@
 #include <vector>
 
 #include "mix_plan.hpp"
+#include "remix_fx.hpp"
+#include "remix_plan.hpp"
+#include "reverb.hpp"
 
 namespace ampify::automix {
 
@@ -53,6 +56,13 @@ struct DeckGains {
     double tailMuffle = 0;
     // 1: B (Apple's stream) in the stabs SetGate gave, A dipping under each; 0: neither.
     double gate = 0;
+    // How much of the deck's A, filtered, goes into its reverb (SetReverb), heard with A at A's volume.
+    double reverbSend = 0;
+    // The plan's curves (Curves): a low-pass and a high-pass on each, in hertz; 0: none.
+    double mainLowPass = 0;
+    double mainHighPass = 0;
+    double tailLowPass = 0;
+    double tailHighPass = 0;
 };
 
 struct DeckStep {
@@ -68,6 +78,9 @@ struct DeckBlock {
     std::uint64_t stream = 0;
     size_t queued = 0;             // frames written before this block that Windows had not taken yet
     double now = 0;                // a steady clock, seconds
+    // How many frames of nothing it starts with, where it cannot be told from its samples: played at another speed,
+    // a song comes out later than it went in (StreamSpeed). -1: its samples tell.
+    std::int64_t empty = -1;
 };
 
 class MixDeck {
@@ -92,13 +105,18 @@ public:
 
     // A's speed moves from 1 at `from` (A's time) to `rate` at `first`, evenly in the listener's time, then stays.
     void SetStretch(double from, double first, double rate);
+    // A's speed moves from 1 at `from` to `rate` at `to`, evenly in its own time (MixPlan::glideTo), then stays.
+    void SetGlide(double from, double to, double rate);
+    // Seconds of B by which it must start ahead of its place to be heard there, its stream played from `speed` on by
+    // a stretch like A's. 0 without one.
+    double NextLead(double speed) const;
     // A falls `seconds` further behind (goes that far on, when negative) over the next second, at the same pitch:
     // Apple's player started B that much later than made up for, which shows only once B plays. Only once A's speed
     // moved (SetStretch): a copy played as recorded would jump. False when it cannot.
     bool Nudge(double seconds);
     // An echo whose repeats come `delay` seconds apart, each `feedback` of the one before, the first `level` of what was
-    // thrown. After Open.
-    void SetEcho(double delay, double feedback, double level = kEchoLevel);
+    // thrown. `lowPass`: hertz of the one filter in its loop, 0 for the usual two. After Open.
+    void SetEcho(double delay, double feedback, double level = kEchoLevel, double lowPass = 0);
     // From `from` (A's time) on, the deck plays the `length` seconds of A there over and over, kept as the second
     // player's sound of them comes in. After Open, before Align.
     void SetLoop(double from, double length, const std::vector<LoopRoll>& rolls = {});
@@ -106,6 +124,13 @@ public:
     void SetGate(const Gate& gate);
     // A's singer turned down from voiceOut.from to voiceOut.to (A's time): TailVoice follows it. After Open.
     void SetVoiceOut(const VoiceOut& voiceOut);
+    // A reverb for A, fed as the gains' `reverbSend` says. Stereo only: none on another number of channels. After Open.
+    void SetReverb();
+    // Effects on both songs from A's time `first` to `last`, each before its song's volume. A's are on it before its speed
+    // moves, so that their beats stay its beats; B's count `nextTempo` as it is heard. Stereo only. After Open.
+    void SetRemix(const Remix& remix, double nextTempo, double first, double last);
+    // The mix is called off: the effects go out now, over 50 ms.
+    void EndRemix();
     bool LoopHeld() const;  // all of the loop came in: nothing more of the second player's sound is needed
 
     // Reached in a straight line a fiftieth of a second from now, at the same instant in both streams. `volume` is
@@ -172,6 +197,9 @@ private:
         ChannelState ic1{};
         ChannelState ic2{};
         void Run(float* samples, size_t frames, int channels, double from, double to, int sampleRate);
+        // The same at cutoffs given in hertz, 0 for none.
+        void RunAt(float* samples, size_t frames, int channels, double from, double to, int sampleRate);
+        void Filter(float* samples, size_t frames, int channels, double hz, double wetFrom, double wetTo, int sampleRate);
         void Clear();
     };
 
@@ -182,6 +210,7 @@ private:
         size_t at = 0;
         double feedback = 0;
         double level = kEchoLevel;
+        double lowPass = 0;   // hertz of the only filter, 0: the two
         ChannelState low{};   // the low-pass's state
         ChannelState base{};  // what the high-pass takes away
         // Adds the echo to `out` (times `scale`), feeding it `in`; send and return move in a line over the chunk.
@@ -275,7 +304,24 @@ private:
     Sweep m_tailSweep;     // A's high-pass
     Sweep m_mainThin[2];   // the crossover: B's high-pass, in two stages
     Sweep m_tailMuffle[2]; // and A's low-pass
+    Sweep m_mainPass[2];   // the curves' low-pass and high-pass, for B
+    Sweep m_tailPass[2];   // and for A
     Echo m_echo;
+    Reverb m_reverb;
+    // The remix: one song's effects, and what they are told, in A's time.
+    struct Remixed {
+        RemixFx fx;
+        RemixSong song;
+        double first = 0;
+        double last = 0;
+        bool started = false;
+        bool leaving = false;  // before the end: EndRemix
+        size_t after = 0;  // frames since the end: the effects go out, then rest
+        // On `frames` frames, over which A's time goes from `from` to `to`.
+        void Run(float* samples, size_t frames, double from, double to, int sampleRate);
+    };
+    Remixed m_mainRemix;
+    Remixed m_tailRemix;
 
     // The loop: the second player's frames from a seam before it to its end, the seam blended into its last frames
     // once all came in, so that the loop's end leads into its start as A led into it.
@@ -315,6 +361,7 @@ private:
     Stretch m_state = Stretch::Off;
     double m_from = 0;
     double m_rateTo = 1;
+    double m_glideTo = 0;      // A's time at which its speed is m_rateTo, moving evenly over its time; 0: over the listener's
     std::uint64_t m_rampFrames = 0;
     std::uint64_t m_rampDone = 0;
     std::uint64_t m_feed = 0;  // the frame the stretch takes next, its latency ahead of m_cursor

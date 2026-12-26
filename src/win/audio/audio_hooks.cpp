@@ -436,7 +436,8 @@ HRESULT STDMETHODCALLTYPE GetService_Hook(IAudioClient* self, REFIID riid, void*
     auto it = g_clientFormats.find(self);
     // The second player makes a stream when it starts, at each seek and when it moves to another version of the song;
     // Apple's player does the same at the switch, and its seeks call the expectation off first (automix.cpp).
-    if (g_tailExpected.load() && !TakeApplesNext()) {
+    const bool applesNext = g_tailExpected.load() && TakeApplesNext();
+    if (g_tailExpected.load() && !applesNext) {
         ClaimTailStream(self, *service, it != g_clientFormats.end() ? &it->second : nullptr);
         return hr;
     }
@@ -453,7 +454,7 @@ HRESULT STDMETHODCALLTYPE GetService_Hook(IAudioClient* self, REFIID riid, void*
     UINT32 capacity = 0;
     if (FAILED(self->GetBufferSize(&capacity))) capacity = 0;
     g_meteredCapacity = capacity;
-    detail::PrepareStreamSpeed(rate, capacity);
+    detail::PrepareStreamSpeed(rate, capacity, applesNext);
     g_meteredClient.store(self);
     g_meteredRender.store(*service);
     return hr;
@@ -467,10 +468,9 @@ HRESULT STDMETHODCALLTYPE GetCurrentPadding_Hook(IAudioClient* self, UINT32* pad
     if (!original) return E_UNEXPECTED;
     HRESULT hr = original(self, padding);
     if (FAILED(hr) || !padding || t_windowsAsks || self != g_meteredClient.load(std::memory_order_relaxed)) return hr;
-    const double speed = detail::StreamSpeedValue();
     const UINT32 capacity = g_meteredCapacity.load(std::memory_order_relaxed);
-    if (speed == 1.0 || capacity == 0 || *padding > capacity || !detail::StreamSpeedReady()) return hr;
-    *padding = capacity - audio::StreamSpeed::InputFor(capacity - *padding, speed, capacity);
+    if (capacity == 0 || *padding > capacity) return hr;
+    *padding = capacity - detail::StreamSpeedAsks(capacity - *padding, capacity);
     return hr;
 }
 
@@ -512,12 +512,12 @@ HRESULT STDMETHODCALLTYPE GetBuffer_Hook(IAudioRenderClient* self, UINT32 frames
 // Both are applied to the samples after they are measured, never to the volume.
 float AppliedGain() { return g_policyGain.load() * ElementGains().Linear(); }
 
-// The stereo samples of one block: measured, then gained, equalized and limited in place.
-void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count) {
+// The stereo samples of one block: measured, then gained, equalized and limited in place. `empty`: see DeckBlock.
+void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count, std::int64_t empty = -1) {
     // AutoMix first: the leveler, the equalizer and the analysis then see this stream as it is heard.
     if (detail::AutoMixOpen()) {
         detail::AutoMixMain(samples, count, g_meteredRate.load(), g_meteredNumber.load(std::memory_order_relaxed),
-                            QueuedFrames(g_meteredClient.load()));
+                            QueuedFrames(g_meteredClient.load()), 2, empty);
     }
     // Sing before the meters and the gain: they then measure the song as it is heard, voice turned down.
     detail::SingMain(samples, count, g_meteredRate.load());
@@ -572,10 +572,12 @@ HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT
     if (!client || FAILED(RealPadding(client, &padding)) || padding > capacity) padding = capacity;
     const double rate = detail::StreamSpeedValue();
     const bool follows = detail::PitchFollowsSpeed();
+    if (detail::StreamGlideOver()) speed.Straighten();
     const UINT32 room = speed.OutputFor(frames, rate, capacity - padding);
     BYTE* data = nullptr;
     if (room == 0 || FAILED(WindowsGetBuffer(self, room, &data)) || !data) {
         speed.Render(frames, nullptr, 0, follows);  // taken in all the same: the song goes on at the speed
+        detail::StreamSpeedPlayed(frames, speed.Held(rate), rate * padding / speed.SampleRate());
         return S_OK;
     }
     const std::uint64_t stream = g_meteredNumber.load(std::memory_order_relaxed);
@@ -584,8 +586,13 @@ HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT
              (follows ? "following the speed" : "kept"));
     }
     auto* samples = reinterpret_cast<float*>(data);
+    const float* in = speed.Staging();
+    const auto sound = std::find_if(in, in + static_cast<size_t>(frames) * 2, [](float s) { return s != 0; });
+    const double empty = frames ? static_cast<double>((sound - in) / 2) / frames * room : 0;
     speed.Render(frames, samples, room, follows);
-    ProcessStream(self, samples, room);
+    detail::StreamSpeedPlayed(frames, speed.Held(rate), rate * (padding + room) / speed.SampleRate());
+    if (speed.Straight()) detail::EndStreamGlide();
+    ProcessStream(self, samples, room, std::llround(empty));
     return g_releaseBufferOriginal(self, room, 0);
 }
 
@@ -596,6 +603,10 @@ HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 fr
     StreamBlock block = std::exchange(t_block, {});
     if (block.render != self) block = {};
     if (frames && self == g_meteredRender.load(std::memory_order_relaxed)) {
+        if (detail::StreamClockCounted()) {
+            const double waiting = QueuedFrames(g_meteredClient.load()) + static_cast<double>(frames);
+            detail::StreamSpeedPlayed(frames, 0, waiting / std::max(1, g_meteredRate.load()));
+        }
         BYTE* data = block.data;
         UINT32 count = std::min(frames, block.frames);
         bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
