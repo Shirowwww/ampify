@@ -54,6 +54,7 @@ public:
     int slows = 0;          // SlowGhost calls
     double quietAt = -1;    // the second player's time at the last one
     int drops = 0;          // DropHeldBack calls
+    int remixesEnded = 0;   // EndRemix calls
     bool loopHeld = false;  // the deck keeps all of the plan's loop
     std::vector<double> gainClock;  // the test's clock at every SetGains
 
@@ -110,6 +111,7 @@ public:
         slows++;
     }
     void DropHeldBack() override { drops++; }
+    void EndRemix() override { remixesEnded++; }
     bool LoopHeld() override { return loopHeld; }
     std::optional<DeckStep> Align() override {
         aligns++;
@@ -153,7 +155,8 @@ public:
         ahead = points;
         aheadHeard = HeardTime().value_or(-1);
     }
-    bool ArmSwitch(double aEnd, double bAt) override {
+    bool ArmSwitch(double aEnd, double bAt, Pace bPace) override {
+        armPace = bPace;
         armed = true;
         armEnd = aEnd;
         armAt = bAt;
@@ -163,6 +166,9 @@ public:
     }
     bool silencesA = false;  // armed, Apple's player falls silent (a Dolby Atmos song)
     double armedClock = -1;  // the test's clock at the last ArmSwitch
+    Pace armPace;            // the speed B was to come in at then
+    int settles = 0;         // SettleNext calls
+    void SettleNext() override { settles++; }
     double mainAtArm = -1;   // Apple's gain then
     bool ArmingSilencesA() override { return silencesA; }
     void Disarm(bool rewindNext) override {
@@ -1359,6 +1365,27 @@ TEST_CASE(AutoMix_AFailedMixFadesItsEchoOutWithA) {
     CHECK(decks.ApplesAlone() && decks.gains.back().echoReturn == 0);
 }
 
+TEST_CASE(AutoMix_TheDeckStaysForTheWayOutOfTheNextSongsEffects) {
+    MixPlan remixed = Plan();
+    remixed.remix.emplace().tempo = 120;
+    remixed.remix->next.filters.push_back({remixed.keys.front().at, true, {{remixed.keys.front().at, 20}}, {}});
+    FakeDecks plain, effects, failing;
+    MixSession plainSession(plain), effectsSession(effects), failingSession(failing);
+    REQUIRE(plainSession.Start(Plan(), 200, 200).empty());
+    REQUIRE(effectsSession.Start(remixed, 200, 200).empty());
+    REQUIRE(failingSession.Start(remixed, 200, 200).empty());
+    Run(plainSession, plain, 60);
+    Run(effectsSession, effects, 60);
+    CHECK(effectsSession.GetStatus().phase == Phase::Done);
+    CHECK_NEAR(effects.stoppedAt - plain.stoppedAt, 0.1, 0.02);
+    CHECK(effects.remixesEnded == 0);
+    Run(failingSession, failing, 25);
+    REQUIRE(failingSession.GetStatus().phase == Phase::Mixing);
+    failingSession.Cancel("the queue changed");
+    Run(failingSession, failing, 40);
+    CHECK(failing.remixesEnded == 1);
+}
+
 TEST_CASE(AutoMix_ALoopSlowsTheSecondPlayerOnceHeldAndMayOutlastTheSong) {
     FakeDecks decks;
     decks.loopHeld = true;  // the deck holds the loop early: nothing changes until its copy is heard
@@ -1587,6 +1614,64 @@ TEST_CASE(AutoMix_ThePlanReadsAVoiceOut) {
     CHECK(error.find("voiceOut") != std::string::npos);
 }
 
+TEST_CASE(AutoMix_CheckKeepsTheReverbWithinTheMix) {
+    MixPlan plan = Plan();
+    plan.reverb = {100, 102, 0.75};
+    CHECK(Reverbs(plan));
+    CHECK(Check(plan, 200, 200).empty());
+    CHECK(ReverbSendAt(plan, 99) == 0);
+    CHECK_NEAR(ReverbSendAt(plan, 101), 0.375, 1e-9);
+    CHECK(ReverbSendAt(plan, 107) == 0.75);  // until A is gone
+    CHECK(ReverbSendAt(Plan(), 101) == 0);
+    plan.reverb = {99, 102, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // before the mix
+    plan.reverb = {104, 109, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // past it
+    plan.reverb = {102, 102, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());  // at once
+    plan.reverb = {100, 102, 1.5};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan.reverb = {100, 102, NAN};
+    CHECK(!Check(plan, 200, 200).empty());
+    plan = CutPlan();
+    plan.reverb = {110, 111, 0.75};
+    CHECK(!Check(plan, 200, 200).empty());
+}
+
+TEST_CASE(AutoMix_ThePlanReadsAReverb) {
+    std::string error;
+    std::optional<MixPlan> plan = PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"reverb":{"from":100,"to":102,"send":0.75}})"),
+        &error);
+    REQUIRE(plan.has_value());
+    CHECK(plan->reverb.from == 100 && plan->reverb.to == 102 && plan->reverb.send == 0.75);
+    CHECK(!PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"reverb":{"from":100,"to":102}})"), &error));
+    CHECK(error.find("reverb") != std::string::npos);
+}
+
+TEST_CASE(AutoMix_TheReverbIsFedFromThePlansTimeUntilAIsGone) {
+    FakeDecks decks;
+    MixSession session(decks);
+    MixPlan plan = Plan();
+    plan.reverb = {100, 102, 0.75};
+    REQUIRE(session.Start(plan, 200, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+    bool full = false;
+    for (size_t i = 0; i < decks.gains.size(); i++) {
+        const double a = 80 + decks.gainClock[i];
+        if (a < 99.9) CHECK(decks.gains[i].reverbSend == 0);
+        if (a > 100.5 && a < 101.5) CHECK_NEAR(decks.gains[i].reverbSend, (a - 100) / 2 * 0.75, 0.02);
+        if (a > 102.1 && a < 107.9) {
+            CHECK(decks.gains[i].reverbSend == 0.75);
+            full = true;
+        }
+    }
+    CHECK(full);
+    CHECK(decks.ApplesAlone() && decks.gains.back().reverbSend == 0);
+}
+
 TEST_CASE(AutoMix_TheGateIsOnFromItsFirstStabToItsEnd) {
     const MixPlan plan = GatePlan();
     CHECK(GateAt(plan, 100.5) == 0);
@@ -1652,4 +1737,176 @@ TEST_CASE(AutoMix_AFailedMixLetsBOutOfItsStabs) {
     Run(session, decks, 30);
     CHECK(decks.ApplesAlone());
     CHECK(decks.gains.back().gate == 0);
+}
+
+namespace {
+
+// As Apple's AutoMix writes one: both songs to one tempo over the whole mix, each opened or closed by its filters.
+MixPlan GlidePlan() {
+    MixPlan plan = Plan();
+    plan.keys = {{100, 1, 0}, {110, 0, 1}};
+    plan.rate = 0.9125;
+    plan.glideTo = 110;
+    plan.curves.a = {{109, 1, 1}, {110, 0, 1}};
+    plan.curves.b = {{100, 0, 1}, {100.5, 1, 1}};
+    plan.curves.aLowPass = {{100, 20000, -2}, {110, 200, 1}};
+    plan.curves.bHighPass = {{100, 20000, -2}, {110, 10, 1}};
+    plan.curves.bLowPass = {{100, 1200, 4}, {110, 20000, 1}};
+    return plan;
+}
+
+}  // namespace
+
+// Apple's plan of 10.43 s of a song at 0.9125 of its tempo in the end lasts 10.914745 s, and 11.43 s of the next.
+TEST_CASE(AutoMix_AGlideLastsAsLongAsApplesAndKeepsTheSongsTogether) {
+    MixPlan plan;
+    plan.keys = {{115.1, 1, 0}, {125.53, 0, 1}};
+    plan.bStart = 1.93;
+    plan.rate = 10.43 / 11.43;
+    plan.glideTo = 125.53;
+    CHECK_NEAR(SecondsBetween(plan, 115.1, 125.53), 10.914745, 1e-5);
+    CHECK_NEAR(NextTimeAt(plan, 125.53), 13.36, 1e-9);
+    CHECK_NEAR(TimeAfter(plan, 115.1, 10.914745), 125.53, 1e-5);
+    CHECK_NEAR(TimeAfter(plan, 118, SecondsBetween(plan, 118, 123)), 123, 1e-9);
+    const Pace pace = NextPace(plan);
+    CHECK_NEAR(pace.from, 11.43 / 10.43, 1e-9);
+    CHECK_NEAR(pace.seconds, 11.43, 1e-9);
+    for (double a = 115.1; a < 125.6; a += 1) {  // one tempo at every moment, and B's own at the end
+        CHECK_NEAR(SpeedAt(plan, a) / pace.At(NextTimeAt(plan, a) - plan.bStart), plan.rate, 1e-9);
+    }
+    CHECK(pace.At(20) == 1);
+    CHECK(SwitchTime(plan) == 115.1);
+    plan.glideTo = 120;  // there before the end: A's speed stays at B's tempo
+    CHECK_NEAR(SecondsBetween(plan, 120, 125), 5 / plan.rate, 1e-9);
+    CHECK_NEAR(TimeAfter(plan, 116, SecondsBetween(plan, 116, 124)), 124, 1e-9);
+}
+
+// A cut opens no deck: the speed of the glide before it, kept by the platform, played the next song a third too fast.
+TEST_CASE(AutoMix_ACutAfterAGlideBringsTheNextSongInAtItsOwnSpeed) {
+    FakeDecks decks;
+    MixSession session(decks);
+    REQUIRE(session.Start(GlidePlan(), 200, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+    CHECK_NEAR(decks.armPace.from, 1 / 0.9125, 1e-9);
+    CHECK_NEAR(decks.armPace.seconds, 10 / 0.9125, 1e-9);
+    CHECK(decks.settles == 0);
+    decks.t = 0;
+    decks.switched = decks.armed = false;
+    REQUIRE(session.Start(CutPlan(), 110.3, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+    CHECK(decks.armPace.seconds == 0);
+}
+
+// Apple's player opens B's stream as it leaves A, a moment before its queue says so.
+TEST_CASE(AutoMix_AGlideCalledOffOnceArmedIsSettled) {
+    FakeDecks decks;
+    MixSession session(decks);
+    REQUIRE(session.Start(GlidePlan(), 200, 200).empty());
+    Run(session, decks, 17);
+    REQUIRE(decks.armed && !decks.MainOnNext());
+    session.Cancel("moved in the song", true);
+    Run(session, decks, 20);
+    CHECK(!decks.armed);
+    CHECK(decks.settles == 1);
+}
+
+// The shapes were read from Apple's own Automation.value(at:).
+TEST_CASE(AutoMix_ACurveMovesAsApplesDo) {
+    const Curve closing{{0, 20000, -2}, {10, 200, 1}}, opening{{0, 0, 4}, {10, 1, 1}}, in{{2, 0, 0.5}, {4, 1, 1}},
+        out{{0, 1, -0.5}, {10, 0, 1}};
+    CHECK_NEAR(CurveAt(closing, 1, 0), 20000 - 19800 * 0.19, 1e-6);
+    CHECK_NEAR(CurveAt(closing, 5, 0), 20000 - 19800 * 0.75, 1e-6);
+    CHECK_NEAR(CurveAt(opening, 7, 0), 0.2401, 1e-9);
+    CHECK_NEAR(CurveAt(in, 3, 0), 0.70711, 1e-5);
+    CHECK_NEAR(CurveAt(out, 1, 0), 1 - 0.05132, 1e-5);
+    CHECK(CurveAt(in, 0, 0.3) == 0 && CurveAt(in, 9, 0.3) == 1);
+    CHECK(CurveAt({}, 5, 0.3) == 0.3);
+}
+
+TEST_CASE(AutoMix_CheckKeepsAGlideAndItsCurvesWithinWhatCanBePlayed) {
+    CHECK(Check(GlidePlan(), 200, 200).empty());
+    auto refused = [](auto change) {
+        MixPlan plan = GlidePlan();
+        change(plan);
+        return !Check(plan, 200, 200).empty();
+    };
+    CHECK(!refused([](MixPlan& p) { p.rate = 0.75; }));  // further than A could go alone
+    CHECK(refused([](MixPlan& p) { p.rate = 0.65; }));
+    CHECK(refused([](MixPlan& p) { p.rate = 1.5; }));
+    CHECK(refused([](MixPlan& p) { p.rate = 0.75, p.glideTo = 0; }));
+    CHECK(refused([](MixPlan& p) { p.glideTo = 100; }));
+    CHECK(refused([](MixPlan& p) { p.glideTo = 111; }));
+    CHECK(refused([](MixPlan& p) { p.glideTo = NAN; }));
+    CHECK(refused([](MixPlan& p) { p.loop = {105, 2, {}}; }));
+    CHECK(refused([](MixPlan& p) { p.curves.a.back().value = 0.2; }));
+    CHECK(refused([](MixPlan& p) { p.curves.b.back().value = 0.8; }));
+    CHECK(refused([](MixPlan& p) { p.curves.bLowPass.back().value = 5000; }));
+    CHECK(refused([](MixPlan& p) { p.curves.bHighPass.back().value = 100; }));
+    CHECK(refused([](MixPlan& p) { p.curves.aLowPass.front().value = 5; }));
+    CHECK(refused([](MixPlan& p) { p.curves.aLowPass.front().at = 99; }));
+    CHECK(refused([](MixPlan& p) { p.curves.aLowPass.front().power = 0; }));
+    CHECK(refused([](MixPlan& p) { p.curves.a = {{105, 1, 1}, {105, 0, 1}}; }));
+    CHECK(refused([](MixPlan& p) { p.curves.a = Curve(kMaxCurvePoints + 1); }));
+}
+
+TEST_CASE(AutoMix_AnEchoCanGrowAndFadeWithinTheMix) {
+    std::string error;
+    auto read = [&](const char* echo) {
+        return PlanFromJson(*ampify::Json::Parse(std::string(R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"echo":)") +
+                                                 echo + "}"), &error);
+    };
+    const std::optional<MixPlan> plan =
+        read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"level":0.5,"rises":true,"lowPass":3500,"fade":[106,108]})");
+    REQUIRE(plan.has_value());
+    CHECK(Check(*plan, 200, 200).empty());
+    CHECK(plan->echo.lowPass == 3500);
+    CHECK_NEAR(EchoSendAt(*plan, 101), 0.25, 1e-9);
+    CHECK_NEAR(EchoSendAt(*plan, 103.99), 0.9975, 1e-9);
+    CHECK(EchoSendAt(*plan, 104) == 0 && EchoSendAt(*plan, 99) == 0);
+    CHECK(EchoReturnAt(*plan, 105) == 1 && EchoReturnAt(*plan, 108) == 0);
+    CHECK_NEAR(EchoReturnAt(*plan, 107), 0.5, 1e-9);
+    CHECK(EchoAfter(*plan) == 0);  // gone with the mix
+
+    const std::optional<MixPlan> late = read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.35,"level":1,"grow":[103,105],"fade":[106,108]})");
+    REQUIRE(late.has_value());
+    CHECK(Check(*late, 200, 200).empty());
+    CHECK(EchoSendAt(*late, 101) == 1 && EchoReturnAt(*late, 102) == 0 && EchoReturnAt(*late, 105.5) == 1);
+    CHECK_NEAR(EchoReturnAt(*late, 104), 0.5, 1e-9);
+    CHECK_NEAR(EchoReturnAt(*late, 107), 0.5, 1e-9);
+
+    const std::optional<MixPlan> usual = read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6})");
+    REQUIRE(usual.has_value());
+    CHECK(EchoSendAt(*usual, 100) == 1 && EchoReturnAt(*usual, 108) == 1 && usual->echo.lowPass == 0);
+
+    auto refused = [&](auto change) {
+        MixPlan other = *plan;
+        change(other.echo);
+        return !Check(other, 200, 200).empty();
+    };
+    CHECK(refused([](Echo& e) { e.lowPass = 5; }));
+    CHECK(refused([](Echo& e) { e.fadeTo = 109; }));
+    CHECK(refused([](Echo& e) { e.growFrom = 103, e.growTo = 109; }));
+    CHECK(refused([](Echo& e) { e.growFrom = 103, e.growTo = 102; }));
+    CHECK(refused([](Echo& e) { e.fadeFrom = 108; }));
+    CHECK(refused([](Echo& e) { e.fadeFrom = 99; }));
+    CHECK(!read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"fade":[106]})").has_value());
+    CHECK(!read(R"({"from":100,"to":104,"delay":0.5,"feedback":0.6,"lowPass":"low"})").has_value());
+}
+
+TEST_CASE(AutoMix_ThePlanReadsAGlideAndItsCurves) {
+    std::string error;
+    std::optional<MixPlan> plan = PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"rate":0.8,"glideTo":108,)"
+        R"("curves":{"volume":[[107,1],[108,0]],"nextLowPass":[[100,1200,4],[108,20000]]}})"), &error);
+    REQUIRE(plan.has_value());
+    CHECK(Glides(*plan) && plan->glideTo == 108);
+    CHECK(plan->curves.a.size() == 2 && plan->curves.a[0].power == 1);
+    CHECK(plan->curves.bLowPass[0].value == 1200 && plan->curves.bLowPass[0].power == 4);
+    CHECK(plan->curves.b.empty());
+    CHECK(Check(*plan, 200, 200).empty());
+    CHECK(!PlanFromJson(*ampify::Json::Parse(
+        R"({"next":"B","bStart":30,"keys":[[100,1,0],[108,0,1]],"curves":{"volume":[[107]]}})"), &error));
+    CHECK(error.find("curves") != std::string::npos);
 }

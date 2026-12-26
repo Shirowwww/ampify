@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- For extensions, a mix can change the speed of both songs, up to 40 % (`glideTo`), draw volumes and filters as lines
+  (`curves`), send the old song into a reverb (`reverb`), and let an echo grow and fade (`rises`, `lowPass`, `grow`,
+  `fade`).
+- A mix can also put effects on either song in time with the beat (`remix`): filters, a repeater, a gate, a flanger, a
+  delay and a reverb.
+
 ## 1.9.2 (2026-12-26)
 
 Sharper word-by-word lyrics, with every word on one row.
