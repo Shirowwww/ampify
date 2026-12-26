@@ -1662,6 +1662,29 @@ test("like Apple, neither a next song as loud from the start nor classical music
   assert.equal(planMix(a, sectioned([4, 20, 40], genred(["Classical", "Electronic"], OPENING)), APPLE).kind, "ring");
 });
 
+// The second player's Dolby Atmos stream ends with the song, two seconds ahead of what is heard.
+test("a mix out of Dolby Atmos is over two seconds before the song, whatever the style", () => {
+  const next = [sectioned([4, 20, 40], OPENING), song({ bpm: 120, attributes: { albumName: "Other" } }),
+                song({ bpm: 95, attributes: { albumName: "Other" } }), song({ bpm: 126, attributes: { albumName: "Other" } })];
+  const current = [sectioned([0, 40, 92], FALLING), song({ bpm: 120 }), song({ loudTo: 195 }), song({ bpm: 120, phraseEvery: 8 })];
+  const kinds = new Set();
+  for (const style of ["Auto", "Like Apple", "Long blends", "Short blends", "Crossfade only"]) {
+    for (const prefer of [undefined, "roll", "loop", "stabs", "drop", "echo", "crossover"]) {
+      const options = { ...STYLED, style, prefer, can: new Set([...STYLED.can, "atmos"]) };
+      for (const song of current) for (const b of next) {
+        const a = { ...song, atmos: true };
+        const { kind, plan } = planMix(a, b, options);
+        if (!plan) continue;
+        kinds.add(kind);
+        const slower = Math.max(0, 1 - (plan.rate ?? 1)) * (plan.keys.at(-1)[0] - (plan.rateFrom ?? plan.keys[0][0]));
+        const room = 2.1 + slower + ((plan.rate ?? 1) === 1 ? 0 : 0.3);
+        assert.ok(a.duration - plan.keys.at(-1)[0] >= room, `${style}, ${kind}: ends at ${plan.keys.at(-1)[0]}`);
+      }
+    }
+  }
+  for (const kind of ["ring", "beat", "crossfade"]) assert.ok(kinds.has(kind), `${kind} among ${[...kinds]}`);
+});
+
 // The same with a bar every `bar` seconds.
 const paced = (bar, sections, given = {}) => {
   const made = sectioned(sections, given);

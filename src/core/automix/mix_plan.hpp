@@ -242,6 +242,9 @@ double NextTimeAt(const MixPlan& plan, double aTime);
 // How far ahead of the deck's reading the second player must run, in seconds of A: what a faster A eats of that lead
 // and what the stretch looks ahead, with a margin.
 double LeadFor(const MixPlan& plan);
+// Seconds of A a mix leaves after its last key when A plays in Dolby Atmos: the second player's stream ends with A
+// whatever its speed (26/12/2026), and the deck's sound, a lead behind, would go with it.
+double SpatialEndRoom(const MixPlan& plan);
 // The most it may run ahead when the deck starts: a slower A falls further behind it, and the deck holds no more.
 double MostLead(const MixPlan& plan);
 // How much of the second player's sound the deck must be able to hold, in seconds.

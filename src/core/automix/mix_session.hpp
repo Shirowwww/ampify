@@ -64,6 +64,8 @@ public:
     // The second player paused, its stream kept for about 5 s: what is held back of A or an echo plays out there even
     // where the song ends first (a playing second player's stream stops a second after the end of the song).
     virtual void QuietGhost() {}
+    // Its stream ends with A even so (Dolby Atmos): the mix must be over before (SpatialEndRoom).
+    virtual bool GhostStreamEndsWithA() { return false; }
     // The second player slowed to a crawl, its sound no longer needed: its stream lasts for a loop longer than a pause.
     virtual void SlowGhost() {}
     // Both songs changing speed (MixPlan::glideTo): a song whose mix broke off brought to its own speed soon.

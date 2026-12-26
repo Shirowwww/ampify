@@ -149,6 +149,8 @@ refuses the rest.
 ## Dolby Atmos
 
 With the `atmos` feature, Atmos songs mix in and out; only a cut is refused while the current song plays in Atmos.
+Since 1.9.3, so is a mix whose last key falls less than 2.1 s before the end of that song (2.4 s when sped up; when slowed,
+add the mix length times `1 - rate`): its sound stops with it.
 
 Without it, a plan is refused while the current song is in Atmos, and an Atmos next song comes in late and loud. Check
 `audioTraits` in the catalog and skip such songs.

@@ -483,8 +483,6 @@ struct Feed {
 };
 Feed g_feed;
 
-// The second player's speed once quiet in Dolby Atmos (QuietGhost): slow enough that A's end stays far.
-constexpr float kGhostCrawl = 0.25f;
 constexpr float kLoopCrawl = 0.1f;  // under a loop (SlowGhost): the last bar's loop can start a second before A's end
 bool SetGhostRate(void* player, float rate);
 
@@ -690,23 +688,17 @@ public:
     }
 
     void QuietGhost() override {
-        if (!m_ghost) return;
+        // A paused player's spatial stream stops passing (16/12/2026), and the old song leaves through it: in Dolby
+        // Atmos the second player plays on, and the mix is over before A is (GhostStreamEndsWithA).
+        if (!m_ghost || m_channels != 2) return;
         g_feed.quietFrames = 0;
         g_feed.quiet = true;
-        // A paused player's spatial stream stops passing (16/12/2026), and the old song leaves through it: in Dolby
-        // Atmos the second player plays on, at a crawl, so that it does not reach the end of A and take its stream away
-        // first (seen on 16/12: the mix failed with "the second player stopped").
-        if (m_channels != 2) {
-            if (g_feed.crawling.exchange(true)) return;  // slower already (SlowGhost)
-            Note(SetGhostRate(m_ghost, kGhostCrawl)
-                     ? "AutoMix: second player slowed down, its Dolby Atmos stream carries the old song"
-                     : "AutoMix: second player left at its speed, Apple's AVCFPlayerSetRate is not hooked");
-            return;
-        }
         A().pause(m_ghost);
         Note("AutoMix: second player paused, its stream kept for what is left to play (Studio holds " +
              detail::Fixed(SoundHeldBack(), 2) + " s)");
     }
+
+    bool GhostStreamEndsWithA() override { return detail::MainLayout().channels != 2; }
 
     void SlowGhost() override {
         if (!m_ghost) return;
@@ -1646,7 +1638,7 @@ bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::ui
     g_feed.rate.store(rate, std::memory_order_relaxed);
     const bool quiet = g_feed.quiet.load(std::memory_order_relaxed);
     if (quiet) g_feed.quietFrames += frames;
-    // Slowed down (QuietGhost in Dolby Atmos, SlowGhost), what the second player plays is no longer the song as the
+    // Slowed down (SlowGhost), what the second player plays is no longer the song as the
     // deck needs it, and what the deck holds plays out. Paused, its last blocks still are.
     const bool crawling = g_feed.crawling.load(std::memory_order_relaxed);
     const bool heard = g_deck.ProcessTail(samples, frames, rate, silent || crawling, {stream, queued, now}, channels);

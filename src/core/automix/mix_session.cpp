@@ -69,6 +69,9 @@ std::string MixSession::Start(const MixPlan& plan, double aDuration, double bDur
     std::string problem = Check(plan, aDuration, bDuration);
     if (!problem.empty()) return problem;
     std::lock_guard<std::mutex> guard(m_lock);
+    if (aDuration > 0 && m_decks.GhostStreamEndsWithA() && aDuration - plan.keys.back().at < SpatialEndRoom(plan)) {
+        return "the mix ends too close to the end of a song in Dolby Atmos";
+    }
     if (Audible(m_status.phase) || m_status.phase == Phase::Recovering) return "a mix is playing";
     // A plan whose mix has not begun is replaced: nothing of its second player is heard.
     if (m_ghostOn) m_decks.StopGhost();

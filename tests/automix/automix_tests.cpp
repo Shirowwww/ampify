@@ -50,6 +50,7 @@ public:
     int stops = 0;
     double stoppedAt = -1;  // the test's clock at the last StopGhost
     double heldBack = 0;    // what Sing holds back after the deck
+    double endsWithA = -1;  // Dolby Atmos: A's end, where the second player's stream and the deck's sound stop
     int quiets = 0;         // QuietGhost calls
     int slows = 0;          // SlowGhost calls
     double quietAt = -1;    // the second player's time at the last one
@@ -110,6 +111,7 @@ public:
         ghostAnchorClock = t;
         slows++;
     }
+    bool GhostStreamEndsWithA() override { return endsWithA > 0; }
     void DropHeldBack() override { drops++; }
     void EndRemix() override { remixesEnded++; }
     bool LoopHeld() override { return loopHeld; }
@@ -130,6 +132,7 @@ public:
     // The deck's copy of A: Apple's own time until A's speed starts to move, then the plan's ramp, then its rate.
     std::optional<double> HeardTime() override {
         if (!aligned) return std::nullopt;
+        if (endsWithA > 0 && freezeAt < 0 && GhostTime().value_or(0) >= endsWithA) freezeAt = t;
         const double clock = freezeAt >= 0 && t > freezeAt ? freezeAt : t;
         const double from = CarryFrom(plan);
         const double since = aOrigin + clock - from;
@@ -731,6 +734,25 @@ TEST_CASE(AutoMix_AMixCanEndWithTheSongOnItsLastHit) {
     CHECK(session.GetStatus().phase == Phase::Done);
     CHECK(decks.quiets == 1);
     CHECK(decks.quietAt >= aEnds - kGhostEndMargin - 0.05 && decks.quietAt < aEnds - kGhostEndMargin + 0.05);
+}
+
+TEST_CASE(AutoMix_AMixOutOfDolbyAtmosIsOverBeforeTheSong) {
+    // The second player's spatial stream ends with A, paused or slowed: 0.4 s before the end the mix failed with "the
+    // second player stopped" (26/12/2026).
+    FakeDecks decks;
+    MixSession session(decks);
+    const double room = SpatialEndRoom(Plan());
+    decks.endsWithA = 108 + room - 0.01;
+    CHECK(session.Start(Plan(), decks.endsWithA, 200) == "the mix ends too close to the end of a song in Dolby Atmos");
+    decks.endsWithA = 108 + room + 0.01;
+    REQUIRE(session.Start(Plan(), decks.endsWithA, 200).empty());
+    Run(session, decks, 60);
+    CHECK(session.GetStatus().phase == Phase::Done);
+
+    MixPlan slowed = Plan();
+    slowed.rate = 0.95;
+    slowed.rateFrom = slowed.keys.front().at - 4;
+    CHECK(SpatialEndRoom(slowed) > room + 0.3);  // heard later and later behind the second player
 }
 
 TEST_CASE(AutoMix_TheDeckHasTheNextKeyWhereItFallsBeforeTheThreadCouldStall) {

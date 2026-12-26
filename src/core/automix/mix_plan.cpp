@@ -11,6 +11,7 @@ namespace ampify::automix {
 namespace {
 
 constexpr double kLeadMargin = 1.5;      // seconds of lead whatever the plan: the stretch's look-ahead and some air
+constexpr double kSpatialSlack = 0.6;    // the lead asked for above it (MixSession::kLeadSlack), and the stream's last blocks
 constexpr double kHoldMargin = 1.5;      // seconds the deck holds beyond the lead: a seek lands where it lands
 constexpr double kStretchLatency = 0.3;  // what the stretch reads ahead of what it plays, at most
 constexpr double kEchoFloor = 0.01;      // an echo's repeats are over 40 dB down
@@ -264,6 +265,10 @@ std::string CheckCurves(const MixPlan& plan) {
 
 double LeadFor(const MixPlan& plan) {
     return kLeadMargin + Eaten(plan) + (Stretches(plan) ? kStretchLatency : 0);
+}
+
+double SpatialEndRoom(const MixPlan& plan) {
+    return kLeadMargin + kSpatialSlack + Kept(plan) + (Stretches(plan) ? kStretchLatency : 0);
 }
 
 double MostLead(const MixPlan& plan) { return LeadFor(plan) + kHoldMargin; }

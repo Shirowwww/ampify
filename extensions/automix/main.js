@@ -29,6 +29,7 @@ const MS_SLACK_S = 0.002;         // Apple's times are rounded to the millisecon
 const RAMP_S = 8;                 // the current song reaches its new speed over this long, before the mix
 const MIN_RAMP_S = 4;
 const END_ROOM_S = 0.4;           // the kernel wants 0.3 s of the current song after a mix...
+const ATMOS_ROOM_S = 1.8;         // ...this much more after a song in Dolby Atmos, whose sound stops with it...
 const STRETCH_ROOM_S = 0.3;       // ...and this much more after a stretched one
 const DROP_DB = 4;                // the next song is in full where Apple's loudness curve comes this close to its
 const DROP_HOLD_S = 3;            // loudness and stays there this long: the bar it drops on in a mix on the beat
@@ -629,7 +630,7 @@ function rollMix(a, b, spanA, spanB, options) {
   const barsA = barsOf(a);
   const barsB = barsOf(b);
   if (beatless(barsA, barsB)) return null;
-  const latest = Math.min(spanA.end, a.duration - endRoom(), a.duration - LOOP_ROOM_S);
+  const latest = Math.min(spanA.end, a.duration - endRoom(options), a.duration - LOOP_ROOM_S);
   let last = barsA.findLastIndex((time) => time <= latest);
   last = phraseLast(a, barsA, last);
   const at = rollBar(a, barsA, last, options.earliest);
@@ -1042,7 +1043,7 @@ function beatOffer(style, a, b, pair, options) {
   if (style.partly && options.can.has("echo-fade") && both([POP])) return null;
   if (style.keys && !keysAgree(a, b, style.keys)) return null;
   const phrases = phrasesOf(a, partsA, curveA, { length: style.bars, least: style.least ?? style.bars, steady: style.steady, past: style.past,
-    step: style.step, ends: style.ends, room: endRoom(rate === 1 ? 2 : rate), earliest: options.earliest });
+    step: style.step, ends: style.ends, room: endRoom(options, rate === 1 ? 2 : rate), earliest: options.earliest });
   let best = null;
   for (const { from, to, count } of phrases) {
     const { span } = tempoMatch((to - from) / count, barB);  // bars of the next song to one of the current one
@@ -1173,7 +1174,7 @@ function smartMix(a, b, options) {
   if (!ending) return null;
   const { at, soundS } = ending;
   const into = introStart(partsB, curveB, Math.max(SMART_LEAST_S, a.duration - at));
-  const latest = a.duration - endRoom();
+  const latest = a.duration - endRoom(options);
   if (!into || !(at > options.earliest) || !(into.bStart + latest - at < b.duration)) return null;
   const inS = Math.min(into.intro ? INTRO_IN_S : RING_IN_S, latest - RING_OUT_S - at);
   if (inS < RING_IN_S) return null;
@@ -1192,7 +1193,7 @@ function smartMix(a, b, options) {
 function ringMix(a, b, options) {
   const [curveA, curveB] = [loudnessOf(a)?.curve, loudnessOf(b)?.curve];
   if (!curveA || !curveB) return null;
-  const latest = a.duration - endRoom();
+  const latest = a.duration - endRoom(options);
   const last = curveA.length - 1;
   const trusted = Math.abs(last * CURVE_STEP_S - a.duration) < CURVE_OFF_S;
   const quiet = Math.min(curveA.findLastIndex((db) => db > RING_DB) + 1, last);
@@ -1265,9 +1266,10 @@ function noMixGenre(song) {
 }
 
 // Seconds of the current song a mix must leave after it: the kernel's second player, ahead of what is heard, is paused
-// that long before the song's end, and the stretch of a song played at another speed reads a little further.
-function endRoom(rate = 1) {
-  return END_ROOM_S + (rate === 1 ? 0 : STRETCH_ROOM_S);
+// that long before the song's end, and the stretch of a song played at another speed reads a little further. In Dolby
+// Atmos it cannot be paused, and the mix must be over before it reaches the end.
+function endRoom(options, rate = 1) {
+  return END_ROOM_S + (options.atmosA ? ATMOS_ROOM_S : 0) + (rate === 1 ? 0 : STRETCH_ROOM_S);
 }
 
 // Why two songs cannot be put together on their bars, or "" when they can. A part with little beat still has Apple's
@@ -1300,7 +1302,7 @@ function beatMix(a, b, spanA, spanB, options, style) {
   const barA = barLength(barsA, spanA.end);
   if (style === "stabs" && !quickStabs(a, b, barA / 4, rate)) return null;
   const tail = crossover ? 0 : styled ? exitTail(barA) : swapTail(barA);  // the crossover is over on the bar
-  const latest = Math.min(spanA.end, a.duration - endRoom(rate) - tail * (1 + MAX_STRETCH));
+  const latest = Math.min(spanA.end, a.duration - endRoom(options, rate) - tail * (1 + MAX_STRETCH));
   let last = barsA.length - 1;
   while (last > 0 && barsA[last] > latest) last--;
   last = phraseLast(a, barsA, last);
@@ -1386,7 +1388,7 @@ function loopMix(a, b, grids, tries, options, shape) {
     const loopGrids = { ...grids, barsA: looped.bars, beatsA: looped.beats };
     const fit = beatFit(a, loopGrids, i, i + count, drop, { ...options, looped: true, tail: shape.tail });
     // The kernel lets go of the second player once it holds the bar: the room it wants is after the first key.
-    if (!fit || a.duration - fit.aStart < endRoom(fit.rate) || choppedSinger(b, fit, shape.style) ||
+    if (!fit || a.duration - fit.aStart < endRoom(options, fit.rate) || choppedSinger(b, fit, shape.style) ||
         hollowStabs(a, loopGrids, fit, shape.style, looped)) continue;
     const plan = { ...dropPlan(b, fit, loopGrids, shape), loop: { from: looped.from, length: looped.length } };
     return { kind: "loop", bars: count, plan, style: shape.style };
@@ -1416,7 +1418,10 @@ function beatFit(a, grids, from, last, drop, options) {
   if (build + options.tail > options.maxSeconds || aStart < options.earliest || (rate !== 1 && ramp < MIN_RAMP_S)) {
     return null;
   }
-  if (!options.looped && aEnd + options.tail * rate > a.duration - endRoom(rate)) return null;
+  // Slowed down, the current song is heard later and later behind the kernel's second player.
+  const behind = options.atmosA && rate < 1 ? (1 - rate) * (ramp + build + options.tail) : 0;
+  if ((!options.looped || options.atmosA) &&
+      aEnd + options.tail * rate + behind > a.duration - endRoom(options, rate)) return null;
   // Apple's times are whole milliseconds: a next song that comes in on its very first bar may land a hair before 0.
   const lined = barsB[entry + across] - (barsA[from + middle] - aStart) / rate;
   if (lined < -MS_SLACK_S) return null;
@@ -1436,7 +1441,7 @@ function beatFit(a, grids, from, last, drop, options) {
 // the next one is nearly full when that fade begins, so no hole opens between them; a next song with a quiet intro
 // plays it under that fade, its drop landing where the fade has taken the current song away.
 function crossfade(a, b, spanA, spanB, options) {
-  const aEnd = Math.min(a.duration - endRoom(), spanA.silent);
+  const aEnd = Math.min(a.duration - endRoom(options), spanA.silent);
   const fade = aEnd - spanA.end;
   const wanted = fade > 0.5 ? fade + 1 : CROSSFADE_S;
   const length = Math.min(options.maxSeconds, MAX_CROSSFADE_S, Math.max(MIN_CROSSFADE_S, wanted));
@@ -1504,7 +1509,7 @@ function echoSwap(a, b, spanA, spanB, options) {
   if (beatless(barsA, barsB) || spanA.silent - spanA.end >= OWN_FADE_S) return null;
   const bar = barLength(barsA, spanA.end);
   // The current song may go on half a beat past the bar.
-  let last = barsA.findLastIndex((time) => time <= Math.min(spanA.end, a.duration - endRoom() - ECHO_DELAY[1] / 2));
+  let last = barsA.findLastIndex((time) => time <= Math.min(spanA.end, a.duration - endRoom(options) - ECHO_DELAY[1] / 2));
   last = phraseLast(a, barsA, last);
   const first = barsB.findIndex((time) => time >= spanB.start - 0.05);
   if (last < 0 || first < 0) return null;
@@ -1604,7 +1609,7 @@ function softJoin(a, b, spanA, spanB, ended, options) {
   const bStart = spanB.sound;
   const jump = levelJump(a, b, spanA, bStart);
   const [length, muffle] = jump >= NATURAL_JUMP_DB ? [NATURAL_IN_S, NATURAL_IN_MUFFLE] : [JOIN_S, JOIN_MUFFLE];
-  const at = Math.min(ended - JOIN_OVERLAP_S, a.duration - endRoom() - length);
+  const at = Math.min(ended - JOIN_OVERLAP_S, a.duration - endRoom(options) - length);
   if (!(at > options.earliest)) return null;
   return { bStart, keys: [[at, 1, 0, 1, 1, 0, muffle], [at + length, 0, 1, 1, 1, 0, 0]] };
 }
@@ -1613,7 +1618,7 @@ function softJoin(a, b, spanA, spanB, ended, options) {
 // muffled and low and rises to full over NATURAL_IN_S, the current song silent by then; null for the cut, when it is
 // not that much louder, without the filters, or without the room the kernel wants after the mix.
 function risingIn(a, b, spanA, bStart, at, options) {
-  if (!options.can.has("filter") || a.duration - (at + NATURAL_IN_S) < endRoom()) return null;
+  if (!options.can.has("filter") || a.duration - (at + NATURAL_IN_S) < endRoom(options)) return null;
   const jump = levelJump(a, b, spanA, bStart);
   if (!(jump >= NATURAL_JUMP_DB)) return null;
   return [
@@ -1634,7 +1639,7 @@ function barSwap(a, b, spanA, spanB, options) {
   if (beatless(barsA, barsB) || spanA.silent - spanA.end >= OWN_FADE_S) return null;
   const bar = barLength(barsA, spanA.end);
   const tail = swapTail(bar);
-  const latest = Math.min(spanA.end, a.duration - endRoom()) - tail;
+  const latest = Math.min(spanA.end, a.duration - endRoom(options)) - tail;
   let last = barsA.findLastIndex((time) => time <= latest);
   last = phraseLast(a, barsA, last);
   const first = barsB.findIndex((time) => time >= spanB.start - 0.05);
@@ -1695,7 +1700,10 @@ function chooseMix(a, b, options) {
   }
   // Armed for the next song, Apple's player stops a song in Dolby Atmos at once: the kernel carries it before, and
   // cannot cut on the plan's beat.
-  if (atmosA) options.can = new Set([...options.can].filter((feature) => feature !== "cut"));
+  if (atmosA) {
+    options.can = new Set([...options.can].filter((feature) => feature !== "cut"));
+    options.atmosA = true;
+  }
   if (options.albums && sameAlbumInOrder(a, b)) return { kind: "none", why: "the next song of the same album" };
   if (noMixGenre(a) || noMixGenre(b)) return { kind: "none", why: "classical music or speech" };
   const spanA = musicalSpan(a);
