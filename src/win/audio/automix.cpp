@@ -523,13 +523,13 @@ CMTime OwnEnd(void* item) {
     return Seconds(*duration + ahead);
 }
 
-// Lets go of a second player that played in Dolby Atmos once what it was last told is done. CoreMedia puts such a player's
-// volume in a queue it looks at twice a second, which crashed the agent when the player was already gone (its engine
-// freed, the volume 0 of StopGhost still to set, 26/12/2026). Silent and paused meanwhile.
-constexpr auto kSpatialPlayerStays = std::chrono::seconds(2);
+// Lets go of a second player of a Dolby Atmos song once what it was last told is done. CoreMedia sets such a player's
+// volume from a thread of its own, which does not hold the engine: the agent crashed when the player was already gone,
+// the volume 0 of StopGhost still to set (26/12/2026). Silent and paused meanwhile.
+constexpr auto kAtmosPlayerStays = std::chrono::seconds(2);
 void ReleaseLater(void* player, void* item) {
     std::thread([player, item] {
-        std::this_thread::sleep_for(kSpatialPlayerStays);
+        std::this_thread::sleep_for(kAtmosPlayerStays);
         A().release(player);
         if (item) A().release(item);
     }).detach();
@@ -688,7 +688,9 @@ public:
             A().setVolume(m_ghost, 0.0f);
             A().pause(m_ghost);
         }
-        if (m_ghost && m_channels != 2) {
+        // Asked of its song too: with no spatial sound on the output, a Dolby Atmos one leaves as a stereo stream, from
+        // the same engine. Not known yet, it is taken for one.
+        if (m_ghost && (m_channels != 2 || InAtmos(m_ghostItem).value_or(true))) {
             ReleaseLater(m_ghost, m_ghostItem);
         } else {
             if (m_ghost) A().release(m_ghost);

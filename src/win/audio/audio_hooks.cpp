@@ -593,7 +593,10 @@ HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT
     detail::StreamSpeedPlayed(frames, speed.Held(rate), rate * (padding + room) / speed.SampleRate());
     if (speed.Straight()) detail::EndStreamGlide();
     ProcessStream(self, samples, room, std::llround(empty));
-    return g_releaseBufferOriginal(self, room, 0);
+    t_windowsAsks = true;  // GetCurrentPadding_Hook would wait for the lock held here
+    const HRESULT hr = g_releaseBufferOriginal(self, room, 0);
+    t_windowsAsks = false;
+    return hr;
 }
 
 HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 frames, DWORD flags) {

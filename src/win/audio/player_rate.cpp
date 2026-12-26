@@ -193,6 +193,8 @@ void DisarmStreamGlide() {
 
 void SettleStreamGlide() {
     std::lock_guard lock(g_glideLock);
+    // The next song's stream may not be open yet: it then starts on what is left of a glide, not on the whole of it.
+    if (g_glideArmed) g_glideArmed->seconds = std::min(g_glideArmed->seconds, kSettleSeconds);
     const double left = g_glide.seconds - g_glidePlayed;
     if (!g_gliding.load() || left <= kSettleSeconds) return;
     g_glide.from = automix::Pace{g_glide.from, g_glide.seconds}.At(g_glidePlayed);
