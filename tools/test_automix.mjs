@@ -712,6 +712,27 @@ test("a song's analysis read once is kept on disk and used without the network",
   assert.ok(logs.some((text) => text.startsWith('Mix into "Song 2"')), logs.join("\n"));
 });
 
+test("a song kept without its genres is asked again, and used as it is when that fails", async () => {
+  const bars = Array.from({ length: 100 }, (_, i) => i * 2000);
+  const old = (id) => ({ format: 1, song: { attributes: { name: `Song ${id}` }, analysis: { beats: { barsInMilliseconds: bars } } } });
+  const cached = new Map([["song:1", old(1)], ["song:2", old(2)]]);
+  const entry = JSON.stringify({ data: [{ attributes: { name: "Song" }, relationships: {
+    "audio-analysis": { data: [{ attributes: { beats: { barsInMilliseconds: bars } } }] },
+    genres: { data: [{ id: "17", attributes: { parentId: "34" } }, { id: "34", attributes: {} }] } } }] });
+  const sent = [];
+  const offline = follower({ state: () => queue(160), schedule: (plan) => (sent.push(plan), { ok: true }), cached,
+                             http: async () => { throw new Error("no network"); } });
+  await looks(offline, 4);
+  assert.equal(sent.length, 1, "mixed from what was kept");
+  const short = follower({ state: () => queue(160), schedule: (plan) => (sent.push(plan), { ok: true }), cached,
+                           http: async () => ({ status: 200, text: JSON.stringify({ data: [{ attributes: { name: "Song" } }] }) }) });
+  await looks(short, 4);
+  assert.equal(JSON.stringify(sent[1]), JSON.stringify(sent[0]), "an answer without the analysis does not take its place");
+  const online = follower({ state: () => queue(160), schedule: () => ({ ok: true }), cached, http: async () => ({ status: 200, text: entry }) });
+  await looks(online, 3);
+  assert.equal(JSON.stringify(cached.get("song:2").song.attributes.genres), '[["17","34"],["34",null]]');
+});
+
 test("a song read before Apple has its analysis is not kept, so it is asked again", async () => {
   const cached = new Map();
   const entry = JSON.stringify({ data: [{ attributes: { name: "New release" } }] });
@@ -885,6 +906,26 @@ function assertKernelTakes(plan, a, b) {
     assert.ok(from >= first[0] && from < to && to <= last[0], "the echo is thrown within the mix");
     assert.ok(delay >= 0.05 && delay <= 2 && feedback >= 0 && feedback <= 0.9);
     assert.ok(level > 0 && level <= 2, "an echo level the kernel takes");
+  }
+  if (plan.glideTo !== undefined) {
+    assert.ok(rate >= 0.7 && rate <= 1.4 && plan.glideTo > first[0] && plan.glideTo <= last[0]);
+    assert.ok(!plan.loop && !plan.gate && plan.rateFrom === undefined);
+  } else {
+    assert.ok(rate >= 0.9 && rate <= 1.1, "a speed the current song alone may take");
+  }
+  for (const [name, points] of Object.entries(plan.curves ?? {})) {
+    const volume = /volume/i.test(name);
+    points.forEach(([time, value, power = 1], i) => {
+      assert.ok(time >= first[0] && time <= last[0] && (i === 0 || time > points[i - 1][0]), `${name} in time order, within the mix`);
+      assert.ok(volume ? value >= 0 && value <= 1 : value >= 10 && value <= 20000);
+      assert.ok(Math.abs(power) >= 0.1 && Math.abs(power) <= 10);
+    });
+    const ends = { volume: 0, nextVolume: 1, nextLowPass: 20000, nextHighPass: 10 };
+    if (name in ends) assert.equal(points.at(-1)[1], ends[name], `${name} at its end`);
+  }
+  if (plan.reverb) {
+    const { from, to, send } = plan.reverb;
+    assert.ok(!cut && from >= first[0] && from < to && to <= last[0] && send > 0 && send <= 1, "a reverb the kernel takes");
   }
   if (plan.gate) {
     const { beats, on, duck, until } = plan.gate;
@@ -1512,4 +1553,355 @@ test("a kernel that turns voices down has the current singer go down over the fi
   assert.equal(planMix(sung, b, CAN).plan.voiceOut, undefined);
   const atmos = { ...voice, can: new Set([...voice.can, "atmos"]) };
   assert.equal(planMix({ ...sung, atmos: true }, b, atmos).plan?.voiceOut, undefined);
+});
+
+// ---- "Like Apple": as the planner of macOS 27 answers
+
+const APPLE = { ...STYLED, style: "Like Apple" };
+
+test("like Apple, a song rings until it is under -30 dB for good, the next one in full from its first sound over it", () => {
+  // Down 4 dB a second from 186 s; a last note at 192 s brings it back over -30 dB once.
+  const a = song({ duration: 200, level: (t) => (t < 186 ? -10 : t === 192 ? -29 : -10 - 4 * (t - 186)) });
+  const b = song({ duration: 200, bpm: 90, loudFrom: 1.5 });
+  const result = planMix(a, b, APPLE);
+  assert.equal(result.kind, "ring");
+  assertKernelTakes(result.plan, a, b);
+  const { keys, bStart } = result.plan;
+  assert.equal(keys[0][0], 192.5);
+  assert.equal(bStart, 1.5);
+  assert.ok(keys[1][0] - keys[0][0] < 0.05 && keys[1][1] === 1 && keys[1][2] === 1, "in full at once, over the ring");
+  assert.deepEqual([keys[2][1], keys[2][2]], [1, 1], "which stays whole to its very end");
+  assert.equal(result.plan.voiceOut, undefined);
+});
+
+test("like Apple, a ring longer than ten seconds is joined ten seconds before its end", () => {
+  const a = song({ duration: 200, level: (t) => (t < 170 ? -10 : -35) });
+  const result = planMix(a, song({ duration: 200, bpm: 90 }), APPLE);
+  assertKernelTakes(result.plan, a, song({ duration: 200 }));
+  assert.equal(result.plan.keys[0][0], 190);
+});
+
+test("like Apple, the next song starts from its first quiet sound, not from its silence", () => {
+  const a = song({ duration: 200, level: (t) => (t < 186 ? -10 : -40) });
+  const b = song({ duration: 200, bpm: 90, level: (t) => (t < 1 ? -70 : t < 6 ? -49 : -10) });
+  assert.equal(planMix(a, b, APPLE).plan.bStart, 1);
+});
+
+test("like Apple, a loudness curve longer than the song leaves a plain crossfade of its last two seconds", () => {
+  const a = { ...song({ duration: 204, level: (t) => (t < 186 ? -10 : -40) }), duration: 200 };
+  const { plan } = planMix(a, song({ duration: 200, bpm: 90, loudFrom: 1.5 }), APPLE);
+  assertKernelTakes(plan, a, song({ duration: 200 }));
+  assert.deepEqual([plan.keys[0][0], plan.bStart, plan.keys.length], [198, 0, 2]);
+});
+
+test("like Apple, a song loud to its end is not cut short", () => {
+  const [a, b] = [song({ duration: 200, bpm: 120 }), song({ duration: 200, bpm: 90 })];
+  const result = planMix(a, b, APPLE);
+  assertKernelTakes(result.plan, a, b);
+  assert.ok(result.plan.keys[0][0] > 198);
+});
+
+test("like Apple, two songs that could share a beat are joined by the ring too, not by a mix Apple would not make", () => {
+  const [a, b] = [song({ bpm: 124 }), song({ bpm: 125, attributes: { albumName: "Other" } })];
+  assert.equal(planMix(a, b, APPLE).kind, "ring");
+});
+
+// A song of these genres, as the catalog gives them: the first is its main one, each with the genre it belongs to.
+const GENRES = { Pop: ["14", "34"], Dance: ["17", "34"], House: ["1048", "17"], Rap: ["18", "34"], Soul: ["15", "34"], Rock: ["21", "34"],
+  Metal: ["1153", "21"], Electronic: ["7", "34"], Classical: ["5", "34"], "K-Pop": ["51", "14"], Anime: ["29", "34"], Oldies: ["1293", "14"],
+  Christian: ["22", "34"], "Christian Pop": ["1096", "22"], Music: ["34", undefined] };
+const genred = (names, given = {}) => ({ ...given, attributes: { ...given.attributes,
+  genres: [...[names].flat(), ...([names].flat().includes("Music") ? [] : ["Music"])].map((name) => GENRES[name]) } });
+
+// A song at 120 bpm (a bar every 2 s) whose sections start on the bars `sections`.
+const sectioned = (sections, given) => {
+  const made = song({ bpm: 120, duration: 200, attributes: genred("Pop").attributes, ...given });
+  const times = Array.from({ length: 398 }, (_, i) => i / 2);
+  const score = times.map((_, i) => (i % 4 ? 200 : sections.includes(i / 4) ? 899 : 400));
+  return { ...made, structure: { videoEvents: { timeInSeconds: times, score } } };
+};
+const FALLING = { level: (t) => (t < 186 ? -8 : -8 - 4 * (t - 186)) };
+const OPENING = { level: (t) => (t < 8 ? -25 : -8) };
+
+test("like Apple, a last section that only falls plays whole over the bars before the next song's first section", () => {
+  const [a, b] = [sectioned([0, 40, 92], FALLING), sectioned([4, 20, 40], OPENING)];
+  const result = planMix(a, b, APPLE);
+  assert.equal(result.kind, "smart");
+  assertKernelTakes(result.plan, a, b);
+  const { keys, bStart } = result.plan;
+  assert.ok(Math.abs(keys[0][0] - 186) <= 0.5, `from where it falls: ${keys[0][0]}`);
+  assert.equal(bStart, 4, "two bars before the section at 8 s");
+  assert.ok(keys.at(-2)[0] > 199 && keys.at(-2)[1] === 1, "whole to its very end");
+  const full = keys.find((key) => key[2] === 1);
+  assert.ok(Math.abs(full[0] - keys[0][0] - 2) < 0.01, "a quiet intro comes in over two seconds");
+});
+
+test("like Apple, a last section soon silent goes into a reverb, with a kernel that has it", () => {
+  const reverb = { ...APPLE, can: new Set([...APPLE.can, "reverb"]) };
+  const b = sectioned([4, 20, 40], OPENING);
+  const soon = (silent) => sectioned([0, 40, 92], { level: (t) => (t < 184 ? -8 : t < silent ? -8 - 4 * (t - 184) : -70) });
+  const { plan } = planMix(soon(188), b, reverb);
+  assertKernelTakes(plan, soon(188), b);
+  const at = plan.keys[0][0];
+  assert.deepEqual({ ...plan.reverb }, { from: at, to: at + 2, send: 0.75 });
+  assert.equal(planMix(soon(188), b, APPLE).plan.reverb, undefined, "a kernel without it");
+  assert.equal(planMix(soon(190), b, reverb).plan.reverb, undefined, "five seconds of sound are enough");
+  const atmos = { ...reverb, can: new Set([...reverb.can, "atmos"]), atmosPlays: true };
+  assert.equal(planMix({ ...soon(188), atmos: true }, b, atmos).plan?.reverb, undefined, "stereo only");
+});
+
+test("like Apple, an ending that grows again, however little, is left to ring instead", () => {
+  const b = sectioned([4, 20, 40], OPENING);
+  const again = { level: (t) => FALLING.level(t) + (t >= 190 && t < 190.5 ? 3 : 0) };
+  assert.equal(planMix(sectioned([0, 40, 92], again), b, APPLE).kind, "ring");
+});
+
+test("like Apple, neither a next song as loud from the start nor classical music is mixed by the section", () => {
+  const a = sectioned([0, 40, 92], FALLING);
+  assert.equal(planMix(a, sectioned([4, 20, 40], { level: () => -8 }), APPLE).kind, "ring");
+  assert.equal(planMix(a, sectioned([4, 20, 40], genred(["Classical", "Electronic"], OPENING)), APPLE).kind, "ring");
+});
+
+// The same with a bar every `bar` seconds.
+const paced = (bar, sections, given = {}) => {
+  const made = sectioned(sections, given);
+  const times = Array.from({ length: Math.floor(796 / bar) }, (_, i) => i * bar / 4).filter((t) => t < 199);
+  const score = times.map((_, i) => (i % 4 ? 200 : sections.includes(i / 4) ? 899 : 400));
+  return { ...made, structure: { videoEvents: { timeInSeconds: times, score } } };
+};
+const GLIDE = { ...APPLE, can: new Set([...APPLE.can, "reverb", "curves", "glide"]) };
+const RISING = { level: (t) => (t < 32 ? -16 : -8) };
+
+test("like Apple, two songs that dance are brought to one tempo over eight bars, the next one's drop at their end", () => {
+  const [a, b] = [paced(2, [0, 40, 92]), paced(1.8, [0, 8, 16, 24], { level: (t) => (t < 28.8 ? -16 : -8) })];
+  const { kind, bars, plan } = planMix(a, b, GLIDE);
+  assert.equal(kind, "glide");
+  assert.equal(bars, 8);
+  assertKernelTakes(plan, a, b);
+  const [from, to] = [plan.keys[0][0], plan.keys[1][0]];
+  assert.ok(Math.abs(to - from - 16) < 1e-9 && to > 190, "the last eight bars there is room for");
+  assert.equal(plan.glideTo, to);
+  assert.ok(Math.abs(plan.rate - 2 / 1.8) < 1e-9);
+  assert.ok(Math.abs(plan.bStart - 14.4) < 1e-9, "the eight bars before it grows the most");
+  assert.equal(JSON.stringify(plan.curves.lowPass), JSON.stringify([[from, 20000, -2], [to, 200]]));
+  assert.equal(planMix(a, b, APPLE).kind === "glide", false, "a kernel that cannot");
+  const atmos = { ...GLIDE, can: new Set([...GLIDE.can, "atmos"]), atmosPlays: true };
+  assert.notEqual(planMix(a, { ...b, atmos: true }, atmos).kind, "glide");
+});
+
+test("like Apple, tempos further apart take sixteen bars, and those too far apart no beat at all", () => {
+  const a = paced(2, [0, 40, 92]);
+  const { bars, plan } = planMix(a, paced(1.6, [0, 8, 16, 24], RISING), GLIDE);
+  assert.equal(bars, 16);
+  assertKernelTakes(plan, a, paced(1.6, [0, 8, 16, 24], RISING));
+  const [from, to] = [plan.keys[0][0], plan.keys[1][0]];
+  assert.ok(Math.abs(plan.curves.volume.at(-1)[0] - (from + (to - from) * 0.75)) < 1e-9, "handed over at three quarters");
+  assert.notEqual(planMix(a, paced(1.45, [0, 8, 16, 24], RISING), GLIDE).kind, "glide");
+});
+
+test("like Apple, a song that changes its tempo is matched by the part that is mixed", () => {
+  // Bars of 1.3 s for 40 bars, then of 2 s: only its end is near enough to the next song.
+  const a = paced(2, [0, 40, 92]), times = Array.from({ length: 440 }, (_, i) => (i < 160 ? i * 0.325 : 52 + (i - 160) * 0.5)).filter((t) => t < 199);
+  a.structure = { videoEvents: { timeInSeconds: times, score: times.map((_, i) => (i % 4 ? 200 : [0, 160, 368].includes(i) ? 899 : 400)) } };
+  const b = paced(1.8, [0, 8, 16, 24], { level: (t) => (t < 28.8 ? -16 : -8) });
+  const { style, plan } = planMix(a, b, GLIDE);
+  assert.equal(style, "filters");
+  assertKernelTakes(plan, a, b);
+  assert.ok(Math.abs(plan.rate - 2 / 1.8) < 1e-9);
+  assert.notEqual(planMix(paced(1.3, [0, 40, 92]), b, GLIDE).kind, "glide", "at one tempo, 1.3 s to 1.8 s is too far");
+});
+
+test("like Apple, a song in three is not laid on one in four", () => {
+  const waltz = paced(2, [0, 40, 92]);
+  const times = Array.from({ length: 390 }, (_, i) => i / 2);
+  waltz.structure = { videoEvents: { timeInSeconds: times, score: times.map((_, i) => (i % 3 ? 200 : i % 96 ? 400 : 899)) } };
+  assert.notEqual(planMix(waltz, paced(1.6, [0, 8, 16, 24], RISING), GLIDE).kind, "glide");
+});
+
+test("like Apple, slow songs whose sixteen bars pass the kernel's minute are mixed another way", () => {
+  const [a, b] = [paced(3.9, [0, 8, 16, 24]), paced(3, [0, 8, 16], { level: (t) => (t < 48 ? -16 : -8) })];
+  const { kind, plan } = planMix(a, b, GLIDE);
+  assert.notEqual(kind, "glide");
+  assertKernelTakes(plan, a, b);
+});
+
+test("like Apple, half a tempo is the same beat", () => {
+  const [a, b] = [paced(1.5, [0, 40, 92]), paced(3, [0, 4, 8, 12], RISING)];
+  const { kind, plan } = planMix(a, b, GLIDE);
+  assert.equal(kind, "glide");
+  assertKernelTakes(plan, a, b);
+  assert.ok(Math.abs(plan.rate - 1) < 1e-9);
+});
+
+test("like Apple, songs that do not dance, acoustic ones and some genres are not mixed on the beat", () => {
+  const b = paced(1.8, [0, 8, 16, 24], RISING);
+  const rated = (name, value) => { const song = paced(2, [0, 40, 92]); return { ...song, analysis: { ...song.analysis, [name]: { main: value } } }; };
+  assert.equal(planMix(rated("danceability", 0.3), b, GLIDE).kind, "glide");
+  assert.notEqual(planMix(rated("danceability", 0.25), b, GLIDE).kind, "glide");
+  assert.equal(planMix(rated("acousticness", 0.84), b, GLIDE).kind, "glide");
+  assert.notEqual(planMix(rated("acousticness", 0.85), b, GLIDE).kind, "glide");
+  const of = (...genres) => planMix(paced(2, [0, 40, 92], genred(genres)), b, GLIDE).kind;
+  for (const genres of [["Rock"], ["Rock", "Pop"], ["Metal", "Music", "Rock"], ["Classical", "Dance"], ["Oldies", "Pop"], ["Music"], ["Music", "Rock", "Classical"]]) assert.notEqual(of(...genres), "glide", genres);
+  for (const genres of [["K-Pop", "Music", "Pop"], ["Electronic"], ["Dance", "Rock"], ["House", "Dance"], ["Music", "Dance"], ["Music", "Rock", "Pop"], ["Pop", "Oldies"],
+    ["Christian", "Christian Pop"], ["Music", "Classical", "Pop"]]) {
+    assert.equal(of(...genres), "glide", genres);
+  }
+  assert.notEqual(of("House"), "glide", "Apple knows no genre of a song when one lacks the genre above it");
+});
+
+test("like Apple, J-Pop is mixed where the catalog leaves its id out", () => {
+  const b = paced(1.8, [0, 8, 16, 24], RISING);
+  const named = (name) => paced(2, [0, 40, 92], { attributes: { genreNames: [name, "Music"], genres: [["34", undefined]] } });
+  assert.equal(planMix(named("J-pop"), b, GLIDE).kind, "glide");
+  assert.notEqual(planMix(named("Enka"), b, GLIDE).kind, "glide");
+});
+
+test("like Apple, phrases are counted from the first two sections that are whole phrases apart", () => {
+  const b = sectioned([0, 10, 17, 25], { level: (t) => (t < 34 ? -25 : -8) });
+  const { plan } = planMix(sectioned([0, 40, 92], FALLING), b, GLIDE);
+  assert.equal(plan.bStart % 8, 2, `on the phrases of the bars 1, 9, 17: ${plan.bStart}`);
+});
+
+// The same with single beats or bars longer: `late` is [beat, seconds] pairs.
+const shaken = (made, late) => {
+  const { timeInSeconds, score } = made.structure.videoEvents;
+  const times = timeInSeconds.map((time, i) => time + late.reduce((sum, [beat, by]) => sum + (i > beat ? by : 0), 0));
+  return { ...made, structure: { videoEvents: { timeInSeconds: times, score } } };
+};
+
+test("like Apple, a beat out of place keeps the phrases after it out of a mix, one only a little off does not", () => {
+  const a = paced(2, [0, 40, 92]);
+  const b = (by) => shaken(paced(1.8, [0, 8, 16, 24], RISING), [[18, by]]);
+  const best = planMix(a, b(0), GLIDE).plan.bStart;
+  assert.ok(Math.abs(planMix(a, b(0.03), GLIDE).plan.bStart - best) < 0.031);
+  const held = shaken(paced(1.8, [0, 8, 16, 24], RISING), [[42, 0.04]]);
+  assert.notEqual(planMix(a, held, GLIDE).plan.bStart, best, "a beat 40 ms late in the sixteen bars before that drop");
+});
+
+test("like Apple, a bar off the song's tempo cuts the bars before it from the mix", () => {
+  const slow = [0, 1, 2, 3].map((beat) => [90 * 4 + beat, 0.012]);
+  const { plan } = planMix(shaken(paced(2, [0, 40, 92]), slow), paced(1.8, [0, 8, 16, 24], RISING), GLIDE);
+  assert.ok(plan.keys[1][0] <= 176.1, `it ends before the bars too few after that one: ${plan.keys[1][0]}`);
+});
+
+test("like Apple, a song that fades faster than 1 dB a second does not go in its last phrases", () => {
+  const b = paced(1.8, [0, 8, 16, 24], RISING);
+  const fading = (by) => paced(2, [0, 40, 92], { level: (t) => (t < 160 ? -8 : -8 - by * (t - 160)) });
+  assert.ok(planMix(fading(0.6), b, GLIDE).plan.keys[1][0] > 190);
+  assert.ok(planMix(fading(1.5), b, GLIDE).plan.keys[1][0] < 185);
+});
+
+const BEATS = { ...GLIDE, can: new Set([...GLIDE.can, "echo-fade", "remix"]) };
+const POP_ONLY = { ...GLIDE, can: new Set([...GLIDE.can, "echo-fade"]) };
+const mixedAs = (style, a, b, options = BEATS) => planMix(a, b, { ...options, prefer: style });
+
+test("like Apple, of two pop songs the first breaks off into an echo and the next comes in on its drop", () => {
+  const [a, b] = [paced(2, [0, 40, 92]), paced(1.8, [0, 8, 16, 24], { level: (t) => (t < 14.4 ? -16 : -8) })];
+  const { style, plan } = mixedAs("echo", a, b);
+  assert.equal(style, "echo");
+  assertKernelTakes(plan, a, b);
+  const [from, to] = [plan.keys[0][0], plan.keys[1][0]];
+  assert.ok(Math.abs(to - from - 4) < 1e-9 && from % 8 === 0, `two bars from the start of a phrase: ${from} to ${to}`);
+  assert.ok(Math.abs(plan.bStart + (to - from) / plan.rate - 14.4) < 1e-9, "the drop at their end");
+  assert.equal(plan.glideTo, to);
+  about(plan.echo.delay, 0.5 / (1 + (plan.rate - 1) * 0.75), "the beat as it is heard while it rings");
+  assert.deepEqual({ ...plan.echo, delay: 0, fade: [...plan.echo.fade] },
+    { from, to: from + 2, delay: 0, feedback: 0.6, level: 0.5, lowPass: 3500, rises: true, fade: [from + 3, to] });
+  assert.equal(plan.curves.volume.at(-1)[0], from + 2, "broken off after a bar");
+  assert.equal(planMix(a, b, GLIDE).style, "filters", "a kernel whose echo cannot fade");
+});
+
+// Where a style puts the current song's end, its last bars, and the next song's drop.
+const ends = ({ plan }, whole = 1) => {
+  const [from, to] = [plan.keys[0][0], plan.keys[1][0]];
+  return { from, to: from + (to - from) / whole, drop: plan.bStart + (to - from) / whole / plan.rate };
+};
+const about = (x, y, what) => assert.ok(Math.abs(x - y) < 1e-6, `${what}: ${x}, not ${y}`);
+const RISE_AT = (at) => ({ level: (t) => (t < at ? -16 : -8) });
+
+test("like Apple, a pop song may go away in a reverb instead, two bars past its phrase", () => {
+  const [a, b] = [paced(2, [0, 40, 92]), paced(1.8, [0, 8, 16, 24], RISE_AT(14.4))];
+  const mix = mixedAs("reverb", a, b);
+  assert.equal(mix.style, "reverb");
+  assertKernelTakes(mix.plan, a, b);
+  const { from, to, drop } = ends(mix);
+  about(to - from, 8, "four bars");
+  assert.equal(to % 8, 4, "two bars after a phrase");
+  about(drop, 14.4 + 1.8, "a bar after the drop");
+  const { tempo, current, next } = mix.plan.remix;
+  assert.equal(tempo, 120);
+  about(current.reverb.from, from + 2.5, "the reverb");
+  assert.equal(current.filters.length, 2);
+  assert.equal(next.filters[0].type, "high");
+  assert.equal(mixedAs("reverb", a, b, POP_ONLY).style, "echo", "a kernel without effects");
+});
+
+test("like Apple, rap breaks off into its last beats or goes round on them", () => {
+  const [a, b] = [paced(2, [0, 40, 92], genred("Rap")), paced(1.8, [0, 8, 16, 24], genred("Soul", RISE_AT(14.4)))];
+  const echo = mixedAs("rap echo", a, b), round = mixedAs("repeater", a, b);
+  assert.equal(echo.style, "rap echo");
+  assert.equal(round.style, "repeater");
+  for (const mix of [echo, round]) assertKernelTakes(mix.plan, a, b);
+  const { from, to } = ends(echo);
+  assert.equal(to % 8, 2, "a bar after a phrase");
+  about(ends(echo).drop, 14.4 + 1.8, "a bar after the drop");
+  about(echo.plan.glideTo, from + 6, "one tempo from three quarters on");
+  const slowed = (rate) => 1 + (rate - 1) * 11 / 12;
+  about(echo.plan.echo.delay, 0.5 / slowed(echo.plan.rate), "a beat at 120, as it is heard while it rings");
+  about(echo.plan.curves.volume.at(-1)[0], from + 4.1, "broken off half way");
+  assert.equal(ends(round).to % 8, 0, "at a phrase");
+  about(ends(round).drop, 14.4, "at the drop");
+  assert.deepEqual([...round.plan.remix.current.repeater.beats[0]], [ends(round).from + 4, 2]);
+  const fast = paced(1.9, [0, 40, 92], genred("Rap"));
+  const quick = mixedAs("rap echo", fast, b).plan;
+  about(quick.echo.delay, 0.95 / slowed(quick.rate), "two beats of a faster song");
+  assert.equal(mixedAs("repeater", a, paced(1.8, [0, 8, 16, 24], RISE_AT(14.4))).style === "repeater", false, "both songs must be rap or soul");
+});
+
+test("like Apple, two dance songs are chopped into each other, or rolled in when they share a key", () => {
+  const inKey = (made, tonic) => ({ ...made, analysis: { ...made.analysis, key: { main: { tonic, mode: "minor" } }, melodicness: { main: 0.8 } } });
+  const a = inKey(paced(2, [0, 40, 92], genred(["House", "Dance"])), "A");
+  const b = (tonic) => inKey(paced(1.8, [0, 8, 16, 24], genred("Dance", RISE_AT(43.2))), tonic);
+  const gate = mixedAs("repeater and gate", a, b("A")), roll = mixedAs("roll", a, b("A"));
+  assert.equal(gate.style, "repeater and gate");
+  assert.equal(roll.style, "roll");
+  for (const mix of [gate, roll]) assertKernelTakes(mix.plan, a, b("A"));
+  assert.equal(gate.bars, 8);
+  assert.equal(roll.bars, 18);
+  about(ends(roll).drop, 43.2 + 3.6, "two bars after the drop");
+  assert.equal((ends(roll).to - 4) % 8, 0, "and after a phrase");
+  assert.deepEqual(Array.from(roll.plan.remix.current.repeater.beats, (piece) => piece[1]), [4, 2, 1, 0.5, 0.25]);
+  assert.notEqual(mixedAs("roll", a, b("E")).style, "roll", "a fifth apart is not the same key");
+  assert.equal(mixedAs("filters apart", a, b("E")).style, "filters apart", "but close enough for the filters");
+  assert.notEqual(mixedAs("filters apart", a, b("Bb")).style, "filters apart");
+});
+
+test("like Apple, two singers at once keep the filters from being set apart", () => {
+  const a = paced(2, [0, 40, 92]), b = paced(1.8, [0, 8, 16, 24], genred("Anime", RISE_AT(28.8)));
+  const sings = (made, from, to, strength = "low") => ({ ...made, analysis: { ...made.analysis, melodicness: { main: 0.1 },
+    vocalActivity: [{ startInMilliseconds: from * 1000, endInMilliseconds: to * 1000, strength }] } });
+  assert.equal(mixedAs("filters apart", sings(a, 0, 1), b).style, "filters apart");
+  const under = (from, to, strength) => mixedAs("filters apart", sings(a, 0, 199), sings(b, from, to, strength)).style;
+  assert.equal(under(0, 60, "very-low"), "filters apart", "hardly a voice");
+  assert.notEqual(under(0, 60), "filters apart");
+});
+
+test("like Apple, a pair is drawn one of the styles that suit it, by their scores, and keeps it", () => {
+  const drop = RISE_AT(14.4), counts = {};
+  for (let i = 0; i < 400; i++) {
+    const [a, b] = [{ ...paced(2, [0, 40, 92]), id: `a${i}` }, { ...paced(1.8, [0, 8, 16, 24], drop), id: `b${i}` }];
+    const { style } = planMix(a, b, BEATS);
+    counts[style] = (counts[style] ?? 0) + 1;
+    if (i < 5) assert.equal(planMix(a, b, BEATS).style, style);
+  }
+  assert.deepEqual(Object.keys(counts).sort(), ["echo", "reverb"]);
+  assert.ok(Math.abs(counts.echo - 200) < 40, `as good as each other: ${counts.echo} of 400`);
+});
+
+test("like Apple, a pop song beside another genre is mixed by the longer way, two pop songs never", () => {
+  const drop = { level: (t) => (t < 14.4 ? -16 : -8) };
+  const a = paced(2, [0, 40, 92]);
+  assert.equal(planMix(a, paced(1.8, [0, 8, 16, 24], genred("Anime", drop)), BEATS).style, "filters");
+  assert.match(planMix(a, paced(1.8, [0, 8, 16, 24], genred(["K-Pop", "Pop"], drop)), BEATS).style, /^(echo|reverb)$/);
+  assert.notEqual(planMix(a, paced(1.8, [16, 24, 32], RISING), BEATS).kind, "glide", "no drop within its first ten bars");
 });

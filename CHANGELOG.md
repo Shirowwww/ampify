@@ -4,6 +4,10 @@
 
 ### Extensions
 
+- AutoMix 1.6.0 has a new style, Like Apple: songs go into each other where Apple's own AutoMix does it on a Mac. A song's
+  last notes ring under the next one, and an ending that soon dies away goes into a reverb. Two songs that dance are
+  brought to one tempo, in a style that suits them: pop breaks off into an echo or a reverb, rap goes round on its last
+  beats, and dance music is chopped or rolled into the next drop.
 - For extensions, a mix can change the speed of both songs, up to 40 % (`glideTo`), draw volumes and filters as lines
   (`curves`), send the old song into a reverb (`reverb`), and let an echo grow and fade (`rises`, `lowPass`, `grow`,
   `fade`).
