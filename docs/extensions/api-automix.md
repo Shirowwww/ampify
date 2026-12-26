@@ -80,8 +80,8 @@ not with Dolby Atmos.
 `curves` draws what keys cannot: `volume` and `nextVolume` (0 to 1) take the place of the keys' volumes, `lowPass`,
 `nextLowPass`, `highPass` and `nextHighPass` filter each song at 12 dB an octave, in hertz (10 to 20000). Each is up to
 16 points `[time, value]` or `[time, value, power]`. The power shapes the way to the next point: 1 is straight, 2 starts
-slowly, -2 ends slowly, 0.5 and -0.5 are an equal-power fade in and out. The next song must end at full volume and
-unfiltered (low-pass 20000, high-pass 10).
+slowly, -2 ends slowly, 0.5 and -0.5 are an equal-power fade in and out. The current song's volume must end at 0, the next
+song at full volume and unfiltered (low-pass 20000, high-pass 10).
 
 ### Effects
 
@@ -96,7 +96,7 @@ unfiltered (low-pass 20000, high-pass 10).
 **`echo`** repeats the current song from `from` to `to`, and the repeats ring on after it is gone. `delay` is 0.05 to 2
 s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most. With
 `rises: true` the song goes into it more and more, from nothing at `from` to all of it at `to`. `lowPass` (10 to 20000 Hz)
-is then the only filter the repeats go through, and `fade: [from, to]` takes the echo away within the mix.
+replaces the filters the repeats go through, and `fade: [from, to]` takes the echo away within the mix.
 
 **`loop`** repeats `length` seconds (0.2 to 8) starting at `from`, until the mix ends. Song time runs on, so later keys
 may pass the end of the song. The loop ends a second before the song does. `rolls` (up to 8) is `[[at, length], ...]`:
@@ -121,9 +121,9 @@ refuses the rest.
 | `crossover` | Nine-number keys | 1.5.7 |
 | `gate`, `roll` | `gate` and `rolls` | 1.5.9 |
 | `voice-out` | `voiceOut` | 1.8.1 |
-| `reverb` | `reverb` | 1.8.7 |
-| `glide`, `curves` | `glideTo`, `curves` | 1.8.7 |
-| `echo-fade` | `rises`, `lowPass` and `fade` of `echo` | 1.8.7 |
+| `reverb` | `reverb` | 1.9.2 |
+| `glide`, `curves` | `glideTo`, `curves` | 1.9.2 |
+| `echo-fade` | `rises`, `lowPass` and `fade` of `echo` | 1.9.2 |
 | `atmos` | Mixing Dolby Atmos songs | In 1.8.0 |
 
 ## Dolby Atmos
