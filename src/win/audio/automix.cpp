@@ -507,6 +507,24 @@ std::wstring DefaultEndpoint() {
     return id;
 }
 
+// Where the player is in a song as it is heard: Apple's clock, less what a glide left it ahead by (GlideClock). An end
+// given to a song is kept by that clock (ArmSwitch).
+std::optional<double> SongTime(void* item) {
+    const std::optional<double> clock = ToSeconds(A().itemTime(item));
+    return clock ? std::optional<double>(*clock - detail::GlideClockAhead(item)) : std::nullopt;
+}
+
+// The end of a song no mix gives one: its own (an invalid time), or, by a clock left behind in a glide, where its sound
+// is over. Apple's player had it play faster than it counted on and would start the next song when it had planned to:
+// 3 s of silence after a song brought down from 1.23 times its speed in 26 s (26/12/2026).
+constexpr double kClockBehind = 0.1;
+CMTime OwnEnd(void* item) {
+    const double ahead = detail::GlideClockAhead(item);
+    const std::optional<double> duration = ToSeconds(A().itemDuration(item));
+    if (ahead > -kClockBehind || !duration || !std::isfinite(*duration) || *duration <= 0) return CMTime{0, 0, 0, 0};
+    return Seconds(*duration + ahead);
+}
+
 // The two players and the deck of a mix, as the session drives them (mix_session.hpp). Called with the session's
 // lock held.
 class AvcfDecks : public automix::MixDecks {
@@ -533,7 +551,7 @@ public:
         if (!queue) return std::nullopt;
         Ref item(A().copyCurrentItem(queue));
         if (!item) return std::nullopt;
-        return ToSeconds(A().itemTime(item.item()));
+        return SongTime(item.item());
     }
 
     std::string NextItem() override {
@@ -558,7 +576,7 @@ public:
         if (!armed || !queue) return false;
         Ref current(A().copyCurrentItem(queue));
         if (current.item() != armed) return false;
-        const std::optional<double> time = ToSeconds(A().itemTime(current.item()));
+        const std::optional<double> time = SongTime(current.item());
         return time && *time >= m_switchEnd.load() - kAdvanceAtEnd;
     }
 
@@ -616,11 +634,19 @@ public:
             Note("AutoMix: mixing out of Dolby Atmos, " + std::to_string(layout.channels) + " objects at " +
                  std::to_string(layout.rate) + " Hz");
         }
-        if (automix::Stretches(plan)) g_deck.SetStretch(automix::CarryFrom(plan), plan.keys.front().at, plan.rate);
-        if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level);
+        if (automix::Glides(plan)) {
+            g_deck.SetGlide(plan.keys.front().at, plan.glideTo, plan.rate);
+        } else if (automix::Stretches(plan)) {
+            g_deck.SetStretch(automix::CarryFrom(plan), plan.keys.front().at, plan.rate);
+        }
+        if (automix::Echoes(plan)) g_deck.SetEcho(plan.echo.delay, plan.echo.feedback, plan.echo.level, plan.echo.lowPass);
         if (automix::Loops(plan)) g_deck.SetLoop(plan.loop.from, plan.loop.length, plan.loop.rolls);
         if (automix::Gates(plan)) g_deck.SetGate(plan.gate);
         if (automix::VoicesOut(plan)) g_deck.SetVoiceOut(plan.voiceOut);
+        if (automix::Reverbs(plan)) g_deck.SetReverb();
+        if (plan.remix) {
+            g_deck.SetRemix(*plan.remix, plan.remix->tempo * plan.rate, plan.keys.front().at, plan.keys.back().at);
+        }
         g_feed.start = 0;
         g_feed.live = false;
         g_feed.quiet = g_feed.crawling = false;
@@ -693,6 +719,7 @@ public:
     bool LoopHeld() override { return g_deck.LoopHeld(); }
 
     void DropHeldBack() override { detail::SingTailDrop(); }
+    void EndRemix() override { g_deck.EndRemix(); }
 
     // The user's volume as the deck must follow it. Stereo, Apple's stream comes after it and the second player's
     // before. Dolby Atmos, both players' objects come before it, and SpatialTailPass gives the second player's theirs.
@@ -732,6 +759,11 @@ public:
         g_deck.SetGainsAhead(points, DeckVolume());
     }
 
+    // Apple's player is not told B's speed: each rate it is given while it plays silences its sound for 95 ms, and B
+    // came 0.7 s late out of an eight-bar mix (23/12/2026). What its clock is ahead of the sound is taken off where
+    // Apple reads it (ItemTime_Hook).
+    void SettleNext() override { detail::SettleStreamGlide(); }
+
     bool Nudge(double seconds) override {
         const bool done = g_deck.Nudge(seconds);
         if (done) {
@@ -740,7 +772,7 @@ public:
         return done;
     }
 
-    bool ArmSwitch(double aEnd, double bAt) override {
+    bool ArmSwitch(double aEnd, double bAt, automix::Pace bPace) override {
         void* queue = g_queue.load();
         if (!queue || !m_target || !m_source) return false;
         Disarm(false);  // B is sought to its point just below
@@ -748,11 +780,17 @@ public:
         if (current.get() != m_source) return false;  // the plan's song is no longer the one playing
         // From about the switch on, the first new stream is Apple's, for B; any other still the second player's, which
         // can move to another version of the song as it plays (20/11/2026: at 96 kHz, taken for Apple's, +19 dB).
-        const double left = aEnd - ToSeconds(A().itemTime(current.item())).value_or(aEnd);
+        const double left = aEnd - SongTime(current.item()).value_or(aEnd);
         detail::ExpectAppleStreamIn(std::max(0.0, left) - kAppleStreamEarly);
         m_armedItem = const_cast<void*>(A().retain(m_source));
+        // Played at another speed from its first sample, B is heard later than it comes: it starts that much further on.
+        if (bPace.seconds > 0) {
+            bAt += g_deck.NextLead(bPace.from);
+            detail::ArmStreamGlide(m_target, bAt, bPace.from, bPace.seconds);
+        }
         SeekItemExactly(m_target, bAt);
-        A().endTime(m_armedItem, Seconds(aEnd));
+        // By a clock 0.24 s ahead, B came in that much before its bar (25/12/2026).
+        A().endTime(m_armedItem, Seconds(aEnd + detail::GlideClockAhead(m_armedItem)));
         m_switchEnd = aEnd;
         m_switchItem = m_armedItem;
         return true;
@@ -761,7 +799,8 @@ public:
     void Disarm(bool rewindNext) override {
         if (!m_armedItem) return;
         m_switchItem = nullptr;
-        A().endTime(m_armedItem, CMTime{0, 0, 0, 0});  // invalid: no end before the song's own
+        detail::DisarmStreamGlide();
+        GiveOwnEnd(m_armedItem);
         if (rewindNext && m_target) SeekItemExactly(m_target, 0);
         A().release(m_armedItem);
         m_armedItem = nullptr;
@@ -771,12 +810,13 @@ public:
 
     void KeepSwitch(double fadeFrom, double fadeTo) override {
         if (!m_armedItem) return;
+        detail::DisarmStreamGlide();
         Hold(m_keptNext, m_target);  // a later plan may change m_target before the switch is taken back
         m_kept = true;
         // The plan's point of B was for the mix: without it, B mid-song sounds like a skip (issue #15). A seek of the
         // next item costs nothing heard.
         if (m_target) SeekItemExactly(m_target, 0);
-        if (const std::optional<double> now = ToSeconds(A().itemTime(m_armedItem))) {
+        if (const std::optional<double> now = SongTime(m_armedItem)) {
             detail::FadeAppleOut(fadeFrom - *now, fadeTo - *now);
         }
     }
@@ -793,7 +833,7 @@ public:
         m_kept = false;
         m_switchItem = nullptr;
         detail::FadeAppleOut(0, 0);  // none: A plays on as it is
-        if (onA) A().endTime(m_armedItem, CMTime{0, 0, 0, 0});
+        if (onA) GiveOwnEnd(m_armedItem);
         if (rewind && m_keptNext) SeekItemExactly(m_keptNext, 0);
         A().release(m_armedItem);
         m_armedItem = nullptr;
@@ -801,7 +841,34 @@ public:
         if (rewind) Note("AutoMix: the switch left by the failed mix taken back");
     }
 
+    // Under the decks' lock, ten times a second: the song that plays gets its end once its clock is known, and Apple's
+    // back when that clock is right again (a seek). At a pause it gets it back at once: played on, its clock starts
+    // afresh, and an end moved while it plays costs a tenth of a second of silence. A mix's switch is left alone.
+    void KeepOwnEnd() {
+        if (m_armedItem || (!m_endedItem && !detail::GlideClockKnown())) return;
+        void* queue = g_queue.load();
+        Ref current(queue ? A().copyCurrentItem(queue) : nullptr);
+        if (!current) return;
+        if (A().rate(queue) == 0) {
+            if (current.item() == m_endedItem) A().endTime(m_endedItem, CMTime{});
+            m_endedItem = nullptr;
+            return;
+        }
+        if (current.item() != m_endedItem ? detail::GlideClockAhead(current.item()) < -kClockBehind
+                                          : detail::GlideClockAhead(current.item()) == 0) {
+            GiveOwnEnd(current.item());
+        } else if (current.item() != m_endedItem) {
+            m_endedItem = nullptr;
+        }
+    }
+
 private:
+    void GiveOwnEnd(void* item) {
+        const CMTime end = OwnEnd(item);
+        A().endTime(item, end);
+        m_endedItem = (end.flags & kTimeValid) ? item : nullptr;
+    }
+
     static void Hold(void*& slot, void* item) {
         if (slot) A().release(slot);
         slot = item ? const_cast<void*>(A().retain(item)) : nullptr;
@@ -824,6 +891,7 @@ private:
     void* m_ghost = nullptr;
     void* m_ghostItem = nullptr;
     void* m_armedItem = nullptr;
+    void* m_endedItem = nullptr;  // the song given an end by OwnEnd, only to compare
     void* m_keptNext = nullptr;      // B of a switch kept by a failed mix (KeepSwitch)
     std::atomic<bool> m_kept{false};
     std::atomic<const void*> m_plannedSource{nullptr};  // m_source and m_target as Apple's threads see them,
@@ -847,7 +915,7 @@ public:
         long long count = items ? A().arrayCount(items.get()) : 0;
         if (count >= 1) {
             void* current = const_cast<void*>(A().arrayAt(items.get(), 0));
-            std::optional<double> time = ToSeconds(A().itemTime(current));
+            std::optional<double> time = SongTime(current);
             SongIdentity who = IdentityOf(current);
             state.current = AutoMixSong{NameOf(current), who.catalogId, who.storefront, time.value_or(0),
                                         DurationOf(current), InAtmos(current)};
@@ -877,6 +945,9 @@ public:
         if (detail::MainLayout().rate == 0) return "the sound goes out neither as a stereo stream nor as objects";
         // At another speed (Ampify.player.setRate), Apple's song no longer keeps the time the plan counts in.
         if (PlaybackRate() != 1.0) return "Apple's player plays at another speed";
+        // Only a stereo stream can be played at another speed (player_rate.cpp).
+        const bool atmos = detail::MainLayout().channels != 2 || (!StereoHeld() && InAtmos(next).value_or(false));
+        if (automix::Glides(plan) && atmos) return "both songs change speed only in stereo";
         std::string refused;
         {
             // Start first: it puts back what a replaced plan changed, on that plan's song; then the new target.
@@ -891,6 +962,8 @@ public:
         if (automix::Cuts(plan)) also += ", a cut";
         if (automix::Echoes(plan)) also += ", an echo every " + detail::Fixed(plan.echo.delay, 3) + " s";
         if (automix::Loops(plan)) also += ", a loop of " + detail::Fixed(plan.loop.length, 3) + " s";
+        if (automix::Reverbs(plan)) also += ", a reverb";
+        if (automix::Glides(plan)) also += ", both songs to one tempo, " + detail::Fixed(plan.rate, 3) + " of this one's";
         Note("AutoMix: mix planned into the next song at " + detail::Fixed(plan.keys.front().at, 1) + " s" + also);
         Wake();
         return {};
@@ -916,6 +989,10 @@ public:
     }
 
     bool AtSwitch() const { return m_decks.AtArmedEnd(); }  // from Apple's threads too
+    void KeepOwnEnd() {
+        std::unique_lock<std::mutex> guard(m_deckLock, std::try_to_lock);
+        if (guard) m_decks.KeepOwnEnd();
+    }
     double SwitchEndOf(const void* item) const { return m_decks.SwitchEndOf(item); }  // any thread
 
     // From Apple's threads, after the user sought, skipped or changed the queue: a switch kept by a failed mix is taken
@@ -1110,6 +1187,7 @@ void __cdecl SetRate_Hook(void* player, float rate) {
     if (apples && rate == 0.0f) {
         Instance().Interrupt("paused");
         detail::SingPaused();
+        detail::SpeedPlayerPauses();
     }
 }
 
@@ -1246,13 +1324,14 @@ void HoldStereo() {
 
 Seek_t g_seekPlayer = nullptr;
 // Apple's player makes a new stream when it seeks: while a mix expects the second player's, that one is Apple's.
-void AppleSeeks() {
+void AppleSeeks(const void* song) {
     if (g_deckOpen.load()) detail::ExpectTailStreams(false);
+    detail::SpeedPlayerSeeks(song);
 }
 
 void __cdecl SeekPlayer_Hook(void* player, CMTime time) {
     Adopt(player, "AVCFPlayerSeekToTime");
-    if (player == g_queue.load()) AppleSeeks();
+    if (player == g_queue.load()) AppleSeeks(nullptr);
     g_seekPlayer(player, time);
     if (player == g_queue.load()) {
         Instance().Interrupt("moved in the song");
@@ -1271,7 +1350,7 @@ bool PlaysNow(void* item) {
 }
 
 void __cdecl SeekItem_Hook(void* item, CMTime time) {
-    AppleSeeks();
+    AppleSeeks(item);
     g_seekItem(item, time);
     Instance().Interrupt("moved in the song");
     if (PlaysNow(item)) {
@@ -1286,10 +1365,10 @@ Generic_t g_seekItemCallback = nullptr;
 Generic_t g_seekItemToleranceOnly = nullptr;
 
 void* AppleSeekedWith(Generic_t original, void* a, void* b, void* c, void* d, void* e, void* f, void* g, void* h) {
-    AppleSeeks();
+    AppleSeeks(a);  // the item
     void* result = original(a, b, c, d, e, f, g, h);
     Instance().Interrupt("moved in the song");
-    if (PlaysNow(a)) {  // `a` is the item
+    if (PlaysNow(a)) {
         detail::SingSeeked();
         Instance().UserMoved(false);
     }
@@ -1309,14 +1388,15 @@ void* __cdecl SeekItemToleranceOnly_Hook(void* a, void* b, void* c, void* d, voi
 }
 
 // Sing's studio mode: Apple's player reads its time that much earlier, so its lyrics and position follow the sound
-// Sing holds back. Ampify's own reads go through A(), the unhooked functions, and keep the true time.
+// Sing holds back; and those of a song that came to its own speed in a mix (GlideClock). Ampify's own reads go through
+// A(), the unhooked functions: SongTime takes off only the second, which is no part of the song's time.
 std::atomic<double> g_clockHold{0};
 using ItemTime_t = CMTime(__cdecl*)(void*);
 ItemTime_t g_itemTime = nullptr;
 CMTime __cdecl ItemTime_Hook(void* item) {
     CMTime time = g_itemTime(item);
-    const double hold = g_clockHold.load(std::memory_order_relaxed);
-    if (hold > 0 && (time.flags & kTimeValid) && time.timescale > 0) {
+    const double hold = g_clockHold.load(std::memory_order_relaxed) + detail::GlideClockAhead(item);
+    if (hold != 0 && (time.flags & kTimeValid) && time.timescale > 0) {
         const auto back = static_cast<std::int64_t>(std::llround(hold * time.timescale));
         time.value = time.value > back ? time.value - back : 0;
     }
@@ -1376,7 +1456,7 @@ void* __cdecl Advance_Hook(void* a, void* b, void* c, void* d, void* e, void* f,
         Note("AutoMix: Apple's queue moved on by itself at the switch");
         return g_advance(a, b, c, d, e, f, g, h);
     }
-    AppleSeeks();
+    AppleSeeks(nullptr);
     void* result = g_advance(a, b, c, d, e, f, g, h);
     Instance().Interrupt("skipped");
     Instance().UserMoved(true);
@@ -1548,8 +1628,9 @@ void StartAutoMixWatch() {
 
 bool AutoMixOpen() { return g_deckOpen.load(std::memory_order_relaxed); }
 
-void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued, int channels) {
-    g_deck.ProcessMain(samples, frames, rate, {stream, queued, SteadySeconds()}, channels);
+void AutoMixMain(float* samples, unsigned frames, int rate, std::uint64_t stream, unsigned queued, int channels,
+                 std::int64_t empty) {
+    g_deck.ProcessMain(samples, frames, rate, {stream, queued, SteadySeconds(), empty}, channels);
 }
 
 bool AutoMixTail(float* samples, unsigned frames, int rate, bool silent, std::uint64_t stream, unsigned queued,
@@ -1595,8 +1676,9 @@ bool JumpInPlace(double back) {
     if (!A().ready || !queue) return false;
     Ref item(A().copyCurrentItem(queue));
     if (!item) return false;
-    const std::optional<double> time = ToSeconds(A().itemTime(item.item()));
+    const std::optional<double> time = SongTime(item.item());
     if (!time) return false;
+    detail::SpeedPlayerSeeks(item.item());  // after its time was read
     SeekItemExactly(item.item(), std::max(0.0, *time - back));
     return true;
 }
@@ -1625,19 +1707,23 @@ bool SongPlayingNow(SongNow& out, bool identify) {
     void* queue = g_queue.load();
     if (!A().ready || !queue) return false;
     Ref item(A().copyCurrentItem(queue));
-    const std::optional<double> time = item ? ToSeconds(A().itemTime(item.item())) : std::nullopt;
-    if (!time || !std::isfinite(*time)) return false;
+    const std::optional<double> clock = item ? ToSeconds(A().itemTime(item.item())) : std::nullopt;
+    if (!clock || !std::isfinite(*clock)) return false;
     const std::optional<double> duration = ToSeconds(A().itemDuration(item.item()));
     const double switchEnd = Instance().SwitchEndOf(item.get());
     double end = duration && std::isfinite(*duration) && *duration > 0 ? *duration : -1;
     if (switchEnd >= 0 && (end < 0 || switchEnd < end)) end = switchEnd;
-    out = SongNow{item.get(), *time, end, {}, {}};
+    out = SongNow{item.get(), *clock - GlideClockAhead(item.get()), *clock, end, {}, {}};
     if (identify) {
         const SongIdentity who = IdentityOf(item.item());
         out.catalogId = who.catalogId;
         out.storefront = who.storefront;
     }
     return true;
+}
+
+void KeepOwnEnd() {
+    if (A().ready) Instance().KeepOwnEnd();
 }
 
 void WantStereo(bool want) {

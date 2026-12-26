@@ -42,8 +42,9 @@ match with Apple's sound, `null` until measured.
 
 ## Plans
 
-`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut }`. Times are seconds in the current song; `bStart` is
-where the next song starts, in its own time.
+`{ next, bStart, keys, rate, rateFrom, echo, loop, gate, voiceOut, reverb, glideTo, curves,
+remix }`. Times are seconds in the
+current song; `bStart` is where the next song starts, in its own time.
 
 Hand a plan over at least 14 s ahead. A plan whose mix has not begun is replaced by the next one. Pause, seek, skip or a
 queue change cancels it, and Apple's player goes on alone.
@@ -71,17 +72,34 @@ end of the song.
 `rate` (0.9 to 1.1) is the current song's speed during the mix, pitch unchanged. It ramps from `rateFrom`, at most 30 s
 before the first key. Key times stay in the song's own time.
 
+With `glideTo`, both songs change speed instead: from the first key to `glideTo`, the current song goes from its own speed
+to `rate` (0.7 to 1.4) and the next one from `1 / rate` to its own, on one beat all along. Without a loop or a gate, and
+not with Dolby Atmos.
+
+### Curves
+
+`curves` draws what keys cannot: `volume` and `nextVolume` (0 to 1) take the place of the keys' volumes, `lowPass`,
+`nextLowPass`, `highPass` and `nextHighPass` filter each song at 12 dB an octave, in hertz (10 to 20000). Each is up to
+16 points `[time, value]` or `[time, value, power]`. The power shapes the way to the next point: 1 is straight, 2 starts
+slowly, -2 ends slowly, 0.5 and -0.5 are an equal-power fade in and out. The current song's volume must end at 0, the next
+song at full volume and unfiltered (low-pass 20000, high-pass 10).
+
 ### Effects
 
 | Option | Shape |
 |---|---|
-| `echo` | `{ from, to, delay, feedback, level }` |
+| `echo` | `{ from, to, delay, feedback, level, rises, lowPass, grow, fade }` |
 | `loop` | `{ from, length, rolls }` |
 | `gate` | `{ beats, on, duck, until }` |
 | `voiceOut` | `{ from, to, keep }` |
+| `reverb` | `{ from, to, send }` |
+| `remix` | `{ tempo, current, next }` |
 
 **`echo`** repeats the current song from `from` to `to`, and the repeats ring on after it is gone. `delay` is 0.05 to 2
-s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most.
+s, `feedback` 0 to 0.9, `level` over 0 up to 2 (default 0.7). Repeats fade out, 8 s after the last key at most. With
+`rises: true` the song goes into it more and more, from nothing at `from` to all of it at `to`. `lowPass` (10 to 20000 Hz)
+replaces the filters the repeats go through. `grow: [from, to]` brings the echo in from silence, and `fade: [from, to]`
+takes it away within the mix.
 
 **`loop`** repeats `length` seconds (0.2 to 8) starting at `from`, until the mix ends. Song time runs on, so later keys
 may pass the end of the song. The loop ends a second before the song does. `rolls` (up to 8) is `[[at, length], ...]`:
@@ -91,6 +109,25 @@ each shortens the loop (0.03 s or more), on a turn of the previous one.
 seconds (0.02 to 2), while the current song dips by `duck` (0 to 1). From `until` it plays normally.
 
 **`voiceOut`** turns the current singer down from `from` to `to`, to `keep` (0 to 1). Not on a cut or on Dolby Atmos.
+
+**`reverb`** sends the current song into a reverb of 5 s, from none at `from` to `send` (0 to 1) at `to` and on. It
+follows the song's volume and ends with it. Not on a cut or on Dolby Atmos.
+
+**`remix`** puts effects on either song in time with the beat. `tempo` is the current song's own, in beats a minute (20 to
+300), counted from the first key; its effects follow its speed. The next song's count `rate` times as many, and with
+`glideTo` it takes `filters` and `reverb` only. An effect is on from its `from` to the last key, the repeater to its `to`,
+and is heard before the song's volume. Bold fields are curves, as in `curves`. Refused on a cut, ignored on Dolby Atmos.
+
+| Effect | Shape |
+|---|---|
+| `filters`, two at most | `{ from, type, ` **`hertz`**`, ` **`resonance`** ` }`: `type` is `"high"` or `"low"`, resonance 0 to 1, 0 if left out |
+| `repeater` | `{ from, to, beats }`: the piece playing at `from`, over and over. `beats` is `[[at, length], ...]`, 1/16 to 8 beats |
+| `gate` | `{ from, beats, ` **`depth`** ` }`: open for the first half of every `beats` (1/16 to 64), shut by `depth` for the rest |
+| `flanger` | `{ from, beats, feedback, depth, center, ` **`mix`** ` }`: one sweep there and back takes `beats` (1/16 to 64), feedback 0 to 0.9 |
+| `delay` | `{ from, beats, feedback, ` **`level`** ` }`: repeats `beats` apart (1/16 to 4), feedback 0 to 0.9 |
+| `reverb` | `{ from, seconds, level, ` **`send`** ` }`: `seconds` (0.05 to 60) to fade by 60 dB |
+
+The song goes through the repeater first, then through the rest in the order they come on.
 
 ## Features
 
@@ -103,6 +140,10 @@ refuses the rest.
 | `crossover` | Nine-number keys | 1.5.7 |
 | `gate`, `roll` | `gate` and `rolls` | 1.5.9 |
 | `voice-out` | `voiceOut` | 1.8.1 |
+| `reverb` | `reverb` | 1.9.2 |
+| `glide`, `curves` | `glideTo`, `curves` | 1.9.2 |
+| `echo-fade` | `rises`, `lowPass`, `grow` and `fade` of `echo` | 1.9.2 |
+| `remix` | `remix` | 1.9.2 |
 | `atmos` | Mixing Dolby Atmos songs | In 1.8.0 |
 
 ## Dolby Atmos

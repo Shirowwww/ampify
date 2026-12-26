@@ -79,7 +79,7 @@ std::string MixSession::Start(const MixPlan& plan, double aDuration, double bDur
     m_status = Status{};
     m_status.phase = Phase::Waiting;
     m_status.next = plan.next;
-    m_status.heardFor = (plan.keys.back().at - plan.keys.front().at) / plan.rate + EchoAfter(plan);
+    m_status.heardFor = SecondsBetween(plan, plan.keys.front().at, plan.keys.back().at) + EchoAfter(plan);
     m_cancel.reset();
     m_phaseSince = -1;
     m_lastA = m_lastGhost = m_lastHeard = m_lastAOnA = NAN;
@@ -136,7 +136,7 @@ bool MixSession::HeldBackPlayed(double now) {
 
 // A failed mix fades its echo out with A: only the sound held back is waited for.
 double MixSession::LeftToPlay() const {
-    return m_decks.SoundHeldBack() + (m_status.phase == Phase::Mixing ? EchoAfter(m_plan) : 0);
+    return m_decks.SoundHeldBack() + (m_status.phase == Phase::Mixing ? std::max(EchoAfter(m_plan), RemixAfter(m_plan)) : 0);
 }
 
 // Called once nothing more of the second player's sound is needed. Playing on, it would reach the end of A and stop
@@ -170,26 +170,39 @@ void MixSession::Gain(const DeckGains& gains) {
 void MixSession::GainAhead(double heard) {
     auto at = [this](double aTime) {
         const Gains gains = GainsAt(m_plan.keys, aTime);
-        return DeckGains{gains.b,       gains.a,       gains.bLow, gains.aLow, gains.bFilter, gains.aFilter,
-                         EchoSendAt(m_plan, aTime), Echoes(m_plan) ? 1.0 : 0.0, gains.bThin, gains.aMuffle,
-                         GateAt(m_plan, aTime)};
+        const Curves& curves = m_plan.curves;
+        return DeckGains{CurveAt(curves.b, aTime, gains.b), CurveAt(curves.a, aTime, gains.a),
+                         gains.bLow, gains.aLow, gains.bFilter, gains.aFilter,
+                         EchoSendAt(m_plan, aTime), EchoReturnAt(m_plan, aTime), gains.bThin, gains.aMuffle,
+                         GateAt(m_plan, aTime), ReverbSendAt(m_plan, aTime),
+                         CurveAt(curves.bLowPass, aTime, 0), CurveAt(curves.bHighPass, aTime, 0),
+                         CurveAt(curves.aLowPass, aTime, 0), CurveAt(curves.aHighPass, aTime, 0)};
     };
     // From the first key on, A plays at the plan's speed: its time passes that much faster than the listener's.
-    const double speed = m_plan.rate;
     std::vector<std::pair<double, DeckGains>> points;
     for (int step = 0; step <= kAheadSteps; step++) {
         const double seconds = step * kAheadStep;
-        points.push_back({seconds, at(heard + seconds * speed)});
+        points.push_back({seconds, at(TimeAfter(m_plan, heard, seconds))});
     }
     std::vector<double> edges;
     for (const GainKey& key : m_plan.keys) edges.push_back(key.at);
     if (Echoes(m_plan)) edges.insert(edges.end(), {m_plan.echo.from, m_plan.echo.to});
+    // An echo fed more and more is cut off at its fullest, not let down over a step.
+    if (m_plan.echo.rises) edges.push_back(m_plan.echo.to - kGateEdge);
+    if (m_plan.echo.fadeTo != 0) edges.insert(edges.end(), {m_plan.echo.fadeFrom, m_plan.echo.fadeTo});
+    if (Reverbs(m_plan)) edges.insert(edges.end(), {m_plan.reverb.from, m_plan.reverb.to});
+    const Curves& curves = m_plan.curves;
+    for (const Curve* curve : {&curves.a, &curves.b, &curves.aLowPass, &curves.bLowPass, &curves.aHighPass, &curves.bHighPass}) {
+        for (const CurvePoint& point : *curve) edges.push_back(point.at);
+    }
     for (const double edge : edges) {
-        const double seconds = (edge - heard) / speed;
+        if (edge <= heard) continue;
+        const double seconds = SecondsBetween(m_plan, heard, edge);
         if (seconds > 0 && seconds < kAheadSteps * kAheadStep) points.push_back({seconds, at(edge)});
     }
     // The gate goes up and down at once on its edges, a millisecond each: B slams in on the drop, not over a step.
     if (Gates(m_plan)) {
+        const double speed = m_plan.rate;  // no gate while both songs change speed
         // Inside an edge's millisecond, its end still goes in: without it the gate would ramp over the next step.
         for (const double edge : {m_plan.gate.beats.front() - kStabRise, m_plan.gate.until}) {
             const double after = (edge - heard) / speed;
@@ -220,7 +233,7 @@ void MixSession::TickCutWaiting(double now, double aTime) {
     if (aTime < at - kCutArmLead) return;
     if (m_decks.ArmingSilencesA()) return Fail("armed, Apple's player would fall silent before the cut", now);
     m_armedDelay = m_switchDelay;
-    if (!m_decks.ArmSwitch(at, m_plan.bStart + m_armedDelay)) return Fail("Apple's player refused the switch", now);
+    if (!m_decks.ArmSwitch(at, m_plan.bStart + m_armedDelay, {})) return Fail("Apple's player refused the switch", now);
     m_armed = true;
     m_lastAOnA = aTime;
     m_lastCheck = now;
@@ -250,16 +263,19 @@ void MixSession::LetGo() {
 void MixSession::Fail(const std::string& reason, double now, bool quick) {
     m_status.reason = reason;
     const bool switched = m_decks.MainOnNext();
+    const bool gliding = m_armed && Glides(m_plan);
     // Not switched yet, A gets its own end back. On B before the plan's point, the user skipped to it: B goes back
     // to its start instead of the plan's point. Switched on the plan, B plays on.
     if (m_armed && (!switched || !SwitchedOnPlan())) {
         m_decks.Disarm(true);
         m_armed = false;
     }
+    if (gliding) m_decks.SettleNext();  // a stream may be on B's glide even before the queue moves on
     if (Audible(m_status.phase)) {
         // The deck's copy is heard: back to Apple's player alone without a jump. Before the switch both play A, so
         // the crossing is short; after it the deck's A fades out under B.
         m_recoverFrom = m_gains;
+        if (m_plan.remix) m_decks.EndRemix();
         m_recoverSeconds = quick ? kQuickRecoverSeconds : switched ? kRecoverSeconds : kTakeOverSeconds;
         // The user moved on: what is held back of A is of a song left, not the end of a fade to hear out.
         if (quick) {
@@ -380,7 +396,8 @@ void MixSession::TickProving(double now, double aTime) {
 
 bool MixSession::Arm(double now) {
     m_armedDelay = m_switchDelay;
-    if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay)) {
+    const Pace pace = NextPace(m_plan);
+    if (!m_decks.ArmSwitch(SwitchTime(m_plan), m_plan.bStart + m_armedDelay * pace.At(0), pace)) {
         Fail("Apple's player refused the switch", now);
         return false;
     }
@@ -434,7 +451,11 @@ void MixSession::TickLocked(double now) {
         double p = std::clamp((now - m_phaseSince) / m_recoverSeconds, 0.0, 1.0);
         Gain({Lerp(m_recoverFrom.main, 1, p), m_recoverFrom.tail * (1 - p), Lerp(m_recoverFrom.mainLow, 1, p),
               m_recoverFrom.tailLow, Lerp(m_recoverFrom.mainFilter, 0, p), m_recoverFrom.tailFilter, 0,
-              m_recoverFrom.echoReturn * (1 - p), Lerp(m_recoverFrom.mainThin, 0, p), m_recoverFrom.tailMuffle});
+              m_recoverFrom.echoReturn * (1 - p), Lerp(m_recoverFrom.mainThin, 0, p), m_recoverFrom.tailMuffle,
+              0, m_recoverFrom.reverbSend,
+              m_recoverFrom.mainLowPass > 0 ? Lerp(m_recoverFrom.mainLowPass, kMaxPassHz, p) : 0,
+              m_recoverFrom.mainHighPass > 0 ? Lerp(m_recoverFrom.mainHighPass, kMinPassHz, p) : 0,
+              m_recoverFrom.tailLowPass, m_recoverFrom.tailHighPass});
         if (p < 1 || !HeldBackPlayed(now)) return;
         LetGo();
         Gain(kApplesAlone);
