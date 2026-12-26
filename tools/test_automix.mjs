@@ -128,12 +128,29 @@ test("the next song of the same album keeps Apple's gapless playback", () => {
   const b = song({ attributes: { trackNumber: 4 } });
   assert.equal(planMix(a, b, OPTIONS).kind, "none");
   assert.equal(planMix(a, b, { ...OPTIONS, albums: false }).kind, "ring");
+  const guest = song({ attributes: { trackNumber: 4, artistName: "Artist & Guest" } });
+  assert.equal(planMix(a, guest, OPTIONS).kind, "none", "a guest on one of its songs changes nothing");
+  const other = song({ attributes: { trackNumber: 4, artistName: "Another" } });
+  assert.equal(planMix(a, other, OPTIONS).kind, "ring", "another artist's album of the same name");
 });
 
 test("classical music is left alone", () => {
   const a = song({ attributes: { genreNames: ["Classical"] } });
   const b = song({ attributes: { albumName: "Other" } });
   assert.equal(planMix(a, b, OPTIONS).kind, "none");
+  // As the stores of other countries give them: a number for classical music, only a name for speech and comedy, and no
+  // number at all in Russia.
+  const stores = [
+    [["Classique", "Musique"], [["5", "34"], ["34", undefined]]], [["Классика", "Музыка"], []],
+    [["Comédie", "Musique", "Humour"], [["34", undefined]]], [["En paroles", "Musique"], [["34", undefined]]],
+    [["Hörspiele", "Musik"], [["34", undefined]]], [["Livres audio"], []], [["脫口秀", "音樂", "喜劇作品"], [["34", undefined]]],
+  ];
+  for (const [genreNames, genres] of stores) {
+    const local = song({ attributes: { genreNames, genres } });
+    assert.equal(planMix(local, b, OPTIONS).kind, "none", genreNames[0]);
+    assert.equal(planMix(b, local, OPTIONS).kind, "none", genreNames[0]);
+  }
+  assert.equal(planMix(song({ attributes: { genreNames: ["Pop", "Musique"], genres: [["14", "34"], ["34", undefined]] } }), b, OPTIONS).kind, "ring");
 });
 
 test("songs without Apple's analysis get a six-second crossfade over the song's last seconds", () => {
@@ -263,6 +280,54 @@ test("a song that repeats mixes into itself, once a round", async () => {
   time = 160;
   await looks(context, 4);
   assert.equal(sent.length, 2);
+});
+
+test("a song taken back after it was too late for a mix gets one after all", async () => {
+  let time = 195;
+  const sent = [];
+  const context = follower({ state: () => queue(time), schedule: (plan) => (sent.push(plan), { ok: true }) });
+  await looks(context, 3);
+  assert.equal(sent.length, 0);
+  time = 10;
+  await looks(context, 3);
+  time = 160;
+  await looks(context, 3);
+  assert.equal(sent.length, 1);
+});
+
+test("a clock Apple's player loses for a moment is not a song taken back", async () => {
+  let looked = 0;
+  let phase = "idle";
+  const sent = [];
+  const context = follower({
+    state: () => queue(looked++ % 4 < 2 ? 160 : 0, 210, phase),
+    schedule: (plan) => {
+      sent.push(plan);
+      phase = "failed";
+      return { ok: true };
+    },
+  });
+  await looks(context, 40);
+  assert.ok(sent.length <= 3, `${sent.length} times`);
+});
+
+test("a next song missing for a moment while the catalog answers still gets its mix", async () => {
+  let missing = false;
+  let answer;
+  const answered = new Promise((resolve) => { answer = resolve; });
+  const sent = [];
+  const context = follower({
+    state: () => ({ ...queue(160), ...(missing ? { next: null } : {}) }),
+    schedule: (plan) => (sent.push(plan), { ok: true }),
+    http: async () => { await answered; return { status: 404, text: "" }; },
+  });
+  await looks(context, 1);
+  missing = true;
+  answer();
+  await looks(context, 6);
+  missing = false;
+  await looks(context, 6);
+  assert.equal(sent.length, 1);
 });
 
 test("a plan the kernel refuses for a passing reason is sent again", async () => {
@@ -604,6 +669,38 @@ test("a song that fades out by itself keeps its crossfade, filtered", () => {
                    [[189, 1, 0, 1, 1, 0, 0.4], [190, 1, 0.7, 1, 1, 0.2, 0], [198, 0, 1, 1, 1, 0.4, 0]]);
 });
 
+test("a crossfade never lasts longer than twelve seconds, whatever an older AutoMix let the setting be", () => {
+  // A fade-out of 28 seconds, heard to its end.
+  const a = song({ fadeOut: { startInMilliseconds: 170000, endInMilliseconds: 198000 } });
+  const b = song({ attributes: { albumName: "Other" } });
+  for (const maxSeconds of [12, 20, 30]) {
+    const { kind, plan } = planMix(a, b, { ...CAN, style: "Crossfade only", maxSeconds });
+    assert.equal(kind, "crossfade");
+    assert.ok(plan.keys.at(-1)[0] - plan.keys[0][0] <= 12 + 1e-9, `${maxSeconds}: ${JSON.stringify(plan.keys)}`);
+  }
+});
+
+test("a kernel that turns voices down has the current singer go down over the first third of a crossfade", () => {
+  const fades = { ...CAN, style: "Crossfade only" };
+  const voice = { ...fades, can: new Set([...CAN.can, "voice-out"]) };
+  const b = song({ attributes: { albumName: "Other" } });
+  const sung = song({ vocals: [[20, 199]] });
+  const { kind, plan } = planMix(sung, b, voice);
+  assert.equal(kind, "crossfade");
+  const [first, last] = [plan.keys[0][0], plan.keys.at(-1)[0]];
+  assert.equal(plan.voiceOut.from, first);
+  assert.ok(Math.abs(plan.voiceOut.to - (first + (last - first) / 3)) < 1e-9);
+  assert.equal(plan.voiceOut.keep, 0.3);
+  // Nothing to turn down: no singer there, an older kernel, a song in Dolby Atmos, or one of Apple's own mixes.
+  assert.equal(planMix(song(), b, voice).plan.voiceOut, undefined);
+  assert.equal(planMix(sung, b, fades).plan.voiceOut, undefined);
+  const atmos = { ...voice, can: new Set([...voice.can, "atmos"]) };
+  assert.equal(planMix({ ...sung, atmos: true }, b, atmos).plan?.voiceOut, undefined);
+  const apples = planMix(sung, b, { ...voice, style: "Auto" });
+  assert.notEqual(apples.kind, "crossfade");
+  assert.equal(apples.plan.voiceOut, undefined);
+});
+
 const STYLED = { ...OPTIONS, can: new Set(["cut", "filter", "echo", "loop", "crossover", "gate", "roll"]) };
 test("a crossfade after a fade already deep where it starts lands the next song's drop there, not past it", () => {
   // Down 9 dB within two seconds, then slowly on to near silence at 195 s: deep already where a 12 s crossfade starts.
@@ -669,7 +766,7 @@ test("like Apple, two songs that could share a beat are joined by the ring too, 
 
 // A song of these genres, as the catalog gives them: the first is its main one, each with the genre it belongs to.
 const GENRES = { Pop: ["14", "34"], Dance: ["17", "34"], House: ["1048", "17"], Rap: ["18", "34"], Soul: ["15", "34"], Rock: ["21", "34"],
-  Metal: ["1153", "21"], Electronic: ["7", "34"], Classical: ["5", "34"], "K-Pop": ["51", "14"], Anime: ["29", "34"], Oldies: ["1293", "14"],
+  Metal: ["1153", "21"], Electronic: ["7", "34"], Classical: ["5", "34"], Jazz: ["11", "34"], "K-Pop": ["51", "14"], Anime: ["29", "34"], Oldies: ["1293", "14"],
   Christian: ["22", "34"], "Christian Pop": ["1096", "22"], Music: ["34", undefined] };
 const genred = (names, given = {}) => ({ ...given, attributes: { ...given.attributes,
   genres: [...[names].flat(), ...([names].flat().includes("Music") ? [] : ["Music"])].map((name) => GENRES[name]) } });
@@ -697,6 +794,14 @@ test("like Apple, a last section that only falls plays whole over the bars befor
   assert.ok(Math.abs(full[0] - keys[0][0] - 2) < 0.01, "a quiet intro comes in over two seconds");
 });
 
+test("like Apple, a last section longer than the kernel's longest mix is left to ring instead", () => {
+  const long = sectioned([0, 32, 68], { level: (t) => (t < 136 ? -8 : Math.max(-70, -8 - 1.05 * (t - 136))) });
+  const b = sectioned([4, 20, 40], OPENING);
+  const { kind, plan } = planMix(long, b, APPLE);
+  assert.equal(kind, "ring");
+  assertKernelTakes(plan, long, b);
+});
+
 test("like Apple, a last section soon silent goes into a reverb, with a kernel that has it", () => {
   const reverb = { ...APPLE, can: new Set([...APPLE.can, "reverb"]) };
   const b = sectioned([4, 20, 40], OPENING);
@@ -717,10 +822,10 @@ test("like Apple, an ending that grows again, however little, is left to ring in
   assert.equal(planMix(sectioned([0, 40, 92], again), b, APPLE).kind, "ring");
 });
 
-test("like Apple, neither a next song as loud from the start nor classical music is mixed by the section", () => {
+test("like Apple, neither a next song as loud from the start nor jazz is mixed by the section", () => {
   const a = sectioned([0, 40, 92], FALLING);
   assert.equal(planMix(a, sectioned([4, 20, 40], { level: () => -8 }), APPLE).kind, "ring");
-  assert.equal(planMix(a, sectioned([4, 20, 40], genred(["Classical", "Electronic"], OPENING)), APPLE).kind, "ring");
+  assert.equal(planMix(a, sectioned([4, 20, 40], genred(["Jazz", "Electronic"], OPENING)), APPLE).kind, "ring");
 });
 
 // The second player's Dolby Atmos stream ends with the song, two seconds ahead of what is heard.
@@ -819,7 +924,7 @@ test("like Apple, songs that do not dance, acoustic ones and some genres are not
   const of = (...genres) => planMix(paced(2, [0, 40, 92], genred(genres)), b, GLIDE).kind;
   for (const genres of [["Rock"], ["Rock", "Pop"], ["Metal", "Music", "Rock"], ["Classical", "Dance"], ["Oldies", "Pop"], ["Music"], ["Music", "Rock", "Classical"]]) assert.notEqual(of(...genres), "glide", genres);
   for (const genres of [["K-Pop", "Music", "Pop"], ["Electronic"], ["Dance", "Rock"], ["House", "Dance"], ["Music", "Dance"], ["Music", "Rock", "Pop"], ["Pop", "Oldies"],
-    ["Christian", "Christian Pop"], ["Music", "Classical", "Pop"]]) {
+    ["Christian", "Christian Pop"], ["Music", "Jazz", "Pop"]]) {
     assert.equal(of(...genres), "glide", genres);
   }
   assert.notEqual(of("House"), "glide", "Apple knows no genre of a song when one lacks the genre above it");
