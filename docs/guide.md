@@ -50,7 +50,8 @@ music from your artists.
 
 ## What else can Ampify add?
 
-- [AutoMix](market/automix.html) (beta): songs flow into each other like a DJ set.
+- [AutoMix](market/automix.html): songs flow into each other like a DJ set, or as Apple's own AutoMix mixes them on a Mac
+  (style **Like Apple**).
 - [Sing](market/sing.html): karaoke, with the singer's voice turned down.
 - [Mini player](market/mini-player.html): Apple's mini player behind a shortcut.
 - [Sleep timer](market/sleep-timer.html), [A-B loop](market/ab-loop.html),

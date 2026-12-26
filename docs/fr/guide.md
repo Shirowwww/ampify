@@ -53,7 +53,8 @@ albums préférés. [Historique d'écoute](../market/play-history.html) liste ce
 
 ## Qu'est-ce qu'Ampify peut ajouter d'autre ?
 
-- [AutoMix](../market/automix.html) (bêta) : les morceaux s'enchaînent comme dans un set de DJ.
+- [AutoMix](../market/automix.html) : les morceaux s'enchaînent comme dans un set de DJ, ou comme avec l'AutoMix d'Apple sur
+  Mac (style **Comme Apple**).
 - [Chanter](../market/sing.html) : un mode karaoké qui baisse la voix du chanteur.
 - [Mini-lecteur](../market/mini-player.html) : le mini lecteur d'Apple derrière un raccourci.
 - [Minuterie de veille](../market/sleep-timer.html), [boucle A-B](../market/ab-loop.html),
