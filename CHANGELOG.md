@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- AutoMix 1.6.1 mixes as Apple's own AutoMix does on a Mac by default: what was the Like Apple style is now **Auto**.
+  Long blends, Short blends and the older DJ transitions are gone, and whoever had picked a removed style is on Auto.
+  Albums stay unmixed, Dolby Atmos songs still mix, and Crossfade only and Off are still there. It needs Ampify 1.9.3;
+  older versions keep AutoMix 1.6.0.
+
 ## 1.9.3 (2026-12-26)
 
 AutoMix leaves beta with a style that mixes like Apple's own.
