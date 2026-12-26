@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.2 (2026-12-26)
+
+Sharper word-by-word lyrics, with every word on one row.
 
 ### Lyrics
 
