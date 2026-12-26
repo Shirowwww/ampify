@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.3 (2026-12-26)
+
+AutoMix leaves beta with a style that mixes like Apple's own.
 
 ### Extensions
 
@@ -14,8 +16,8 @@
   `fade`).
 - A mix can also put effects on either song in time with the beat (`remix`): filters, a repeater, a gate, a flanger, a
   delay and a reverb.
-- A mix out of a Dolby Atmos song is over two seconds before that song. One that ran to its last second broke off, as the
-  song's sound stopped with it.
+- AutoMix no longer breaks off at the end of a Dolby Atmos song. The mix now ends two seconds before the song does, while
+  its sound is still there.
 - Animated cover can play while Windows' animation effects are off, with its new setting **Even without Windows'
   animations**. Without it the covers stay still, and the log now says why.
 - The Last.fm scrobbler sends a song by several artists to the first one, as Apple's catalog names it.
