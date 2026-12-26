@@ -129,6 +129,30 @@ TEST_CASE(Element_ConfigGivesTheDeclaredDefaultsWithTheirType) {
     CHECK(f.Logged("sound=true"));  // nor is an unknown word false
 }
 
+// What the settings page shows for a value an update no longer offers is what the element gets.
+TEST_CASE(Element_ConfigReadsAValueNoLongerOfferedAsTheDefault) {
+    Fixture f;
+    f.host.settings["extensions.old.longest"] = "25";
+    f.host.settings["extensions.old.shortest"] = "1";
+    f.host.settings["extensions.old.style"] = "Long blends";
+    f.host.settings["extensions.old.kept"] = "Off";
+    f.host.settings["extensions.old.free"] = "25";
+    auto element = f.Make({.id = "old", .extra = R"("settings":[
+        {"key":"longest","label":"Longest","type":"number","min":4,"max":12,"default":12},
+        {"key":"shortest","label":"Shortest","type":"number","min":4,"max":12,"default":5},
+        {"key":"style","label":"Style","type":"choice","options":["Auto","Off"],"default":"Auto"},
+        {"key":"kept","label":"Kept","type":"choice","options":["Auto","Off"],"default":"Auto"}])"}, R"(
+        for (const key of ["longest", "shortest", "style", "kept"]) Ampify.log(key + "=" + Ampify.config.get(key));
+        Ampify.log("free=" + Ampify.config.get("free", 5));
+    )");
+    CHECK(element->Start());
+    CHECK(f.Logged("longest=12"));
+    CHECK(f.Logged("shortest=5"));
+    CHECK(f.Logged("style=Auto"));
+    CHECK(f.Logged("kept=Off"));
+    CHECK(f.Logged("free=25"));  // a key the manifest does not declare has no bounds
+}
+
 TEST_CASE(Element_RunsOnStopHandlersInReverseOrder) {
     Fixture f;
     auto element = f.Make("order", "", R"(Ampify.onStop(() => Ampify.log("one")); Ampify.onStop(() => Ampify.log("two"));)");

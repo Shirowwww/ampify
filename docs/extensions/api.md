@@ -154,8 +154,9 @@ Ampify.cache.remove(key)
 | `storage` | Small state; loaded in full at start | 1 MB |
 | `cache` | Data you can fetch again; the least used goes first | 32 MB, 1 MB per value |
 
-Without a fallback, `config.get` gives the default declared in the [manifest](manifest.md#settings), with its type. When
-the user changes a setting in Ampify's settings page, the extension restarts.
+Without a fallback, `config.get` gives the default declared in the [manifest](manifest.md#settings), with its type. A
+stored value the manifest does not take, such as a choice an update removed, reads as the default too (since 1.9.4).
+When the user changes a setting in Ampify's settings page, the extension restarts.
 
 ## Errors and the log
 

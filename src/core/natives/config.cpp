@@ -23,11 +23,15 @@ bool ValidConfigKey(const std::string& key) {
 }
 
 struct ConfigNatives : ScriptBridge {
+    // Undefined too for a declared setting whose stored value its manifest no longer takes (a choice an update removed, a
+    // number past its bounds): the element then reads the default, which is what the settings page shows.
     AMPIFY_NATIVE(ConfigGet) {
         ScriptExtension* ext = Owner(ctx);
         std::string key = String(ctx, argc, argv, 0).value_or("");
         if (!ValidConfigKey(key)) return Throw(ctx, "TypeError", "invalid setting key: " + key);
         std::optional<std::string> value = HostOf(ext).ReadSetting(ext->manifest().Ref().SettingsPrefix() + key);
+        const SettingSpec* spec = ext->manifest().Setting(key);
+        if (value && spec && !SettingProblem(*spec, *value).empty()) return JS_UNDEFINED;
         return value ? JS_NewStringLen(ctx, value->data(), value->size()) : JS_UNDEFINED;
     }
 
