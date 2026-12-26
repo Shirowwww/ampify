@@ -514,6 +514,17 @@ std::optional<double> SongTime(void* item) {
     return clock ? std::optional<double>(*clock - detail::GlideClockAhead(item)) : std::nullopt;
 }
 
+// The end of a song no mix gives one: its own (an invalid time), or, by a clock left behind in a glide, where its sound
+// is over. Apple's player had it play faster than it counted on and would start the next song when it had planned to:
+// 3 s of silence after a song brought down from 1.23 times its speed in 26 s (26/12/2026).
+constexpr double kClockBehind = 0.1;
+CMTime OwnEnd(void* item) {
+    const double ahead = detail::GlideClockAhead(item);
+    const std::optional<double> duration = ToSeconds(A().itemDuration(item));
+    if (ahead > -kClockBehind || !duration || !std::isfinite(*duration) || *duration <= 0) return CMTime{0, 0, 0, 0};
+    return Seconds(*duration + ahead);
+}
+
 // The two players and the deck of a mix, as the session drives them (mix_session.hpp). Called with the session's
 // lock held.
 class AvcfDecks : public automix::MixDecks {
@@ -785,7 +796,7 @@ public:
         if (!m_armedItem) return;
         m_switchItem = nullptr;
         detail::DisarmStreamGlide();
-        A().endTime(m_armedItem, CMTime{0, 0, 0, 0});  // invalid: no end before the song's own
+        GiveOwnEnd(m_armedItem);
         if (rewindNext && m_target) SeekItemExactly(m_target, 0);
         A().release(m_armedItem);
         m_armedItem = nullptr;
@@ -818,7 +829,7 @@ public:
         m_kept = false;
         m_switchItem = nullptr;
         detail::FadeAppleOut(0, 0);  // none: A plays on as it is
-        if (onA) A().endTime(m_armedItem, CMTime{0, 0, 0, 0});
+        if (onA) GiveOwnEnd(m_armedItem);
         if (rewind && m_keptNext) SeekItemExactly(m_keptNext, 0);
         A().release(m_armedItem);
         m_armedItem = nullptr;
@@ -826,7 +837,34 @@ public:
         if (rewind) Note("AutoMix: the switch left by the failed mix taken back");
     }
 
+    // Under the decks' lock, ten times a second: the song that plays gets its end once its clock is known, and Apple's
+    // back when that clock is right again (a seek). At a pause it gets it back at once: played on, its clock starts
+    // afresh, and an end moved while it plays costs a tenth of a second of silence. A mix's switch is left alone.
+    void KeepOwnEnd() {
+        if (m_armedItem || (!m_endedItem && !detail::GlideClockKnown())) return;
+        void* queue = g_queue.load();
+        Ref current(queue ? A().copyCurrentItem(queue) : nullptr);
+        if (!current) return;
+        if (A().rate(queue) == 0) {
+            if (current.item() == m_endedItem) A().endTime(m_endedItem, CMTime{});
+            m_endedItem = nullptr;
+            return;
+        }
+        if (current.item() != m_endedItem ? detail::GlideClockAhead(current.item()) < -kClockBehind
+                                          : detail::GlideClockAhead(current.item()) == 0) {
+            GiveOwnEnd(current.item());
+        } else if (current.item() != m_endedItem) {
+            m_endedItem = nullptr;
+        }
+    }
+
 private:
+    void GiveOwnEnd(void* item) {
+        const CMTime end = OwnEnd(item);
+        A().endTime(item, end);
+        m_endedItem = (end.flags & kTimeValid) ? item : nullptr;
+    }
+
     static void Hold(void*& slot, void* item) {
         if (slot) A().release(slot);
         slot = item ? const_cast<void*>(A().retain(item)) : nullptr;
@@ -849,6 +887,7 @@ private:
     void* m_ghost = nullptr;
     void* m_ghostItem = nullptr;
     void* m_armedItem = nullptr;
+    void* m_endedItem = nullptr;  // the song given an end by OwnEnd, only to compare
     void* m_keptNext = nullptr;      // B of a switch kept by a failed mix (KeepSwitch)
     std::atomic<bool> m_kept{false};
     std::atomic<const void*> m_plannedSource{nullptr};  // m_source and m_target as Apple's threads see them,
@@ -946,6 +985,10 @@ public:
     }
 
     bool AtSwitch() const { return m_decks.AtArmedEnd(); }  // from Apple's threads too
+    void KeepOwnEnd() {
+        std::unique_lock<std::mutex> guard(m_deckLock, std::try_to_lock);
+        if (guard) m_decks.KeepOwnEnd();
+    }
     double SwitchEndOf(const void* item) const { return m_decks.SwitchEndOf(item); }  // any thread
 
     // From Apple's threads, after the user sought, skipped or changed the queue: a switch kept by a failed mix is taken
@@ -1673,6 +1716,10 @@ bool SongPlayingNow(SongNow& out, bool identify) {
         out.storefront = who.storefront;
     }
     return true;
+}
+
+void KeepOwnEnd() {
+    if (A().ready) Instance().KeepOwnEnd();
 }
 
 void WantStereo(bool want) {

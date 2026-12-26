@@ -65,6 +65,8 @@ void SettleStreamGlide();
 bool StreamGlideOver();
 void EndStreamGlide();  // audio thread; KeepClockMoving journals it
 double GlideClockAhead(const void* song);  // seconds Apple's clock of that song is ahead of its sound; under 0, behind
+bool GlideClockKnown();                    // a glide is over and left the clock of the song that plays off
+void KeepOwnEnd();                         // that song's end, by its clock (automix.cpp)
 bool PitchFollowsSpeed();
 std::mutex& StreamSpeedLock();
 float LastPlayerVolume();    // what Apple Music set on its player last; until then, the slider's stored value

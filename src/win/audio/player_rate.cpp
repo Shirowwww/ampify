@@ -220,6 +220,11 @@ double GlideClockAhead(const void* song) {
     return song == g_leftSong && std::chrono::steady_clock::now() - g_leftAt < kLeftFor ? g_leftAhead : 0;
 }
 
+bool GlideClockKnown() {
+    std::lock_guard lock(g_glideLock);
+    return g_clockSong && !StreamClockCounted();
+}
+
 // A song on a glide keeps its pitch, as the one it is mixed with does.
 bool PitchFollowsSpeed() {
     return g_pitchFollows.load(std::memory_order_relaxed) &&
@@ -283,6 +288,7 @@ void FollowGlideClock() {
 // after each start the rate is moved a hair, then set back.
 void KeepClockMoving() {
     FollowGlideClock();
+    detail::KeepOwnEnd();
     using Clock = std::chrono::steady_clock;
     static const void* song = nullptr;
     static Clock::time_point since{};
