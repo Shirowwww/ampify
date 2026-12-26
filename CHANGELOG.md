@@ -9,6 +9,10 @@
   Albums stay unmixed, Dolby Atmos songs still mix, and Crossfade only and Off are still there. It needs Ampify 1.9.3;
   older versions keep AutoMix 1.6.0.
 
+### Other
+
+- Apple Music's playback no longer stops dead now and then at the end of a mix out of a Dolby Atmos song.
+
 ## 1.9.3 (2026-12-26)
 
 AutoMix leaves beta with a style that mixes like Apple's own.

@@ -523,6 +523,18 @@ CMTime OwnEnd(void* item) {
     return Seconds(*duration + ahead);
 }
 
+// Lets go of a second player that played in Dolby Atmos once what it was last told is done. CoreMedia puts such a player's
+// volume in a queue it looks at twice a second, which crashed the agent when the player was already gone (its engine
+// freed, the volume 0 of StopGhost still to set, 26/12/2026). Silent and paused meanwhile.
+constexpr auto kSpatialPlayerStays = std::chrono::seconds(2);
+void ReleaseLater(void* player, void* item) {
+    std::thread([player, item] {
+        std::this_thread::sleep_for(kSpatialPlayerStays);
+        A().release(player);
+        if (item) A().release(item);
+    }).detach();
+}
+
 // The two players and the deck of a mix, as the session drives them (mix_session.hpp). Called with the session's
 // lock held.
 class AvcfDecks : public automix::MixDecks {
@@ -675,9 +687,13 @@ public:
         if (m_ghost) {
             A().setVolume(m_ghost, 0.0f);
             A().pause(m_ghost);
-            A().release(m_ghost);
         }
-        if (m_ghostItem) A().release(m_ghostItem);
+        if (m_ghost && m_channels != 2) {
+            ReleaseLater(m_ghost, m_ghostItem);
+        } else {
+            if (m_ghost) A().release(m_ghost);
+            if (m_ghostItem) A().release(m_ghostItem);
+        }
         m_ghost = m_ghostItem = nullptr;
         g_deckOpen = false;
         g_deck.Close();
