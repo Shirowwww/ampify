@@ -4,7 +4,10 @@
 
 ### Extensions
 
-- Last.fm scrobbler 1.0.5 sends a song by several artists to the first one: 1.0.4 was meant to, and still sent them all.
+- Last.fm scrobbler 1.0.6 sends a song by several artists to the first one, "Coldplay X BTS" included: 1.0.4 was meant
+  to, and still sent them all (#44).
+- Discord presence 1.1.2 shows animated covers again: the free hosts they went to are gone or refuse them, so they now go
+  to envs.sh. With the album hidden, "Apple Music" no longer takes its place as a third line (#47).
 
 ### Other
 
