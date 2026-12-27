@@ -32,7 +32,7 @@ ScriptExtension::ScriptExtension(Manifest manifest, std::filesystem::path folder
 
 ScriptExtension::~ScriptExtension() {
     Teardown();
-    m_http.Join();  // bounded by the host's request timeout
+    m_http.Join();  // bounded by the host's request timeout: a longer job asks StoppedSinceNow
 }
 
 bool ScriptExtension::Start() {

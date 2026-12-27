@@ -238,19 +238,22 @@ TEST_CASE(HttpWebpFromVideo_AsksForAWebpOfTheWholeLoop) {
     auto element = f.Make("webp-maker", R"(
         const url = "https://media.example.org/loop.mp4";
         Ampify.http.webpFromVideo(url).then((image) => { Ampify.log("webp " + image.type); return Ampify.http.webpFromVideo(url,
-          { side: 256, fps: 90, seconds: 900, quality: 0 }); }).then(() => Ampify.log("clamped"));
+          { side: 256, fps: 90, seconds: 900, quality: 0 }); })
+          .then(() => Ampify.http.webpFromVideo(url, { quality: null }))
+          .then(() => Ampify.http.webpFromVideo(url, { quality: "high" })).then(() => Ampify.log("clamped"));
     )", R"("network:media.example.org")");
     CHECK(element->Start());
     CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("clamped"); }));
     CHECK(f.Logged("webp image/webp"));
     std::lock_guard<std::mutex> lock(f.host.httpMutex);
-    CHECK(f.host.loopCalls.size() == 2);
-    if (f.host.loopCalls.size() == 2) {
+    CHECK(f.host.loopCalls.size() == 4);
+    if (f.host.loopCalls.size() == 4) {
         const auto& usual = f.host.loopCalls[0].options;
         CHECK(usual.format == ampify::LoopHost::Format::Webp);
         CHECK(usual.side == 200 && usual.fps == 30 && usual.maxMs == 60000 && usual.quality == 85);
         const auto& clamped = f.host.loopCalls[1].options;
         CHECK(clamped.side == 256 && clamped.fps == 30 && clamped.maxMs == 60000 && clamped.quality == 0);
+        CHECK(f.host.loopCalls[2].options.quality == 85 && f.host.loopCalls[3].options.quality == 85);  // no number: the usual
     }
 }
 

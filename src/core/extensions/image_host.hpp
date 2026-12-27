@@ -5,6 +5,7 @@
 // reason.
 
 #include <cstdint>
+#include <functional>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -58,6 +59,7 @@ struct LoopHost {
         uint32_t side = 200;     // the image fits in side x side pixels
         uint32_t fps = 10;       // frames a second
         uint32_t maxMs = 30000;  // the start of the video, at most this long
+        std::function<bool()> stopped = [] { return false; };  // asked at each frame: nobody waits for the image any more
     };
 
     // The image's bytes, or nullopt with the reason in `error`. Called from a worker thread of the element, possibly with

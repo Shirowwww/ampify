@@ -126,6 +126,12 @@ TEST_CASE(WinWebp_KeepsTheVideosPaceAndLength) {
     options.maxMs = 1000;
     std::optional<std::string> shorter = ampify::win::LoopFromVideoWithMf(MotionLoop(), options, &error);
     CHECK(shorter.has_value() && ReadWebp(*shorter).milliseconds == 1000);
+
+    // The element stops at the third frame: the image is given up there, not made to its end for nobody.
+    int asked = 0;
+    options.stopped = [&asked] { return ++asked == 3; };
+    CHECK(!ampify::win::LoopFromVideoWithMf(MotionLoop(), options, &error).has_value());
+    CHECK(asked == 3);
 }
 
 // A fragmented MP4 as Apple Music's motion artworks are (H.264, 25 frames a second; 2 s, 96 pixels, made by ffmpeg)

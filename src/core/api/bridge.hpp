@@ -55,6 +55,11 @@ struct ScriptBridge {
     static uint32_t SubmitHttp(ScriptExtension* ext, std::function<HttpResponse()> request) {
         return ext->SubmitHttp(std::move(request));
     }
+    // For a request that takes long: whether the element stopped since now. The element waits for the request to return
+    // before it goes, and the other elements with it.
+    static std::function<bool()> StoppedSinceNow(ScriptExtension* ext) {
+        return [http = &ext->m_http, generation = ext->m_http.Generation()] { return http->Generation() != generation; };
+    }
     // What a native returns for a request it handed to SubmitHttp: its id, which dispatch.http answers later, or a
     // RangeError when kMaxHttpInFlight requests of the element are still running (id 0).
     static JSValue RequestStarted(JSContext* ctx, uint32_t id) {

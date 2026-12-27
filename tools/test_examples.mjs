@@ -850,6 +850,19 @@ test("discord-presence makes a lighter GIF when a busy video's would be too big,
   assert.equal(broken.world.activities.at(-1).largeImage, "https://is1-ssl.mzstatic.com/u/600x600bb.jpg");
 });
 
+test("discord-presence downloads a video that is too big once, and asks again the next day", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, webp: true, config: { "animated-covers": true } });
+  fake.world.getAnswer = motionHost;
+  fake.world.webpAnswer = () => { throw new Error("http.webpFromVideo: the video is over 8 MB"); };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 10; i++) await settle();
+  assert.equal(fake.world.webps.length, 1);
+  assert.ok(storage.get("animations.2")[MOTION].keptUntil > fake.world.now + 23 * 3600 * 1000);
+});
+
 test("discord-presence makes the motion artwork a WebP where Ampify can, lighter when it is too big", async () => {
   const { manifest, source } = load("discord-presence");
   const storage = new Map();

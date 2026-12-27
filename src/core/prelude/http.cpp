@@ -88,9 +88,10 @@ const char kHttp[] = R"AMPIFYJS(
     // The same as a WebP, lighter and in full colour: { type: "image/webp", base64 }. options: side (pixels, 200), fps
     // (the video's own pace, 30 at most), seconds (the start of the video, 60 at most), quality (0 to 100, 85).
     webpFromVideo(url, options = {}) {
+      const quality = Number(options.quality ?? 85);
       return loopFrom("webpFromVideo", () => native.httpLoop(text(url), Number(options.side) || 200,
                                                              Number(options.fps) || 30, Number(options.seconds) || 60,
-                                                             options.quality === undefined ? 85 : Number(options.quality)));
+                                                             Number.isNaN(quality) ? 85 : quality));
     },
     // Shows the page in the user's browser, for a sign-in page. One page every 10 seconds at most; true if shown.
     open(url) {

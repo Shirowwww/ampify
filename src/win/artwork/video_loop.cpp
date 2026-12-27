@@ -259,6 +259,10 @@ std::optional<std::string> Convert(const MfApi& mf, const std::string& video, co
     LONGLONG next = 0;
     size_t frames = 0;
     while (reader.Next(&bgra, &time, error)) {
+        if (options.stopped()) {
+            *error = "the extension stopped";
+            return std::nullopt;
+        }
         if (first < 0) first = time;
         LONGLONG at = time - first;
         if (at >= end) break;
@@ -283,7 +287,7 @@ std::optional<std::string> Convert(const MfApi& mf, const std::string& video, co
     }
     std::optional<std::string> bytes = image->Finish();
     if (!bytes) {
-        *error = "the image could not be finished, or is over 3 MB";
+        *error = webp ? "the image could not be finished" : "the image could not be finished, or is over 3 MB";
     } else if (bytes->size() > kMaxLoopBytes) {
         *error = kTooLarge;
         return std::nullopt;

@@ -538,11 +538,15 @@ function videoOf(motion) {
   });
 }
 
+// Whether the image made of the video would be too big, which a lighter one cures: a video past Ampify's limit is not.
+const isTooHeavy = (error) => /\bover \d+ MB\b/.test(String(error)) && !isVideoTooBig(error);
+const isVideoTooBig = (error) => /\bthe video is over\b/.test(String(error));
+
 // The image of the video, made lighter while it would be too big; any other failure is not tried again.
 function loopOf(video, index = 0) {
   const make = MAKES_WEBP ? Ampify.http.webpFromVideo : Ampify.http.gifFromVideo;
   return make(video, LOOPS[index]).catch((error) => {
-    if (index + 1 < LOOPS.length && /\bover \d+ MB\b/.test(String(error))) return loopOf(video, index + 1);
+    if (index + 1 < LOOPS.length && isTooHeavy(error)) return loopOf(video, index + 1);
     throw error;
   });
 }
@@ -562,10 +566,10 @@ function animate(motion) {
     })
     .catch((error) => {
       Ampify.log("cover: no animated cover, " + error);
-      return undefined;
+      return isTooHeavy(error) || isVideoTooBig(error) ? null : undefined;
     })
     .then((made) => {
-      // Without a video, asked again the next day (Apple adds them); after a failure, a few minutes later.
+      // Without a video of a size Ampify takes, asked again the next day (Apple adds them); after a failure, a few minutes later.
       if (made === null) rememberAnimation(motion, { cover: "", keptUntil: Date.now() + DAY_MS });
       else rememberAnimation(motion, made || { cover: "", keptUntil: Date.now() + RETRY_MS });
       show(Ampify.player.state());

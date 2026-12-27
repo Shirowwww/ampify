@@ -333,6 +333,7 @@ struct HttpNatives : ScriptBridge {
         options.fps = within(Number(ctx, argc, argv, 2), 1, webp ? kMaxWebpFps : kMaxGifFps);
         options.maxMs = within(Number(ctx, argc, argv, 3), 1, webp ? kMaxWebpSeconds : kMaxGifSeconds) * 1000;
         if (webp) options.quality = within(Number(ctx, argc, argv, 4), 0, 100);
+        options.stopped = StoppedSinceNow(ext);
         LoopHost* maker = HostOf(ext).Capability<LoopHost>();
         if (!maker) return Start(ctx, ext, [] { return HttpResponse{0, "looping images are not made by this host"}; });
         Host* host = &HostOf(ext);
