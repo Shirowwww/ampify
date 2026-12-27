@@ -1007,7 +1007,7 @@ const appleArtist = (credit, ...names) => (url) => ({
   status: 200,
   text: JSON.stringify({ results: url.includes("/search?")
     ? [{ artistId: 9, artistName: "Someone Else" }, { artistId: 7, artistName: credit }]
-    : names.map((artistName) => ({ artistId: 7, artistName })) }),
+    : names.map((artistName, index) => ({ wrapperType: index ? "track" : "artist", artistId: 7, artistName })) }),
 });
 
 // As in Apple Music's audio process, where a track has no catalog id.
@@ -1032,6 +1032,18 @@ test("scrobbler sends the first artist of a song by several", async () => {
   assert.equal(several.gets.length, 2, "asked once per credit");
   const band = await scrobbledArtists("Earth, Wind & Fire", appleArtist("Earth, Wind & Fire", "Earth, Wind & Fire"));
   assert.deepEqual(band.artists, ["Earth, Wind & Fire", "Earth, Wind & Fire"]);
+});
+
+test("scrobbler finds the first artist whatever joins the names, and asks nothing for a name of one word", async () => {
+  for (const credit of ["Coldplay X BTS", "Coldplay x We Are KING x Jacob Collier", "Coldplay × BTS", "Coldplay/BTS"]) {
+    const { artists } = await scrobbledArtists(credit, appleArtist(credit, "Coldplay", credit));
+    assert.deepEqual(artists, ["Coldplay", "Coldplay"], credit);
+  }
+  const band = "Nick Cave & The Bad Seeds";  // a song of the band is credited to its singer alone
+  assert.deepEqual((await scrobbledArtists(band, appleArtist(band, band, "Nick Cave"))).artists, [band, band]);
+  const alone = await scrobbledArtists("Tyler Childers", appleArtist("Tyler Childers", "Tyler Childers"));
+  assert.deepEqual(alone.artists, ["Tyler Childers", "Tyler Childers"]);
+  assert.deepEqual((await scrobbledArtists("Beyoncé", appleArtist("Beyoncé", "Beyoncé"))).gets, []);
 });
 
 test("scrobbler finds the first artist by its songs when Apple writes its name in another alphabet", async () => {
