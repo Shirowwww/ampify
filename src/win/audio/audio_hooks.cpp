@@ -1134,6 +1134,7 @@ int MainStreamRate() {
 }
 
 bool ReopenSongUnderWay() {
+    if (g_meteredRender.load() != nullptr) g_underWaySettled = true;  // seen, though not stereo: another would be the same
     if (g_underWaySettled.exchange(true) || !JumpInPlace(0)) return false;
     Note("the song under way began before the hooks: its stream is opened again");
     return true;
