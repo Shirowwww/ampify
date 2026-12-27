@@ -3,12 +3,12 @@
 item_id: "discord-presence"
 title: "Discord presence"
 element: "extension"
-version: "1.1.1"
+version: "1.1.2"
 author: "Shirowwww"
 description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; a cover it lacks (your own files) goes to a free host that deletes it after a few months, which can be turned off."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.1.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.1.2.jpg"
 tags: ["discord", "status"]
-permissions: ["player.read", "storage", "ipc.discord", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com", "network:itunes.apple.com", "network:api.deezer.com", "network:x0.at", "network:uguu.se", "network:litterbox.catbox.moe"]
+permissions: ["player.read", "storage", "ipc.discord", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com", "network:itunes.apple.com", "network:api.deezer.com", "network:envs.sh", "network:x0.at", "network:litterbox.catbox.moe"]
 min_ampify: "1.3.0"
 source: "https://github.com/Shirowwww/ampify-catalog/tree/main/sources/discord-presence"
 excerpt_separator: ""
@@ -31,8 +31,8 @@ cover, title and artist.
   have one, most albums and singles do not): the others keep their still cover.
   When the host is down, the GIF goes to the next one; if none works, the album keeps its still cover.
 - **Put your own files' covers online**: a song neither catalog has (a file of your own) has its cover sent to a free
-  host that deletes it later (x0.at keeps a cover about 100 days; Ampify sends it again after 60).
-- **Show the album when the cover is hovered**: the album's name as the cover's tooltip.
+  host that deletes it later (envs.sh, 70 days; Ampify sends it again after 60).
+- **Show the album when the cover is hovered**: the album's name as the cover's tooltip, and as a third line.
 - **Show the time elapsed**: Discord's progress bar.
 - **Title, artist and cover open Apple Music**: each one links to its page on music.apple.com (a song found on Deezer
   only: Apple Music's search for it).
@@ -48,7 +48,7 @@ cover, title and artist.
 The title and artist go to Apple Music's catalog, once per song, to find its cover and links: through the API of
 Apple's web player (music.apple.com, amp-api.music.apple.com), with the public token its page carries, as Music
 Presence does; the iTunes Search API when that token cannot be read; Deezer's public search when Apple has no such
-song. Nothing goes to a server of Ampify. Covers of your own files go to x0.at (else uguu.se, else
+song. Nothing goes to a server of Ampify. Covers of your own files go to envs.sh (else x0.at, else
 litterbox.catbox.moe) only while that setting is on. With animated covers on, the album's motion artwork is read from
 Apple's video host (mvod.itunes.apple.com) and its GIF goes to the same hosts.
 {% endraw %}
