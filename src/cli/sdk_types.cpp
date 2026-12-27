@@ -476,6 +476,8 @@ declare const Ampify: {
     postForm(url: string, fields: Record<string, string | FormFile>): Promise<{ status: number; text: string }>;
     // An MP4 of a declared host as a looping GIF, made on the PC: a file for postForm.
     gifFromVideo(url: string, options?: { side?: number; fps?: number; seconds?: number }): Promise<{ type: "image/gif"; base64: string }>;
+    // The same as a WebP: lighter, in full colour, at the video's own pace unless fps is lower. quality: 0 to 100.
+    webpFromVideo(url: string, options?: { side?: number; fps?: number; seconds?: number; quality?: number }): Promise<{ type: "image/webp"; base64: string }>;
     open(url: string): boolean;  // opens the page in the browser; false within 10 seconds of the previous page
   };
   crypto: { md5(text: string): string };

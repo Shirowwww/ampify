@@ -1,7 +1,7 @@
 # Windows only: the shared helpers (ampify_win), the kernel DLL, the XAML backend, the launcher and the installer. The
 # lists are always defined; CMakeLists.txt uses them only when targeting Windows.
 list(APPEND AMPIFY_WIN_SOURCES src/win/system/win_common.cpp src/win/system/package.cpp src/win/system/win_host.cpp src/win/system/hook.cpp
-    src/win/xaml/ui_thread.cpp src/win/system/kit_command.cpp src/win/artwork/wic_image.cpp src/win/artwork/video_gif.cpp src/win/system/background.cpp
+    src/win/xaml/ui_thread.cpp src/win/system/kit_command.cpp src/win/artwork/wic_image.cpp src/win/artwork/video_loop.cpp src/win/artwork/gif_writer.cpp src/win/artwork/webp_writer.cpp src/win/system/background.cpp
     src/win/system/package_debug.cpp src/win/system/network_fix.cpp src/win/audio/audio_sharing.cpp
     src/win/audio/audio_hooks.cpp src/win/audio/player_volume.cpp src/win/audio/player_rate.cpp src/win/audio/output_record.cpp
     src/win/ui/ui_watchdog.cpp src/win/system/reliability_watch.cpp src/win/system/kit_watch.cpp)

@@ -1,10 +1,9 @@
-#include "video_gif.hpp"
+#include "video_loop.hpp"
 
 #include <windows.h>
 #include <mfapi.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
-#include <wincodec.h>
 #include <wrl/client.h>
 
 #include <algorithm>
@@ -14,15 +13,16 @@
 #include <mutex>
 #include <vector>
 
+#include "loop_writer.hpp"
+
 namespace ampify::win {
 
 namespace {
 
 using Microsoft::WRL::ComPtr;
 
-// The GIF reaches JavaScript in base64, which the answer, its parsed object and an upload form each copy: above this
-// they would pass the 32 MB an extension has. A 200 pixel motion artwork of 30 s takes under 1 MB.
-constexpr size_t kMaxGifBytes = size_t{3} << 20;
+constexpr const char* kTooLarge =
+    "the image would be over 3 MB: a smaller side, fewer frames a second, fewer seconds or a lower quality";
 // A motion artwork is 360 to 1080 pixels square: a larger frame is refused before it is copied.
 constexpr UINT32 kMaxSourceSide = 2048;
 // A video that gives fewer frames a second than this says nothing usable about its pace.
@@ -231,130 +231,25 @@ private:
     double m_rate = 0;
 };
 
-bool SetBytes(IWICMetadataQueryWriter* writer, const wchar_t* name, const UCHAR* bytes, ULONG count) {
-    PROPVARIANT value;
-    PropVariantInit(&value);
-    value.vt = VT_UI1 | VT_VECTOR;
-    value.caub.cElems = count;
-    value.caub.pElems = const_cast<UCHAR*>(bytes);
-    return SUCCEEDED(writer->SetMetadataByName(name, &value));
-}
-
-bool SetShort(IWICMetadataQueryWriter* writer, const wchar_t* name, USHORT number) {
-    PROPVARIANT value;
-    PropVariantInit(&value);
-    value.vt = VT_UI2;
-    value.uiVal = number;
-    return SUCCEEDED(writer->SetMetadataByName(name, &value));
-}
-
-// Writes the GIF a frame at a time, each with its own 256 colours, which suits a video's changing pictures.
-class GifWriter {
-public:
-    bool Open(UINT width, UINT height) {
-        m_width = width;
-        m_height = height;
-        ComPtr<IWICMetadataQueryWriter> global;
-        constexpr UCHAR kApplication[] = {'N', 'E', 'T', 'S', 'C', 'A', 'P', 'E', '2', '.', '0'};
-        constexpr UCHAR kLoopForEver[] = {3, 1, 0, 0, 0};  // a sub-block of 3 bytes: 1, then 0 repeats (two bytes)
-        bool opened = SUCCEEDED(CoCreateInstance(CLSID_WICImagingFactory, nullptr, CLSCTX_INPROC_SERVER,
-                                                 IID_PPV_ARGS(m_factory.GetAddressOf()))) &&
-                      SUCCEEDED(CreateStreamOnHGlobal(nullptr, TRUE, m_stream.GetAddressOf())) &&
-                      SUCCEEDED(m_factory->CreateEncoder(GUID_ContainerFormatGif, nullptr, m_encoder.GetAddressOf())) &&
-                      SUCCEEDED(m_encoder->Initialize(m_stream.Get(), WICBitmapEncoderNoCache)) &&
-                      SUCCEEDED(m_encoder->GetMetadataQueryWriter(global.GetAddressOf())) &&
-                      SetBytes(global.Get(), L"/appext/application", kApplication, sizeof kApplication) &&
-                      SetBytes(global.Get(), L"/appext/data", kLoopForEver, sizeof kLoopForEver);
-        if (opened) {
-            // The logical screen takes the first frame's size when it is not given: given, but not required.
-            SetShort(global.Get(), L"/logscrdesc/Width", static_cast<USHORT>(width));
-            SetShort(global.Get(), L"/logscrdesc/Height", static_cast<USHORT>(height));
-        }
-        return opened;
-    }
-
-    // One frame of the video (sourceWidth x sourceHeight, BGRA), scaled to the GIF, shown for `delay` hundredths.
-    bool Add(std::vector<BYTE>& bgra, UINT sourceWidth, UINT sourceHeight, USHORT delay) {
-        ComPtr<IWICBitmap> bitmap;
-        ComPtr<IWICBitmapScaler> scaler;
-        ComPtr<IWICPalette> palette;
-        if (FAILED(m_factory->CreateBitmapFromMemory(sourceWidth, sourceHeight, GUID_WICPixelFormat32bppBGR,
-                                                     sourceWidth * 4, static_cast<UINT>(bgra.size()), bgra.data(),
-                                                     bitmap.GetAddressOf())) ||
-            FAILED(m_factory->CreateBitmapScaler(scaler.GetAddressOf())) ||
-            FAILED(scaler->Initialize(bitmap.Get(), m_width, m_height, WICBitmapInterpolationModeFant)) ||
-            FAILED(m_factory->CreatePalette(palette.GetAddressOf())) ||
-            FAILED(palette->InitializeFromBitmap(scaler.Get(), 256, FALSE))) {
-            return false;
-        }
-        ComPtr<IWICFormatConverter> indexed;
-        if (FAILED(m_factory->CreateFormatConverter(indexed.GetAddressOf())) ||
-            FAILED(indexed->Initialize(scaler.Get(), GUID_WICPixelFormat8bppIndexed, WICBitmapDitherTypeErrorDiffusion,
-                                       palette.Get(), 0.0, WICBitmapPaletteTypeCustom))) {
-            return false;
-        }
-        ComPtr<IWICBitmapFrameEncode> frame;
-        ComPtr<IPropertyBag2> properties;
-        ComPtr<IWICMetadataQueryWriter> about;
-        WICPixelFormatGUID format = GUID_WICPixelFormat8bppIndexed;
-        return SUCCEEDED(m_encoder->CreateNewFrame(frame.GetAddressOf(), properties.GetAddressOf())) &&
-               SUCCEEDED(frame->Initialize(properties.Get())) && SUCCEEDED(frame->SetSize(m_width, m_height)) &&
-               SUCCEEDED(frame->SetPixelFormat(&format)) && format == GUID_WICPixelFormat8bppIndexed &&
-               SUCCEEDED(frame->SetPalette(palette.Get())) &&
-               SUCCEEDED(frame->GetMetadataQueryWriter(about.GetAddressOf())) &&
-               SetShort(about.Get(), L"/grctlext/Delay", delay) &&
-               SUCCEEDED(frame->WriteSource(indexed.Get(), nullptr)) && SUCCEEDED(frame->Commit());
-    }
-
-    // True once the frames written so far pass kMaxGifBytes: checked after each frame, before the next one grows it.
-    bool TooLarge() const {
-        STATSTG about{};
-        return FAILED(m_stream->Stat(&about, STATFLAG_NONAME)) || about.cbSize.QuadPart > kMaxGifBytes;
-    }
-
-    // The GIF's bytes, or nullopt when it could not be finished.
-    std::optional<std::string> Finish() {
-        STATSTG about{};
-        LARGE_INTEGER start{};
-        if (FAILED(m_encoder->Commit()) || FAILED(m_stream->Stat(&about, STATFLAG_NONAME)) ||
-            about.cbSize.QuadPart > kMaxGifBytes || FAILED(m_stream->Seek(start, STREAM_SEEK_SET, nullptr))) {
-            return std::nullopt;
-        }
-        std::string bytes(static_cast<size_t>(about.cbSize.QuadPart), '\0');
-        ULONG read = 0;
-        if (FAILED(m_stream->Read(bytes.data(), static_cast<ULONG>(bytes.size()), &read)) || read != bytes.size()) {
-            return std::nullopt;
-        }
-        return bytes;
-    }
-
-private:
-    ComPtr<IWICImagingFactory> m_factory;
-    ComPtr<IStream> m_stream;
-    ComPtr<IWICBitmapEncoder> m_encoder;
-    UINT m_width = 0;
-    UINT m_height = 0;
-};
-
-std::optional<std::string> Convert(const MfApi& mf, const std::string& video, const GifHost::Options& options,
+std::optional<std::string> Convert(const MfApi& mf, const std::string& video, const LoopHost::Options& options,
                                    std::string* error) {
     FrameReader reader;
     if (!reader.Open(mf, video, error)) return std::nullopt;
     double scale = std::min(1.0, static_cast<double>(options.side) / std::max(reader.Width(), reader.Height()));
     UINT width = std::max<UINT>(1, static_cast<UINT>(std::lround(reader.Width() * scale)));
     UINT height = std::max<UINT>(1, static_cast<UINT>(std::lround(reader.Height() * scale)));
-    GifWriter gif;
-    if (!gif.Open(width, height)) {
-        *error = "the GIF could not be started";
+    const bool webp = options.format == LoopHost::Format::Webp;
+    std::unique_ptr<LoopWriter> image = webp ? MakeWebpWriter(static_cast<float>(options.quality)) : MakeGifWriter();
+    if (!image->Open(width, height)) {
+        *error = "the image could not be started";
         return std::nullopt;
     }
-    // Every frame of the video is decoded; one every `step` is kept, never more than the video has. A GIF counts in
-    // hundredths of a second, so the delays alternate (12 and 13 for 8 a second) to keep the pace.
+    // Every frame of the video is decoded; one every `step` is kept, never more than the video has.
     double fps = options.fps;
     if (reader.FrameRate() > 0) fps = std::min(fps, reader.FrameRate());
     const LONGLONG step = static_cast<LONGLONG>(kTicksPerSecond / fps);
-    // A frame of the video stands for the GIF's when it is within half a frame of the video: half a GIF frame would
-    // keep the video's last one as one more (21 frames for a 2 s loop at 10 a second).
+    // A frame of the video stands for the image's when it is within half a frame of the video: half of the image's
+    // would keep the video's last one as one more (21 frames for a 2 s loop at 10 a second).
     const LONGLONG slack = reader.FrameRate() > 0 ? static_cast<LONGLONG>(kTicksPerSecond / reader.FrameRate() / 2)
                                                   : step / 2;
     const LONGLONG end = static_cast<LONGLONG>(options.maxMs) * (kTicksPerSecond / 1000);
@@ -363,7 +258,6 @@ std::optional<std::string> Convert(const MfApi& mf, const std::string& video, co
     LONGLONG first = -1;
     LONGLONG next = 0;
     size_t frames = 0;
-    double shown = 0;  // hundredths given so far
     while (reader.Next(&bgra, &time, error)) {
         if (first < 0) first = time;
         LONGLONG at = time - first;
@@ -371,15 +265,14 @@ std::optional<std::string> Convert(const MfApi& mf, const std::string& video, co
         if (at + slack < next) continue;
         next += step;
         frames++;
-        double due = 100.0 * static_cast<double>(frames) / fps;
-        USHORT delay = static_cast<USHORT>(std::clamp(std::round(due - shown), 1.0, 65535.0));
-        shown += delay;
-        if (!gif.Add(bgra, reader.Width(), reader.Height(), delay)) {
-            *error = "a frame of the GIF could not be written";
+        const double from = static_cast<double>(frames - 1) / fps;
+        const double until = static_cast<double>(frames) / fps;
+        if (!image->Add({bgra, reader.Width(), reader.Height()}, from, until)) {
+            *error = "a frame of the image could not be written";
             return std::nullopt;
         }
-        if (gif.TooLarge()) {
-            *error = "the GIF would be over 3 MB: a smaller side, fewer frames a second or fewer seconds";
+        if (image->TooLarge()) {
+            *error = kTooLarge;
             return std::nullopt;
         }
     }
@@ -388,14 +281,19 @@ std::optional<std::string> Convert(const MfApi& mf, const std::string& video, co
         *error = "the video has no frame";
         return std::nullopt;
     }
-    std::optional<std::string> bytes = gif.Finish();
-    if (!bytes) *error = "the GIF could not be finished, or is over 3 MB";
+    std::optional<std::string> bytes = image->Finish();
+    if (!bytes) {
+        *error = "the image could not be finished, or is over 3 MB";
+    } else if (bytes->size() > kMaxLoopBytes) {
+        *error = kTooLarge;
+        return std::nullopt;
+    }
     return bytes;
 }
 
 }  // namespace
 
-std::optional<std::string> GifFromVideoWithMf(const std::string& video, const GifHost::Options& options,
+std::optional<std::string> LoopFromVideoWithMf(const std::string& video, const LoopHost::Options& options,
                                               std::string* error) {
     error->clear();
     if (video.empty() || video.size() > MAXDWORD || options.side == 0 || options.fps == 0 || options.maxMs == 0) {
@@ -412,15 +310,15 @@ std::optional<std::string> GifFromVideoWithMf(const std::string& video, const Gi
         *error = "COM could not start on this thread";
         return std::nullopt;
     }
-    std::optional<std::string> gif;
+    std::optional<std::string> image;
     if (SUCCEEDED(mf.startup(MF_VERSION, MFSTARTUP_LITE))) {
-        gif = Convert(mf, video, options, error);  // its COM objects are gone before Media Foundation shuts down
+        image = Convert(mf, video, options, error);  // its COM objects are gone before Media Foundation shuts down
         mf.shutdown();
     } else {
         *error = "Media Foundation could not start";
     }
     if (SUCCEEDED(com)) CoUninitialize();
-    return gif;
+    return image;
 }
 
 }  // namespace ampify::win

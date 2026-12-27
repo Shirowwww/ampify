@@ -1,6 +1,6 @@
 // Natives of the module http (src/core/prelude/http.cpp). Permission: network:<host>, for each https host. get goes
 // through Host::HttpGet; post through the optional HttpPostHost and open through BrowserHost
-// (src/core/natives/http.hpp), with the same URL rules; gifFromVideo gets the video as get does, then GifHost
+// (src/core/natives/http.hpp), with the same URL rules; gifFromVideo and webpFromVideo get the video as get does, then LoopHost
 // (src/core/extensions/image_host.hpp) makes the GIF.
 // The checks run here, on the JavaScript thread; the request runs on the element's HttpWorker and the answer comes
 // back as dispatch.http (ScriptExtension::SubmitHttp).
@@ -88,10 +88,13 @@ constexpr size_t kMaxPostBody = 64 * 1024;
 constexpr size_t kMaxHeaderValue = 1024;
 constexpr std::chrono::seconds kOpenInterval{10};
 
-// A GIF for a status picture: Discord shows it at 120 pixels at most, and a long or large one outgrows the hosts.
-constexpr double kMaxGifSide = 480;
+// An image for a status picture: Discord shows it at 120 pixels at most, and a long or large one outgrows the hosts.
+constexpr double kMaxLoopSide = 480;
 constexpr double kMaxGifFps = 25;
 constexpr double kMaxGifSeconds = 30;
+// A WebP weighs a third of the GIF, or less: the whole loop fits, at the video's own pace.
+constexpr double kMaxWebpFps = 30;
+constexpr double kMaxWebpSeconds = 60;
 // A host's answer stops at 8 MB (src/win/system/win_host.cpp): a video that long was cut, and would make a short GIF.
 constexpr size_t kMaxVideoBytes = 8 * 1024 * 1024;
 
@@ -312,9 +315,10 @@ struct HttpNatives : ScriptBridge {
         });
     }
 
-    // native.httpGif(url, side, fps, seconds): downloads the video at url, under the rules of get, and has the host's
-    // GifHost turn it into a looping GIF. The answer's text is { type, base64 }, a file for postForm.
-    AMPIFY_NATIVE(HttpGif) {
+    // native.httpLoop(url, side, fps, seconds, quality): downloads the video at url, under the rules of get, and has the
+    // host's LoopHost turn it into an image that loops: a WebP of that quality, or a GIF when no quality is given. The
+    // answer's text is { type, base64 }, a file for postForm.
+    AMPIFY_NATIVE(HttpLoop) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
         std::optional<std::string> url = CheckedUrl(ctx, ext, argc, argv, &failure);
@@ -322,14 +326,17 @@ struct HttpNatives : ScriptBridge {
         auto within = [](double value, double low, double high) {
             return static_cast<uint32_t>(std::clamp(value != value ? low : value, low, high));  // NaN: the lowest
         };
-        GifHost::Options options;
-        options.side = within(Number(ctx, argc, argv, 1), 16, kMaxGifSide);
-        options.fps = within(Number(ctx, argc, argv, 2), 1, kMaxGifFps);
-        options.maxMs = within(Number(ctx, argc, argv, 3), 1, kMaxGifSeconds) * 1000;
-        GifHost* gif = HostOf(ext).Capability<GifHost>();
-        if (!gif) return Start(ctx, ext, [] { return HttpResponse{0, "GIFs are not made by this host"}; });
+        LoopHost::Options options;
+        const bool webp = argc > 4 && !JS_IsUndefined(argv[4]);
+        options.format = webp ? LoopHost::Format::Webp : LoopHost::Format::Gif;
+        options.side = within(Number(ctx, argc, argv, 1), 16, kMaxLoopSide);
+        options.fps = within(Number(ctx, argc, argv, 2), 1, webp ? kMaxWebpFps : kMaxGifFps);
+        options.maxMs = within(Number(ctx, argc, argv, 3), 1, webp ? kMaxWebpSeconds : kMaxGifSeconds) * 1000;
+        if (webp) options.quality = within(Number(ctx, argc, argv, 4), 0, 100);
+        LoopHost* maker = HostOf(ext).Capability<LoopHost>();
+        if (!maker) return Start(ctx, ext, [] { return HttpResponse{0, "looping images are not made by this host"}; });
         Host* host = &HostOf(ext);
-        return Start(ctx, ext, [host, gif, target = *url, options] {
+        return Start(ctx, ext, [host, maker, target = *url, options] {
             HttpResponse video = host->HttpGet(target);
             if (video.status != 200) {
                 return HttpResponse{0, video.status == 0 ? video.text
@@ -337,9 +344,10 @@ struct HttpNatives : ScriptBridge {
             }
             if (video.text.size() >= kMaxVideoBytes) return HttpResponse{0, "the video is over 8 MB"};
             std::string error;
-            std::optional<std::string> bytes = gif->GifFromVideo(video.text, options, &error);
+            std::optional<std::string> bytes = maker->LoopFromVideo(video.text, options, &error);
             if (!bytes) return HttpResponse{0, error.empty() ? "the video could not be read" : error};
-            return HttpResponse{200, Json(Json::Object{{"type", Json("image/gif")}, {"base64", Json(Base64Encode(*bytes))}})
+            const char* type = options.format == LoopHost::Format::Webp ? "image/webp" : "image/gif";
+            return HttpResponse{200, Json(Json::Object{{"type", Json(type)}, {"base64", Json(Base64Encode(*bytes))}})
                                          .Dump()};
         });
     }
@@ -377,7 +385,7 @@ void DefineHttp(api::NativeScope& scope) {
     scope.Function("httpSend", HttpNatives::HttpSend, 4);
     scope.Function("httpPostForm", HttpNatives::HttpPostForm, 2);
     scope.Function("httpOpen", HttpNatives::HttpOpen, 1);
-    scope.Function("httpGif", HttpNatives::HttpGif, 4);
+    scope.Function("httpLoop", HttpNatives::HttpLoop, 5);
 }
 
 }  // namespace ampify::natives

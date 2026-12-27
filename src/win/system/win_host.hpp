@@ -38,7 +38,7 @@ HttpResponse SendHttps(const wchar_t* verb, const std::string& url, const std::s
 }
 
 class WinHost : public Host, public HttpPostHost, public BrowserHost, public ImageHost, public ArtworkHost,
-                public GifHost, public PlayerModesHost, public PlayerVolumeHost, public PlayerRateHost, public KeyUnbindHost,
+                public LoopHost, public PlayerModesHost, public PlayerVolumeHost, public PlayerRateHost, public KeyUnbindHost,
                 public ClipboardHost, public AppInfoHost, public CacheHost {
 public:
     using KeyCallback = std::function<void(const std::string& elementId, const std::string& combo)>;
@@ -96,7 +96,7 @@ public:
     bool OpenInBrowser(const std::string& url) override;
     std::optional<RgbaImage> DecodeImage(const std::string& bytes, uint32_t maxSide) override;
     std::optional<ArtworkHost::File> CurrentArtwork() override;
-    std::optional<std::string> GifFromVideo(const std::string& video, const GifHost::Options& options,
+    std::optional<std::string> LoopFromVideo(const std::string& video, const LoopHost::Options& options,
                                             std::string* error) override;
 
     UiModel& Ui() override { return m_ui; }

@@ -1,0 +1,13 @@
+libwebp 1.6.0, the encoder and the muxer of animations, vendored unchanged (BSD 3-Clause, see COPYING and PATENTS).
+
+source: https://github.com/webmproject/libwebp
+commit: 4fa21912338357f89e4fd51cf2368325b59e9bd9 (tag v1.6.0)
+
+Taken from src/ and sharpyuv/: every .c and .h file but src/demux/, webp/demux.h and the files for processors other
+than x86 (*_neon, *_msa, *_mips*). The decoder is there because the muxer reads the frames it is given.
+
+139 files. sha256 of their list, one "<sha256>  <path>" line per file, sorted by path, with LF line ends in the
+files and in the list:
+  39574d42ddda6e933cb9ea59d944c85e4a9501249fb6ae3c08c5cca5838a3236
+
+Used by src/win/artwork/webp_writer.cpp for Ampify.http.webpFromVideo.

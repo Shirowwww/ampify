@@ -214,12 +214,12 @@ TEST_CASE(HttpGifFromVideo_TurnsAVideoOfADeclaredHostIntoAGif) {
     CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("gif image/gif R0lGODlh") && f.Logged("clamped"); }));
     CHECK(f.Logged("host PermissionDenied"));
     std::lock_guard<std::mutex> lock(f.host.httpMutex);
-    CHECK(f.host.gifCalls.size() == 2);
-    if (f.host.gifCalls.size() == 2) {
+    CHECK(f.host.loopCalls.size() == 2);
+    if (f.host.loopCalls.size() == 2) {
         // The two requests run on two workers: either may reach the host first.
-        bool inOrder = f.host.gifCalls[0].options.side == 120;
-        const auto& asked = f.host.gifCalls[inOrder ? 0 : 1];
-        const auto& clamped = f.host.gifCalls[inOrder ? 1 : 0];
+        bool inOrder = f.host.loopCalls[0].options.side == 120;
+        const auto& asked = f.host.loopCalls[inOrder ? 0 : 1];
+        const auto& clamped = f.host.loopCalls[inOrder ? 1 : 0];
         CHECK(asked.video == "video bytes");
         CHECK(asked.options.side == 120);
         CHECK(asked.options.fps == 8);
@@ -228,6 +228,29 @@ TEST_CASE(HttpGifFromVideo_TurnsAVideoOfADeclaredHostIntoAGif) {
         CHECK(clamped.options.side == 480);
         CHECK(clamped.options.fps == 1);
         CHECK(clamped.options.maxMs == 30000);
+    }
+}
+
+// The WebP goes through the same request, with its own limits: the video's pace and its whole loop.
+TEST_CASE(HttpWebpFromVideo_AsksForAWebpOfTheWholeLoop) {
+    ampify::test::ServiceFixture<> f;
+    f.host.httpResponse = {200, "video bytes"};
+    auto element = f.Make("webp-maker", R"(
+        const url = "https://media.example.org/loop.mp4";
+        Ampify.http.webpFromVideo(url).then((image) => { Ampify.log("webp " + image.type); return Ampify.http.webpFromVideo(url,
+          { side: 256, fps: 90, seconds: 900, quality: 0 }); }).then(() => Ampify.log("clamped"));
+    )", R"("network:media.example.org")");
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("clamped"); }));
+    CHECK(f.Logged("webp image/webp"));
+    std::lock_guard<std::mutex> lock(f.host.httpMutex);
+    CHECK(f.host.loopCalls.size() == 2);
+    if (f.host.loopCalls.size() == 2) {
+        const auto& usual = f.host.loopCalls[0].options;
+        CHECK(usual.format == ampify::LoopHost::Format::Webp);
+        CHECK(usual.side == 200 && usual.fps == 30 && usual.maxMs == 60000 && usual.quality == 85);
+        const auto& clamped = f.host.loopCalls[1].options;
+        CHECK(clamped.side == 256 && clamped.fps == 30 && clamped.maxMs == 60000 && clamped.quality == 0);
     }
 }
 
@@ -241,7 +264,7 @@ TEST_CASE(HttpGifFromVideo_RefusesAVideoCutAtTheAnswersLimit) {
     CHECK(element->Start());
     CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("cut http.gifFromVideo: the video is over 8 MB"); }));
     std::lock_guard<std::mutex> lock(f.host.httpMutex);
-    CHECK(f.host.gifCalls.empty());
+    CHECK(f.host.loopCalls.empty());
 }
 
 TEST_CASE(HttpGifFromVideo_RejectsWithTheReason) {
@@ -265,7 +288,7 @@ TEST_CASE(HttpGifFromVideo_RejectsWithTheReason) {
         Ampify.http.gifFromVideo("https://media.example.org/loop.mp4").catch((e) => Ampify.log("plain " + e.message));
     )", R"("network:media.example.org")");
     CHECK(without->Start());
-    CHECK(ampify::test::PumpUntil(*without, [&] { return plain.Logged("plain http.gifFromVideo: GIFs are not made by this host"); }));
+    CHECK(ampify::test::PumpUntil(*without, [&] { return plain.Logged("plain http.gifFromVideo: looping images are not made by this host"); }));
 }
 
 TEST_CASE(HttpOpen_HostWithoutABrowserAnswersFalse) {

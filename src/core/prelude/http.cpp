@@ -39,6 +39,12 @@ const char kHttp[] = R"AMPIFYJS(
     return native.httpSend(method, text(url), payload, JSON.stringify(headers));
   });
 
+  // A video as an image that loops, for gifFromVideo and webpFromVideo: `start` asks the kernel for it.
+  const loopFrom = (name, start) => dispatch.request(start).then((answer) => {
+    if (answer.status !== 200) throw new Error("http." + name + ": " + answer.text);
+    return JSON.parse(answer.text);
+  });
+
   Ampify.http = {
     get(url, options = {}) {
       const headers = headersOf(options);
@@ -76,12 +82,15 @@ const char kHttp[] = R"AMPIFYJS(
     // A short video (MP4, such as an album's motion artwork) as a GIF that loops: { type: "image/gif", base64 }, a file
     // for postForm. options: side (pixels, 200), fps (10), seconds (the start of the video, 30 at most).
     gifFromVideo(url, options = {}) {
-      return dispatch.request(() => native.httpGif(text(url), Number(options.side) || 200, Number(options.fps) || 10,
-                                                   Number(options.seconds) || 30))
-        .then((answer) => {
-          if (answer.status !== 200) throw new Error("http.gifFromVideo: " + answer.text);
-          return JSON.parse(answer.text);
-        });
+      return loopFrom("gifFromVideo", () => native.httpLoop(text(url), Number(options.side) || 200,
+                                                            Number(options.fps) || 10, Number(options.seconds) || 30));
+    },
+    // The same as a WebP, lighter and in full colour: { type: "image/webp", base64 }. options: side (pixels, 200), fps
+    // (the video's own pace, 30 at most), seconds (the start of the video, 60 at most), quality (0 to 100, 85).
+    webpFromVideo(url, options = {}) {
+      return loopFrom("webpFromVideo", () => native.httpLoop(text(url), Number(options.side) || 200,
+                                                             Number(options.fps) || 30, Number(options.seconds) || 60,
+                                                             options.quality === undefined ? 85 : Number(options.quality)));
     },
     // Shows the page in the user's browser, for a sign-in page. One page every 10 seconds at most; true if shown.
     open(url) {

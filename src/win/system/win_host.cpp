@@ -38,7 +38,7 @@
 #include "../player/player_buttons.hpp"
 #include "../player/smtc_session.hpp"
 #include "../xaml/ui_thread.hpp"
-#include "../artwork/video_gif.hpp"
+#include "../artwork/video_loop.hpp"
 #include "../artwork/wic_image.hpp"
 #include "win_common.hpp"
 #include "win_services.hpp"
@@ -254,7 +254,7 @@ void* WinHost::QueryCapability(std::string_view name) {
     if (void* found = Offer<BrowserHost>(name, this)) return found;
     if (void* found = Offer<ImageHost>(name, this)) return found;
     if (void* found = Offer<ArtworkHost>(name, this)) return found;
-    if (void* found = Offer<GifHost>(name, this)) return found;
+    if (void* found = Offer<LoopHost>(name, this)) return found;
     if (void* found = Offer<KeyUnbindHost>(name, this)) return found;
     if (void* found = Offer<ClipboardHost>(name, this)) return found;
     if (void* found = Offer<AppInfoHost>(name, this)) return found;
@@ -471,9 +471,9 @@ std::optional<RgbaImage> WinHost::DecodeImage(const std::string& bytes, uint32_t
     return win::DecodeWithWic(bytes, maxSide);
 }
 
-std::optional<std::string> WinHost::GifFromVideo(const std::string& video, const GifHost::Options& options,
+std::optional<std::string> WinHost::LoopFromVideo(const std::string& video, const LoopHost::Options& options,
                                                  std::string* error) {
-    return win::GifFromVideoWithMf(video, options, error);
+    return win::LoopFromVideoWithMf(video, options, error);
 }
 
 std::optional<ArtworkHost::File> WinHost::CurrentArtwork() {

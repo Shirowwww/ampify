@@ -30,10 +30,10 @@
 namespace ampify::test {
 
 struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost, MidiHost, RemoteHost, OutputFilesHost,
-                     ArtworkHost, LibraryHost, GifHost {
-    struct GifCall {
+                     ArtworkHost, LibraryHost, LoopHost {
+    struct LoopCall {
         std::string video;
-        GifHost::Options options;
+        LoopHost::Options options;
     };
     struct Post {
         std::string url;
@@ -61,7 +61,7 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
     std::vector<std::string> remoteRemoved;
     std::filesystem::path outputRoot;
     std::filesystem::path libraryFile;
-    std::vector<GifCall> gifCalls;
+    std::vector<LoopCall> loopCalls;
     std::optional<ArtworkHost::File> artwork;  // read from a worker thread, set by the test between reads
 
     std::optional<ArtworkHost::File> CurrentArtwork() override {
@@ -123,10 +123,10 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
     }
     std::filesystem::path LibraryFile() override { return libraryFile; }
     // An empty video stands for one the host cannot read.
-    std::optional<std::string> GifFromVideo(const std::string& video, const GifHost::Options& options,
+    std::optional<std::string> LoopFromVideo(const std::string& video, const LoopHost::Options& options,
                                             std::string* error) override {
         std::lock_guard<std::mutex> lock(httpMutex);  // called from a worker thread
-        gifCalls.push_back({video, options});
+        loopCalls.push_back({video, options});
         if (video.empty()) {
             *error = "no video stream";
             return std::nullopt;
@@ -144,7 +144,7 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
         if (void* found = Offer<OutputFilesHost>(name, this)) return found;
         if (void* found = Offer<ArtworkHost>(name, this)) return found;
         if (void* found = Offer<LibraryHost>(name, this)) return found;
-        if (void* found = Offer<GifHost>(name, this)) return found;
+        if (void* found = Offer<LoopHost>(name, this)) return found;
         return FakeHost::QueryCapability(name);
     }
 };

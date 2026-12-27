@@ -114,6 +114,13 @@ else()
     target_compile_options(ampify_monocypher PRIVATE -w)
 endif()
 
+# libwebp 1.6.0's encoder, vendored unchanged (see vendor/libwebp/UPSTREAM.txt): the animated covers, on Windows only.
+if(WIN32)
+    add_library(ampify_webp STATIC ${AMPIFY_WEBP_SOURCES})
+    target_include_directories(ampify_webp SYSTEM PRIVATE vendor/libwebp PUBLIC vendor/libwebp/src)
+    target_compile_options(ampify_webp PRIVATE $<IF:$<C_COMPILER_ID:MSVC>,/W0,-w>)
+endif()
+
 add_library(ampify_core STATIC ${AMPIFY_CORE_SOURCES})
 target_include_directories(ampify_core PUBLIC "${AMPIFY_FACTS_INCLUDE}")
 target_compile_options(ampify_core PRIVATE ${AMPIFY_WARNINGS})
@@ -145,10 +152,11 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     add_library(ampify_win STATIC ${AMPIFY_WIN_SOURCES})
     target_compile_options(ampify_win PRIVATE ${AMPIFY_WARNINGS})
     target_compile_definitions(ampify_win PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
-    # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a GIF is made (src/win/artwork/video_gif.cpp).
+    # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a video is read (src/win/artwork/video_loop.cpp).
     # dxgi: whether an NVIDIA card is there for Sing's engines (src/win/audio/nvidia_card.cpp).
     target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 dnsapi winmm windowscodecs
                           mfuuid dxgi ampify_core)
+    target_link_libraries(ampify_win PRIVATE ampify_webp)
 
     add_library(atmos_leveler_win STATIC ${AMPIFY_ATMOS_WIN_SOURCES})
     target_link_libraries(atmos_leveler_win PUBLIC atmos_leveler ampify_win)

@@ -33,6 +33,7 @@ Ampify.http.patch(url, body, { headers })
 Ampify.http.del(url, { headers })
 Ampify.http.postForm(url, fields)            // multipart/form-data
 Ampify.http.gifFromVideo(url, { side, fps, seconds })  // Promise: { type, base64 }
+Ampify.http.webpFromVideo(url, { side, fps, seconds, quality })  // Promise: { type, base64 }
 Ampify.http.open(url)                        // opens a page; Apple Music links open in Apple Music
 ```
 
@@ -43,7 +44,11 @@ Ampify.http.open(url)                        // opens a page; Apple Music links 
 - `open` answers `false` within 10 seconds of your previous page.
 
 `gifFromVideo` turns an MP4 (8 MB at most) into a looping GIF: `side` 200 px (480 max), `fps` 10 (25 max), `seconds` 30
-max. It needs H.264 (on Windows N, the Media Feature Pack) and rejects with the reason.
+max. It needs H.264 (on Windows N, the Media Feature Pack) and rejects with the reason, also when the image is over 3 MB.
+
+`webpFromVideo` does the same as an animated WebP, lighter and in full colour: `side` 200 px (480 max), `fps` the video's
+own (30 max), `seconds` 60 max, `quality` 85 (0 to 100; under about 75, blocks stay behind in still areas). It came after
+1.9.7: check `typeof Ampify.http.webpFromVideo` and fall back to the GIF on an older Ampify.
 
 ## Links, icons, crypto
 

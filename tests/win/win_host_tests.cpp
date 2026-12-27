@@ -11,7 +11,7 @@
 #include <string>
 
 #include "../../src/core/base/settings.hpp"
-#include "../../src/win/artwork/video_gif.hpp"
+#include "../../src/win/artwork/video_loop.hpp"
 #include "../../src/win/system/win_host.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
@@ -54,17 +54,90 @@ std::vector<BYTE> FirstFrame(const std::string& gif, UINT* width, UINT* height) 
 
 }  // namespace
 
+namespace {
+
+std::string MotionLoop() {
+    std::ifstream file(fs::path(AMPIFY_SOURCE_DIR) / "tests" / "data" / "motion-loop.mp4", std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+}
+
+// `size` bytes at `at`, lowest first, as a RIFF file writes its numbers. 0 past the end.
+uint32_t Little(const std::string& bytes, size_t at, size_t size) {
+    uint32_t value = 0;
+    for (size_t index = size; index-- > 0;) {
+        value = value << 8 | (at + index < bytes.size() ? static_cast<unsigned char>(bytes[at + index]) : 0);
+    }
+    return value;
+}
+
+struct WebpAnimation {
+    uint32_t width = 0;
+    uint32_t height = 0;
+    uint32_t loops = 1;  // 0: for ever
+    uint32_t frames = 0;
+    uint32_t milliseconds = 0;
+};
+
+// What the chunks of an animated WebP say.
+WebpAnimation ReadWebp(const std::string& bytes) {
+    WebpAnimation found;
+    if (bytes.compare(0, 4, "RIFF") != 0 || bytes.compare(8, 4, "WEBP") != 0) return found;
+    for (size_t at = 12; at + 8 <= bytes.size();) {
+        const std::string name = bytes.substr(at, 4);
+        const uint32_t size = Little(bytes, at + 4, 4);
+        if (name == "VP8X") {
+            found.width = Little(bytes, at + 12, 3) + 1;
+            found.height = Little(bytes, at + 15, 3) + 1;
+        } else if (name == "ANIM") {
+            found.loops = Little(bytes, at + 12, 2);
+        } else if (name == "ANMF") {
+            found.frames++;
+            found.milliseconds += Little(bytes, at + 20, 3);
+        }
+        at += 8 + size + size % 2;
+    }
+    return found;
+}
+
+}  // namespace
+
+// The same video as a WebP keeps its 25 frames a second and its two seconds, and loops for ever.
+TEST_CASE(WinWebp_KeepsTheVideosPaceAndLength) {
+    ampify::LoopHost::Options options;
+    options.format = ampify::LoopHost::Format::Webp;
+    options.side = 48;
+    options.fps = 30;
+    options.maxMs = 60000;
+    std::string error;
+    std::optional<std::string> image = ampify::win::LoopFromVideoWithMf(MotionLoop(), options, &error);
+    CHECK(image.has_value());
+    if (!image) std::printf("    WebP refused: %s\n", error.c_str());
+    if (!image) return;
+    WebpAnimation found = ReadWebp(*image);
+    CHECK(found.width == 48 && found.height == 48);
+    CHECK(found.loops == 0);
+    CHECK(found.frames == 50);
+    CHECK(found.milliseconds == 2000);
+
+    options.quality = 5;
+    std::optional<std::string> lighter = ampify::win::LoopFromVideoWithMf(MotionLoop(), options, &error);
+    CHECK(lighter.has_value() && lighter->size() < image->size());
+
+    options.maxMs = 1000;
+    std::optional<std::string> shorter = ampify::win::LoopFromVideoWithMf(MotionLoop(), options, &error);
+    CHECK(shorter.has_value() && ReadWebp(*shorter).milliseconds == 1000);
+}
+
 // A fragmented MP4 as Apple Music's motion artworks are (H.264, 25 frames a second; 2 s, 96 pixels, made by ffmpeg)
 // becomes a GIF that loops, at the asked size and pace.
 TEST_CASE(WinGif_TurnsAFragmentedMp4IntoALoopingGif) {
-    std::ifstream file(fs::path(AMPIFY_SOURCE_DIR) / "tests" / "data" / "motion-loop.mp4", std::ios::binary);
-    std::string video((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
+    std::string video = MotionLoop();
     CHECK(!video.empty());
-    ampify::GifHost::Options options;
+    ampify::LoopHost::Options options;
     options.side = 48;
     options.fps = 10;
     std::string error;
-    std::optional<std::string> gif = ampify::win::GifFromVideoWithMf(video, options, &error);
+    std::optional<std::string> gif = ampify::win::LoopFromVideoWithMf(video, options, &error);
     CHECK(gif.has_value());
     if (!gif) std::printf("    GIF refused: %s\n", error.c_str());
     if (gif && gif->size() > 13) {
@@ -102,11 +175,11 @@ TEST_CASE(WinGif_TurnsAFragmentedMp4IntoALoopingGif) {
 
     // The first second only.
     options.maxMs = 1000;
-    std::optional<std::string> shorter = ampify::win::GifFromVideoWithMf(video, options, &error);
+    std::optional<std::string> shorter = ampify::win::LoopFromVideoWithMf(video, options, &error);
     CHECK(shorter.has_value() && CountOf(*shorter, std::string("\x21\xF9\x04", 3)) == 10);
 
     // Not a video: no GIF, and the reason.
-    std::optional<std::string> none = ampify::win::GifFromVideoWithMf("not a video", options, &error);
+    std::optional<std::string> none = ampify::win::LoopFromVideoWithMf("not a video", options, &error);
     CHECK(!none.has_value());
     CHECK(!error.empty());
 }

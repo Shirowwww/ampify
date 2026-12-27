@@ -91,9 +91,9 @@ const Expected kMembers[] = {
               "presets:f0=presets},sing:object!{set:f1=set,state:f0=state,onChange:f1=onChange}}"},
     {"keyboard", "object!{bind:f2=bind,unbind:f1=unbind}"},  // unbind added in kitApi 1.x
     {"notify", "f1="},
-    // post, put, patch, del, postForm, gifFromVideo and open added in kitApi 1.x, compatible additions
+    // post, put, patch, del, postForm, gifFromVideo, webpFromVideo and open added in kitApi 1.x, compatible additions
     {"http", "object!{get:f1=get,post:f2=post,put:f2=put,patch:f2=patch,del:f1=del,postForm:f2=postForm,"
-             "gifFromVideo:f1=gifFromVideo,open:f1=open}"},
+             "gifFromVideo:f1=gifFromVideo,webpFromVideo:f1=webpFromVideo,open:f1=open}"},
     {"icons", "object!{get:f1=get,names:f0=names}"},
     {"uri", "object!{parse:f1=parse,build:f3=build,isSong:f1=isSong,isAlbum:f1=isAlbum,isPlaylist:f1=isPlaylist,"
             "isArtist:f1=isArtist,isStation:f1=isStation}"},  // the predicates added in kitApi 1.x
