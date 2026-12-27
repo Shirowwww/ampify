@@ -240,7 +240,7 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
       gifFromVideo: (url, options = {}) => {
         need(`network:${new URL(url).host}`);
         // A cover's link: hostAnswer, 200 unless the test says otherwise. It is no video: Ampify downloads it, then says so.
-        if (url.startsWith("https://envs.sh/")) {
+        if (/^https:\/\/(envs\.sh|pomf2\.lain\.la)\//.test(url)) {
           world.checks.push(url);
           if (typeof world.hostAnswer === "function") return Promise.resolve().then(world.hostAnswer);
           const status = world.hostAnswer?.status ?? 200;
@@ -497,6 +497,48 @@ test("discord-presence shows a file of your own with its cover, shared for two m
   assert.equal(fake.world.forms.length, 2);
 });
 
+// "Hey Mama" as Apple's catalog lists it for the song on "Listen" (issue #47): "Listen Again" comes first.
+test("discord-presence takes the cover of the album playing, not of another edition", async () => {
+  const { manifest, source } = load("discord-presence");
+  const entry = (id, albumName) => ({ id, attributes: { name: "Hey Mama", artistName: "David Guetta", albumName,
+    url: "https://music.apple.com/us/album/x/1?i=" + id, artwork: { url: `https://is1-ssl.mzstatic.com/${id}/{w}x{h}bb.jpg` } } });
+  const catalog = () => ({ status: 200, text: JSON.stringify({ results: { songs: { data: [
+    entry("1", "Listen Again"), entry("2", "Listen"), entry("3", "Listen (Deluxe)"),
+  ] } } }) });
+  for (const [album, id] of [["Listen", 2], ["Listen Again", 1], ["Listen (Deluxe)", 3], ["", 1]]) {
+    // Kept by an earlier version, with the other edition's cover.
+    const storage = new Map([["lookups.1", { "1": { cover: "https://is1-ssl.mzstatic.com/old/600x600bb.jpg", song: "", artist: "", album: "", songId: "9" } }]]);
+    const fake = serviceAmpify(manifest, { storage });
+    fake.world.getAnswer = webPlayer(catalog);
+    runIn(source, fake.context);
+    fake.emit("trackchange", playing(song("1", "Hey Mama", "David Guetta", album), 200_000));
+    for (let i = 0; i < 4; i++) await settle();
+    assert.equal(fake.world.activities.at(-1).largeImage, `https://is1-ssl.mzstatic.com/${id}/600x600bb.jpg`, album);
+  }
+});
+
+test("discord-presence sends a GIF to the hosts that can take it, and says why one failed", async () => {
+  const { manifest, source } = load("discord-presence");
+  const fake = serviceAmpify(manifest, { config: { "animated-covers": true } });
+  fake.world.getAnswer = motionHost;
+  fake.world.gifAnswer = () => ({ type: "image/gif", base64: "A".repeat(2 * 1024 * 1024) });  // 1.5 MB, x0.at takes 1 MB
+  fake.world.formAnswer = { status: 0, text: "network: the request failed (code 12002)" };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 12; i++) await settle();
+  assert.deepEqual(fake.world.forms.map((form) => new URL(form.url).host), ["envs.sh", "pomf.lain.la", "litterbox.catbox.moe"]);
+  assert.ok(fake.world.logs.some((line) => line.includes("envs.sh did not take the cover (network: the request failed (code 12002))")));
+
+  const up = serviceAmpify(manifest, { config: { "animated-covers": true } });
+  up.world.getAnswer = motionHost;
+  up.world.formAnswer = (url) => (url.startsWith("https://pomf.lain.la/")
+    ? { status: 200, text: JSON.stringify({ success: true, files: [{ url: "https://pomf2.lain.la/f/abc.gif" }] }) } : { status: 500, text: "" });
+  runIn(source, up.context);
+  up.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 12; i++) await settle();
+  assert.equal(up.world.activities.at(-1).largeImage, "https://pomf2.lain.la/f/abc.gif");
+});
+
 test("discord-presence tries the next host when one is down, and sends again sooner", async () => {
   const { manifest, source } = load("discord-presence");
   const fake = serviceAmpify(manifest);
@@ -662,7 +704,7 @@ test("discord-presence shows the album's motion artwork as a GIF made on this PC
 const GIF = "https://envs.sh/gif0123456789abcd.gif";
 const STILL = "https://is1-ssl.mzstatic.com/u/600x600bb.jpg";
 const animatedStorage = (now) => new Map([
-  ["lookups.1", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
+  ["lookups.2", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
   ["animations.1", { [MOTION]: { cover: GIF, keptUntil: now + 24 * 3600 * 1000 } }],
 ]);
 
@@ -724,7 +766,7 @@ test("discord-presence shows a kept animated cover once its link answered, and c
 
 test("discord-presence sends your own file's cover again when its link no longer answers", async () => {
   const { manifest, source } = load("discord-presence");
-  const storage = new Map([["lookups.1", { "1": { cover: "https://envs.sh/old.jpg", keptUntil: Number.MAX_SAFE_INTEGER } }]]);
+  const storage = new Map([["lookups.2", { "1": { cover: "https://envs.sh/old.jpg", keptUntil: Number.MAX_SAFE_INTEGER } }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
   fake.world.artwork = { type: "image/jpeg", base64: "/9j/AA==" };
@@ -746,7 +788,7 @@ test("discord-presence sends your own file's cover again when its link no longer
 test("discord-presence shows a kept cover whose link could not be asked for, and asks again ten minutes later", async () => {
   const { manifest, source } = load("discord-presence");
   const kept = "https://envs.sh/kept.jpg";
-  const storage = new Map([["lookups.1", { "1": { cover: kept, keptUntil: Number.MAX_SAFE_INTEGER } }]]);
+  const storage = new Map([["lookups.2", { "1": { cover: kept, keptUntil: Number.MAX_SAFE_INTEGER } }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.hostAnswer = () => { throw new Error("too many requests at once"); };
   runIn(source, fake.context);
@@ -790,7 +832,7 @@ test("discord-presence makes a lighter GIF when a busy video's would be too big,
 test("discord-presence asks again for a track found before animated covers were on, and shows its album's", async () => {
   const { manifest, source } = load("discord-presence");
   // Found by an Ampify of before (or by the iTunes search): no motion artwork field, kept with no end.
-  const storage = new Map([["lookups.1", { "1": {
+  const storage = new Map([["lookups.2", { "1": {
     cover: "https://is1-ssl.mzstatic.com/u/600x600bb.jpg", song: "https://music.apple.com/us/album/fe-n/1699712635?i=1699712651",
     artist: "", album: "https://music.apple.com/us/album/fe-n/1699712635", songId: "1699712651",
   } }]]);
@@ -824,7 +866,7 @@ test("discord-presence asks the iTunes search's finds again the next day, for th
   runIn(source, fake.context);
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
   for (let i = 0; i < 4; i++) await settle();
-  const kept = storage.get("lookups.1")["1"];
+  const kept = storage.get("lookups.2")["1"];
   assert.equal(kept.songId, 42);
   assert.equal(kept.keptUntil, fake.world.now + 24 * 3600 * 1000);  // the fake clock stands still
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
@@ -1264,7 +1306,7 @@ test("the service examples declare exactly the permissions they use", () => {
   const hostsOf = {
     "discord-presence": ["network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com",
       "network:itunes.apple.com",
-      "network:api.deezer.com", "network:envs.sh", "network:x0.at", "network:litterbox.catbox.moe"],
+      "network:api.deezer.com", "network:envs.sh", "network:pomf.lain.la", "network:pomf2.lain.la", "network:x0.at", "network:litterbox.catbox.moe"],
     scrobbler: ["network:ws.audioscrobbler.com", "network:www.last.fm", "network:itunes.apple.com"],
   };
   for (const name of ["discord-presence", "scrobbler"]) {
