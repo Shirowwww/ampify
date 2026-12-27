@@ -129,7 +129,9 @@ void WriteSharedFrame(SharedAudio& block, const AnalysisFrame& frame, const Temp
 void WriteSharedBeat(SharedAudio& block, float force, int64_t atMs);
 void WriteSharedStatus(SharedAudio& block, std::optional<double> volume, const LoudnessReading& loudness, int64_t nowMs);
 bool SharedWanted(const SharedAudio& block, int64_t nowMs);
-bool SoundWanted(const SharedAudio& block, int64_t nowMs);  // the hooks, with or without the analysis
+// What works on the song's own samples: the analysis, Sing, a speed.
+bool SamplesWanted(const SharedAudio& block, int64_t nowMs);
+bool SoundWanted(const SharedAudio& block, int64_t nowMs);  // the hooks, for the samples or for the volume and AutoMix
 
 // Interface side: keeps the analysis running for the next 2 s; DemandSound, only the hooks that see the volume (and
 // Apple's player: AutoMix asks for them from the engine).

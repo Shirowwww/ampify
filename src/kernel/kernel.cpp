@@ -224,7 +224,7 @@ DWORD WINAPI KernelMain(LPVOID) {
         ampify::win::InstallPlayerVolume(&ampify::win::audio_hooks::SetPlayerVolume);  // Ampify.player.setVolume
         host.Add(atmos::hooks::MakeAtmosLevelerExtension(journal, settings));
         ampify::win::StartAudioSharing(ampify::audio::ProcessAudio(), journal,  // the sound, for the interface
-                                       [] { ampify::win::audio_hooks::StartSoundHooks(journal); });
+                                       [] { return ampify::win::audio_hooks::StartSoundHooks(journal); });
     }
 
     // JavaScript runs on this one thread only: QuickJS is not thread-safe, and the shortcuts are delivered to the

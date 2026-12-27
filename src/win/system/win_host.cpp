@@ -222,7 +222,10 @@ bool WinHost::PreservesPitch() { return !win::SharedPitchFollowsRate(); }
 bool WinHost::SetVolume(double volume) {
     win::SetPlayerVolumeFn setter = win::g_setVolume.load();
     if (!setter) return false;
-    if (m_process != "ui") return setter(volume);
+    if (m_process != "ui") {
+        if (audio::SharedAudio* block = win::SharedAudioBlock()) audio::DemandSound(*block, win::SharedAudioNowMs());
+        return setter(volume);
+    }
     auto done = std::make_shared<bool>(false);
     if (!win::RunNamedOnUiThread("player volume", [setter, volume, done] { *done = setter(volume); })) {
         m_journal.Write("Player: the volume was not set: the interface thread did not answer in time");

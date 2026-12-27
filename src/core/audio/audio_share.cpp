@@ -108,11 +108,18 @@ bool SharedWanted(const SharedAudio& block, int64_t nowMs) {
     return block.wantedUntilMs.load(std::memory_order_relaxed) > nowMs;
 }
 
-bool SoundWanted(const SharedAudio& block, int64_t nowMs) {
+bool SamplesWanted(const SharedAudio& block, int64_t nowMs) {
     // Sing works on the samples: asking for it puts the hooks in like any other listener.
     SingRequest sing;
     const bool singing = ReadSingRequest(block, sing) && sing.mode != SingMode::Off;
-    return singing || SharedWanted(block, nowMs) || block.soundWantedUntilMs.load(std::memory_order_relaxed) > nowMs;
+    // So is a speed: the interface asks for it once, maybe seconds before the engine has started.
+    const uint32_t rate = block.rateRequestMilli.load(std::memory_order_relaxed);
+    const bool speed = rate != 0 && rate != 1000;
+    return singing || speed || SharedWanted(block, nowMs);
+}
+
+bool SoundWanted(const SharedAudio& block, int64_t nowMs) {
+    return SamplesWanted(block, nowMs) || block.soundWantedUntilMs.load(std::memory_order_relaxed) > nowMs;
 }
 
 void DemandShared(SharedAudio& block, int64_t nowMs) {

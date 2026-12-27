@@ -174,6 +174,9 @@ bool SongPlayingNow(SongNow& out, bool identify);
 void WantStereo(bool want);
 // A speed other than normal asks for the songs' stereo versions too: Ampify plays the stereo stream at that speed.
 void SpeedWantsStereo(bool want);
+// Stereo asked for before Apple's player was known, or during a Dolby Atmos song, goes to it once that is safe
+// (HoldStereo). For whoever asks once and not again.
+void KeepStereoWish();
 void SpeedPlayerPauses();
 // Sent to a point of a song, Apple's clock is right there: what GlideClockAhead took off that song goes. Null: the song
 // that plays, whichever it is.

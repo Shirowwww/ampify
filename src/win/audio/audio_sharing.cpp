@@ -2,10 +2,13 @@
 
 #include <windows.h>
 
+#include <atomic>
 #include <chrono>
+#include <memory>
 #include <string>
 #include <thread>
 
+#include "../../core/extensions/gain_board.hpp"
 #include "../../core/kit/sing_pack.hpp"
 #include "nvidia_card.hpp"
 #include "../system/win_common.hpp"
@@ -20,6 +23,13 @@ std::wstring MappingName() { return L"Local\\Ampify.Audio." + std::to_wstring(au
 constexpr const char* kShareUser = "ampify:interface";  // the engine's analysis user for the interface process
 constexpr auto kStatusEvery = std::chrono::milliseconds(100);
 constexpr auto kPollEvery = std::chrono::milliseconds(50);
+
+constexpr int64_t kStartAgainMs = 5000;  // after a start that failed: no output to play on yet
+
+// What this process's own elements ask of the samples (MIDI, the remote control and engine scripts).
+bool EngineUsesSound(audio::AudioEngine& engine) {
+    return engine.AnalysisWanted() || !engine.Eq().IsFlat() || ElementGains().Linear() != 1.0f;
+}
 
 // The block's sequence allows one writer: the status loop and the frame delivery take turns.
 std::mutex g_writeLock;
@@ -57,7 +67,7 @@ bool SharedPitchFollowsRate() {
     return block && block->pitchMode.load() == audio::SharedAudio::kPitchFollows;
 }
 
-void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::function<void()> startSound) {
+void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::function<bool()> startSound) {
     audio::SharedAudio* block = SharedAudioBlock();
     if (!block) {
         journal.Write("Audio sharing: Windows refused the shared memory, the interface will not see the sound");
@@ -65,7 +75,11 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
     }
     std::thread([&engine, &journal, block, startSound = std::move(startSound)] {
         bool subscribed = false;
-        bool soundStarted = false;
+        auto soundStarted = std::make_shared<std::atomic<bool>>(false);  // or starting
+        int64_t startAgainAt = 0;
+        // The block outlives this process: what an earlier one applied is not applied in this one.
+        block->rateMilli.store(0);
+        block->pitchMode.store(0);
         while (true) {
             int64_t now = SharedAudioNowMs();
             if (audio::SharedUsable(*block)) {
@@ -74,9 +88,13 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                     audio::WriteSharedStatus(*block, engine.PlayerVolume(), engine.Loudness(), now);
                 }
                 bool wanted = audio::SharedWanted(*block, now);
-                if (audio::SoundWanted(*block, now) && !soundStarted && startSound) {
-                    soundStarted = true;
-                    std::thread(startSound).detach();  // may wait for Apple's audio modules: not on this loop
+                if (startSound && !*soundStarted && now >= startAgainAt &&
+                    (audio::SoundWanted(*block, now) || EngineUsesSound(engine) || audio_hooks::WaitingToStart())) {
+                    *soundStarted = true;
+                    startAgainAt = now + kStartAgainMs;
+                    std::thread([startSound, soundStarted] {  // may wait for Apple's audio modules: not on this loop
+                        if (!startSound()) *soundStarted = false;
+                    }).detach();
                 }
                 if (wanted && !subscribed) {
                     engine.OnBassHit([block](float force, double afterSeconds) {
@@ -105,11 +123,14 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                                                                               : "Player: the pitch stays at any speed");
                 }
                 uint32_t rate = block->rateRequestMilli.load();
-                if (rate != 0 && rate != block->rateMilli.load() && audio_hooks::SetPlaybackRate(rate / 1000.0)) {
+                // Without the hooks only Apple's clock would take the speed, not the sound.
+                if (rate != 0 && rate != block->rateMilli.load() && audio_hooks::Placed() &&
+                    audio_hooks::SetPlaybackRate(rate / 1000.0)) {
                     block->rateMilli.store(rate);
                     journal.Write("Player: speed " + std::to_string(rate / 1000.0).substr(0, 4));
                 }
                 audio_hooks::KeepClockMoving();
+                if (audio::SamplesWanted(*block, now) || EngineUsesSound(engine)) audio_hooks::FollowSongUnderWay();
             }
             std::this_thread::sleep_for(kStatusEvery);
         }

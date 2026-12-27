@@ -63,7 +63,9 @@ public:
 // The policy that Start prepares and the hooks feed. Set before Start; it lives until the process exits.
 void SetPolicy(GainPolicy* policy);
 
-enum class StartResult { Placed, AlreadyPlaced, Failed };
+// Waiting: Windows has no output to play on (headphones not connected yet), or Apple's modules are late. Nothing was
+// hooked, and the sharing loop (audio_sharing.cpp) starts them again until it works.
+enum class StartResult { Placed, AlreadyPlaced, Waiting, Failed };
 
 // Waits for Apple's audio modules (up to 60 s), hooks the player volume and the audio, then runs the poll thread.
 // The hooks stay until the process exits; a later call finds them in place. Call it off the interface's paths.
@@ -73,6 +75,11 @@ StartResult Start(Journal& journal);
 bool StartSoundHooks(Journal& journal);
 
 bool Placed();
+bool WaitingToStart();
+
+// Called every 100 ms or so while something works on the samples. A song that played before the hooks were in goes out on
+// a stream they never saw: Apple's player is sent to where it is, once, and opens one they follow.
+void FollowSongUnderWay();
 
 // Sets Apple's player volume (0 to 1), as Apple does itself. False until Apple has set a volume since the hook is in
 // place (the player is not known yet). Apple's own slider is not redrawn: it shows the value until Apple moves it.

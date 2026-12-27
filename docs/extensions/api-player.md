@@ -116,7 +116,8 @@ a moment later. Lyrics and position follow it. `preservesPitch: false` lets the 
 last choice stays.
 
 - Sound follows the speed since 1.7.1.
-- A song in Dolby Atmos keeps normal speed: stereo versions apply from the next song.
+- A song in Dolby Atmos keeps normal speed. Apple Music moves to stereo versions with the next stereo song, or the next
+  album or playlist you play.
 
 ## Queue
 

@@ -133,17 +133,21 @@ bool HookPlayerVolume() {
 // version of it (AAC to lossless), until its volume changes: the same volume again does nothing (27/12/2026, issue #46).
 // A hundredth less for a moment is not heard. Off the caller's thread, which is the player's audio thread.
 void RefreshPlayerVolume() {
+    constexpr int kVolumeRechecks = 8;
     // A volume not known yet reads as full: better the silence than that.
     if (!g_setVolumeOriginal || !(g_playerVolumeSeen.load() || g_storedVolumeRead.load())) return;
     TrySubmitThreadpoolCallback(
         [](PTP_CALLBACK_INSTANCE, void*) {
             void* player = RetainFollowedPlayer();
             if (!player) return;
-            const float volume = LastPlayerVolume();
+            float volume = LastPlayerVolume();
             g_setVolumeOriginal(player, volume * 0.99f);
             g_setVolumeOriginal(player, volume);
-            // Apple may have set another meanwhile: its volume is the one that stays.
-            if (const float now = LastPlayerVolume(); now != volume) g_setVolumeOriginal(player, now);
+            // Apple may have set another meanwhile, and again: its last volume is the one that stays.
+            for (int again = 0; again < kVolumeRechecks && LastPlayerVolume() != volume; again++) {
+                volume = LastPlayerVolume();
+                g_setVolumeOriginal(player, volume);
+            }
             g_release(player);
         },
         nullptr, nullptr);

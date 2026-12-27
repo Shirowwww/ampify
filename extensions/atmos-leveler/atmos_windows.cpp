@@ -470,6 +470,8 @@ bool StartLeveler(ampify::Journal& journal, const LevelerConfig& config) {
         RenewLeveler();
         Note("leveler started on the hooks already in place");
         return true;
+    case platform::StartResult::Waiting:  // the hooks come later, with this policy and its settings
+        return true;
     case platform::StartResult::Failed:
         break;
     }

@@ -575,10 +575,19 @@ TEST_CASE(AudioShare_TheVolumeAsksForTheHooksAlone) {
     ampify::audio::ClaimShared(block);
     ampify::audio::DemandSound(block, 1000);
     CHECK(ampify::audio::SoundWanted(block, 2900));
-    CHECK(!ampify::audio::SharedWanted(block, 2900));  // no analysis for a volume
+    CHECK(!ampify::audio::SamplesWanted(block, 2900));  // no analysis for a volume
     CHECK(!ampify::audio::SoundWanted(block, 3100));
     ampify::audio::DemandShared(block, 5000);
     CHECK(ampify::audio::SoundWanted(block, 6000));  // the analysis needs the hooks too
+}
+
+TEST_CASE(AudioShare_ASpeedAsksForTheHooksUntilNormal) {
+    ampify::audio::SharedAudio block{};
+    ampify::audio::ClaimShared(block);
+    block.rateRequestMilli.store(1250);  // asked once, before the engine started
+    CHECK(ampify::audio::SamplesWanted(block, 60000));
+    block.rateRequestMilli.store(1000);
+    CHECK(!ampify::audio::SoundWanted(block, 60000));
 }
 
 TEST_CASE(AudioShare_ASingRequestIsReadWithANewSequence) {

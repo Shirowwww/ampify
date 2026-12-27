@@ -1010,40 +1010,50 @@ int InstallSpatialHooks(const AudioEntries& entries) {
     return installed;
 }
 
-// Reads the entries from throwaway objects, then hooks them. Returns how many hooks went in.
-int InstallAudioHooks() {
+// The entries, from throwaway objects on the default output. False when there is none to play on.
+bool FindAudioEntries(AudioEntries& entries) {
     // The calling thread may not be in a COM apartment yet. The throwaway objects need one.
     HRESULT com = CoInitializeEx(nullptr, COINIT_MULTITHREADED);
-    AudioEntries entries;
     bool readable = (SUCCEEDED(com) || com == RPC_E_CHANGED_MODE) && ReadAudioEntries(entries);
     if (SUCCEEDED(com)) CoUninitialize();
-    if (!readable) {
-        Note("audio vtables unreadable on the default device: no gain applied");
-        return 0;
-    }
-    return InstallStreamHooks(entries) + InstallSpatialHooks(entries);
+    return readable;
 }
 
 std::mutex g_startLock;  // Start runs its body once at a time; the hooks go in once
 // Read without the lock: Placed() waited on it while PlaceHooks waited up to a minute for Apple's modules.
 std::atomic<bool> g_hooksPlaced{false};
+std::atomic<bool> g_waitingToStart{false};
+constexpr double kUnderWaySeconds = 1;  // FollowSongUnderWay
+bool g_hooksRefused = false;  // under g_startLock: failed for good, unlike Waiting
+
+StartResult Refused() {
+    g_hooksRefused = true;
+    return StartResult::Failed;
+}
 
 // Under g_startLock, when the hooks are not in place yet. `why`, when given, is logged first.
 StartResult PlaceHooks(const char* why) {
-    if (why) Note(why);
     if (!WaitForModules({L"AVFoundationCF.dll", L"CoreFoundation.dll"})) {
-        Note("AVFoundationCF.dll or CoreFoundation.dll missing after 60 s: leveler inactive");
-        return StartResult::Failed;
+        if (!g_waitingToStart.exchange(true)) Note("AVFoundationCF.dll or CoreFoundation.dll missing after 60 s: tried again");
+        return StartResult::Waiting;
     }
-    if (!detail::ResolvePlayerApi()) return StartResult::Failed;
+    if (!detail::ResolvePlayerApi()) return Refused();
+    // Before anything is hooked: a start without an output is tried again.
+    AudioEntries entries;
+    if (!FindAudioEntries(entries)) {
+        if (!g_waitingToStart.exchange(true)) Note("no output to play on yet: the hooks go in once there is one");
+        return StartResult::Waiting;
+    }
+    g_waitingToStart = false;
+    if (why) Note(why);
     // The policy is ready before the hooks can feed it.
     if (GainPolicy* policy = g_policy.load(); policy && !policy->Prepare()) g_policy = nullptr;
-    if (!detail::HookPlayerVolume()) return StartResult::Failed;
+    if (!detail::HookPlayerVolume()) return Refused();
     detail::StartAutoMixWatch();
     detail::StartLocalPlayerWatch();
 
-    int installed = InstallAudioHooks();
-    if (installed == 0) return StartResult::Failed;
+    int installed = InstallStreamHooks(entries) + InstallSpatialHooks(entries);
+    if (installed == 0) return Refused();
 
     std::thread(PollLoop).detach();
     detail::StartSing();
@@ -1056,6 +1066,7 @@ StartResult StartWith(Journal& journal, const char* why) {
     std::lock_guard<std::mutex> start(g_startLock);
     detail::SetJournal(journal);
     if (g_hooksPlaced) return StartResult::AlreadyPlaced;
+    if (g_hooksRefused) return StartResult::Failed;
     return PlaceHooks(why);
 }
 
@@ -1135,11 +1146,30 @@ void SetPolicy(GainPolicy* policy) { g_policy = policy; }
 StartResult Start(Journal& journal) { return StartWith(journal, nullptr); }
 
 bool StartSoundHooks(Journal& journal) {
-    return StartWith(journal, "the sound is wanted with the leveler off: the hooks go in with no gain") !=
-           StartResult::Failed;
+    const StartResult result = StartWith(journal, "the sound is wanted: the hooks go in");
+    return result == StartResult::Placed || result == StartResult::AlreadyPlaced;
 }
 
 bool Placed() { return g_hooksPlaced.load(); }
+
+bool WaitingToStart() { return g_waitingToStart.load(); }
+
+void FollowSongUnderWay() {
+    static bool settled = false;  // the sharing loop's thread only, as the clock below
+    static double from = -1;
+    if (settled || !g_hooksPlaced) return;
+    if (detail::MainLayout().rate > 0) {
+        settled = true;
+        return;
+    }
+    detail::SongNow now;
+    if (!detail::SongPlayingNow(now, false) || now.end <= 0) return;  // live radio has no end, and no going back
+    // A song just asked for has no stream yet either: only one whose clock runs is really heard.
+    if (from < 0 || now.clock < from) from = now.clock;
+    if (now.clock - from < kUnderWaySeconds) return;
+    settled = true;
+    if (detail::JumpInPlace(0)) Note("the song under way began before the hooks: its stream is opened again");
+}
 
 bool SoundIsPlaying() {
     long long last = g_lastSoundTicks.load(std::memory_order_relaxed);

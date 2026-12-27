@@ -41,6 +41,7 @@ std::atomic<bool> g_playStarts{false};  // Apple's player was told to play (Keep
 constexpr auto kClockSettles = std::chrono::milliseconds(2500);  // after a start, before the rate is moved
 constexpr auto kClockNudge = std::chrono::milliseconds(300);     // how long it stays moved
 constexpr float kNudgeFactor = 1.02f;
+constexpr auto kStereoAskEvery = std::chrono::seconds(1);
 
 // One StreamSpeed per sample rate and buffer size, made when a stream needs it and never freed: the audio thread of a
 // stream on its way out may still be in it. The audio threads use it one at a time (g_speedUse).
@@ -298,6 +299,11 @@ void KeepClockMoving() {
     const float speed = g_speed.load();
     const bool plays = g_playStarts.exchange(false);
     if (speed == 1.0f) return;  // Apple's song is not looked up at the normal speed
+    static Clock::time_point asked{};
+    if (Clock::now() - asked >= kStereoAskEvery) {
+        asked = Clock::now();
+        detail::KeepStereoWish();
+    }
     const void* now = detail::CurrentSong();
     if (now != song || plays) {
         song = now;

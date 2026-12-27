@@ -922,8 +922,7 @@ public:
             return state;
         }
         if (!A().ready) return state;
-        // Stereo asked for before Apple's player was known (Adopt) goes to it once that is safe (HoldStereo).
-        if (g_stereoWanted.load() && StrategyUsable() && !StereoHeld()) HoldStereo();
+        detail::KeepStereoWish();
         state.available = true;
         state.playing = A().rate(queue) != 0.0f;
         Ref items(A().copyItems(queue));
@@ -1748,6 +1747,10 @@ void WantStereo(bool want) {
 
 void SpeedWantsStereo(bool want) {
     if (g_speedWantsStereo.exchange(want) != want) HoldStereo();
+}
+
+void KeepStereoWish() {
+    if (g_queue.load() && A().ready && g_stereoWanted.load() && StrategyUsable() && !StereoHeld()) HoldStereo();
 }
 
 }  // namespace detail
