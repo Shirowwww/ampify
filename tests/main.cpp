@@ -1,8 +1,52 @@
+#include <cstdlib>
 #include <exception>
+#include <filesystem>
+#include <string>
+
+#ifdef _WIN32
+#include <process.h>
+#else
+#include <unistd.h>
+#endif
 
 #include "test.hpp"
 
+namespace {
+
+// The tests write under the temporary folder, by fixed names: each run gets a folder of its own there, or two at once
+// would write into each other's files.
+class OwnTemporaryFolder {
+public:
+    OwnTemporaryFolder() {
+#ifdef _WIN32
+        const int process = _getpid();
+#else
+        const int process = getpid();
+#endif
+        m_folder = std::filesystem::temp_directory_path() / ("ampify-tests-" + std::to_string(process));
+        std::filesystem::create_directories(m_folder);
+#ifdef _WIN32
+        _wputenv_s(L"TMP", m_folder.c_str());
+        _wputenv_s(L"TEMP", m_folder.c_str());
+#else
+        setenv("TMPDIR", m_folder.c_str(), 1);
+#endif
+    }
+    ~OwnTemporaryFolder() {
+        std::error_code ignored;
+        std::filesystem::remove_all(m_folder, ignored);
+    }
+    OwnTemporaryFolder(const OwnTemporaryFolder&) = delete;
+    OwnTemporaryFolder& operator=(const OwnTemporaryFolder&) = delete;
+
+private:
+    std::filesystem::path m_folder;
+};
+
+}  // namespace
+
 int main() {
+    const OwnTemporaryFolder own;
     int passed = 0;
     int skipped = 0;
     for (const ampify::test::Case& test : ampify::test::Cases()) {
