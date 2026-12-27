@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.7 (2026-12-27)
+
+Animated covers loop without stopping, and a line of lyrics lights up wherever you can click it.
 
 ### Extensions
 
@@ -12,8 +14,8 @@
 - Extensions that put a gate, a repeater or a flanger on the next song of a mix (`remix`) now have it on that song's
   beat. It was some 60 ms off.
 - A mix whose volumes move at more than about forty points within a second no longer jumps ahead of them.
-- Discord presence 1.2.2 shows the cover of the album playing. With several editions in Apple's catalog, it could take
-  another one's (#47). Animated covers have one more host to go to when the others are down.
+- Discord presence 1.2.3 looks for the cover of the very album playing. With several editions in Apple's catalog, it
+  could take another one's (#47). Animated covers have one more host to go to when the others are down.
 - Last.fm scrobbler 1.0.7 leaves "- Single" and "- EP" out of the album's name (#44).
 - `Ampify.http.postForm` no longer gives up on a large file that takes more than some ten seconds to send.
 
