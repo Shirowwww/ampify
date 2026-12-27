@@ -576,7 +576,8 @@ std::string RedirectOf(HINTERNET request, DWORD status) {
 }
 
 // Sends the body piece by piece, each within the send timeout. Handed over whole, a body that took more than some ten
-// seconds to leave on a slow connection timed out while it was still on its way (issue #47).
+// seconds to leave on a slow connection timed out while it was still on its way (issue #47). A small one is still handed
+// over whole: only then can WinHTTP send it again by itself, when a connection or a proxy asks for it.
 bool SendBody(HINTERNET request, const std::string& body) {
     const auto deadline = std::chrono::steady_clock::now() + kSendDeadline;
     for (size_t at = 0; at < body.size();) {
@@ -625,12 +626,14 @@ HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::st
     std::wstring extra;
     for (const auto& [name, value] : headers) extra += win::FromUtf8(name) + L": " + win::FromUtf8(value) + L"\r\n";
     DWORD never = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
+    const bool whole = body.size() <= kSendChunk;
     bool ok = request &&
               WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &never, sizeof never) &&
               WinHttpSendRequest(request, extra.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : extra.c_str(),
-                                 extra.empty() ? 0 : static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0,
-                                 static_cast<DWORD>(body.size()), 0) &&
-              SendBody(request, body) && WinHttpReceiveResponse(request, nullptr);
+                                 extra.empty() ? 0 : static_cast<DWORD>(-1L),
+                                 whole && !body.empty() ? const_cast<char*>(body.data()) : WINHTTP_NO_REQUEST_DATA,
+                                 whole ? static_cast<DWORD>(body.size()) : 0, static_cast<DWORD>(body.size()), 0) &&
+              (whole || SendBody(request, body)) && WinHttpReceiveResponse(request, nullptr);
 
     if (ok) {
         DWORD status = 0;
