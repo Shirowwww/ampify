@@ -69,10 +69,11 @@ bool Resolve(const char* name, void* out) {
 // Observes the volume Apple Music sets on its player. The volume itself is passed through unchanged, so
 // the slider does not move.
 void __cdecl SetVolume_Hook(void* player, float volume) {
-    g_setVolumeOriginal(player, volume);
-
+    // Noted first: RefreshPlayerVolume, on another thread, would put back the volume before this one.
     g_playerVolume = volume;
     g_playerVolumeSeen = true;
+    g_setVolumeOriginal(player, volume);
+
     audio::ProcessAudio().PublishPlayerVolume(volume);  // Ampify.audio.volume(): read only, like the slider
     void* old = nullptr;
     {
