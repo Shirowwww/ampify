@@ -50,6 +50,8 @@ namespace {
 // Apple Music's web player script, read for its public token every few weeks, weighs about 3.3 MB.
 constexpr size_t kMaxResponseBytes = size_t{8} << 20;
 constexpr std::chrono::seconds kAnswerDeadline{15};       // reading the answer, after the headers came
+constexpr std::chrono::seconds kSendDeadline{45};         // sending a body: 3 MB at 70 KB/s
+constexpr size_t kSendChunk = size_t{64} << 10;
 constexpr int kMaxRedirects = 5;
 constexpr auto kBalloonDuration = std::chrono::seconds(8);
 
@@ -573,6 +575,23 @@ std::string RedirectOf(HINTERNET request, DWORD status) {
     return win::ToUtf8(std::wstring(location, bytes / sizeof(wchar_t)));
 }
 
+// Sends the body piece by piece, each within the send timeout. Handed over whole, a body that took more than some ten
+// seconds to leave on a slow connection timed out while it was still on its way (issue #47).
+bool SendBody(HINTERNET request, const std::string& body) {
+    const auto deadline = std::chrono::steady_clock::now() + kSendDeadline;
+    for (size_t at = 0; at < body.size();) {
+        DWORD written = 0;
+        const auto size = static_cast<DWORD>(std::min(kSendChunk, body.size() - at));
+        if (!WinHttpWriteData(request, body.data() + at, size, &written) || written == 0) return false;
+        at += written;
+        if (at < body.size() && std::chrono::steady_clock::now() > deadline) {
+            SetLastError(ERROR_WINHTTP_TIMEOUT);
+            return false;
+        }
+    }
+    return true;
+}
+
 // One request, whose redirect goes to `redirect` instead of being followed.
 HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::string& body, const HttpHeaders& headers,
                       std::string& redirect) {
@@ -609,10 +628,9 @@ HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::st
     bool ok = request &&
               WinHttpSetOption(request, WINHTTP_OPTION_REDIRECT_POLICY, &never, sizeof never) &&
               WinHttpSendRequest(request, extra.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : extra.c_str(),
-                                 extra.empty() ? 0 : static_cast<DWORD>(-1L),
-                                 body.empty() ? WINHTTP_NO_REQUEST_DATA : const_cast<char*>(body.data()),
-                                 static_cast<DWORD>(body.size()), static_cast<DWORD>(body.size()), 0) &&
-              WinHttpReceiveResponse(request, nullptr);
+                                 extra.empty() ? 0 : static_cast<DWORD>(-1L), WINHTTP_NO_REQUEST_DATA, 0,
+                                 static_cast<DWORD>(body.size()), 0) &&
+              SendBody(request, body) && WinHttpReceiveResponse(request, nullptr);
 
     if (ok) {
         DWORD status = 0;
