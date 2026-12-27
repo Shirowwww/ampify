@@ -539,6 +539,20 @@ test("discord-presence sends a GIF to the hosts that can take it, and says why o
   assert.equal(up.world.activities.at(-1).largeImage, "https://pomf2.lain.la/f/abc.gif");
 });
 
+test("discord-presence never sends your own file's cover to a host that keeps it for good", async () => {
+  const { manifest, source } = load("discord-presence");
+  const fake = serviceAmpify(manifest);
+  fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
+  fake.world.artwork = { type: "image/gif", base64: "R0lGODlh" };
+  fake.world.formAnswer = { status: 503, text: "" };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Demo", "Me", "Home"), 200_000));
+  await settle();
+  fake.runTimeouts();
+  for (let i = 0; i < 12; i++) await settle();
+  assert.deepEqual(fake.world.forms.map((form) => new URL(form.url).host), ["envs.sh", "x0.at", "litterbox.catbox.moe"]);
+});
+
 test("discord-presence tries the next host when one is down, and sends again sooner", async () => {
   const { manifest, source } = load("discord-presence");
   const fake = serviceAmpify(manifest);
