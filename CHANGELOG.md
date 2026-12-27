@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- AutoMix turned on in the middle of a song, with the Atmos leveler off, now mixes the end of that song too. It used to
+  start with the next one.
+
 ## 1.9.6 (2026-12-27)
 
 AutoMix, Sing and Playback speed now work with the Atmos leveler off, as it is by default.

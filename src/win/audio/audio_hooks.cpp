@@ -1024,6 +1024,7 @@ std::mutex g_startLock;  // Start runs its body once at a time; the hooks go in 
 std::atomic<bool> g_hooksPlaced{false};
 std::atomic<bool> g_waitingToStart{false};
 constexpr double kUnderWaySeconds = 1;  // FollowSongUnderWay
+std::atomic<bool> g_underWaySettled{false};  // a stream was followed since, or the song's was opened again
 bool g_hooksRefused = false;  // under g_startLock: failed for good, unlike Waiting
 
 StartResult Refused() {
@@ -1132,6 +1133,12 @@ int MainStreamRate() {
     return g_meteredRender.load() != nullptr && g_meteredChannels.load() == 2 ? g_meteredRate.load() : 0;
 }
 
+bool ReopenSongUnderWay() {
+    if (g_underWaySettled.exchange(true) || !JumpInPlace(0)) return false;
+    Note("the song under way began before the hooks: its stream is opened again");
+    return true;
+}
+
 StreamLayout MainLayout() {
     const int objects = AppleSpatialObjects();
     const int rate = g_spatialRate.load();
@@ -1155,11 +1162,10 @@ bool Placed() { return g_hooksPlaced.load(); }
 bool WaitingToStart() { return g_waitingToStart.load(); }
 
 void FollowSongUnderWay() {
-    static bool settled = false;  // the sharing loop's thread only, as the clock below
-    static double from = -1;
-    if (settled || !g_hooksPlaced) return;
+    static double from = -1;  // the sharing loop's thread only
+    if (g_underWaySettled || !g_hooksPlaced) return;
     if (detail::MainLayout().rate > 0) {
-        settled = true;
+        g_underWaySettled = true;
         return;
     }
     detail::SongNow now;
@@ -1167,8 +1173,7 @@ void FollowSongUnderWay() {
     // A song just asked for has no stream yet either: only one whose clock runs is really heard.
     if (from < 0 || now.clock < from) from = now.clock;
     if (now.clock - from < kUnderWaySeconds) return;
-    settled = true;
-    if (detail::JumpInPlace(0)) Note("the song under way began before the hooks: its stream is opened again");
+    detail::ReopenSongUnderWay();
 }
 
 bool SoundIsPlaying() {

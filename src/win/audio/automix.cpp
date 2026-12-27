@@ -956,7 +956,11 @@ public:
         // Apple changes its queue at the switch and the mix ends on a cut, seconds before the song's end (20/11/2026).
         if (IdentityOf(next).catalogId == "0") return "the next song is not from Apple Music's catalog";
         // The deck mixes into Apple's stereo stream, or its Dolby Atmos objects.
-        if (detail::MainLayout().rate == 0) return "the sound goes out neither as a stereo stream nor as objects";
+        if (detail::MainLayout().rate == 0) {
+            // The script sends its plan again a second later. Only here, so a song with no mix ahead is left alone.
+            if (detail::ReopenSongUnderWay()) return "this song began before the hooks, its stream is opened again first";
+            return "the sound goes out neither as a stereo stream nor as objects";
+        }
         // At another speed (Ampify.player.setRate), Apple's song no longer keeps the time the plan counts in.
         if (PlaybackRate() != 1.0) return "Apple's player plays at another speed";
         // Only a stereo stream can be played at another speed (player_rate.cpp).

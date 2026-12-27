@@ -124,6 +124,9 @@ struct StreamLayout {
     int channels = 2;
 };
 StreamLayout MainLayout();
+// The song that plays began before the hooks, on a stream they never saw: Apple's player is sent to where it is and
+// opens another. Once in the process, for a stream they cannot follow would stay so.
+bool ReopenSongUnderWay();
 
 // Spatial streams (spatial_probe.cpp), numbered as they open. One that opens while the second player's streams are
 // expected (`claimed`, as for stereo streams), or while a second player is tried beside a playing stream
