@@ -38,6 +38,7 @@ SetVolume_t g_setVolumeOriginal = nullptr;
 std::atomic<float> g_playerVolume{1.0f};      // last volume Apple Music set on the player
 std::atomic<bool> g_playerVolumeSeen{false};  // once true, the player's volume replaces the stored one
 std::atomic<float> g_storedVolume{1.0f};      // the slider's gain in Apple's preferences, 1 until read
+std::atomic<bool> g_storedVolumeRead{false};
 
 // The player Apple Music set a volume on last. Retained, and changed only under g_playerLock.
 std::mutex g_playerLock;
@@ -127,6 +128,26 @@ bool HookPlayerVolume() {
     return true;
 }
 
+// With its Sound Enhancer or equalizer on, Apple's player often leaves a song silent once it has moved to another
+// version of it (AAC to lossless), until its volume changes: the same volume again does nothing (27/12/2026, issue #46).
+// A hundredth less for a moment is not heard. Off the caller's thread, which is the player's audio thread.
+void RefreshPlayerVolume() {
+    // A volume not known yet reads as full: better the silence than that.
+    if (!g_setVolumeOriginal || !(g_playerVolumeSeen.load() || g_storedVolumeRead.load())) return;
+    TrySubmitThreadpoolCallback(
+        [](PTP_CALLBACK_INSTANCE, void*) {
+            void* player = RetainFollowedPlayer();
+            if (!player) return;
+            const float volume = LastPlayerVolume();
+            g_setVolumeOriginal(player, volume * 0.99f);
+            g_setVolumeOriginal(player, volume);
+            // Apple may have set another meanwhile: its volume is the one that stays.
+            if (const float now = LastPlayerVolume(); now != volume) g_setVolumeOriginal(player, now);
+            g_release(player);
+        },
+        nullptr, nullptr);
+}
+
 float LastPlayerVolume() { return g_playerVolumeSeen.load() ? g_playerVolume.load() : g_storedVolume.load(); }
 
 // Apple's player made, and given its volume, before the hooks: found another way (automix.cpp, Adopt), it is followed
@@ -154,6 +175,7 @@ void PublishStoredVolume() {
     g_release(value);
     if (!number || g_playerVolumeSeen.load()) return;
     g_storedVolume = static_cast<float>(gain);
+    g_storedVolumeRead = true;
     audio::ProcessAudio().PublishPlayerVolume(gain);
     if (!noted) Note("volume read from Apple Music's preferences: " + Fixed(gain, 3));
     noted = true;

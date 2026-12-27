@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Other
+
+- With Apple's Sound Enhancer or equalizer on, a song could go silent a few seconds in, as Apple Music moved it from AAC
+  to Lossless, until its volume changed or it was paused. Ampify now brings the sound back at once (#46).
+
 ## 1.9.4 (2026-12-27)
 
 AutoMix now mixes as Apple's own does by default, and Dolby Atmos songs no longer stop the music at the end of a mix.

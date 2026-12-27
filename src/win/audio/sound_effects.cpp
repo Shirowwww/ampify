@@ -73,6 +73,7 @@ void __cdecl ApplesPrepare(const void* tap, int track, long long maxFrames, cons
 void __cdecl ApplesUnprepare(const void* tap, int track) {
     g_apples.unprepare(tap, track);
     g_tracks.Unprepared(tap, track);
+    RefreshPlayerVolume();  // the song goes on in another track, which Apple's player may leave silent
 }
 
 void __cdecl ApplesProcess(const void* tap, int track, long long frames, std::uint32_t flags, void* buffers,

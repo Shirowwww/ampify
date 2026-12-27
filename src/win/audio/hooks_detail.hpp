@@ -69,6 +69,7 @@ bool GlideClockKnown();                    // a glide is over and left the clock
 void KeepOwnEnd();                         // that song's end, by its clock (automix.cpp)
 bool PitchFollowsSpeed();
 std::mutex& StreamSpeedLock();
+void RefreshPlayerVolume();  // Apple's player applies its volume again, from another thread
 float LastPlayerVolume();    // what Apple Music set on its player last; until then, the slider's stored value
 void PublishStoredVolume();  // the slider's value from Apple's preferences, until the player has one. Poll thread
 void FollowPlayerIfNone(void* player);  // Apple's player found after it was made, followed while no other is
