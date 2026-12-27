@@ -8,6 +8,7 @@
   to, and still sent them all (#44).
 - Discord presence 1.1.2 shows animated covers again: the free hosts they went to are gone or refuse them, so they now go
   to envs.sh. With the album hidden, "Apple Music" no longer takes its place as a third line (#47).
+- Discord presence 1.2.0 can put a small Apple Music logo on the cover's corner, off at first (#47).
 
 ### Other
 

@@ -956,6 +956,25 @@ test("discord-presence follows the card: status line, cover, album, progress, li
   assert.equal(fake.world.activities.at(-1).smallImage, "paused");
 });
 
+test("discord-presence puts a small logo on the cover when asked, not on the logo itself nor over the pause badge", async () => {
+  const { manifest, source } = load("discord-presence");
+  const shownWith = async (config) => {
+    const fake = serviceAmpify(manifest, { config: { "show-paused": true, ...config } });
+    fake.world.getAnswer = () => itunes();
+    runIn(source, fake.context);
+    fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
+    await settle();
+    const small = [fake.world.activities.at(-1).smallImage];
+    fake.emit("statechange", { ...fake.world.state, playing: false });
+    return [...small, fake.world.activities.at(-1).smallImage];
+  };
+  assert.deepEqual(await shownWith({}), [undefined, "paused"]);
+  const [logo, badge] = await shownWith({ "show-logo": true });
+  assert.match(logo, /^https:\/\/is1-ssl\.mzstatic\.com\/.{1,220}\.jpg$/);  // Discord takes 256 characters
+  assert.equal(badge, "paused");
+  assert.deepEqual(await shownWith({ "show-logo": true, "show-cover": false }), [undefined, "paused"]);
+});
+
 test("discord-presence shows your own button, and leaves it out without a label or a plain https link", async () => {
   const { manifest, source } = load("discord-presence");
   const buttons = (label, url) => {
