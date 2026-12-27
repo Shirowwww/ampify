@@ -29,6 +29,7 @@
 #include "../../core/ui/lyrics_sharp.hpp"
 #include "../../core/player/now_playing.hpp"
 #include "lyrics_emphasis.hpp"
+#include "lyrics_hover.hpp"
 #include "lyrics_sharp.hpp"
 #include "lyrics_words.hpp"
 #include "../player/presence_watch.hpp"
@@ -785,11 +786,12 @@ bool EmphasisToFollow(const Follower& follower) {
 
 void TickFollower(Follower& follower) {
     NowPlaying now = CurrentNowPlaying();
+    const bool synced = now.lyrics && now.lyrics->synced;
     const bool words = WordTimed(now);
     const bool fill = g_smooth.load() && words;
     const bool emphasis = EmphasisToFollow(follower);
     if (!fill) ReleaseAll(follower);
-    if (!words && !emphasis) return;
+    if (!synced && !emphasis) return;
     if (const bool soft = g_softEdge.load(); soft != follower.softEdge) {
         ReleaseAll(follower);
         follower.softEdge = soft;
@@ -825,12 +827,13 @@ void TickFollower(Follower& follower) {
             const size_t kept = KeepLyricsWordsWhole(element, now.trackKey, GetTickCount64(), view.wholeWords);
             if (kept > 0) Note(std::to_string(kept) + " line(s) with words kept on one row");
         }
-        if (!words) continue;
-        if (clock >= view.nextSearch) {
-            const bool settling = view.hosts.empty() || clock - view.builtAt < kLinesSettle;
+        if (synced && clock >= view.nextSearch) {
+            const bool lines = LetLinesFeelPointer(element) > 0;
+            const bool settling = (words ? view.hosts.empty() : !lines) || clock - view.builtAt < kLinesSettle;
             view.nextSearch = clock + (settling ? kHostSearchEvery : kHostCheckEvery);
-            FindHosts(view, element);
+            if (words) FindHosts(view, element);
         }
+        if (!words) continue;
         if (fill) FollowHosts(view, now, tick, follower.softEdge);
         KeepHostsSharp(view, tick, follower.softEdge);
     }
