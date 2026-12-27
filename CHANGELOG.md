@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Extensions
+
+- Last.fm scrobbler 1.0.5 sends a song by several artists to the first one: 1.0.4 was meant to, and still sent them all.
+
 ### Other
 
 - With Apple's Sound Enhancer or equalizer on, a song could go silent a few seconds in, as Apple Music moved it from AAC

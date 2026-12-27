@@ -1002,43 +1002,52 @@ test("scrobbler signs its Last.fm calls and scrobbles after half the track", asy
   assert.equal(fake.storage.get("total"), 1);
 });
 
-// Apple's lookup: song 11 is credited to `credit`, and its first artist is `name`.
-const firstArtist = (name) => (url) => ({
+// Apple's search finds a song with `credit`, whose artist is 7; `names` are the credits of that artist and of its songs.
+const appleArtist = (credit, ...names) => (url) => ({
   status: 200,
-  text: JSON.stringify({ results: url.includes("id=11&") ? [{ artistId: 7 }] : [{ artistName: name }] }),
+  text: JSON.stringify({ results: url.includes("/search?")
+    ? [{ artistId: 9, artistName: "Someone Else" }, { artistId: 7, artistName: credit }]
+    : names.map((artistName) => ({ artistId: 7, artistName })) }),
 });
 
-async function scrobbledArtists(credit, getAnswer, catalogId = "11") {
+// As in Apple Music's audio process, where a track has no catalog id.
+async function scrobbledArtists(credit, getAnswer) {
   const { manifest, source } = load("scrobbler");
   const fake = serviceAmpify(manifest, { config: { sessionKey: "session" } });
   fake.world.getAnswer = getAnswer;
   runIn(source, fake.context);
-  fake.emit("trackchange", playing({ ...song("1", "Title", credit), catalogId }, 180_000));
+  fake.emit("trackchange", playing({ ...song("1", "Title", credit), catalogId: "" }, 180_000));
   await settle();
   fake.tick(90_000);
   await settle();
   const sent = fake.world.posts.map((post) => new URLSearchParams(post.body));
   assert.deepEqual(sent.map((post) => post.get("method")), ["track.updateNowPlaying", "track.scrobble"]);
-  assert.ok(sent.every((post) => !post.has("catalogId")));
   return { artists: sent.map((post) => post.get("artist")), gets: fake.world.gets };
 }
 
 test("scrobbler sends the first artist of a song by several", async () => {
-  const several = await scrobbledArtists("Ellie Goulding & Juice WRLD", firstArtist("Ellie Goulding"));
+  const duo = "Ellie Goulding & Juice WRLD";
+  const several = await scrobbledArtists(duo, appleArtist(duo, "Ellie Goulding", duo));
   assert.deepEqual(several.artists, ["Ellie Goulding", "Ellie Goulding"]);
-  assert.equal(several.gets.length, 2, "asked once per song");
-  const band = await scrobbledArtists("Earth, Wind & Fire", firstArtist("Earth, Wind & Fire"));
+  assert.equal(several.gets.length, 2, "asked once per credit");
+  const band = await scrobbledArtists("Earth, Wind & Fire", appleArtist("Earth, Wind & Fire", "Earth, Wind & Fire"));
   assert.deepEqual(band.artists, ["Earth, Wind & Fire", "Earth, Wind & Fire"]);
+});
+
+test("scrobbler finds the first artist by its songs when Apple writes its name in another alphabet", async () => {
+  const credit = "超特急 & DISH//";
+  const { artists } = await scrobbledArtists(credit, appleArtist(credit, "chotokkyu", credit, "超特急"));
+  assert.deepEqual(artists, ["超特急", "超特急"]);
 });
 
 test("scrobbler keeps the whole credit when Apple cannot tell the first artist", async () => {
   const credit = "One & Two";
-  for (const answer of [() => ({ status: 0, text: "" }), () => ({ status: 200, text: "{}" }), firstArtist("Other")]) {
+  const answers = [() => ({ status: 0, text: "" }), () => ({ status: 200, text: "{}" }), appleArtist(credit, "Other"),
+    appleArtist("One & Three", "One")];
+  for (const answer of answers) {
     assert.deepEqual((await scrobbledArtists(credit, answer)).artists, [credit, credit]);
   }
-  const local = await scrobbledArtists(credit, firstArtist("One"), "");
-  assert.deepEqual(local.artists, [credit, credit]);
-  assert.deepEqual(local.gets, []);
+  assert.deepEqual((await scrobbledArtists("Alone", appleArtist("Alone", "Alone"))).gets, []);
 });
 
 test("scrobbler keeps a refused listen for later", async () => {
