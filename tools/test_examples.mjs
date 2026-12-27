@@ -230,14 +230,8 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
       },
       get: (url, options = {}) => {
         need(`network:${new URL(url).host}`);
-        // A link of the covers' host: hostAnswer, 200 unless the test says otherwise.
-        if (url.startsWith("https://envs.sh/")) {
-          world.checks.push(url);
-          // Seen with a GIF of 2.6 MB: read as a text, it takes the memory of the extension.
-          if (url.endsWith(".gif")) return Promise.reject(new Error("InternalError: out of memory"));
-          if (typeof world.hostAnswer === "function") return Promise.resolve().then(world.hostAnswer);
-          return Promise.resolve({ status: 200, text: "", ...world.hostAnswer });
-        }
+        // Seen with an image of 2.6 MB: read as a text, it takes the memory of the extension and nothing ever answers.
+        if (url.startsWith("https://envs.sh/")) return new Promise(() => {});
         world.gets.push(url);
         world.getHeaders.push(options.headers ?? null);
         // getAnswer may throw, as Ampify rejects a request when too many are in flight.
@@ -245,8 +239,10 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
       },
       gifFromVideo: (url, options = {}) => {
         need(`network:${new URL(url).host}`);
-        if (url.startsWith("https://envs.sh/")) {  // a GIF is no video: Ampify downloads it, then says so
+        // A cover's link: hostAnswer, 200 unless the test says otherwise. It is no video: Ampify downloads it, then says so.
+        if (url.startsWith("https://envs.sh/")) {
           world.checks.push(url);
+          if (typeof world.hostAnswer === "function") return Promise.resolve().then(world.hostAnswer);
           const status = world.hostAnswer?.status ?? 200;
           return Promise.reject(new Error("http.gifFromVideo: the video " + (status === 200 ? "could not be opened" : "answered " + status)));
         }

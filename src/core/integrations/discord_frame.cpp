@@ -1,5 +1,6 @@
 #include "discord_frame.hpp"
 
+#include <algorithm>
 #include <cmath>
 
 namespace ampify::discord {
@@ -239,9 +240,10 @@ std::optional<Activity> ActivityFromJson(const Json& value, std::string* error) 
     for (const auto& [key, field] : *fields) {
         if (!ReadActivityField(key, field, activity, error)) return std::nullopt;
     }
-    // Discord ignores a details or state of a single byte: pad it so that the line still shows.
-    for (std::string* line : {&activity.details, &activity.state}) {
-        if (line->size() == 1) line->push_back(' ');
+    // Discord refuses the whole activity for a text of one character ("x", "\u00f7"): the song before would stay.
+    for (std::string* text : {&activity.details, &activity.state, &activity.largeText, &activity.smallText}) {
+        const auto characters = std::count_if(text->begin(), text->end(), [](char c) { return (c & 0xC0) != 0x80; });
+        if (characters == 1) text->push_back(' ');
     }
     if (activity.details.empty() && activity.state.empty()) {
         Fail(error, "setActivity expects at least details or state");

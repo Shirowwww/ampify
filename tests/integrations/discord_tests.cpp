@@ -81,6 +81,11 @@ TEST_CASE(DiscordFrame_ActivityFromJsonChecksFields) {
     CHECK(!parse(R"({"details":"x","startMs":-5})"));
     CHECK(!parse(R"([1])"));
 
+    // Discord refuses a text of one character, whatever its bytes: an album called "÷", a song called "光".
+    auto single = parse(R"({"details":"光","state":"÷","largeText":"x","smallText":"é"})");
+    CHECK(single && single->details == "光 " && single->state == "÷ ");
+    CHECK(single && single->largeText == "x " && single->smallText == "é ");
+
     // Longer than 128 bytes: cut on a character boundary.
     std::string accents;
     for (int i = 0; i < 100; i++) accents += "é";  // 200 bytes
