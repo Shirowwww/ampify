@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.6 (2026-12-27)
+
+AutoMix, Sing and Playback speed now work with the Atmos leveler off, as it is by default.
 
 ### Extensions
 
@@ -8,6 +10,17 @@
   leveler, Sing or an equalizer. Without them it started, then never mixed (#48).
 - Mini player: with the cover over the whole window, the favourite star stands above the controls instead of on the Up
   Next button, and hides with them (#49).
+- Playback speed keeps the speed you left it at when Apple Music starts again. With the Atmos leveler off, the button
+  said 1.25× and the song played at 1×. Turned on during a Dolby Atmos song, it now reaches the stereo songs after it.
+- Sing, a speed or a display equalizer turned on for the first time during a song now works on that song at once.
+- Discord presence shows albums of one letter, such as Ed Sheeran's "x": Discord refused them and kept the song before.
+  Version 1.2.1 also keeps the cover of your own files when the picture is large.
+
+### Other
+
+- With headphones not connected yet as Apple Music starts, the leveler, AutoMix, Sing and the rest that works on the
+  sound now start once there is an output. They stayed off until Apple Music restarted.
+- A gain or an equalizer set from a MIDI controller, the remote control or an extension is heard with the leveler off.
 
 ## 1.9.5 (2026-12-27)
 
