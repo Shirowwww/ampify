@@ -45,7 +45,7 @@ struct SharedAudio {
     int64_t frameAtMs;  // GetTickCount64 in both processes, so the times compare
     int64_t statusAtMs;
     std::atomic<int64_t> wantedUntilMs;       // the analysis, written by the interface
-    std::atomic<int64_t> soundWantedUntilMs;  // the sample hooks only (the volume), written by the interface
+    std::atomic<int64_t> soundWantedUntilMs;  // the sample hooks only: the volume, AutoMix
 
     // Sing: the interface asks, the engine answers. Plain atomics, no sequence of the block: each field stands alone.
     // The request is written before its sequence moves, so an engine that sees a new sequence reads the new request.
@@ -131,7 +131,8 @@ void WriteSharedStatus(SharedAudio& block, std::optional<double> volume, const L
 bool SharedWanted(const SharedAudio& block, int64_t nowMs);
 bool SoundWanted(const SharedAudio& block, int64_t nowMs);  // the hooks, with or without the analysis
 
-// Interface side: keeps the analysis running for the next 2 s; DemandSound, only the hooks that see the volume.
+// Interface side: keeps the analysis running for the next 2 s; DemandSound, only the hooks that see the volume (and
+// Apple's player: AutoMix asks for them from the engine).
 void DemandShared(SharedAudio& block, int64_t nowMs);
 void DemandSound(SharedAudio& block, int64_t nowMs);
 

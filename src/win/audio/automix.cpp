@@ -916,7 +916,12 @@ public:
         AutoMixState state;
         state.mix = m_session.GetStatus();
         void* queue = g_queue.load();
-        if (!A().ready || !queue) return state;
+        if (!queue) {
+            // Apple's player is only seen through the audio hooks: asked for here, they go in with the leveler off too.
+            if (audio::SharedAudio* block = SharedAudioBlock()) audio::DemandSound(*block, SharedAudioNowMs());
+            return state;
+        }
+        if (!A().ready) return state;
         // Stereo asked for before Apple's player was known (Adopt) goes to it once that is safe (HoldStereo).
         if (g_stereoWanted.load() && StrategyUsable() && !StereoHeld()) HoldStereo();
         state.available = true;

@@ -30,8 +30,8 @@ double SharedPlaybackRate();  // the speed the engine applied to Apple's player 
 bool SharedPitchFollowsRate();  // whether the engine lets the pitch follow that speed, false until then
 
 // AMPLibraryAgent.exe: a thread that writes the status every 100 ms and the frames while they are wanted. Once only.
-// startSound runs once, on a thread of its own, the first time the interface asks for the sound: it puts the sample
-// hooks in place when nothing else did (the leveler off).
+// startSound runs once, on a thread of its own, the first time the interface or AutoMix asks for the sound: it puts the
+// sample hooks in place when nothing else did (the leveler off).
 void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::function<void()> startSound);
 
 // AppleMusic.exe: Ampify.audio from the shared block. Frames reach the sinks from a thread of this host, at most 20 a

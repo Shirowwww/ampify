@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- AutoMix works with the Atmos leveler off. It only saw Apple's player once something else had asked for the sound: the
+  leveler, Sing or an equalizer. Without them it started, then never mixed (#48).
+
 ## 1.9.5 (2026-12-27)
 
 Songs no longer go silent as they turn lossless, and Discord shows animated covers again.
