@@ -19,6 +19,7 @@ constexpr wchar_t kHostName[] = L"AMPIFY_MiniButtons";
 constexpr int kDisplaySearchLimit = 400;  // the display sits near the top of the mini player's tree
 constexpr std::size_t kMiniSlots = 2;     // buttons of kMiniButtonWidth in the display's right column
 constexpr double kStarGlyphSize = 15;     // the size of Apple's glyphs in the mini player's transport row
+constexpr double kAlbumBand = 38;         // above the controls in the album view, level with Apple's shrink button
 constexpr double kHostMargin = 8;         // from the display's bottom (and right edge when it has no third column)
 // The star reads Apple's state this often: a click, Apple's own menus and a new song all change it.
 constexpr auto kStarWatch = std::chrono::milliseconds(1000);
@@ -159,11 +160,12 @@ void PlaceInDisplay(const controls::StackPanel& host, const controls::Grid& disp
     if (rows > 1) controls::Grid::SetRowSpan(host, rows);
 }
 
-// The compact mini player: at the left of the band above Apple's raised row of controls, inside that row, so the
-// buttons show and hide with it (the Minimal mini player snippet fades it out of the pointer).
-void PlaceOverControls(const controls::StackPanel& host, const controls::Grid& row, double band) {
+// In the band above Apple's row of controls, inside that row, so the buttons show and hide with it. At the left in the
+// compact mini player (the Minimal mini player snippet fades the row out of the pointer), at the right in the album view.
+void PlaceOverControls(const controls::StackPanel& host, const controls::Grid& row, double band,
+                       xaml::HorizontalAlignment side) {
     host.VerticalAlignment(xaml::VerticalAlignment::Top);
-    host.HorizontalAlignment(xaml::HorizontalAlignment::Left);
+    host.HorizontalAlignment(side);
     host.Margin(xaml::Thickness{0, -band, 0, 0});
     controls::Grid::SetColumnSpan(host, std::max(static_cast<std::int32_t>(row.ColumnDefinitions().Size()), 1));
 }
@@ -171,12 +173,16 @@ void PlaceOverControls(const controls::StackPanel& host, const controls::Grid& r
 }  // namespace
 
 controls::StackPanel MiniButtonHost(WindowContext& context, const xaml::UIElement& content) {
-    controls::Grid overControls = context.miniCompact.on ? context.miniCompact.controls.get() : nullptr;
+    const bool compact = context.miniCompact.on;
+    // The album view's display goes down to the window's edge, under Apple's controls: the buttons stand above them.
+    controls::Grid overControls = compact ? context.miniCompact.controls.get() : MiniAlbumControls(content);
+    const double band = compact ? context.miniCompact.band : kAlbumBand;
+    const auto side = compact ? xaml::HorizontalAlignment::Left : xaml::HorizontalAlignment::Right;
     controls::Grid parent = overControls ? overControls : (content ? FindDisplay(content) : nullptr);
     if (!parent) return nullptr;
     if (context.miniHost && context.miniHost.Parent() == parent) {
         // The band is known once Apple laid the window out, maybe after the buttons moved over the controls.
-        if (overControls) context.miniHost.Margin(xaml::Thickness{0, -context.miniCompact.band, 0, 0});
+        if (overControls) PlaceOverControls(context.miniHost, overControls, band, side);
         return context.miniHost;
     }
     if (!context.miniHost) {
@@ -191,7 +197,7 @@ controls::StackPanel MiniButtonHost(WindowContext& context, const xaml::UIElemen
         host.ClearValue(property);
     }
     if (overControls) {
-        PlaceOverControls(host, overControls, context.miniCompact.band);
+        PlaceOverControls(host, overControls, band, side);
     } else {
         PlaceInDisplay(host, parent);
     }

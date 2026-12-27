@@ -199,6 +199,13 @@ void FollowMiniCompact(UiService::Shared& shared, WindowContext& context, const 
     }
 }
 
+controls::Grid MiniAlbumControls(const xaml::UIElement& content) {
+    if (!content) return nullptr;
+    const MiniParts parts = FindParts(content);
+    const bool shown = parts.album && parts.album.Visibility() == xaml::Visibility::Visible;
+    return shown ? parts.controls : nullptr;
+}
+
 void ReleaseMiniCompact(WindowContext& context) noexcept {
     try {
         if (context.miniCompact.on) Undo(context, false);  // the window is going: its size does not matter

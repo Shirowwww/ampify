@@ -6,6 +6,8 @@
 
 - AutoMix works with the Atmos leveler off. It only saw Apple's player once something else had asked for the sound: the
   leveler, Sing or an equalizer. Without them it started, then never mixed (#48).
+- Mini player: with the cover over the whole window, the favourite star stands above the controls instead of on the Up
+  Next button, and hides with them (#49).
 
 ## 1.9.5 (2026-12-27)
 

@@ -741,6 +741,8 @@ void RunPendingMiniAction(UiService::Shared& shared);
 // ui_service_mini_compact.cpp: the compact mini player, at each refresh of the mini player's window (its thread).
 void FollowMiniCompact(UiService::Shared& shared, WindowContext& context, const xaml::UIElement& content);
 void ReleaseMiniCompact(WindowContext& context) noexcept;
+// Apple's row of controls while the mini player shows its album view (the cover over the whole window), else null.
+controls::Grid MiniAlbumControls(const xaml::UIElement& content);
 
 }  // namespace ui_service_detail
 
