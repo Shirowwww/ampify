@@ -15,8 +15,9 @@
 // page for the other platforms. A track none knows (a file of your own) has its cover read from Windows and, if
 // "Share covers the catalog does not know" is on, sent to a free host that deletes it later (envs.sh, 70 days; else
 // x0.at, about 100 days for a cover; else litterbox.catbox.moe, 3 days): Discord only shows an image that is on the web.
-// With "Animated covers" on, an album's motion artwork (a video on Apple's host) is made a GIF on the PC
-// (Ampify.http.gifFromVideo) and goes to the same hosts, once per album, or to pomf.lain.la, which keeps it for good.
+// With "Animated covers" on, an album's motion artwork (a video on Apple's host) is made a WebP on the PC
+// (Ampify.http.webpFromVideo, a GIF on an Ampify that lacks it) and goes to the same hosts, once per album, or to
+// pomf.lain.la, which keeps it for good.
 
 // The Discord application: its id is public, Discord only uses it to name the status and find its images.
 const DEFAULT_CLIENT_ID = "1566762712413904957";
@@ -76,15 +77,23 @@ const HOSTS = [
     keepsMs: 24 * HOUR_MS,  // asked to keep it 72 hours, it dropped some before 56
   },
 ];
-// Animated covers: the album's motion artwork, a video Discord cannot show, made a GIF by Ampify on this PC and put on
-// the same free hosts. 200 pixels, 15 frames a second (at 10 the motion stuttered): a 20 second loop is about 1.5 MB.
+// Animated covers: the album's motion artwork, a video Discord cannot show, made an image by Ampify on this PC and put
+// on the same free hosts. As a WebP, the whole loop at the video's own pace is 0.6 to 2.5 MB.
 const MOTION_HOST = "mvod.itunes.apple.com";
-// A busy video makes a heavy GIF, past what Ampify makes (3 MB, seen with Currents): lighter ones are tried in turn.
+// A busy video makes a heavy image, past what Ampify makes (3 MB, seen with Currents): lighter ones are tried in turn.
+// Discord asks for 160 pixels: the size goes before the quality, whose loss leaves blocks behind in still areas.
+const WEBPS = [
+  { side: 200, quality: 85 }, { side: 160, quality: 80 }, { side: 160, quality: 65 },
+  { side: 120, quality: 60, fps: 15, seconds: 30 },
+];
+// For an Ampify up to 1.9.7: 200 pixels, 15 frames a second (at 10 the motion stuttered), about 1.5 MB for 20 seconds.
 const GIFS = [
   { side: 200, fps: 15, seconds: 20 }, { side: 200, fps: 10, seconds: 20 }, { side: 160, fps: 8, seconds: 20 },
   { side: 120, fps: 6, seconds: 12 },
 ];
-const MAX_ANIMATIONS = 100;  // albums whose GIF is kept in storage
+const MAKES_WEBP = typeof Ampify.http.webpFromVideo === "function";
+const LOOPS = MAKES_WEBP ? WEBPS : GIFS;
+const MAX_ANIMATIONS = 100;  // albums whose animated cover is kept in storage
 const SETTLE_MS = 2000;  // Windows takes a moment to show the new track's cover
 const CHECK_MS = HOUR_MS;  // how long a link that answered is trusted
 const COVER_WAIT_MS = 3000;  // how long a new track waits for its cover before it shows with the logo
@@ -468,11 +477,12 @@ function lookUp(track) {
 
 // --- Animated covers -------------------------------------------------------------------------------------------------
 
-// The GIFs made, by motion artwork: { cover, keptUntil }, cover "" when none could be made (asked again after
-// keptUntil). The songs of an album share theirs.
-// "animations" held links to litterbox kept past their end: dropped, they are made again.
-const ANIMATIONS_KEY = "animations.1";
+// The animated covers made, by motion artwork: { cover, keptUntil }, cover "" when none could be made (asked again
+// after keptUntil). The songs of an album share theirs.
+// "animations" held links to litterbox kept past their end, "animations.1" holds GIFs: dropped, they are made again.
+const ANIMATIONS_KEY = MAKES_WEBP ? "animations.2" : "animations.1";
 Ampify.storage.remove("animations");
+if (MAKES_WEBP) Ampify.storage.remove("animations.1");
 const animations = new Map(Object.entries(Ampify.storage.get(ANIMATIONS_KEY, {})));
 const animating = new Set();
 
@@ -505,7 +515,7 @@ function playlist(url) {
 }
 
 // The video of a motion artwork: of its H.264 variants (Windows decodes HEVC only with a paid extension), the smallest
-// of at least the GIF's size, else the largest. Its playlist names one fragmented MP4 file, read whole. null without.
+// of at least the image's size, else the largest. Its playlist names one fragmented MP4 file, read whole. null without.
 function videoOf(motion) {
   return playlist(motion).then((lines) => {
     const variants = [];
@@ -518,7 +528,7 @@ function videoOf(motion) {
       }
     });
     variants.sort((a, b) => a.side - b.side);
-    const chosen = variants.find((variant) => variant.side >= GIFS[0].side) || variants[variants.length - 1];
+    const chosen = variants.find((variant) => variant.side >= LOOPS[0].side) || variants[variants.length - 1];
     if (!chosen) return null;
     return playlist(chosen.url).then((variant) => {
       const map = variant.map((line) => /^#EXT-X-MAP:URI="([^"]+)"/.exec(line)).find(Boolean);
@@ -528,10 +538,11 @@ function videoOf(motion) {
   });
 }
 
-// The GIF of the video, made lighter while it would be too big; any other failure is not tried again.
-function gifOf(video, index = 0) {
-  return Ampify.http.gifFromVideo(video, GIFS[index]).catch((error) => {
-    if (index + 1 < GIFS.length && /\bover \d+ MB\b/.test(String(error))) return gifOf(video, index + 1);
+// The image of the video, made lighter while it would be too big; any other failure is not tried again.
+function loopOf(video, index = 0) {
+  const make = MAKES_WEBP ? Ampify.http.webpFromVideo : Ampify.http.gifFromVideo;
+  return make(video, LOOPS[index]).catch((error) => {
+    if (index + 1 < LOOPS.length && /\bover \d+ MB\b/.test(String(error))) return loopOf(video, index + 1);
     throw error;
   });
 }
@@ -546,8 +557,8 @@ function animate(motion) {
         Ampify.log("cover: the motion artwork has no video Ampify can read");
         return null;
       }
-      return gifOf(video)
-        .then((gif) => sendTo(HOSTS, { filename: "cover.gif", type: gif.type, base64: gif.base64 }));
+      return loopOf(video)
+        .then(({ type, base64 }) => sendTo(HOSTS, { filename: "cover." + type.replace("image/", ""), type, base64 }));
     })
     .catch((error) => {
       Ampify.log("cover: no animated cover, " + error);

@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- Discord presence 1.2.4 shows animated covers in full colour and as smooth as in Apple Music, for the whole loop.
+  They were GIFs, at 15 frames a second at most and cut at 20 seconds (#47).
+- `Ampify.http.webpFromVideo` makes an animated WebP of a short video, as `gifFromVideo` makes a GIF.
+
 ## 1.9.7 (2026-12-27)
 
 Animated covers loop without stopping, and a line of lyrics lights up wherever you can click it.

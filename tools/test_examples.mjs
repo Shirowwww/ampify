@@ -127,7 +127,7 @@ test("audio-meter declares exactly the permission its code uses", () => {
 
 // A fuller stand-in: player events, a clock, timers, config, POST, MD5, output files, a panel and the i18n texts.
 // Every service checks the permission the kernel checks.
-function serviceAmpify(manifest, { config = {}, storage = new Map(), state = null, language = "en" } = {}) {
+function serviceAmpify(manifest, { config = {}, storage = new Map(), state = null, language = "en", webp = false } = {}) {
   const granted = new Set(manifest.permissions ?? []);
   const need = (permission) => {
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
@@ -146,6 +146,7 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
     forms: [],
     formAnswer: { status: 0, text: "" },
     gifs: [],  // the videos made GIFs, with their options
+    webps: [],
     artwork: null,
     timeouts: [],
     notes: [],
@@ -250,6 +251,11 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
         // gifAnswer may throw, as Ampify rejects a GIF that would pass its size limit.
         return Promise.resolve().then(() => (world.gifAnswer ? world.gifAnswer(options) : { type: "image/gif", base64: "R0lGODlh" }));
       },
+      webpFromVideo: (url, options = {}) => {
+        need(`network:${new URL(url).host}`);
+        world.webps.push({ url, options: { ...options } });
+        return Promise.resolve().then(() => (world.webpAnswer ? world.webpAnswer(options) : { type: "image/webp", base64: "UklGRg==" }));
+      },
       postForm: (url, fields) => {
         need(`network:${new URL(url).host}`);
         world.forms.push({ url, fields: structuredClone(fields) });
@@ -300,6 +306,7 @@ function serviceAmpify(manifest, { config = {}, storage = new Map(), state = nul
     },
     setTimeout: (fn, ms) => world.timeouts.push({ fn, ms }),
   };
+  if (!webp) delete ampify.http.webpFromVideo;  // as an Ampify up to 1.9.7
   // Runs the timeouts set so far, as if their delay had passed.
   const runTimeouts = () => {
     for (const { fn } of world.timeouts.splice(0)) fn();
@@ -841,6 +848,29 @@ test("discord-presence makes a lighter GIF when a busy video's would be too big,
   for (let i = 0; i < 10; i++) await settle();
   assert.equal(broken.world.gifs.length, 1);
   assert.equal(broken.world.activities.at(-1).largeImage, "https://is1-ssl.mzstatic.com/u/600x600bb.jpg");
+});
+
+test("discord-presence makes the motion artwork a WebP where Ampify can, lighter when it is too big", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, webp: true, config: { "animated-covers": true } });
+  for (const [key, value] of animatedStorage(fake.world.now)) storage.set(key, value);  // a GIF kept by the version before
+  fake.world.getAnswer = motionHost;
+  fake.world.webpAnswer = (options) => {
+    if (options.side > 160) throw new Error("http.webpFromVideo: the image would be over 3 MB: a smaller side");
+    return { type: "image/webp", base64: "UklGRg==" };
+  };
+  fake.world.formAnswer = { status: 200, text: "https://envs.sh/webp0123456789abc.webp\n" };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 10; i++) await settle();
+  // The whole loop at the video's own pace: neither fps nor seconds is given.
+  assert.deepEqual(fake.world.webps.map((image) => image.options), [{ side: 200, quality: 85 }, { side: 160, quality: 80 }]);
+  assert.equal(fake.world.gifs.length, 0);
+  assert.deepEqual(fake.world.forms[0].fields.file, { filename: "cover.webp", type: "image/webp", base64: "UklGRg==" });
+  assert.equal(fake.world.activities.at(-1).largeImage, "https://envs.sh/webp0123456789abc.webp");
+  assert.ok(!storage.has("animations.1"));
+  assert.equal(storage.get("animations.2")[MOTION].cover, "https://envs.sh/webp0123456789abc.webp");
 });
 
 test("discord-presence asks again for a track found before animated covers were on, and shows its album's", async () => {
