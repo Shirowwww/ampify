@@ -27,6 +27,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/player/player_watch.cpp
     src/core/ui/ui_model.cpp
     src/core/ui/ui_vocab.cpp
+    src/core/ui/video_start.cpp
     src/core/kit/reload.cpp
     src/core/kit/package_watch.cpp
     src/core/kit/kit_layout.cpp

@@ -6,6 +6,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/base/settings_catalog_tests.cpp
     tests/kit/whats_new_tests.cpp
     tests/base/text_util_tests.cpp
+    tests/ui/video_start_tests.cpp
     tests/audio/atmos_tests.cpp
     tests/kit/apple_music_tests.cpp
     tests/kit/policy_tests.cpp

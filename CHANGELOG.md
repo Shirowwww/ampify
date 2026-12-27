@@ -4,6 +4,8 @@
 
 ### Extensions
 
+- Animated covers start sooner and loop without stopping. They stayed still for ten seconds at each loop, and could at
+  the start too, everywhere they show.
 - AutoMix turned on in the middle of a song, with the Atmos leveler off, now mixes the end of that song too. It used to
   start with the next one.
 - Extensions that put a gate, a repeater or a flanger on the next song of a mix (`remix`) now have it on that song's

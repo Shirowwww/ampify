@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "video_frames.hpp"
+#include "../../core/ui/video_start.hpp"
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
@@ -331,7 +332,10 @@ winrt::fire_and_forget Load(std::string address, std::uint64_t generation, std::
                 failure = "the video is larger than 8 MB";
                 buffer = nullptr;
             }
-            if (buffer) Keep(address, buffer);
+            if (buffer) {
+                StartVideoAtZero({buffer.data(), buffer.Length()});
+                Keep(address, buffer);
+            }
         }
         if (buffer) {
             stream = streams::InMemoryRandomAccessStream();
