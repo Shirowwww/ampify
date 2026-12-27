@@ -85,6 +85,11 @@ primitives::ToggleButton MakeStar(UiService::Shared& shared, const std::shared_p
     controls::ToolTipService::SetToolTip(star, winrt::box_value(label));
     automation::AutomationProperties::SetName(star, label);
     star.Name(L"AMPIFY_MiniFavorite");
+    // Filled or not, the star itself says whether the song is a favourite: at rest it has no box behind it, as Apple's
+    // own stars. Under the pointer and pressed it keeps the ones of the buttons around it.
+    const media::SolidColorBrush none(winrt::Microsoft::UI::Colors::Transparent());
+    star.Resources().Insert(winrt::box_value(L"ToggleButtonBackgroundChecked"), none);
+    star.Resources().Insert(winrt::box_value(L"ToggleButtonBorderBrushChecked"), none);
     WeakShared weakShared = shared.weak_from_this();
     WeakContext weakContext = context;
     // The star shows what Apple does at once, then the watch shows the state Apple ends up with.
