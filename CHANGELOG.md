@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.5 (2026-12-27)
+
+Songs no longer go silent as they turn lossless, and Discord shows animated covers again.
 
 ### Extensions
 
