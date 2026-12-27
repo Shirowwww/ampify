@@ -157,6 +157,29 @@ TEST_CASE(AutoMixRemix_ItsRepeaterPlaysOnePieceOverAndOver) {
     CHECK(differs(36.6, 3.6) < 1e-6);
 }
 
+// A song that comes in within a piece has nothing before its first frame to repeat: its first whole piece is taken.
+TEST_CASE(AutoMixRemix_ItsRepeaterOnFromALateStartRepeatsNoSilence) {
+    constexpr int kRate = 48000;
+    const double beat = 60 / kTempo * kRate;
+    auto silent = [&](double late) {  // frames of the repeats all but silent, for a start `late` beats into a piece
+        std::vector<float> out = Steady(kRate, 6, 0.5f);
+        RemixFx fx(kRate, kTempo);
+        for (size_t done = 0; done < out.size() / 2; done += 128) {
+            const double beats = late + static_cast<double>(done) / beat;
+            RemixSettings now;
+            now.repeater = {true, beats < 6 ? 0.5 : 0.25};
+            fx.Place(beats);
+            fx.Run(&out[done * 2], std::min<size_t>(128, out.size() / 2 - done), now);
+        }
+        size_t count = 0;
+        for (auto i = static_cast<size_t>(1.1 * beat); i < out.size() / 2; i++) count += out[i * 2] < 0.05f;
+        return count;
+    };
+    // On the piece's very start, each turn still fades in from the silence before the song.
+    const size_t usual = silent(0);
+    for (const double late : {0.12, 0.3, 0.45}) CHECK(silent(late) <= usual);
+}
+
 TEST_CASE(AutoMixRemix_TheEffectsFollowEachOtherInTheOrderTheyComeOn) {
     // A click in a gate's silence: a delay after the gate has nothing to repeat, one before it does.
     auto repeats = [](double gateFrom, double delayFrom) {

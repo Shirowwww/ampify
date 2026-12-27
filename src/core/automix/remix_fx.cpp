@@ -145,6 +145,10 @@ void RemixFx::Repeated(double* frame, const RemixSettings::Repeater& set) {
             m_repeatFrom = static_cast<double>(m_at) + kSwitchSeconds * m_rate;
             m_grid = m_shift;
             m_heardFrom = std::floor((m_repeatFrom + m_grid) / piece) * piece - m_grid;
+            if (m_heardFrom < -1) {  // it began before the song did, which has nothing there: the next one, whole
+                m_heardFrom += piece;
+                m_repeatFrom = m_heardFrom + 1;
+            }
             m_heardTo = m_heardFrom + piece;
         }
         m_oldPiece = m_piece;
