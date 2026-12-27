@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <fstream>
 
+#include "../base/shared_file.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify {
@@ -66,7 +67,7 @@ std::string FormatVersionList(const std::vector<std::string>& versions, std::str
 }
 
 std::vector<std::string> LoadVersionList(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
+    std::ifstream in = OpenShared(file);
     if (!in) return {};
     std::string text(static_cast<size_t>(kMaxFileSize) + 1, '\0');
     in.read(text.data(), kMaxFileSize + 1);

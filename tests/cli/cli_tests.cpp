@@ -13,6 +13,7 @@
 
 #include "../../src/core/base/json.hpp"
 #include "../../src/core/extensions/manifest.hpp"
+#include "../../src/core/base/shared_file.hpp"
 #include "../../src/core/base/text_util.hpp"
 #include "release_facts.hpp"
 #include "../../src/cli/anonymize.hpp"
@@ -744,6 +745,23 @@ TEST_CASE(Backup_CreateListAndRestore) {
 
     // The restore itself was preceded by a snapshot of the state it replaced.
     CHECK(ampify::ListBackups(kit).size() == 2);
+}
+
+// Regression: settings Apple Music was replacing at that moment were left out of the backup, which said it was done.
+TEST_CASE(Backup_WaitsForSettingsBeingReplaced) {
+    ampify::test::ScratchDir root("backup-while-saving");
+    ampify::KitLayout kit(root);
+    const std::filesystem::path next = ampify::TemporaryBeside(kit.Settings());
+    WriteFile(next, "theme.active = night\n");
+    std::thread save([&] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(60));
+        std::filesystem::rename(next, kit.Settings());
+    });
+    std::string error;
+    std::optional<std::string> name = ampify::CreateBackup(kit, error);
+    save.join();
+    CHECK(name.has_value());
+    if (name) CHECK(ReadFile(kit.Backups() / *name / "settings.txt") == "theme.active = night\n");
 }
 
 TEST_CASE(Backup_RestoreRefusesUnsafeOrUnknownNames) {

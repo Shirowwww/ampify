@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "../../src/core/base/settings.hpp"
+#include "../../src/core/base/shared_file.hpp"
 #include "../../src/core/base/text_util.hpp"
 #include "../test.hpp"
 
@@ -236,6 +237,48 @@ TEST_CASE(TextUtil_WriteFileAtomicallyRemovesOldLeftoversOnly) {
     CHECK(fs::exists(other));  // another file's
 }
 
+// Regression: Windows sometimes takes 6 to 52 ms to move the new content into place, and says until then that there is no
+// file. Settings read at that moment looked empty. Here the move takes 60 ms.
+TEST_CASE(TextUtil_AFileBeingReplacedIsWaitedFor) {
+    fs::path file = Scratch("being-replaced") / "settings.txt";
+    fs::path next = ampify::TemporaryBeside(file);
+    auto replaceSlowly = [&] {
+        fs::remove(file);
+        std::ofstream(next) << "theme = night\n";
+        return std::thread([&] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(60));
+            fs::rename(next, file);
+        });
+    };
+
+    std::thread move = replaceSlowly();
+    ampify::Settings settings;
+    CHECK(settings.Load(file));
+    CHECK(settings.Get("theme").value_or("") == "night");
+    move.join();
+
+    move = replaceSlowly();
+    CHECK(ampify::ReadWholeFile(file).has_value());
+    move.join();
+
+    move = replaceSlowly();
+    CHECK(!ampify::IsMissing(file));
+    move.join();
+}
+
+// A file nobody wrote is missing, also beside what a process left when it ended in the middle of a first write.
+TEST_CASE(TextUtil_AFileNobodyReplacesIsMissing) {
+    fs::path file = Scratch("never-written") / "settings.txt";
+    CHECK(ampify::IsMissing(file));
+    CHECK(!ampify::ReadWholeFile(file).has_value());
+    fs::path left = ampify::TemporaryBeside(file);
+    std::ofstream(left) << "x";
+    fs::last_write_time(left, fs::file_time_type::clock::now() - std::chrono::minutes(1));
+    CHECK(ampify::IsMissing(file));
+    ampify::Settings settings;
+    CHECK(settings.Load(file));  // a first start: empty settings, not a failure
+}
+
 // A reader that finds the file missing takes it for a first start and one that reads half of it loses the rest, so
 // neither may happen while two writers replace it at once.
 TEST_CASE(TextUtil_WriteFileAtomicallyNeverShowsAMissingOrPartFile) {
@@ -255,10 +298,10 @@ TEST_CASE(TextUtil_WriteFileAtomicallyNeverShowsAMissingOrPartFile) {
     int missing = 0;
     int partial = 0;
     while (writers > 0) {
-        std::error_code ignored;
-        // Windows may refuse to show a file for a moment, which is not the same as having none (Settings::Load).
-        if (fs::status(file, ignored).type() == fs::file_type::not_found) missing++;
+        // Windows itself may not find it for a moment (shared_file.hpp): what counts is what Ampify's readers say.
+        if (ampify::IsMissing(file)) missing++;
         std::optional<std::string> text = ampify::ReadWholeFile(file);
+        if (!text) missing++;
         if (text && *text != one && *text != two) partial++;
     }
     first.join();

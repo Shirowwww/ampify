@@ -30,10 +30,12 @@ namespace ampify {
 namespace {
 
 constexpr int kMoveTries = 40;
-constexpr std::chrono::milliseconds kMovePause{5};
+constexpr int kOpenTries = 10;  // the interface reads settings too: it does not wait long for a file another program keeps
+constexpr std::chrono::milliseconds kPause{5};
 constexpr std::chrono::milliseconds kTurnWait{2000};
 // A write takes milliseconds: a temporary file this old was left by a process that ended before moving it.
 constexpr std::chrono::minutes kLeftoverAge{10};
+constexpr std::chrono::seconds kMovingAge{2};  // older than that, it is not on its way to its place either
 
 #ifdef _WIN32
 
@@ -99,6 +101,31 @@ bool MoveInOneStep(const std::filesystem::path& temporary, const std::filesystem
 
 #endif
 
+// The temporary files of `file` (TemporaryBeside), of every process.
+std::vector<std::filesystem::path> TemporariesOf(const std::filesystem::path& file) {
+    const std::string prefix = PathToUtf8(file.filename()) + ".";
+    std::vector<std::filesystem::path> found;
+    std::error_code ec;
+    std::filesystem::directory_iterator entry(file.parent_path().empty() ? "." : file.parent_path(), ec);
+    for (; !ec && entry != std::filesystem::directory_iterator(); entry.increment(ec)) {
+        const std::string name = PathToUtf8(entry->path().filename());
+        if (name.size() > prefix.size() + 4 && name.compare(0, prefix.size(), prefix) == 0 && entry->path().extension() == ".tmp") {
+            found.push_back(entry->path());
+        }
+    }
+    return found;
+}
+
+// Whether a next content of `file` was written just now: it stays beside until it is in place.
+bool IsBeingReplaced(const std::filesystem::path& file) {
+    const auto oldest = std::filesystem::file_time_type::clock::now() - kMovingAge;
+    for (const std::filesystem::path& temporary : TemporariesOf(file)) {
+        std::error_code gone;  // in place since the folder was listed
+        if (std::filesystem::last_write_time(temporary, gone) > oldest || gone) return true;
+    }
+    return false;
+}
+
 }  // namespace
 
 std::filesystem::path TemporaryBeside(const std::filesystem::path& file) {
@@ -109,25 +136,42 @@ std::filesystem::path TemporaryBeside(const std::filesystem::path& file) {
 }
 
 void RemoveLeftovers(const std::filesystem::path& file) {
-    const std::string prefix = PathToUtf8(file.filename()) + ".";
-    std::error_code ec;
     const auto oldest = std::filesystem::file_time_type::clock::now() - kLeftoverAge;
-    for (const auto& entry : std::filesystem::directory_iterator(file.parent_path().empty() ? "." : file.parent_path(), ec)) {
-        const std::string name = PathToUtf8(entry.path().filename());
+    for (const std::filesystem::path& temporary : TemporariesOf(file)) {
         std::error_code ignored;
-        if (name.size() <= prefix.size() + 4 || name.compare(0, prefix.size(), prefix) != 0 ||
-            entry.path().extension() != ".tmp" || entry.last_write_time(ignored) > oldest || ignored) {
-            continue;
-        }
-        std::filesystem::remove(entry.path(), ignored);
+        if (std::filesystem::last_write_time(temporary, ignored) > oldest || ignored) continue;
+        std::filesystem::remove(temporary, ignored);
     }
+}
+
+bool IsMissing(const std::filesystem::path& file) {
+    const auto notFound = [&file] {
+        std::error_code ignored;
+        return std::filesystem::status(file, ignored).type() == std::filesystem::file_type::not_found;
+    };
+    // When it is not being replaced, the file is asked for again: it may have come between the two questions.
+    for (int tries = 1; notFound(); tries++) {
+        if (tries == kMoveTries || !IsBeingReplaced(file)) return notFound();
+        std::this_thread::sleep_for(kPause);
+    }
+    return false;
+}
+
+std::ifstream OpenShared(const std::filesystem::path& file) {
+    std::ifstream in(file, std::ios::binary);
+    std::error_code ignored;
+    for (int tries = 1; !in && tries < kOpenTries && !std::filesystem::is_directory(file, ignored) && !IsMissing(file); tries++) {
+        std::this_thread::sleep_for(kPause);
+        in = std::ifstream(file, std::ios::binary);
+    }
+    return in;
 }
 
 bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::path& target) {
     for (int tries = 1; !MoveInOneStep(temporary, target); tries++) {
         std::error_code ignored;
-        if (tries == kMoveTries || !std::filesystem::is_regular_file(target, ignored)) return false;
-        std::this_thread::sleep_for(kMovePause);
+        if (tries == kMoveTries || std::filesystem::is_directory(target, ignored)) return false;
+        std::this_thread::sleep_for(kPause);
     }
     return true;
 }
@@ -163,7 +207,7 @@ FileTurn::FileTurn(const std::filesystem::path& file) {
             m_taken = false;
             return;
         }
-        std::this_thread::sleep_for(kMovePause);
+        std::this_thread::sleep_for(kPause);
     }
 }
 

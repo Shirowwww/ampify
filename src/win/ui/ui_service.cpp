@@ -582,9 +582,9 @@ void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::f
     std::error_code error;
     auto written = std::filesystem::last_write_time(shared.kit / "settings.txt", error);
     if (error || (stamp && *stamp == written)) return;
-    stamp = written;
     Settings settings;
-    settings.Load(shared.kit / "settings.txt");
+    if (!settings.Load(shared.kit / "settings.txt")) return;  // unreadable for now: asked again at the next pass
+    stamp = written;
     uirender::AppleTweaks tweaks = uirender::ReadAppleTweaks(settings);
     bool closeChanged = false;
     {

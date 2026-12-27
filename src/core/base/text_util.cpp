@@ -62,7 +62,7 @@ std::string_view TrimSpace(std::string_view text) {
 }
 
 std::optional<std::string> ReadWholeFile(const std::filesystem::path& file) {
-    std::ifstream in(file, std::ios::binary);
+    std::ifstream in = OpenShared(file);
     if (!in) return std::nullopt;
     std::ostringstream buffer;
     buffer << in.rdbuf();

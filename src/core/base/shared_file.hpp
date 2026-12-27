@@ -4,6 +4,7 @@
 // both of Apple's processes and the command line all read and write state.txt and settings.txt within a few seconds.
 
 #include <filesystem>
+#include <fstream>
 
 namespace ampify {
 
@@ -15,9 +16,16 @@ std::filesystem::path TemporaryBeside(const std::filesystem::path& file);
 // are ten minutes old: each name is new, so nothing else would ever replace them.
 void RemoveLeftovers(const std::filesystem::path& file);
 
-// Moves `temporary` over `target` in one step, so no reader ever finds the target missing. A reader that holds it open
-// makes Windows refuse: tried again for a fifth of a second. False, with both files left as they are, after that.
+// Moves `temporary` over `target` in one step. A reader that holds it open makes Windows refuse: tried again for a fifth
+// of a second. False, with both files left as they are, after that. Windows' step is not always instant: once in some
+// thousands, the target cannot be found for 6 to 52 ms. Read it with OpenShared, and ask IsMissing whether it exists.
 bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::path& target);
+
+// Whether `file` does not exist. One that is being replaced (MoveOver) or that the system refuses to show exists.
+bool IsMissing(const std::filesystem::path& file);
+
+// `file` opened for reading, in binary, after a short wait when it is being replaced or held by another program.
+std::ifstream OpenShared(const std::filesystem::path& file);
 
 // One process at a time between the reading of `file` and its writing, for as long as this lives. Not Taken when
 // another process kept its turn for two seconds. Where the system gives no lock, the turn is taken without one.

@@ -10,14 +10,13 @@
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
 #include <filesystem>
-#include <fstream>
 #include <memory>
-#include <sstream>
 
 #include "../../core/base/i18n.hpp"
 #include "../../core/base/settings.hpp"
 #include "../../core/base/settings_catalog.hpp"
 #include "../../core/theme/layout.hpp"
+#include "../../core/base/shared_file.hpp"
 #include "../../core/base/text_util.hpp"
 #include "../../core/ui_render/mods.hpp"
 #include "../../core/ui/user_order.hpp"
@@ -82,11 +81,9 @@ bool WriteSidebar(UiService::Shared& shared, const std::vector<std::string>& key
     const std::filesystem::path file = shared.kit / std::string(th::LayoutFileName(th::LayoutKind::Sidebar));
     std::optional<th::LayoutConfig> existing;
     std::error_code failed;
-    if (std::ifstream in(file, std::ios::binary); in) {
-        std::stringstream text;
-        text << in.rdbuf();
+    if (std::optional<std::string> text = ReadWholeFile(file)) {
         std::vector<std::string> problems;
-        existing = th::ParseLayout(text.str(), problems);
+        existing = th::ParseLayout(*text, problems);
         if (!existing) {
             std::filesystem::path aside = file;
             aside += ".invalid";
@@ -97,7 +94,7 @@ bool WriteSidebar(UiService::Shared& shared, const std::vector<std::string>& key
             }
             shared.journal.Write("Settings: sidebar.json was not valid, copied to sidebar.json.invalid");
         }
-    } else if (std::filesystem::exists(file, failed)) {
+    } else if (!IsMissing(file)) {
         error = "(sidebar.json could not be read)";
         return false;
     }

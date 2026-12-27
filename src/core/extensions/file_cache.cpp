@@ -46,11 +46,12 @@ fs::path FileCache::PathOf(std::string_view key) const { return m_folder / (Md5H
 
 std::optional<std::string> FileCache::Read(std::string_view key) const {
     const fs::path path = PathOf(key);
+    // Most first questions find nothing, and a value lost for once is only fetched again: not worth ReadWholeFile's look
+    // at the whole folder for one being replaced.
+    std::error_code error;
+    if (!fs::exists(path, error)) return std::nullopt;
     std::optional<std::string> text = ReadWholeFile(path);
-    if (text) {
-        std::error_code error;
-        fs::last_write_time(path, fs::file_time_type::clock::now(), error);  // used: the last to go
-    }
+    if (text) fs::last_write_time(path, fs::file_time_type::clock::now(), error);  // used: the last to go
     return text;
 }
 

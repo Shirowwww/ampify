@@ -2,12 +2,10 @@
 
 #include <cctype>
 #include <charconv>
-#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <mutex>
 #include <system_error>
-#include <thread>
 
 #include "shared_file.hpp"
 #include "text_util.hpp"
@@ -24,25 +22,6 @@ constexpr const char* kLineEnd = "\n";
 #endif
 
 bool FitsOnOneLine(std::string_view text) { return text.find_first_of("\r\n") == std::string_view::npos; }
-
-// True only when the system says the file is not there: one it refuses to show for now is not missing.
-bool IsMissing(const std::filesystem::path& path) {
-    std::error_code ignored;
-    return std::filesystem::status(path, ignored).type() == std::filesystem::file_type::not_found;
-}
-
-// The file opened for reading, in binary: in text mode Windows' runtime ends a file at the first 0x1A character, and
-// the next save lost every setting after it. Windows refuses for a moment while another process puts a new content in place.
-std::ifstream OpenToRead(const std::filesystem::path& path) {
-    constexpr int kTries = 10;
-    constexpr std::chrono::milliseconds kPause{5};
-    std::ifstream in(path, std::ios::binary);
-    for (int tries = 1; !in && tries < kTries && !IsMissing(path); tries++) {
-        std::this_thread::sleep_for(kPause);
-        in = std::ifstream(path, std::ios::binary);
-    }
-    return in;
-}
 
 }  // namespace
 
@@ -64,8 +43,9 @@ bool Settings::Load(const std::filesystem::path& path) {
 
     // Linux opens a directory as a stream that reads nothing: it must fail like on Windows, or a save would follow.
     std::error_code ignored;
-    if (std::filesystem::exists(path, ignored) && !std::filesystem::is_regular_file(path, ignored)) return false;
-    std::ifstream in = OpenToRead(path);
+    if (std::filesystem::is_directory(path, ignored)) return false;
+    // Binary: in text mode Windows' runtime ends a file at the first 0x1A character, and the next save lost the rest.
+    std::ifstream in = OpenShared(path);
     if (!in) return IsMissing(path);
 
     std::string line;

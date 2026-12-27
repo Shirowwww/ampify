@@ -41,6 +41,7 @@
 #include "../../core/ui/panel_radius.hpp"
 #include "../../core/base/settings.hpp"
 #include "../../core/base/settings_catalog.hpp"
+#include "../../core/base/shared_file.hpp"
 #include "../../core/base/text_util.hpp"
 #include "../../core/kit/whats_new.hpp"
 #include "../../core/theme/retired.hpp"
@@ -73,8 +74,7 @@ constexpr int kMaxAsideCopies = 100;  // copies of one retired folder kept in ki
 // current order, none hidden. The user then edits it (docs/themes/format.md, "Sidebar and home").
 void WriteSidebarIfMissing(const std::filesystem::path& kit, theme::TreeBackend& tree) {
     std::filesystem::path file = kit / std::string(theme::LayoutFileName(theme::LayoutKind::Sidebar));
-    std::error_code error;
-    if (std::filesystem::exists(file, error)) return;
+    if (!IsMissing(file)) return;
     std::optional<theme::Selector> items = theme::ParseSelector("NavigationViewItem");
     if (!items) return;
     std::vector<std::string> names = theme::NamesMatching(tree.Snapshot(), *items);

@@ -13,7 +13,8 @@ namespace ampify {
 // The text without the leading and trailing characters std::isspace accepts (space, tab, CR, LF, VT, FF).
 std::string_view TrimSpace(std::string_view text);
 
-// Every byte of a file, read in binary mode (no newline translation, a BOM is kept). Nothing when it cannot be opened.
+// Every byte of a file, read in binary mode (no newline translation, a BOM is kept). Nothing when it cannot be opened;
+// one that is being replaced is waited for (OpenShared, shared_file.hpp).
 std::optional<std::string> ReadWholeFile(const std::filesystem::path& file);
 
 // How WriteFileAtomically ended. CannotWrite: the temporary file could not be written. CannotReplace: the target could
@@ -21,8 +22,8 @@ std::optional<std::string> ReadWholeFile(const std::filesystem::path& file);
 enum class WriteResult { Written, CannotWrite, CannotReplace };
 
 // Replaces `file` with `bytes` (binary, no newline translation) through a temporary file beside it, so a crash
-// mid-write keeps the previous content. The change is made in one step (shared_file.hpp): another process sees the old
-// content or the new one, never a missing file. The temporary file is gone after a failure. The folder must exist.
+// mid-write keeps the previous content. The change is made in one step (shared_file.hpp): ReadWholeFile and Settings see
+// the old content or the new one, never a missing file. The temporary file is gone after a failure. The folder must exist.
 WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes);
 
 // True for well-formed UTF-8: no overlong form, surrogate, stray continuation byte or value above U+10FFFF.

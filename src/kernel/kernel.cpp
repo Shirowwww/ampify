@@ -8,7 +8,6 @@
 #include <filesystem>
 #include <fstream>
 #include <optional>
-#include <sstream>
 #include <string>
 #include <thread>
 #include <vector>
@@ -25,6 +24,7 @@
 #include "../core/kit/reload.hpp"
 #include "../core/kit/safe_mode.hpp"
 #include "../core/base/settings.hpp"
+#include "../core/base/shared_file.hpp"
 #include "../core/base/text_util.hpp"
 #include "../core/ui/ui_model.hpp"
 #include "../core/ui_render/apple_tweaks.hpp"
@@ -66,24 +66,23 @@ constexpr DWORD kLaterProcessWaitMs = 5000;  // a later AppleMusic.exe that only
 
 // The theme's script follows settings.txt, then the new requests of reload.txt run (src/core/kit/reload.hpp), with the
 // settings on disk: `ampify` may have just enabled the element. A missing reload.txt counts as empty: the first text
-// is only the baseline, so a file that is created later is not missed.
-void ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatcher& watcher, ampify::ExtensionLoader& loader,
+// is only the baseline, so a file that is created later is not missed. False when a file could not be read for now: the
+// requests wait for the next pass.
+bool ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatcher& watcher, ampify::ExtensionLoader& loader,
                            ampify::Settings& settings) {
-    std::string text;
-    std::ifstream in(kit / "reload.txt", std::ios::binary);
-    if (in) {
-        std::ostringstream buffer;
-        buffer << in.rdbuf();
-        text = buffer.str();
-    }
-
-    std::vector<ampify::ReloadRequest> requests = watcher.Requests(text);
+    const std::filesystem::path file = kit / "reload.txt";
+    const std::optional<std::string> text = ampify::ReadWholeFile(file);
+    if (!text && !ampify::IsMissing(file)) return false;  // taken for empty, its requests would all run again
     ampify::Settings now;
-    if (now.Load(kit / "settings.txt")) loader.FollowTheme(settings, now);  // unreadable: the theme stays as it is
-    if (requests.empty()) return;
+    if (!now.Load(kit / "settings.txt")) return false;
+
+    std::vector<ampify::ReloadRequest> requests = watcher.Requests(text.value_or(""));
+    loader.FollowTheme(settings, now);
+    if (requests.empty()) return true;
 
     settings = now;
     loader.Apply(requests, settings);
+    return true;
 }
 
 HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
@@ -238,6 +237,7 @@ DWORD WINAPI KernelMain(LPVOID) {
         ampify::ReloadWatcher reload;
         ampify::win::KitWatch kitFiles(kit);  // reload.txt is read again only once something at the kit's root moved
         auto nextReload = std::chrono::steady_clock::now();
+        bool reloadDue = false;
         while (true) {
             winHost.Service([](const std::string& elementId, const std::string& combo) {
                 loader.DeliverKey(elementId, combo);
@@ -256,7 +256,8 @@ DWORD WINAPI KernelMain(LPVOID) {
                 if (playerWatcher.Progressed()) loader.DeliverPlayer("progress", snapshot);
             }
             if (std::chrono::steady_clock::now() >= nextReload) {
-                if (kitFiles.Moved()) ServiceReloadRequests(kit, reload, loader, settings);
+                reloadDue = kitFiles.Moved() || reloadDue;
+                if (reloadDue) reloadDue = !ServiceReloadRequests(kit, reload, loader, settings);
                 nextReload = std::chrono::steady_clock::now() + kReloadEvery;
             }
             std::this_thread::sleep_for(ampify::kServiceTick);

@@ -5,6 +5,7 @@
 #include <system_error>
 
 #include "internal.hpp"
+#include "../core/base/shared_file.hpp"
 #include "../core/base/text_util.hpp"
 
 namespace ampify {
@@ -75,7 +76,12 @@ std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error
         target = kit.Backups() / name;
     }
 
-    if (std::filesystem::exists(kit.Settings()) && !CopyTree(kit.Settings(), target / "settings.txt", error)) {
+    // Apple Music may be replacing the settings: read as such, for a backup without them would restore without them.
+    std::error_code made;
+    std::filesystem::create_directories(target, made);
+    const std::optional<std::string> settings = ReadWholeFile(kit.Settings());
+    if (settings ? WriteFileAtomically(target / "settings.txt", *settings) != WriteResult::Written : !IsMissing(kit.Settings())) {
+        error = "cannot copy: " + PathToUtf8(kit.Settings());
         return std::nullopt;
     }
     for (std::string_view folder : kElementKindFolders) {

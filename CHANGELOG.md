@@ -8,6 +8,11 @@
   They were GIFs, at 15 frames a second at most and cut at 20 seconds (#47).
 - `Ampify.http.webpFromVideo` makes an animated WebP of a short video, as `gifFromVideo` makes a GIF.
 
+### Other
+
+- Ampify no longer takes its settings for empty when it reads them while they are being saved. Windows can then say for
+  a moment that the file does not exist: a backup or an export made just then had no settings in it.
+
 ## 1.9.7 (2026-12-27)
 
 Animated covers loop without stopping, and a line of lyrics lights up wherever you can click it.

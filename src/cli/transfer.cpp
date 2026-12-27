@@ -77,12 +77,6 @@ std::string WithSecretsOf(std::string text, const Settings& current) {
     return text;
 }
 
-std::string WithSecretsOf(std::string text, const std::filesystem::path& settingsFile) {
-    Settings current;
-    current.Load(settingsFile);
-    return WithSecretsOf(std::move(text), current);
-}
-
 // Profile names use the same rules as element ids: they become folder names.
 bool CheckProfileName(Context& ctx, const std::string& name) {
     if (IsElementId(name)) return true;
@@ -115,12 +109,20 @@ bool ReplaceSettings(Context& ctx, const std::string& text, std::string& error) 
         error = "in use by another program: " + PathToUtf8(ctx.kit.Settings());
         return false;
     }
-    return WriteTextFile(ctx.kit.Settings(), WithSecretsOf(text, ctx.kit.Settings()), error);
+    Settings current;
+    if (!current.Load(ctx.kit.Settings())) {  // replaced all the same, they would take the remote's token with them
+        error = "cannot read: " + PathToUtf8(ctx.kit.Settings());
+        return false;
+    }
+    return WriteTextFile(ctx.kit.Settings(), WithSecretsOf(text, current), error);
 }
 
 int ProfileSave(Context& ctx, const std::string& name) {
     std::string text;
-    if (!ReadWholeFile(ctx.kit.Settings(), text)) text.clear();  // no settings yet: the profile starts empty
+    // No settings yet: the profile starts empty. Settings that cannot be read must not replace a good profile.
+    if (!ReadWholeFile(ctx.kit.Settings(), text) && !IsMissing(ctx.kit.Settings())) {
+        return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
+    }
     std::string error;
     if (!WriteTextFile(ctx.kit.Profiles() / name / "settings.txt", WithoutSecrets(text), error)) return Failure(ctx, error);
     ctx.out << "Profile " << name << " saved. It only holds the settings, not the elements.\n";
@@ -182,7 +184,7 @@ int CmdExport(Context& ctx) {
 
     std::vector<ZipSource> files;
     files.push_back({std::string(kExportMarker), {}, std::string(kExportFormat)});
-    if (std::filesystem::is_regular_file(ctx.kit.Settings(), ec)) {
+    if (!IsMissing(ctx.kit.Settings())) {
         std::string text;
         if (!ReadWholeFile(ctx.kit.Settings(), text)) return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
         files.push_back({"settings.txt", {}, WithoutSecrets(text)});
