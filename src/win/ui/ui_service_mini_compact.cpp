@@ -54,10 +54,11 @@ void Take(MiniParts& parts, const xaml::FrameworkElement& element) {
     }
 }
 
-MiniParts FindParts(const xaml::UIElement& content) {
+// Until `enough` says so: the panes' lyrics are many elements to go through for nothing.
+MiniParts FindParts(const xaml::UIElement& content, bool (*enough)(const MiniParts&) = Complete) {
     MiniParts parts;
     std::vector<xaml::DependencyObject> queue{content};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit && !Complete(parts); i++) {
+    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit && !enough(parts); i++) {
         if (auto element = queue[i].try_as<xaml::FrameworkElement>()) Take(parts, element);
         int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
         for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
@@ -201,9 +202,14 @@ void FollowMiniCompact(UiService::Shared& shared, WindowContext& context, const 
 
 controls::Grid MiniAlbumControls(const xaml::UIElement& content) {
     if (!content) return nullptr;
-    const MiniParts parts = FindParts(content);
-    const bool shown = parts.album && parts.album.Visibility() == xaml::Visibility::Visible;
-    return shown ? parts.controls : nullptr;
+    const auto shown = [](const MiniParts& parts) {
+        return parts.album && parts.album.Visibility() == xaml::Visibility::Visible;
+    };
+    const MiniParts parts =
+        FindParts(content, [](const MiniParts& found) {
+            return found.album && (found.controls || found.album.Visibility() != xaml::Visibility::Visible);
+        });
+    return shown(parts) ? parts.controls : nullptr;
 }
 
 void ReleaseMiniCompact(WindowContext& context) noexcept {
