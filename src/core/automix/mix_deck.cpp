@@ -60,9 +60,9 @@ constexpr double kSlideFar = 2;
 constexpr double kMaxSpeed = 1.5;
 constexpr double kMaxPadSeconds = 0.2;   // of empty frames at the start of a stream: more is the song's own silence
 constexpr double kGainSeconds = 0.02;   // new gains are reached this far ahead of what both streams have written
-// Of the gains: up to 0.8 s given ahead (thirty points at most) and a third of a second behind at the session's pace,
-// for streams 20 ms apart.
-constexpr size_t kCurvePoints = 64;
+// Of the gains: up to 0.8 s given ahead (thirty points for most plans, some two hundred for one with every key and
+// curve there), and what is behind them, for streams 20 ms apart.
+constexpr size_t kCurvePoints = 512;
 // A stream's first blocks are written before Windows takes anything: they say nothing of how it is taken.
 constexpr std::uint64_t kPreRollBlocks = 8;
 
@@ -659,8 +659,8 @@ void MixDeck::SetRemix(const Remix& remix, double nextTempo, double first, doubl
         if (!m_open || m_channels != 2) return;
         sampleRate = m_rate;
     }
-    Remixed main{RemixFx(sampleRate, nextTempo), remix.next, first, last};
-    Remixed tail{RemixFx(sampleRate, remix.tempo), remix.current, first, last};
+    Remixed main{RemixFx(sampleRate, nextTempo), remix.next, first, last, remix.tempo / 60};
+    Remixed tail{RemixFx(sampleRate, remix.tempo), remix.current, first, last, remix.tempo / 60};
     std::lock_guard<std::mutex> guard(m_lock);  // released before `main` and `tail`, now the old ones, are freed
     if (!m_open || m_rate != sampleRate || m_channels != 2) return;
     std::swap(m_mainRemix, main);
@@ -672,7 +672,8 @@ void MixDeck::EndRemix() {
     m_mainRemix.leaving = m_tailRemix.leaving = true;
 }
 
-// The effects count their beats from the very frame at which A is at the first key.
+// The effects count their beats from the very frame at which A is at the first key, and go by A's time: B starts some
+// 60 ms late, that much further into it (MixSession::LearnSwitchDelay), so its beats are not counted from its start.
 void MixDeck::Remixed::Run(float* samples, size_t frames, double from, double to, int sampleRate) {
     if (fx.Empty() || frames == 0) return;
     size_t skipped = 0;
@@ -689,6 +690,7 @@ void MixDeck::Remixed::Run(float* samples, size_t frames, double from, double to
         for (RemixSettings::Filter& filter : now.filters) filter.on = false;
         now.repeater.on = now.gate.on = now.flanger.on = now.delay.on = now.reverb.on = false;
     }
+    fx.Place((std::max(from, first) - first) * beatsPerSecond);
     fx.Run(samples + skipped * 2, frames - skipped, now);
 }
 
@@ -1131,6 +1133,7 @@ bool MixDeck::TakeMainBlock(const DeckBlock& block, int sampleRate, int channels
 // handed now is heard about together. Near enough for the curves; nothing is compared any more.
 void MixDeck::LeaveMainStream() {
     m_leftStream = m_mainFeed.stream;
+    m_mainRemix.fx.Restart();
     m_oldEnd.reset();
     if (m_exact) m_oldEnd = static_cast<std::int64_t>(m_mainFrames - m_emptyEnd) + m_apart;
     m_emptyHead = 0;

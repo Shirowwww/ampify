@@ -1047,6 +1047,58 @@ TEST_CASE(AutoMixDeck_ARemixIsOnEachSongFromTheFirstKeyToTheLast) {
     CHECK(std::equal(dryMain.begin(), dryMain.begin() + 3 * kRate * 2, wetMain.begin()));
 }
 
+// Apple's player starts B late, on a point set as much further into it: B's beats fall on the plan's, and its effects
+// with them, not with its first frame. Nor with A's last frames, when Apple's player plays some after the first key.
+TEST_CASE(AutoMixDeck_ARemixKeepsTheBeatOfASongThatStartsLate) {
+    constexpr double kFirst = 4, kBeat = 0.5;
+    for (const double left : {kFirst - 0.02, kFirst + 0.02}) {
+        auto play = [&](bool remixed) {
+            Rig rig(Song(12, 8), Song(8, 9));
+            rig.Run(3.0);
+            REQUIRE(rig.Align().has_value());
+            if (remixed) {
+                ampify::automix::Remix remix;
+                remix.tempo = 60 / kBeat;
+                remix.next.gate = {kFirst, 1, {{kFirst, 1}}};
+                rig.deck.SetRemix(remix, remix.tempo, kFirst, 8);
+            }
+            rig.aEnd = static_cast<size_t>(left * kRate);
+            rig.deck.SetGains({1, 0, 1, 1}, 0.5);
+            rig.Run(kFirst + 0.06 - 3.0);
+            rig.onB = true;
+            rig.Run(3.0);
+            return rig.mainOut;
+        };
+        const std::vector<float> dry = play(false), wet = play(true);
+        REQUIRE(dry.size() == wet.size());
+        for (int beat = 1; beat < 5; beat++) {
+            auto kept = [&](double from, double to) {
+                const auto frame = [&](double at) { return static_cast<size_t>((kFirst + (beat + at) * kBeat) * kRate); };
+                return Rms(wet, frame(from), frame(to)) / Rms(dry, frame(from), frame(to));
+            };
+            CHECK(kept(0.03, 0.42) > 0.99);
+            CHECK(kept(0.58, 0.92) < 0.01);
+        }
+    }
+}
+
+// A plan may move its gains at a hundred points within what is sent ahead: the ones heard now are not lost to them.
+TEST_CASE(AutoMixDeck_GainsSentAheadInManyPointsLeaveThePresentAlone) {
+    Rig rig(Song(12, 8));
+    rig.Run(3.0);
+    REQUIRE(rig.Align().has_value());
+    rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+    rig.Run(1.0);
+    std::vector<std::pair<double, DeckGains>> points;
+    for (int i = 1; i <= 200; i++) points.push_back({0.004 * i, {0, i <= 100 ? 1.0 : 0.0, 1, 1}});
+    rig.deck.SetGainsAhead(points, rig.volume);
+    const size_t from = rig.out.size() / 2;
+    rig.Run(0.8);
+    const double before = Rms(rig.out, from - kRate / 5, from);
+    CHECK(Rms(rig.out, from + kRate / 20, from + kRate / 4) > 0.5 * before);
+    CHECK(Rms(rig.out, from + kRate / 2, from + 7 * kRate / 10) < 0.01 * before);
+}
+
 // While A's speed moves, its effects keep to its own beats: a gate shut for the second half of each beat is shut there
 // from the first beat to the last, whatever the speed is by then.
 TEST_CASE(AutoMixDeck_ARemixStaysOnTheBeatOfASongWhoseSpeedMoves) {

@@ -28,6 +28,8 @@ constexpr double kGateRise = 0.05;
 constexpr double kFlangeSeconds = 0.05;    // at centre 0; a thousandth of it at 1
 constexpr double kFlangeSpread = 6.9146;   // ln 1000, as measured
 
+constexpr double kShiftStep = 0.05;  // of a frame, each frame: a beat 10 ms off is in place 0.2 s later
+
 constexpr double kSendSeconds = 0.2;  // the reverb's send on its way, to 1/e of what is left
 
 // The delay's sound loses its lows and its highs: poles and gain at the two rates music comes in, as in the reverb.
@@ -70,6 +72,21 @@ RemixFx::RemixFx(int sampleRate, double beatsPerMinute) {
     m_delayHighPole = std::pow(band.highPole, band.rate / sampleRate);
     m_delayLowPole = std::pow(band.lowPole, band.rate / sampleRate);
     m_delayGain = band.gain * (1 - m_delayLowPole) / (1 - band.lowPole);
+}
+
+void RemixFx::Place(double beats) {
+    m_shiftTo = beats * m_beat - static_cast<double>(m_at);
+    if (m_at == 0) m_shift = m_shiftTo;
+}
+
+void RemixFx::Restart() {
+    for (Line* line : {&m_heard, &m_flange, &m_repeat}) {
+        const size_t written = std::min(m_at * 2, line->frames.size());  // a few milliseconds, at the switch of songs
+        std::fill_n(line->frames.begin(), written, 0.0f);
+    }
+    m_repeats = {};
+    m_repeating = false;
+    m_at = 0;
 }
 
 // A cutoff moves by its logarithm, whether the filter is heard or not.
@@ -126,14 +143,15 @@ void RemixFx::Repeated(double* frame, const RemixSettings::Repeater& set) {
     if (!m_repeating || piece != m_piece) {
         if (!m_repeating) {
             m_repeatFrom = static_cast<double>(m_at) + kSwitchSeconds * m_rate;
-            m_heardFrom = std::floor(m_repeatFrom / piece) * piece;
+            m_grid = m_shift;
+            m_heardFrom = std::floor((m_repeatFrom + m_grid) / piece) * piece - m_grid;
             m_heardTo = m_heardFrom + piece;
         }
         m_oldPiece = m_piece;
         m_oldFrom = m_pieceFrom;
         m_oldLeft = m_repeating ? 1 : 0;
         m_piece = piece;
-        m_pieceFrom = std::floor(m_repeatFrom / piece) * piece;
+        m_pieceFrom = std::floor((m_repeatFrom + m_grid) / piece) * piece - m_grid;
         m_repeating = true;
     }
     auto read = [&](double from, double length, double* out) {
@@ -161,7 +179,7 @@ void RemixFx::Repeated(double* frame, const RemixSettings::Repeater& set) {
 void RemixFx::Gated(double* frame, const RemixSettings::Gate& set) {
     const double on = m_gates.Step(set.on, m_switch);
     if (on == 0) return;
-    const double place = std::fmod(static_cast<double>(m_at) / m_beat / set.beats, 1.0);
+    const double place = std::fmod((static_cast<double>(m_at) + m_shift) / m_beat / set.beats, 1.0);
     const double fall = 0.5 - kGateFall / 2;
     double open = place < fall ? 1 : std::max(0.0, 1 - (place - fall) / kGateFall);
     if (place > 1 - kGateRise) open = (place - (1 - kGateRise)) / kGateRise;
@@ -173,7 +191,7 @@ void RemixFx::Gated(double* frame, const RemixSettings::Gate& set) {
 void RemixFx::Flanged(double* frame, const RemixSettings::Flanger& set) {
     const double on = m_flanges.Step(set.on, m_switch);
     if (on > 0) Glide(m_mix, set.mix, m_glide);
-    const double way = std::fmod(static_cast<double>(m_at) / m_beat / set.beats, 1.0);  // out by the half, then back
+    const double way = std::fmod((static_cast<double>(m_at) + m_shift) / m_beat / set.beats, 1.0);  // out by the half, then back
     const double center = std::min(1.0, set.center + set.depth * std::abs(1 - 2 * way));
     const double delay = 1 + kFlangeSeconds * m_rate * std::exp(-kFlangeSpread * center);
     const auto whole = static_cast<size_t>(delay);
@@ -268,6 +286,7 @@ void RemixFx::Run(float* samples, size_t frames, const RemixSettings& settings) 
         for (size_t f = 0; f < 2; f++) {
             if (!heard[f]) Follow(m_filters[f], settings.filters[f]);
         }
+        m_shift += std::clamp(m_shiftTo - m_shift, -kShiftStep, kShiftStep);
         double frame[2] = {samples[i * 2], samples[i * 2 + 1]};
         Repeated(frame, settings.repeater);
         for (size_t n = 0; n < m_used; n++) Pass(m_order[n], frame, settings);

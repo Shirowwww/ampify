@@ -66,8 +66,15 @@ public:
 
     bool Empty() const { return m_rate == 0; }
 
-    // `samples` (interleaved stereo) through the effects, whose beats are counted from the first frame given.
+    // `samples` (interleaved stereo) through the effects, whose beats are counted from the first frame given, or from
+    // where Place says.
     void Run(float* samples, size_t frames, const RemixSettings& settings);
+
+    // The next frame is `beats` after the first beat: at once before anything was run, then little by little, so that
+    // a place known better later makes no click.
+    void Place(double beats);
+    // Another song's sound comes next: nothing of the one before is repeated into it, and its place is its own.
+    void Restart();
 
 private:
     // On and off over 50 ms: the sound goes into the effect along that ramp and comes out of it along the same one,
@@ -124,6 +131,9 @@ private:
     double m_delayGain = 0;
     double m_sendGlide = 0;
     size_t m_at = 0;      // frames since the start
+    double m_shift = 0;   // more of them since the first beat, and what that is on its way to
+    double m_shiftTo = 0;
+    double m_grid = 0;    // m_shift as the repeater came on: its pieces keep to it
 
     std::array<Effect, kEffects> m_order{};
     size_t m_used = 0;

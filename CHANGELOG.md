@@ -6,6 +6,9 @@
 
 - AutoMix turned on in the middle of a song, with the Atmos leveler off, now mixes the end of that song too. It used to
   start with the next one.
+- Extensions that put a gate, a repeater or a flanger on the next song of a mix (`remix`) now have it on that song's
+  beat. It was some 60 ms off.
+- A mix whose volumes move at more than about forty points within a second no longer jumps ahead of them.
 
 ## 1.9.6 (2026-12-27)
 

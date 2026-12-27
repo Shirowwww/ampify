@@ -314,6 +314,7 @@ private:
         RemixSong song;
         double first = 0;
         double last = 0;
+        double beatsPerSecond = 0;  // of A's time
         bool started = false;
         bool leaving = false;  // before the end: EndRemix
         size_t after = 0;  // frames since the end: the effects go out, then rest
