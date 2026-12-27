@@ -1066,6 +1066,23 @@ async function scrobbledArtists(credit, getAnswer) {
   return { artists: sent.map((post) => post.get("artist")), gets: fake.world.gets };
 }
 
+test("scrobbler leaves Apple's Single and EP out of the album's name", async () => {
+  const { manifest, source } = load("scrobbler");
+  for (const [album, sent] of [
+    ["Legends Never Die - Single", "Legends Never Die"], ["Hey Mama [Remixes] - EP", "Hey Mama [Remixes]"],
+    ["Single", "Single"], ["Songs - EPilogue", "Songs - EPilogue"], ["", ""],
+  ]) {
+    const fake = serviceAmpify(manifest, { config: { sessionKey: "session" } });
+    runIn(source, fake.context);
+    fake.emit("trackchange", playing(song("1", "Title", "Artist", album), 180_000));
+    await settle();
+    fake.tick(90_000);
+    await settle();
+    const albums = fake.world.posts.map((post) => new URLSearchParams(post.body).get("album"));
+    assert.deepEqual(albums.map((name) => name ?? ""), [sent, sent]);
+  }
+});
+
 test("scrobbler sends the first artist of a song by several", async () => {
   const duo = "Ellie Goulding & Juice WRLD";
   const several = await scrobbledArtists(duo, appleArtist(duo, "Ellie Goulding", duo));
