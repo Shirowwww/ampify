@@ -210,6 +210,7 @@
           .map(newestVersion)
           .filter((item) => typeof item.name === "string")
           .sort((a, b) => a.name.localeCompare(b.name));
+        if (!items.length) throw new Error(`${url}: no element`);
         return { text, items };
       } catch (error) {
         lastError = error;
