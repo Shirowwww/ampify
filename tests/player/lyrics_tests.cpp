@@ -252,6 +252,8 @@ TEST_CASE(Artwork_TheColorIsRrggbb) {
     CHECK(ampify::ArtworkColorHex(artwork) == "#12AB05");
     artwork.alpha = 0;
     CHECK(ampify::ArtworkColorHex(artwork) == "#12AB05");
+    artwork.alpha = artwork.red = artwork.green = artwork.blue = 255;
+    CHECK(ampify::ArtworkColorHex(artwork).empty());  // what Apple Music gives when it has none
 }
 
 TEST_CASE(Artwork_ReachesTheTrackOfTheSnapshotAndItsJson) {

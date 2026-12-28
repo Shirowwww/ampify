@@ -98,7 +98,7 @@ bool CheckBoxStyle(StyleKind style, const std::string& key, const Json& value, s
     } else if (box && key == "background") {
         const std::string* text = value.AsString();
         if (!text || !uirender::ParseBackground(*text)) {
-            return Fail(error, "background expects #RRGGBB, #AARRGGBB, acrylic, acrylic(#AARRGGBB, 0.6) or "
+            return Fail(error, "background expects #RRGGBB, #AARRGGBB, accent, acrylic, acrylic(#AARRGGBB, 0.6) or "
                                "linear-gradient(#top, #bottom)");
         }
     } else if (box && key == "padding") {
@@ -122,7 +122,9 @@ bool CheckTextStyle(const std::string& key, const Json& value, std::string* erro
         if (!WholeIn(value, 100, 900)) return Fail(error, "weight expects a whole number between 100 and 900");
     } else if (key == "color") {
         const std::string* text = value.AsString();
-        if (!text || !uirender::ParseColor(*text)) return Fail(error, "color expects #RRGGBB or #AARRGGBB");
+        if (!text || (*text != uirender::kAccentColor && !uirender::ParseColor(*text))) {
+            return Fail(error, "color expects #RRGGBB, #AARRGGBB or accent");
+        }
     } else if (key == "wrap") {
         if (!value.AsBool()) return Fail(error, "wrap expects true or false");
     } else if (key == "maxLines") {

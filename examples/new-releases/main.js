@@ -15,7 +15,7 @@ Ampify.i18n.define({
     checked: "Checked {hours} h ago", checkedNow: "Checked just now", failed: "Apple's catalog did not answer. Try again later.",
   },
   fr: {
-    title: "Nouveautés", period: "Période", days: "{days} derniers jours", singles: "Inclure les singles", checking: "Recherche…",
+    title: "Nouvelles sorties", period: "Période", days: "{days} derniers jours", singles: "Inclure les singles", checking: "Recherche…",
     empty: "Aucun artiste pour l'instant. Écoutez de la musique : les artistes que vous jouez sont vérifiés.",
     none: "Rien de nouveau de vos artistes ces {days} derniers jours.", single: "Single", ep: "EP", album: "Album",
     checked: "Vérifié il y a {hours} h", checkedNow: "Vérifié à l'instant", failed: "Le catalogue d'Apple n'a pas répondu. Réessayez plus tard.",
@@ -27,7 +27,7 @@ Ampify.i18n.define({
     checked: "Vor {hours} Std. geprüft", checkedNow: "Gerade geprüft", failed: "Der Apple-Katalog hat nicht geantwortet. Später erneut versuchen.",
   },
   es: {
-    title: "Novedades", period: "Periodo", days: "Últimos {days} días", singles: "Incluir sencillos", checking: "Buscando…",
+    title: "Nuevos lanzamientos", period: "Periodo", days: "Últimos {days} días", singles: "Incluir sencillos", checking: "Buscando…",
     empty: "Aún no hay artistas. Escucha música: se buscan novedades de los artistas que reproduces.",
     none: "Nada nuevo de tus artistas en los últimos {days} días.", single: "Sencillo", ep: "EP", album: "Álbum",
     checked: "Revisado hace {hours} h", checkedNow: "Revisado ahora mismo", failed: "El catálogo de Apple no respondió. Inténtalo más tarde.",
@@ -39,7 +39,7 @@ Ampify.i18n.define({
     checked: "Verificado há {hours} h", checkedNow: "Verificado agora", failed: "O catálogo da Apple não respondeu. Tente de novo mais tarde.",
   },
   ru: {
-    title: "Новинки", period: "Период", days: "Последние {days} дн.", singles: "Включать синглы", checking: "Проверка…",
+    title: "Новые релизы", period: "Период", days: "Последние {days} дн.", singles: "Включать синглы", checking: "Проверка…",
     empty: "Пока нет исполнителей. Послушайте музыку: новинки проверяются у тех, кого вы слушаете.",
     none: "У ваших исполнителей ничего нового за последние {days} дн.", single: "Сингл", ep: "EP", album: "Альбом",
     checked: "Проверено {hours} ч назад", checkedNow: "Проверено только что", failed: "Каталог Apple не ответил. Попробуйте позже.",
@@ -270,7 +270,11 @@ async function refresh() {
 
 // --- The page ----------------------------------------------------------------------------------------------------
 
-const isoDay = (iso) => String(iso).slice(0, 10);
+// "2026-12-25T08:00:00Z" as that day here too: as a time, it is the day before in America.
+function dayOf(iso) {
+  const [year, month, day] = String(iso).slice(0, 10).split("-").map(Number);
+  return Ampify.i18n.date(new Date(year, month - 1, day));
+}
 
 function visible() {
   const oldest = Date.now() - prefs.days * DAY_MS;
@@ -295,7 +299,7 @@ function Release({ release }) {
       h("stack", { grow: true },
         h(Text, { maxLines: 1, weight: 600 }, release.name),
         h(Text, { variant: "caption", maxLines: 1 },
-          [release.artist, t(release.kind), isoDay(release.date)].join(" · ")))));
+          [release.artist, t(release.kind), dayOf(release.date)].join(" · ")))));
 }
 
 function setPrefs(change) {

@@ -1243,6 +1243,8 @@ TEST_CASE(UiRender_ColorsAndBackgroundsKeepTheAlphaFirst) {
     CHECK(!ParseBackground("acrylic(#101010, 1.5)"));
     CHECK(!ParseBackground("acrylic(red)"));
     CHECK(!ParseBackground("blur"));
+    std::optional<Background> accent = ParseBackground("accent");
+    CHECK(accent && accent->accent && !accent->acrylic);
 
     std::optional<Background> gradient = ParseBackground("linear-gradient(#FF402020, #B3100808)");
     CHECK(gradient && gradient->gradient && !gradient->acrylic && gradient->color.r == 0x40 && gradient->end.a == 0xB3);

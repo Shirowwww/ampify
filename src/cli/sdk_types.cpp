@@ -486,6 +486,8 @@ declare const Ampify: {
     readonly language: string;
     define(messages: Record<string, Record<string, string>>): void;
     t(key: string, vars?: Record<string, unknown>): string;
+    number(value: number): string;        // "11,974", as the display language writes it
+    date(time: number | Date): string;    // "Dec 25, 2026"
   };
 
   // 5.7 Local services [provisional]: false when the setting of the service is 0

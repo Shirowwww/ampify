@@ -86,11 +86,10 @@ const CATALOG = "https://amp-api.music.apple.com/v1/catalog/";
 const TOKEN_KEPT_MS = 7 * 86400000;  // the token lasts a few months: read again weekly, or when refused
 const RETRY_MS = 600000;
 const CATALOG_ID = /^\d{1,19}$/;
-const COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
 
-// Storage: entries = [{ title, artist, album, at, color?, catalogId?, cover?, link? }], newest first.
+// Storage: entries = [{ title, artist, album, at, catalogId?, cover?, link? }], newest first.
 let entries = Ampify.storage.get("entries", []);
 const watchers = new Set();
 let current = null;  // { key, heardMs, positionMs, logged }
@@ -121,10 +120,9 @@ function playingCatalogId(track) {
 function log(track) {
   const catalogId = playingCatalogId(track);
   const cover = String(track.artwork || "").startsWith("https://") ? track.artwork : "";
-  const color = COLOR.test(String(track.artworkColor || "")) ? track.artworkColor : "";
   save([{
     title: cut(track.title), artist: cut(track.artist), album: cut(track.album), at: Date.now(),
-    ...(color ? { color } : {}), ...(catalogId ? { catalogId } : {}), ...(cover ? { cover } : {}),
+    ...(catalogId ? { catalogId } : {}), ...(cover ? { cover } : {}),
   }, ...entries]);
 }
 
@@ -279,23 +277,19 @@ const two = (n) => String(n).padStart(2, "0");
 const timeOf = (at) => two(new Date(at).getHours()) + ":" + two(new Date(at).getMinutes());
 const dayKey = (at) => new Date(at).toDateString();
 
-// A day in the interface's language, from numbers only: the script engine has no locale data.
-const DATE_ORDER = { en: "mdy", de: "dmy.", ja: "ymd/", zh: "ymd/", ko: "ymd." };
 function dayName(at) {
   if (dayKey(at) === dayKey(Date.now())) return t("today");
   const now = new Date(Date.now());
   // By the calendar: the day the clocks change has 23 or 25 hours.
   if (dayKey(at) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("yesterday");
-  const date = new Date(at);
-  const parts = { d: two(date.getDate()), m: two(date.getMonth() + 1), y: String(date.getFullYear()) };
-  const order = DATE_ORDER[Ampify.i18n.language] || "dmy/";
-  return order.slice(0, 3).split("").map((part) => parts[part]).join(order[3] || "/");
+  return Ampify.i18n.date(at);
 }
 
 function Line({ entry }) {
   const cover = entry.cover
     ? h("image", { src: entry.cover, label: entry.album || entry.title, width: 48, height: 48, cornerRadius: 6, fit: "cover" })
-    : h("stack", { width: 48, height: 48, cornerRadius: 6, background: entry.color || "#22FFFFFF" });
+    : h("layer", { width: 48, height: 48, cornerRadius: 6, background: "#22808080" },
+      h("icon", { icon: Ampify.icons.get("music"), size: 20, align: "center", valign: "center" }));
   const canOpen = Boolean(entry.link || entry.catalogId);
   return h(Card, { padding: "8,6,8,6", onClick: canOpen ? () => open(entry) : undefined, tooltip: canOpen ? t("open") : undefined },
     h("row", { gap: 12 },
@@ -357,7 +351,7 @@ function HistoryPage() {
     h("row", { gap: 8 },
       h(Button, { label: t("newer"), variant: "secondary", disabled: first === 0, onClick: () => setStart(Math.max(0, first - PAGE_SIZE)) }),
       h(Text, { variant: "caption", grow: true, align: "center", valign: "center" },
-        t("page", { from: first + 1, to: first + shown.length, count: entries.length })),
+        t("page", { from: first + 1, to: first + shown.length, count: Ampify.i18n.number(entries.length) })),
       h(Button, { label: t("older"), variant: "secondary", disabled: first + PAGE_SIZE >= entries.length,
                   onClick: () => setStart(first + PAGE_SIZE) })));
 }

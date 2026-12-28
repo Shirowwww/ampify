@@ -76,6 +76,10 @@ std::optional<Rgba> ParseColor(std::string_view text) {
 std::optional<Background> ParseBackground(std::string_view text) {
     text = TrimSpace(text);
     Background background;
+    if (text == kAccentColor) {
+        background.accent = true;
+        return background;
+    }
     if (text == "acrylic") {
         background.acrylic = true;
         background.themed = true;

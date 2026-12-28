@@ -320,7 +320,7 @@ TEST_CASE(UiTree_AcceptsALayerWithStyleAttributes) {
         R"({"type":"image","src":"https://example.com/a.jpg","fit":"cover","opacity":0.8,"cornerRadius":12},)"
         R"j({"type":"stack","background":"acrylic(#CC000000, 0.6)","padding":"48,32,48,32","cornerRadius":0,)j"
         R"("align":"center","valign":"stretch","maxWidth":900,"minWidth":200,"width":800,"height":600,"children":[)"
-        R"({"type":"text","text":"Song","size":64,"weight":700,"color":"#FFFFFF","align":"center","wrap":false,)"
+        R"({"type":"text","text":"Song","size":64,"weight":700,"color":"accent","align":"center","wrap":false,)"
         R"("maxLines":2,"grow":true},)"
         R"({"type":"text","text":"line","opacity":0.4,"scale":1.1,"transition":"opacity 400ms, scale 0.3s"}]},)"
         R"({"type":"row","background":"acrylic","padding":8,"children":[{"type":"button","label":"x","align":"end"}]}]})");

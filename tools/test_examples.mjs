@@ -1436,6 +1436,8 @@ function fakeI18n(language) {
       const text = tables[language]?.[key] ?? tables.en?.[key] ?? key;
       return String(text).replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all));
     },
+    number: (value) => new Intl.NumberFormat(language).format(value),
+    date: (time) => new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time),
   };
 }
 
@@ -1788,7 +1790,6 @@ test("listening-stats opens the page of the very song, never another one of the 
     "an album named with a sign only keeps its songs, and only its own");
 
   const day = new Date(2026, 10, 9).getTime();
-  assert.equal(context.dateOf(day), "09/11/2026");
   assert.deepEqual(plainCopy(context.datesOf([{ first: day, last: day + 5 }], { last: day + 9, added: 1 })),
     { first: day, added: 0, last: day + 9 });
   assert.deepEqual(plainCopy(context.datesOf([{}], { last: 0, added: day })), { first: 0, added: day, last: 0 },
@@ -1822,6 +1823,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
       useEffect: (fn) => world.effects.push(fn),
     },
     components: { Button: "Button", Card: "Card", Text: "Text" },
+    icons: { get: (name) => `<svg data-icon="${name}"/>` },
     i18n: fakeI18n(language),
     locale: "fr-FR",
     log: () => {},
@@ -1937,7 +1939,7 @@ test("play-history lists a song once it has played 10 seconds, each play on its 
   const { world, stored, tick } = fake;
   assert.equal(world.entries[0].label, "Play history");
   assert.equal(historyAmpify({ language: "fr" }).world.entries[0].label, "Historique d'écoute");
-  const track = { id: "t-1", queueItemId: 11, title: "Lucid Dreams", artist: "Juice WRLD", album: "Goodbye", artworkColor: "#112233" };
+  const track = { id: "t-1", queueItemId: 11, title: "Lucid Dreams", artist: "Juice WRLD", album: "Goodbye" };
   world.state = { playing: true, positionMs: 0, track };
   tick();
   assert.equal(stored.get("entries"), undefined, "5 seconds: skipped at once, not a listen");
@@ -1945,7 +1947,7 @@ test("play-history lists a song once it has played 10 seconds, each play on its 
   assert.equal(stored.get("entries").length, 1);
   tick(10);
   assert.equal(stored.get("entries").length, 1, "listed once per play");
-  assert.deepEqual(Object.keys(stored.get("entries")[0]).sort(), ["album", "artist", "at", "color", "title"]);
+  assert.deepEqual(Object.keys(stored.get("entries")[0]).sort(), ["album", "artist", "at", "title"]);
 
   world.state = { playing: false, positionMs: 60000, track: { ...track, queueItemId: 12, title: "Paused" } };
   tick(4);
@@ -2130,13 +2132,13 @@ test("play-history shows a page of 30 lines under their day, under 300 nodes, an
   assert.ok(nodeCount(page) < 300, "the interface takes 300 nodes at most");
   let texts = historyTexts(page);
   assert.ok(texts.includes("Today") && texts.includes("Song 0") && texts.includes("Song 29") && !texts.includes("Song 30"));
-  assert.ok(texts.includes("1–30 of 1000"));
+  assert.ok(texts.includes("1–30 of 1,000"));
   const button = (label) => findNodes(page, (node) => node.type === "Button" && node.props.label === label)[0];
   assert.equal(button("Newer").props.disabled, true);
   button("Older").props.onClick();
   page = fake.draw();
   texts = historyTexts(page);
-  assert.ok(texts.includes("Song 30") && texts.includes("31–60 of 1000"));
+  assert.ok(texts.includes("Song 30") && texts.includes("31–60 of 1,000"));
 
   button("Clear the history").props.onClick();
   page = fake.draw();
@@ -3973,7 +3975,7 @@ test("new-releases asks the catalog for the artist, then their albums, and lists
   const cards = allNodes(fake.react.page.tree).filter((node) => node.type === "card");
   assert.deepEqual(cards.map((card) => textsOf(card)[0]), ["Cuff It", "Big Album", "Short Thing"], "newest first, the 60-day window");
   assert.deepEqual(textsOf(cards[0])[1].split(" · ").slice(0, 2), ["Beyoncé", "Single"]);
-  assert.match(textsOf(cards[1])[1], /^Beyoncé · Album · \d{4}-\d{2}-\d{2}$/);
+  assert.match(textsOf(cards[1])[1], /^Beyoncé · Album · [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
   assert.match(textsOf(cards[2])[1], /^Beyoncé · EP ·/);
   assert.equal(allNodes(cards[0]).find((node) => node.type === "image").src, "https://is1-ssl.mzstatic.com/image/thumb/a2/300x300bb.jpg");
 

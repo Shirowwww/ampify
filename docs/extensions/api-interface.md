@@ -188,10 +188,10 @@ A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 n
 | `align`, `valign` | Any | `start`, `center`, `end`, `stretch`; `align` on text: `left`, `center`, `right` |
 | `grow` | Any | `true`: takes the space left in a `row` or `stack` (no effect in a `grid`) |
 | `inert` | Any | `true`: no clicks, hover or focus, children included; still drawn |
-| `background` | `stack`, `row`, `layer`, `card` | `#RRGGBB`, `#AARRGGBB`, `acrylic`, `acrylic(#AARRGGBB, 0.6)`, `linear-gradient(#top, #bottom)` |
+| `background` | `stack`, `row`, `layer`, `card` | `#RRGGBB`, `#AARRGGBB`, `accent` (since 2.0), `acrylic`, `acrylic(#AARRGGBB, 0.6)`, `linear-gradient(#top, #bottom)` |
 | `padding` | `stack`, `row`, `layer`, `card` | A number or `"top,right,bottom,left"` |
 | `cornerRadius`, `width`, `height`, `minWidth`, `maxWidth` | Containers, `image` | Pixels |
-| `size`, `weight`, `color` | `text` | 8 to 120 px; 100 to 900; `#RRGGBB` |
+| `size`, `weight`, `color` | `text` | 8 to 120 px; 100 to 900; `#RRGGBB`, or `accent` for the theme's (since 2.0) |
 | `wrap`, `maxLines` | `text` | `false` for one line; 0 to 100 |
 
 An attribute no node reads, such as `onclick` for `onClick`, is ignored; the log names it once (since 1.9.8).

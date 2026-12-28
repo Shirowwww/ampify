@@ -38,6 +38,19 @@ const char kI18n[] = R"AMPIFYJS(
       if (pattern === undefined) pattern = name;
       return fillText(pattern, vars);
     },
+    // 11974.5 as "11 974,5" in French and "11,974.5" in English.
+    number(value) {
+      const plain = String(Number(value));
+      const parts = /^(-?)(\d+)(?:\.(\d+))?$/.exec(plain);
+      if (!parts) return plain;
+      const whole = parts[2].replace(/\B(?=(\d{3})+$)/g, text(native.i18nGroup));
+      return parts[1] + whole + (parts[3] ? text(native.i18nDecimal) + parts[3] : "");
+    },
+    // The day of a time in ms or of a Date, on this PC's clock: "25 d\u00e9c. 2026", "Dec 25, 2026". "" when there is none.
+    date(time) {
+      const day = new Date(time);
+      return Number.isNaN(day.getTime()) ? "" : native.i18nDate(day.getFullYear(), day.getMonth() + 1, day.getDate());
+    },
   };
 )AMPIFYJS";
 

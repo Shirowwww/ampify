@@ -79,6 +79,9 @@ std::string ArtworkAddress(const ArtworkReading& artwork) {
 std::string ArtworkColorHex(const ArtworkReading& artwork) {
     if (!artwork.hasColor) return "";
     if (artwork.alpha == 0 && artwork.red == 0 && artwork.green == 0 && artwork.blue == 0) return "";
+    // Apple Music 1.1795 gives white for every cover.
+    constexpr int kWhite = 255;
+    if (artwork.red == kWhite && artwork.green == kWhite && artwork.blue == kWhite) return "";
     char text[8];
     std::snprintf(text, sizeof text, "#%02X%02X%02X", artwork.red, artwork.green, artwork.blue);
     return text;

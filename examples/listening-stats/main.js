@@ -166,7 +166,8 @@ Ampify.i18n.define({
   },
 });
 const t = (key, values) => Ampify.i18n.t(key, values);
-const playCount = (count) => (count === 1 ? t("play") : t("playCount", { count }));
+const number = (value) => Ampify.i18n.number(value);
+const playCount = (count) => (count === 1 ? t("play") : t("playCount", { count: number(count) }));
 
 const TICK_MS = 5000;
 const PLAY_AFTER_MS = 30000;
@@ -178,7 +179,6 @@ const MAX_SONGS_PER_DAY = 400;  // a day of non-stop listening is far below this
 const MAX_SONGS_IN_ALL = 20000;  // keeps the storage small; past it, only songs already counted grow
 const KEPT_SONGS = 1000;  // never fewer than this since the start, to make room
 const DAY_MS = 86400000;
-const ACCENT = "#FA2D48";
 const CHART_HEIGHT = 96;
 const noHours = () => Array.from({ length: 24 }, () => 0);
 
@@ -346,7 +346,7 @@ function groupBy(songs, field) {
 function duration(ms) {
   const minutes = Math.round(ms / 60000);
   if (minutes < 60) return t("minutes", { minutes });
-  return t("hours", { hours: Math.floor(minutes / 60), minutes: minutes % 60 });
+  return t("hours", { hours: number(Math.floor(minutes / 60)), minutes: minutes % 60 });
 }
 
 // --- The page --------------------------------------------------------------------------------------------------------
@@ -368,7 +368,7 @@ function Bars({ values, labels }) {
         grow: true,
         valign: "end",
         height: Math.max(2, Math.round((value / highest) * CHART_HEIGHT)),
-        background: value > 0 ? ACCENT : "#33FFFFFF",
+        background: value > 0 ? "accent" : "#33FFFFFF",
         cornerRadius: 3,
       }))),
     h("row", null, ...labels.map((label) => h(Text, { key: label, grow: true, size: 11, maxLines: 1 }, label))));
@@ -386,7 +386,7 @@ const short = (text) => {
 function Ranked({ rank, name, detail, note, onClick }) {
   return h(Card, { padding: "8,6,8,6", onClick, tooltip: t("openDetails") },
     h("row", { gap: 12 },
-      h(Text, { size: 15, weight: 700, color: ACCENT, width: 20, valign: "center" }, String(rank)),
+      h(Text, { size: 15, weight: 700, color: "accent", width: 20, valign: "center" }, String(rank)),
       h("stack", { grow: true, gap: 0, valign: "center" },
         h(Text, { size: 15, weight: 600, maxLines: 1 }, short(name)),
         note ? h(Text, { variant: "caption", maxLines: 1 }, short(note)) : null),
@@ -517,17 +517,6 @@ function songsOf(target, songs) {
 // The library's entry of a song: its year, genre and length, which this device's counts do not keep.
 const libraryEntry = (target) => (library || []).find((song) => same(song.title, target.name) && same(song.artist, target.artist));
 
-// A date in the interface's language, from numbers only: the script engine has no locale data.
-const DATE_ORDER = { en: "mdy", de: "dmy.", ja: "ymd/", zh: "ymd/" };
-function dateOf(time) {
-  if (!time) return "";
-  const date = new Date(time);
-  const parts = { d: String(date.getDate()).padStart(2, "0"), m: String(date.getMonth() + 1).padStart(2, "0"), y: String(date.getFullYear()) };
-  const order = DATE_ORDER[Ampify.i18n.language] || "dmy/";
-  const separator = order[3] || "/";
-  return order.slice(0, 3).split("").map((part) => parts[part]).join(separator);
-}
-
 const clock = (ms) => (ms > 0 ? Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0") : "");
 
 // First and last listen: Ampify's own record, then Apple's last play and the day the song joined the library.
@@ -585,13 +574,13 @@ function DetailPage() {
     h(Header, { target, found, entry, mine }),
     h(Text, { variant: "caption" }, t(lastPeriod)),
     h("row", { gap: 12 },
-      h(Tile, { value: String(plays), label: t("plays") }),
+      h(Tile, { value: number(plays), label: t("plays") }),
       h(Tile, { value: duration(listened), label: t("time") }),
-      target.kind === "song" ? null : h(Tile, { value: String(mine.length), label: t("songs") })),
+      target.kind === "song" ? null : h(Tile, { value: number(mine.length), label: t("songs") })),
     h("row", { gap: 12 },
       dates.first || dates.added
-        ? h(Tile, { value: dateOf(dates.first || dates.added), label: t(dates.first ? "firstPlay" : "added") }) : null,
-      dates.last ? h(Tile, { value: dateOf(dates.last), label: t("lastPlay") }) : null),
+        ? h(Tile, { value: Ampify.i18n.date(dates.first || dates.added), label: t(dates.first ? "firstPlay" : "added") }) : null,
+      dates.last ? h(Tile, { value: Ampify.i18n.date(dates.last), label: t("lastPlay") }) : null),
     target.kind === "song"
       ? null
       : h(Card, { title: t("topSongs") },
@@ -631,9 +620,9 @@ function StatsPage() {
     h(Text, { variant: "caption", wrap: true }, t(period === "library" ? "libraryNote" : "deviceNote")),
     h("row", { gap: 12 },
       h(Tile, { value: duration(listened), label: t("time") }),
-      h(Tile, { value: String(plays), label: t("plays") }),
-      h(Tile, { value: String(songs.filter((song) => song.plays > 0).length), label: t("songs") }),
-      h(Tile, { value: String(artistCount), label: t("artists") })),
+      h(Tile, { value: number(plays), label: t("plays") }),
+      h(Tile, { value: number(songs.filter((song) => song.plays > 0).length), label: t("songs") }),
+      h(Tile, { value: number(artistCount), label: t("artists") })),
     plays === 0
       ? h(Text, { size: 15, wrap: true }, t(period === "library" && libraryFailed ? "libraryError" : "empty"))
       : h(Fragment, null, hours ? h(Charts, { period, hours }) : null, h(Tops, { songs })));

@@ -61,7 +61,7 @@ Ampify.uri.isPlaylist(link)
 Ampify.uri.isArtist(link)
 Ampify.uri.isStation(link)
 Ampify.icons.get(name)           // SVG string
-Ampify.icons.names()
+Ampify.icons.names()              // play, pause, next, heart, timer... and music (since 2.0)
 Ampify.crypto.md5(text)          // hexadecimal
 ```
 

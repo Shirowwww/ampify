@@ -56,7 +56,7 @@ fr:
       fact: Un clic chacun dans le Marketplace
     - name: Apps
       text: Des pages dans la barre latérale pour vos statistiques d'écoute (heures, écoutes, artistes, morceaux et albums préférés) et pour les nouveautés des artistes que vous écoutez.
-      fact: Statistiques d'écoute, Nouveautés
+      fact: Statistiques d'écoute, Nouvelles sorties
     - name: Les paroles à votre façon
       text: Choisissez combien de lignes entourent celle qui est chantée, centrées ou à gauche, floutez les autres ou gardez-les nettes, sur un fond sombre ou tiré de la pochette.
       fact: Dans le panneau et en plein écran

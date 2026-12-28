@@ -24,9 +24,13 @@ struct Rgba {
 // "#RRGGBB" or "#AARRGGBB" (the alpha first, as XAML writes it).
 std::optional<Rgba> ParseColor(std::string_view text);
 
-// `background`: a color, "acrylic" (the theme's in-app acrylic), or "acrylic(#AARRGGBB, 0.6)" (tint and tint
+// As a `color` or a `background`: the accent of the theme, or the one chosen over it.
+constexpr std::string_view kAccentColor = "accent";
+
+// `background`: a color, "accent", "acrylic" (the theme's in-app acrylic), or "acrylic(#AARRGGBB, 0.6)" (tint and tint
 // opacity; the opacity may be left out).
 struct Background {
+    bool accent = false;
     bool acrylic = false;
     bool themed = false;  // plain "acrylic": the tint comes from the theme
     Rgba color;           // the solid color, the acrylic tint, or the gradient's top

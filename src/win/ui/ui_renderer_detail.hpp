@@ -201,6 +201,7 @@ inline bool SameLength(double a, double b) {
 inline media::Brush MakeBackground(const std::string& text) {
     std::optional<uirender::Background> parsed = uirender::ParseBackground(text);
     if (!parsed) return nullptr;
+    if (parsed->accent) return BrushResource(L"AccentFillColorDefaultBrush");
     if (parsed->gradient) {
         media::LinearGradientBrush gradient;
         gradient.StartPoint({0, 0});

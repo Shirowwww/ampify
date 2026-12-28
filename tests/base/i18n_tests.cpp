@@ -9,6 +9,7 @@
 #include "../../src/cli/element.hpp"
 #include "../../src/cli/messages.hpp"
 #include "../../src/core/base/i18n.hpp"
+#include "../../src/core/base/locale_format.hpp"
 #include "../../src/core/base/text_util.hpp"
 #include "../service_host.hpp"
 #include "../support.hpp"
@@ -165,6 +166,41 @@ TEST_CASE(I18n_CommandLineTextsAreEnglish) {
     CHECK(ampify::cli::Tr("unknownCommand", {{"command", "x"}}) == "unknown command: x");
     CHECK(ampify::cli::Tr("needsId", {{"action", "install"}}) == "install needs an id");
     CHECK(ampify::cli::Tr("absent") == "absent");
+}
+
+TEST_CASE(LocaleFormat_ADayIsWrittenAsTheLocaleDoes) {
+    CHECK(ampify::i18n::DateText("fr-FR", 2026, 12, 25) == "25 d\xC3\xA9" "c. 2026");
+    CHECK(ampify::i18n::DateText("en-US", 2026, 12, 25) == "Dec 25, 2026");
+    const std::string german = ampify::i18n::DateText("de-DE", 2026, 12, 5);
+    CHECK(german.starts_with("5. Dez") && german.ends_with(" 2026"));  // "Dez" or "Dez.", by the Windows version
+    CHECK(ampify::i18n::DateText("ja-JP", 2026, 12, 25) == "2026\xE5\xB9\xB4" "12\xE6\x9C\x88" "25\xE6\x97\xA5");
+    CHECK(ampify::i18n::DateText("fr", 2026, 12, 25) == ampify::i18n::DateText("fr-FR", 2026, 12, 25));
+    CHECK(ampify::i18n::DateText("en-US", 2026, 2, 30).empty());
+    for (const char* language : {"es", "pt", "ru", "zh", "zh-hant", "it", "ko"}) {
+        std::string shown = ampify::i18n::DateText(language, 2026, 12, 25);
+        CHECK(shown.find("2026") != std::string::npos);
+        CHECK(shown.find("25") != std::string::npos);
+        CHECK(shown.front() != ' ' && shown.front() != ',' && shown.back() != ' ' && shown.back() != ',');
+    }
+}
+
+TEST_CASE(I18nModule_NumbersAndDatesInTheDisplayLanguage) {
+    const std::string script = R"(
+        const { number, date } = Ampify.i18n;
+        Ampify.log("n " + [0, 999, 1000, 11974, 1234567, -1234.5, 0.25, "x"].map(number).join(" | "));
+        Ampify.log("d " + date(new Date(2026, 11, 25, 23, 59)) + " | " + date(new Date(2026, 0, 2).getTime()) + " | [" + date("no") + "]");
+    )";
+    ampify::test::ServiceFixture<> f;
+    f.host.locale = "en-US";
+    auto english = f.Make("format-en", script);
+    CHECK(english->Start());
+    CHECK(f.Logged("[format-en] n 0 | 999 | 1,000 | 11,974 | 1,234,567 | -1,234.5 | 0.25 | NaN"));
+    CHECK(f.Logged("[format-en] d Dec 25, 2026 | Jan 2, 2026 | []"));
+
+    f.host.locale = "de-DE";
+    auto german = f.Make("format-de", script);
+    CHECK(german->Start());
+    CHECK(f.Logged("[format-de] n 0 | 999 | 1.000 | 11.974 | 1.234.567 | -1.234,5 | 0,25 | NaN"));
 }
 
 TEST_CASE(I18nModule_TextsOfAnElementInTheDisplayLanguage) {

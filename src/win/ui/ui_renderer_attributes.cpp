@@ -40,6 +40,9 @@ static void SetTextStyle(const controls::TextBlock& block, const RenderNode& nod
     if (std::optional<uirender::Rgba> color = uirender::ParseColor(node.Text("color"))) {
         block.Foreground(media::SolidColorBrush(ToColor(*color)));
         colored = true;
+    } else if (node.Text("color") == uirender::kAccentColor) {
+        block.Foreground(BrushResource(L"AccentTextFillColorPrimaryBrush"));
+        colored = true;
     } else if (colored) {
         // A caption was made with the secondary brush: it gets it back, the other texts their style's brush.
         if (node.Text("variant") == "caption") block.Foreground(BrushResource(L"TextFillColorSecondaryBrush"));
@@ -213,6 +216,9 @@ void XamlRenderer::Setters::Lyrics(Mounted& mounted, const RenderNode& node, con
     // Without a colour, the theme's text colour, as a text node: white vanished on a light theme (Paper light).
     std::optional<winrt::Windows::UI::Color> color;
     if (std::optional<uirender::Rgba> parsed = uirender::ParseColor(node.Text("color"))) color = ToColor(*parsed);
+    if (node.Text("color") == uirender::kAccentColor) {
+        if (auto accent = BrushResource(L"AccentTextFillColorPrimaryBrush").try_as<media::SolidColorBrush>()) color = accent.Color();
+    }
     ColourLyrics(view, color);
     if (size != view.size) {
         view.size = size;

@@ -49,7 +49,7 @@ le fond. Le réglage vaut pour le panneau des paroles comme pour le lecteur plei
 
 [Statistiques d'écoute](../market/listening-stats.html) compte vos heures, vos écoutes et vos artistes, morceaux et
 albums préférés. [Historique d'écoute](../market/play-history.html) liste ce que vous avez écouté, et
-[Nouveautés](../market/new-releases.html) montre les dernières sorties de vos artistes.
+[Nouvelles sorties](../market/new-releases.html) montre les dernières sorties de vos artistes.
 
 ## Qu'est-ce qu'Ampify peut ajouter d'autre ?
 

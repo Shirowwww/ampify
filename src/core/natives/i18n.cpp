@@ -3,6 +3,7 @@
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../base/i18n.hpp"
+#include "../base/locale_format.hpp"
 
 namespace ampify::natives {
 
@@ -22,6 +23,13 @@ struct I18nNatives : ScriptBridge {
         std::string shown = i18n::Text(String(ctx, argc, argv, 0).value_or(""));
         return JS_NewStringLen(ctx, shown.data(), shown.size());
     }
+
+    // native.i18nDate(year, month, day): the day as the display locale writes it, "" for a day that does not exist.
+    AMPIFY_NATIVE(DateShown) {
+        auto part = [&](int index) { return static_cast<int>(Number(ctx, argc, argv, index)); };
+        std::string shown = i18n::DateText(HostOf(Owner(ctx)).Locale(), part(0), part(1), part(2));
+        return JS_NewStringLen(ctx, shown.data(), shown.size());
+    }
 };
 
 }  // namespace
@@ -29,7 +37,12 @@ struct I18nNatives : ScriptBridge {
 void DefineI18n(api::NativeScope& scope) {
     scope.Function("i18nKit", I18nNatives::KitText, 1);
     scope.Function("i18nKitShown", I18nNatives::KitTextShown, 1);
-    scope.String("i18nLanguage", i18n::LanguageCode(ScriptBridge::HostOf(&scope.extension()).Locale()));
+    scope.Function("i18nDate", I18nNatives::DateShown, 3);
+    const std::string locale = ScriptBridge::HostOf(&scope.extension()).Locale();
+    const i18n::NumberMarks marks = i18n::NumberMarksOf(locale);
+    scope.String("i18nLanguage", i18n::LanguageCode(locale));
+    scope.String("i18nGroup", marks.group);
+    scope.String("i18nDecimal", marks.decimal);
 }
 
 }  // namespace ampify::natives
