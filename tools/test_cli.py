@@ -538,6 +538,17 @@ class Marketplace(AmpifyTestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         return json.loads(result.stdout)
 
+    def test_a_local_catalog_and_its_archives_are_read_from_an_address_with_escapes(self):
+        folder = os.path.join(self.tmp, "my catalog")
+        os.makedirs(folder)
+        address = file_url(os.path.join(folder, "spaced.zip")).replace(" ", "%20")
+        entry, archive = self.entry_for(self.write_element("spaced", "extension"), address)
+        shutil.move(archive, os.path.join(folder, "spaced.zip"))
+        path = self.write_catalog([entry], name=os.path.join("my catalog", "catalog.json"))
+        result = self.ampify("install", "spaced", "--yes", "--catalog", file_url(path).replace(" ", "%20"))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.kit, "extensions", "spaced", "main.js")))
+
     def test_market_json_lists_the_elements_new_since_an_earlier_reading_until_seen(self):
         os.makedirs(self.kit, exist_ok=True)  # state.txt goes in the kit, which a real install always has
         first = self.write_catalog([self.demo_entry, self.night_entry], name="first.json")
@@ -1482,6 +1493,19 @@ class Development(AmpifyTestCase):
                 handle.write("after\n")
             logs.wait_for("after")
         self.assertEqual([line.strip() for line in logs.lines], ["before", "after"])
+
+    def test_logs_follow_ends_with_its_reader(self):
+        path = self.write_journal("before\n")
+        with subprocess.Popen([Ampify, "--kit-dir", self.kit, "logs", "--follow", "--interval", "100"],
+                              stdout=subprocess.PIPE) as logs:
+            self.assertEqual(logs.stdout.readline().strip(), b"before")
+            logs.stdout.close()
+            try:
+                with open(path, "a", encoding="utf-8") as handle:
+                    handle.write("after\n")
+                logs.wait(timeout=20)
+            finally:
+                logs.kill()
 
     def test_logs_follow_waits_for_the_end_of_a_line_half_written(self):
         path = self.write_journal("before\nhalf")

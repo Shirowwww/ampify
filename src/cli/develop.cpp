@@ -215,7 +215,7 @@ int CmdLogs(Context& ctx) {
         }
         ctx.out << std::flush;
 
-        if (!ctx.options.follow) return 0;
+        if (!ctx.options.follow || !ctx.out) return 0;  // nobody reads any more: `ampify logs --follow | head`
         passes++;
         if (ctx.options.maxCycles > 0 && passes >= ctx.options.maxCycles) return 0;
         std::this_thread::sleep_for(interval);

@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <charconv>
 #include <fstream>
 #include <iterator>
 #include <map>
@@ -44,13 +45,31 @@ constexpr std::string_view kRequiredKitFiles[] = {kCliFile, kLauncherFile, kKern
 constexpr std::uintmax_t kMaxReadmeBytes = 256 * 1024;
 constexpr int kReadmeSeconds = 15;
 
+// "%20" becomes a space, as a browser writes one in an address. A '%' no two hexadecimal digits follow stays.
+std::string WithoutEscapes(std::string_view address) {
+    std::string text;
+    for (size_t at = 0; at < address.size(); at++) {
+        unsigned value = 0;
+        const char* const digits = address.data() + at + 1;
+        if (address[at] == '%' && at + 2 < address.size() &&
+            std::from_chars(digits, digits + 2, value, 16).ptr == digits + 2) {
+            text.push_back(static_cast<char>(value));
+            at += 2;
+        } else {
+            text.push_back(address[at]);
+        }
+    }
+    return text;
+}
+
 // file:///C:/dev/x.zip becomes C:/dev/x.zip, and file:///home/me/x.zip becomes /home/me/x.zip.
 std::string LocalPathOf(std::string_view url) {
     std::string_view rest = url.substr(7);  // after "file://"
     if (rest.size() >= 3 && rest[0] == '/' && std::isalpha(static_cast<unsigned char>(rest[1])) && rest[2] == ':') {
         rest.remove_prefix(1);
     }
-    return std::string(rest);
+    std::error_code ec;  // a file whose own name holds a "%20" is taken as it is
+    return std::filesystem::exists(Utf8ToPath(std::string(rest)), ec) ? std::string(rest) : WithoutEscapes(rest);
 }
 
 }  // namespace

@@ -70,8 +70,9 @@ std::string ReplaceProgramFiles(const std::vector<ProgramFile>& files) {
     for (const ProgramFile& file : files) {
         fs::copy_file(file.source, With(file.destination, ".new"), fs::copy_options::overwrite_existing, ec);
         if (ec) {
+            const std::string reason = ec.message();
             RemoveCopies(files);
-            return "cannot copy to " + PathToUtf8(file.destination);
+            return "cannot copy to " + PathToUtf8(file.destination) + " (" + reason + ")";
         }
     }
     std::vector<Replaced> done;
