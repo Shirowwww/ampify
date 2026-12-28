@@ -1,5 +1,6 @@
 // A theme's colours: colors.ini, the accent, the derived resources and resources.xaml.
 
+#include "../base/text_util.hpp"
 #include "accent.hpp"
 #include "theme.hpp"
 #include "theme_detail.hpp"
@@ -420,7 +421,7 @@ bool LoadDictionary(FileSource& files, const LoadOptions& options, Theme& theme)
     }
     if (!allAllowed) return false;
 
-    theme.resourceDictionary = std::move(*xaml);
+    theme.resourceDictionary = std::string(WithoutBom(*xaml));  // merged, it may end up inside another document
     return true;
 }
 

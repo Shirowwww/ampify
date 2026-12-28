@@ -174,6 +174,7 @@ private:
     std::map<NodeId, std::vector<HoverValue>> m_hovers;  // the state values the backend holds for each element
     std::map<std::pair<NodeId, PseudoElement>, Decor> m_decors;  // the ::before and ::after images in each panel
     std::string m_dictionary;  // the resource dictionary currently merged, empty when none
+    std::string m_refusedDictionary;  // the one the app could not read: not tried each pass
     std::set<std::string> m_reported;  // refusals already written to the log, so a timer does not repeat them
     std::map<std::string, Refusal> m_refusals;
     bool m_recordRefusedElements = false;

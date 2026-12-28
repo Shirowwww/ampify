@@ -99,6 +99,7 @@ public:
     std::vector<Element> elements;
     std::map<std::string, th::Value> resources;
     std::string dictionary;
+    int dictionarySets = 0;
     std::set<std::string> refusedProperties;
     int writes = 0;
     std::vector<std::string> written;  // the properties written, in order
@@ -263,6 +264,7 @@ public:
     }
 
     bool SetDictionary(std::string_view xaml) override {
+        dictionarySets++;
         if (xaml.find("REFUSE") != std::string_view::npos) return false;
         dictionary = std::string(xaml);
         return true;
@@ -1394,6 +1396,10 @@ TEST_CASE(Xaml_ExtractsResourceKeys) {
         CHECK(keys[0] == "A");
         CHECK(keys[1] == "B");
     }
+    CHECK(th::XamlKeys("<X x:Key = \"A\"/><X x:Key\r\n=\t'B'/>") == std::vector<std::string>({"A", "B"}));
+    CHECK(th::XamlKeys("<!-- <X x:Key=\"Old\"/> --><X x:Key=\"A\"/><!-- x:Key=\"Cut\"") == std::vector<std::string>({"A"}));
+    // A comment's marks inside CDATA are text: they hide no key.
+    CHECK(th::XamlKeys("<![CDATA[<!--]]><X x:Key=\"A\"/><![CDATA[-->]]>") == std::vector<std::string>({"A"}));
 }
 
 TEST_CASE(Theme_UsesTheRequestedSchemeAndFallsBack) {
@@ -1414,6 +1420,19 @@ TEST_CASE(Theme_UsesTheRequestedSchemeAndFallsBack) {
     CHECK(missing.scheme == "Base");  // falls back to the first scheme
     CHECK(!ProblemContaining(missing, "scheme \"Light\" not found").empty());
     if (OwnRules(missing) == 1) CHECK(missing.assignments[0].value.text == "#FFFA2D48");
+}
+
+TEST_CASE(Theme_LeavesOutTheByteOrderMarkOfItsResources) {
+    MemoryFiles files;
+    files.files["resources.xaml"] =
+        "\xEF\xBB\xBF<ResourceDictionary><X x:Key=\"AccentFillColorDefaultBrush\"/></ResourceDictionary>";
+    th::Theme theme = Load(files);
+    CHECK(theme.usable);
+    CHECK(theme.resourceDictionary.starts_with("<ResourceDictionary"));
+
+    // Two dictionaries make one document: a mark inside it would be text.
+    std::string merged = th::CombineDictionaries({theme.resourceDictionary, theme.resourceDictionary});
+    CHECK(merged.find("\xEF\xBB\xBF") == std::string::npos);
 }
 
 TEST_CASE(Theme_RefusesResourcesOutsideTheAllowedList) {
@@ -2908,16 +2927,30 @@ TEST_CASE(Engine_DoesNotRefuseAValueForAnElementGoneSinceTheSnapshot) {
 TEST_CASE(Engine_ReportsADictionaryTheInterfaceRefuses) {
     MemoryFiles files;
     files.files["resources.xaml"] = "<ResourceDictionary>REFUSE</ResourceDictionary>";
+    files.files["colors.ini"] = "[Base]\nAccentFillColorDefaultBrush = 0A84FF\n";
     th::Theme theme = Load(files);
     CHECK(theme.usable);
 
     FakeTree tree;
+    tree.resources["AccentFillColorDefaultBrush"] = Brush("#FF000000");
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
     th::ThemeEngine engine(journal);
 
     th::ThemeEngine::Report report = engine.Apply(theme, tree);
-    CHECK(report.refused == 1);
+    CHECK(log.str().find("resource dictionary refused") != std::string::npos);
+    CHECK(tree.dictionary.empty());
+    CHECK(tree.resources["AccentFillColorDefaultBrush"].text == "#FF0A84FF");
+
+    // Read once, not at each pass, until the file changes.
+    CHECK(engine.Apply(theme, tree).refused == report.refused);
+    CHECK(tree.dictionarySets == 1);
+    files.files["resources.xaml"] = "<ResourceDictionary><X x:Key=\"AccentFillColorDefaultBrush\"/></ResourceDictionary>";
+    engine.Apply(Load(files), tree);
+    CHECK(tree.dictionarySets == 2);
+    CHECK(!tree.dictionary.empty());
+    files.files.erase("resources.xaml");
+    engine.Apply(Load(files), tree);
     CHECK(tree.dictionary.empty());
 }
 

@@ -783,8 +783,14 @@ void ThemeEngine::ApplyResources(const Theme& theme, TreeBackend& tree, Report& 
 
 void ThemeEngine::ApplyDictionary(const Theme& theme, TreeBackend& tree, Report& report) {
     if (theme.resourceDictionary == m_dictionary) return;
+    if (!m_refusedDictionary.empty() && theme.resourceDictionary == m_refusedDictionary) {
+        report.refused++;
+        return;
+    }
 
     if (!tree.SetDictionary(theme.resourceDictionary)) {
+        m_refusedDictionary = theme.resourceDictionary;
+        m_dictionary.clear();  // the one merged before is out already
         Refuse("dictionary", "resource dictionary refused by the interface", report);
         return;
     }
@@ -874,6 +880,7 @@ void ThemeEngine::Restore(TreeBackend& tree, bool keepMoves) {
         }
         m_dictionary.clear();
     }
+    m_refusedDictionary.clear();
 
     m_hovers.clear();
     m_decors.clear();

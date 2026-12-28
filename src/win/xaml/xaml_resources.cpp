@@ -262,7 +262,13 @@ bool XamlTreeBackend::SetDictionary(std::string_view xaml) {
     MarkResourcesDirty("dictionary");
     if (xaml.empty()) return true;
 
-    xaml::ResourceDictionary dictionary = xaml::Markup::XamlReader::Load(winrt::to_hstring(std::string(xaml))).try_as<xaml::ResourceDictionary>();
+    // XAML that does not read throws: it costs the theme this file only, not its colours and rules.
+    xaml::ResourceDictionary dictionary{nullptr};
+    try {
+        dictionary = xaml::Markup::XamlReader::Load(winrt::to_hstring(std::string(xaml))).try_as<xaml::ResourceDictionary>();
+    } catch (const winrt::hresult_error&) {
+        return false;
+    }
     if (!dictionary) return false;
     merged.Append(dictionary);
     m_merged = dictionary;

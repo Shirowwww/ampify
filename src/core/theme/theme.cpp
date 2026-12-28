@@ -604,6 +604,28 @@ std::string ReadDefaultScheme(FileSource& files) {
     return ParseManifest(*text, "", kKitApiMajor, nullptr).partial.defaultScheme.value_or("");
 }
 
+namespace {
+
+// An XML document without its comments. A CDATA section is kept as it is: what looks like a comment there is text.
+std::string WithoutComments(std::string_view xml) {
+    std::string kept;
+    size_t pos = 0;
+    while (pos < xml.size()) {
+        const size_t comment = xml.find("<!--", pos);
+        const size_t data = xml.find("<![CDATA[", pos);
+        const bool isComment = comment < data;
+        const size_t open = std::min(comment, data);
+        const std::string_view closing = isComment ? "-->" : "]]>";
+        const size_t close = open == std::string_view::npos ? open : xml.find(closing, open + (isComment ? 4 : 9));
+        const size_t next = close == std::string_view::npos ? xml.size() : close + closing.size();
+        kept += xml.substr(pos, (isComment ? open : next) - pos);
+        pos = next;
+    }
+    return kept;
+}
+
+}  // namespace
+
 bool IsEmptyDictionary(std::string_view xaml) {
     size_t open = xaml.find("<ResourceDictionary");
     if (open == std::string_view::npos) return TrimSpace(xaml).empty();
@@ -613,29 +635,26 @@ bool IsEmptyDictionary(std::string_view xaml) {
 
     size_t close = xaml.rfind("</ResourceDictionary>");
     if (close == std::string_view::npos || close < end) return false;
-    std::string body(xaml.substr(end + 1, close - end - 1));
     // Comments do not count as entries.
-    for (size_t comment = body.find("<!--"); comment != std::string::npos; comment = body.find("<!--")) {
-        size_t stop = body.find("-->", comment);
-        body.erase(comment, stop == std::string::npos ? std::string::npos : stop + 3 - comment);
-    }
-    return TrimSpace(body).empty();
+    return TrimSpace(WithoutComments(xaml.substr(end + 1, close - end - 1))).empty();
 }
 
 std::vector<std::string> XamlKeys(std::string_view xaml) {
     std::vector<std::string> keys;
-    const std::string_view marker = "x:Key=";
+    const std::string text = WithoutComments(xaml);
+    const std::string_view marker = "x:Key";
+    const char* const spaces = " \t\r\n";
     size_t pos = 0;
-    while ((pos = xaml.find(marker, pos)) != std::string_view::npos) {
+    while ((pos = text.find(marker, pos)) != std::string::npos) {
         pos += marker.size();
-        if (pos >= xaml.size()) break;
+        const size_t equals = text.find_first_not_of(spaces, pos);
+        if (equals == std::string::npos || text[equals] != '=') continue;
+        const size_t open = text.find_first_not_of(spaces, equals + 1);
+        if (open == std::string::npos || (text[open] != '"' && text[open] != '\'')) continue;
 
-        char quote = xaml[pos];
-        if (quote != '"' && quote != '\'') continue;
-
-        size_t end = xaml.find(quote, pos + 1);
-        if (end == std::string_view::npos) break;
-        keys.emplace_back(xaml.substr(pos + 1, end - pos - 1));
+        size_t end = text.find(text[open], open + 1);
+        if (end == std::string::npos) break;
+        keys.emplace_back(text.substr(open + 1, end - open - 1));
         pos = end + 1;
     }
     return keys;
