@@ -87,7 +87,6 @@ const TOKEN_KEPT_MS = 7 * 86400000;  // the token lasts a few months: read again
 const RETRY_MS = 600000;
 const CATALOG_ID = /^\d{1,19}$/;
 const COLOR = /^#[0-9A-Fa-f]{6}$/;
-const DAY_MS = 86400000;
 
 const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
 
@@ -283,7 +282,9 @@ const dayKey = (at) => new Date(at).toDateString();
 const DATE_ORDER = { en: "mdy", de: "dmy.", ja: "ymd/", zh: "ymd/", ko: "ymd." };
 function dayName(at) {
   if (dayKey(at) === dayKey(Date.now())) return t("today");
-  if (dayKey(at) === dayKey(Date.now() - DAY_MS)) return t("yesterday");
+  const now = new Date(Date.now());
+  // By the calendar: the day the clocks change has 23 or 25 hours.
+  if (dayKey(at) === dayKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1))) return t("yesterday");
   const date = new Date(at);
   const parts = { d: two(date.getDate()), m: two(date.getMonth() + 1), y: String(date.getFullYear()) };
   const order = DATE_ORDER[Ampify.i18n.language] || "dmy/";

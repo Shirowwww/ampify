@@ -91,7 +91,7 @@ const SINGLE_MAX_TRACKS = 3;
 const CREDIT_SEPARATOR = /\s+(?:&|x|feat\.?|ft\.?)\s+|\s*,\s*/i;
 
 // Storage: artists[key] = { name, plays, last }; ids[key] = { id, at } (id 0: not found); releases = every album of
-// the last 90 days seen so far; checkedAt = when the last check succeeded.
+// the last 90 days seen so far; checkedAt = when the last check that most artists answered was made.
 let artists = Ampify.storage.get("artists", {});
 let ids = Ampify.storage.get("ids", {});
 let releases = Ampify.storage.get("releases", []);
@@ -237,6 +237,8 @@ async function refresh() {
       if (albums) {
         answered += 1;
         fresh.push(...albums);
+      } else {
+        missed += 1;
       }
       await wait(PAUSE_MS);
     }
@@ -255,12 +257,12 @@ async function refresh() {
     const oldest = Date.now() - Math.max(...PERIODS) * DAY_MS;
     const byId = new Map([...releases, ...fresh].map((release) => [release.id, release]));
     releases = [...byId.values()].filter((release) => Date.parse(release.date) >= oldest);
-    checkedAt = Date.now();
     Ampify.storage.set("releases", releases);
-    Ampify.storage.set("checkedAt", checkedAt);
-    Ampify.log("checked " + answered + " artists, " + releases.length + " releases");
-  } else {
-    failed = true;
+    if (complete) {
+      checkedAt = Date.now();
+      Ampify.storage.set("checkedAt", checkedAt);
+    }
+    Ampify.log("checked " + answered + " artists (" + missed + " without answer), " + releases.length + " releases");
   }
   refreshing = false;
   changed();

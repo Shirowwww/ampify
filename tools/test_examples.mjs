@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import vm from "node:vm";
@@ -1233,6 +1233,39 @@ test("scrobbler does not queue a play Last.fm would refuse for good", async () =
   assert.equal(fake.storage.get("pending"), undefined);
 });
 
+test("scrobbler leaves out a waiting play that Last.fm refuses for good, and sends the next one", async () => {
+  const { manifest, source } = load("scrobbler");
+  const play = (track) => ({ artist: "Artist", track, album: "Album", timestamp: 1_699_999_000, duration: 180 });
+  const storage = new Map([["pending", [play("Refused"), play("Good")]]]);
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" }, storage });
+  fake.world.answers = { "track.scrobble": [{ status: 400, text: JSON.stringify({ error: 6, message: "Invalid parameters" }) }, lastfm({})] };
+  runIn(source, fake.context);
+  await settle();
+  await settle();
+  assert.deepEqual(fake.world.posts.map((post) => new URLSearchParams(post.body).get("track")), ["Refused", "Good"]);
+  assert.deepEqual(storage.get("pending"), []);
+});
+
+test("scrobbler does not count the hours the PC slept, nor lose a play when its clock is set back", async () => {
+  const { manifest, source } = load("scrobbler");
+  const start = () => {
+    const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" } });
+    runIn(source, fake.context);
+    fake.emit("trackchange", playing(song("1", "Title", "Artist"), 600_000));
+    fake.tick(15_000);
+    return fake;
+  };
+  const slept = start();
+  slept.tick(8 * 3600_000);  // the lid closed on a song 15 s in, opened in the morning
+  slept.tick(15_000);
+  assert.equal(slept.storage.get("total"), undefined);
+
+  const setBack = start();
+  setBack.tick(-3600_000);
+  for (let i = 0; i < 16; i++) setBack.tick(15_000);
+  assert.equal(setBack.storage.get("total"), 1);
+});
+
 test("scrobbler counts a play whose length comes after the change of song", async () => {
   const { manifest, source } = load("scrobbler");
   const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" } });
@@ -1719,7 +1752,7 @@ test("listening-stats opens the page of the very song, never another one of the 
 
 // Runs play-history with a player, a queue, an iTunes search and a page whose state can be set; every call that needs
 // a permission checks it against the manifest.
-function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ status: 200, text: '{"results":[]}' }), language = "en" } = {}) {
+function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ status: 200, text: '{"results":[]}' }), language = "en", clock = Date } = {}) {
   const { manifest, source } = load("play-history");
   const granted = new Set(manifest.permissions ?? []);
   const used = new Set();
@@ -1767,7 +1800,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
     ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), world.entries.push(item)) }, navigate: () => {} },
     onStop: () => {},
   };
-  const context = { Ampify, setInterval: (fn, ms) => world.intervals.push({ fn, ms }) - 1, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {} };
+  const context = { Ampify, Date: clock, setInterval: (fn, ms) => world.intervals.push({ fn, ms }) - 1, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {} };
   runIn(source, context);
   const tick = (times = 1) => {
     for (let i = 0; i < times; i++) world.intervals.find((interval) => interval.ms === 5000).fn();
@@ -1799,6 +1832,58 @@ const findNodes = (node, test, out = []) => {
   node.children.forEach((child) => findNodes(child, test, out));
   return out;
 };
+
+// Runs `body` as on a PC in Paris at `iso`, near the night its clocks change.
+function inParisAt(iso, body) {
+  const zone = process.env.TZ;
+  const now = Date.parse(iso);
+  process.env.TZ = "Europe/Paris";
+  try {
+    body(class extends Date {
+      static now() { return now; }
+    });
+  } finally {
+    if (zone === undefined) delete process.env.TZ;
+    else process.env.TZ = zone;
+  }
+}
+
+test("listening-stats counts each day once on the evening the clocks go back", () => {
+  inParisAt("2026-10-25T22:30:00Z", (clock) => {
+    assert.equal(new Date(clock.now()).getHours(), 23, "the time zone is taken");
+    const { source } = load("listening-stats");
+    const heard = { title: "Song", artist: "Artist", album: "Album", plays: 3, ms: 3 * 60000 };
+    const stored = new Map([["days", { "2026-10-25": { songs: { a: heard } }, "2026-10-19": { songs: { b: { ...heard, title: "Older" } } } }]]);
+    const Ampify = {
+      React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), Fragment: "fragment",
+               useState: (v) => [v === "library" ? "week" : v, () => {}], useEffect: () => {} },
+      ReactDOM: { render: () => {} },
+      components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
+      i18n: fakeI18n("en"),
+      storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback), set: () => {} },
+      player: { state: () => null, on: () => {} },
+      ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
+      onStop: () => {},
+    };
+    const context = { Ampify, Date: clock, setInterval: () => 1, clearInterval: () => {} };
+    runIn(source, context);
+    const expand = (node) => {
+      if (!node || typeof node !== "object") return node;
+      if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children }));
+      return { ...node, children: node.children.flat().map(expand) };
+    };
+    const texts = historyTexts(expand(context.render()));
+    assert.ok(texts.includes("6 min"), "3 minutes today and 3 a week ago: " + texts.slice(0, 8).join(" | "));
+    assert.ok(texts.includes("Older"), "the seventh day is in the week");
+  });
+});
+
+test("play-history names yesterday right after the short day of the clock change", () => {
+  inParisAt("2026-03-29T22:30:00Z", (clock) => {  // 00:30 on the 30th; the 29th had 23 hours
+    const stored = new Map([["entries", [{ title: "Song", artist: "Artist", album: "", at: Date.parse("2026-03-29T10:00:00Z") }]]]);
+    assert.ok(historyTexts(historyAmpify({ stored, clock }).draw()).includes("Yesterday"));
+  });
+});
 
 test("play-history lists a song once it has played 10 seconds, each play on its own line, newest first", () => {
   const fake = historyAmpify();
@@ -5006,8 +5091,12 @@ function textsDefined(source) {
   return tables;
 }
 
-for (const path of ["examples/play-history", "examples/skip-list", "examples/bookmarks", "extensions/sing",
-  "extensions/mini-player", "extensions/animated-cover"]) {
+// Every element shipped here, so that a new one is checked too.
+const shipped = ["apps", "examples", "extensions"].flatMap((group) => readdirSync(join(examples, "..", group))
+  .map((name) => group + "/" + name)
+  .filter((path) => existsSync(join(examples, "..", path, "manifest.json")) && existsSync(join(examples, "..", path, "main.js"))));
+
+for (const path of shipped) {
   test(`${path} has its name, its description, its settings and every string in all ten languages`, () => {
     const dir = join(examples, "..", path);
     const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
@@ -5021,7 +5110,10 @@ for (const path of ["examples/play-history", "examples/skip-list", "examples/boo
       assert.deepEqual(Object.keys(translation.settings ?? {}).sort(), settings, code);
       assert.deepEqual(Object.keys(tables[code] ?? {}).sort(), Object.keys(tables.en ?? {}).sort(), code);
       for (const [key, text] of Object.entries(tables.en ?? {})) {
-        if (text.length > 20) assert.notEqual(tables[code][key], text, `${code}.${key} is still in English`);
+        // "{hours} h {minutes} min" reads the same in several languages: only its words count.
+        if (text.replace(/\{\w+\}/g, "").length > 20) {
+          assert.notEqual(tables[code][key], text, `${code}.${key} is still in English`);
+        }
       }
     }
   });
