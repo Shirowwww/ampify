@@ -6,81 +6,39 @@
 
 **Themes, extensions and a Marketplace for Apple Music on Windows.**
 
-The official Apple Music app, dressed and extended the way Spicetify does it for Spotify. It stays Apple Music:
-lossless, Dolby Atmos, lyrics, your library and its sync keep working, and what Apple adds to the app keeps coming.
+What Spicetify does for Spotify, for the official Apple Music app. You keep lossless, Dolby Atmos, your library
+and its sync.
 
 [![Latest release](https://img.shields.io/github/v/release/Shirowwww/ampify?display_name=tag&sort=semver&style=flat-square&color=fa233b)](https://github.com/Shirowwww/ampify/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/Shirowwww/ampify/total?style=flat-square&color=2ea043)](https://github.com/Shirowwww/ampify/releases)
 ![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D6?logo=windows&style=flat-square)
 [![License](https://img.shields.io/badge/license-PolyForm%20Noncommercial-blue?style=flat-square)](LICENSE)
 
-### [Download](https://github.com/Shirowwww/ampify/releases/latest) &nbsp;·&nbsp; [Website](https://shirowwww.github.io/ampify/) &nbsp;·&nbsp; [Themes](https://shirowwww.github.io/ampify/themes.html) &nbsp;·&nbsp; [Docs](https://shirowwww.github.io/ampify/documentation.html) &nbsp;·&nbsp; [Ampify, Spicetify or Cider?](https://shirowwww.github.io/ampify/guide.html)
+### [Download](https://github.com/Shirowwww/ampify/releases/latest) &nbsp;·&nbsp; [Website](https://shirowwww.github.io/ampify/) &nbsp;·&nbsp; [Themes](https://shirowwww.github.io/ampify/themes.html) &nbsp;·&nbsp; [Extensions](https://shirowwww.github.io/ampify/extensions.html) &nbsp;·&nbsp; [Docs](https://shirowwww.github.io/ampify/documentation.html)
 
-<img src="docs/assets/banner.webp" width="100%" alt="Apple Music with the Glass theme, in front of Cosy and Palettes">
+<img src="docs/assets/banner.webp" width="100%" alt="Apple Music with the Glass theme, in front of Artwork and Cosy">
 
 </div>
 
-## What people install it for
-
-<table>
-<tr>
-<td width="50%" valign="top"><img src="docs/assets/screens/marketplace.png" alt="The Marketplace inside Apple Music, on its Themes tab"><br>
-<b>Themes and a Marketplace.</b> Ten themes, from Apple's own Liquid Glass to a Windows 11 look, and 28 colour
-schemes. Pick one in the Marketplace inside Apple Music and it is on at once, no restart.</td>
-<td width="50%" valign="top"><img src="examples/discord-presence/preview.jpg" alt="Discord showing the song playing in Apple Music"><br>
-<b>Discord and Last.fm.</b> Your Discord status shows the song, its artwork, the album and a progress bar. A
-scrobbler sends what you play to Last.fm. Both are one click away in the Marketplace.</td>
-</tr>
-<tr>
-<td valign="top"><img src="themes/snippets/lyrics-style/preview.jpg" alt="Lyrics centred, the lines around the sung one blurred"><br>
-<b>Lyrics your way.</b> Choose how many lines show around the sung one, centre them or keep them left, blur the
-others or leave them sharp, on a dark or artwork background. The Song panel and Apple's full-screen player both
-follow.</td>
-<td valign="top"><img src="examples/listening-stats/preview.jpg" alt="Listening stats: time listened, plays, top artists and songs (names blurred here)"><br>
-<b>Your listening stats.</b> Hours listened, plays, your top artists, songs and albums, over all time or a
-period. A second page lists the new releases of the artists you play.</td>
-</tr>
-<tr>
-<td valign="top"><img src="extensions/automix/preview.jpg" alt="Two songs overlapping as one fades into the other"><br>
-<b>AutoMix.</b> Each song flows into the next where Apple's own AutoMix does it on a Mac: songs that dance are brought
-to one tempo, and others ring out under the next one. Switch it on in Settings > Ampify.</td>
-<td valign="top"><img src="docs/assets/screens/settings-card.png" alt="Ampify's settings page in Apple Music, Sound and extensions tab"><br>
-<b>Everything in Apple Music's settings.</b> Five tabs and a search box. Move the playback bar to the top, the bottom
-or the centre, and switch on an A-B loop, a sleep timer, global shortcuts, or an Atmos leveler that plays Dolby Atmos
-songs as loud as stereo ones.</td>
-</tr>
-</table>
-
-## What you get
-
-| Change the look | Add what is missing | Keep it safe |
-|---|---|---|
-| 10 themes and 28 colour schemes, light and dark, switched without a restart | Discord presence, Last.fm scrobbling, a sleep timer, global shortcuts, an A-B loop | Nothing is written into Apple Music's package: uninstall and the original app is back |
-| 11 snippets to layer on any theme: corners, lyrics style, artwork filters, an equalizer that moves with the music | Pages for your listening stats and the new releases of the artists you play | Every extension lists its permissions before you switch it on |
-| One accent colour of your choice, or the colours of the song playing | AutoMix between songs, Sing to turn the singer's voice down, a Song panel, the time under the pointer on the progress line, and an Atmos leveler | A new Apple Music version stays untouched until Ampify has been tested on it |
-| The playback bar at the top, the bottom or centred, under every theme | A Marketplace inside Apple Music, one click to install | Updates check their SHA-256 and install while Apple Music is closed |
-
-Ampify speaks English, French, German, Spanish, Portuguese, Russian, Japanese, Simplified Chinese, Italian and Korean.
-Spicetify `color.ini` palettes work as they are. What changed in each version is in the [changelog](CHANGELOG.md).
-
 ## Install
 
-You need Windows 10 or 11 (x64) and Apple Music from the Microsoft Store.
-
-1. Close Apple Music, including its icon in the notification area next to the clock.
-2. Download `ampify-<version>-windows-x64.zip` from the [latest release](https://github.com/Shirowwww/ampify/releases/latest).
-3. Extract the whole zip (right-click, Extract All) and double-click `ampify_setup.exe` in the new folder. It will not
-   run from inside the zip.
-
-Or paste one line in PowerShell. It downloads the latest release, checks its SHA-256 and installs it for your Windows
-account, without administrator rights:
+You need Windows 10 or 11 (x64) and Apple Music from the Microsoft Store. Close Apple Music, then paste this in
+PowerShell. No administrator rights needed:
 
 ```powershell
 irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
 ```
 
+Open Apple Music as usual, click **Ampify** at the bottom of the sidebar, and install a theme. It is on at once.
+
 <details>
-<summary>Read the script before it runs</summary>
+<summary>Prefer a download, or want to read the script first?</summary>
+
+**Download:** get `ampify-<version>-windows-x64.zip` from the
+[latest release](https://github.com/Shirowwww/ampify/releases/latest), extract the whole zip, and double-click
+`ampify_setup.exe` in the new folder. It will not run from inside the zip.
+
+**Read the script:**
 
 ```powershell
 irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 -OutFile install.ps1
@@ -90,87 +48,107 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 </details>
 
-Then open Apple Music from its own icon, as usual.
-
 > [!WARNING]
-> Windows Defender or SmartScreen may warn about a file. The programs are not code-signed yet, and the launcher loads
-> Ampify's DLL into Apple Music, which some malware also does. For SmartScreen, choose "More info", then "Run
-> anyway". If Defender names a threat, do not allow it yet:
-> [check the file first](docs/troubleshooting.md#windows-or-an-antivirus-blocks-ampify). Never switch protection off.
+> Windows Defender or SmartScreen may warn about a file: the programs are not code-signed yet, and Ampify loads its DLL
+> into Apple Music, which some malware also does. For SmartScreen, choose "More info", then "Run anyway". If Defender
+> names a threat, [check the file first](docs/troubleshooting.md#windows-or-an-antivirus-blocks-ampify). Never switch
+> protection off.
 
-## Your first five minutes
+## What you can do with it
 
-Right after the install, Apple Music looks the same: no theme is on yet.
+<table>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/readme/themes.webp" alt="The same album page going through eight themes"><br>
+<b>Change the whole look.</b> Nine themes and 21 colour schemes: Apple's Liquid Glass, Apple Music as on a Mac, a
+Windows 11 app, Catppuccin, Nord... Spicetify <code>color.ini</code> palettes work too.</td>
+<td width="50%" valign="top"><img src="docs/assets/readme/fullscreen.webp" alt="The full-screen player, its cover moving to the beat"><br>
+<b>Bring full screen to life.</b> The cover pulses on the beat, and albums that have an animated cover play it. Or go the
+other way: a pure black background with only the artwork.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="extensions/automix/preview.jpg" alt="Two songs overlapping as one fades into the other"><br>
+<b>AutoMix.</b> Each song blends into the next in time with the beat, as Apple's own AutoMix does on a Mac.</td>
+<td width="50%" valign="top"><img src="extensions/sing/preview.jpg" alt="A microphone and a slider that lowers the voice"><br>
+<b>Sing.</b> Turn the singer's voice down, or all the way off, and take over. A Studio quality uses your graphics card.</td>
+</tr>
+<tr>
+<td width="50%" valign="top"><img src="docs/assets/readme/song-panel.webp" alt="The Song panel opening beside an album, then scrolling from the cover to the lyrics and the queue"><br>
+<b>Song panel.</b> Lyrics lit word by word, tempo, key, credits and what comes next, beside the page you are on.</td>
+<td width="50%" valign="top"><img src="examples/discord-presence/preview.jpg" alt="Discord showing the song playing in Apple Music"><br>
+<b>Discord.</b> Your status shows the song, its cover and its progress, with a button that opens it in Apple Music.</td>
+</tr>
+</table>
 
-1. Click **Ampify** at the bottom of the sidebar. The Marketplace opens.
-2. Under **Themes**, click **Install** on one you like. It is in use at once.
-3. Open Apple Music's **Settings > Ampify** to switch extensions on, pick an accent or move the playback bar.
+There is more, most of it in the Marketplace inside Apple Music:
 
-**Use Apple Music's look**, at the bottom of the themes, brings the original look back. Every other way back, up to a
-full uninstall, is in [Getting started](https://shirowwww.github.io/ampify/getting-started.html#go-back-to-apple-music).
+- **Listening:** playback speed from half to double, a queue sorted so that songs flow, a sleep timer, shortcuts to skip
+  tracks from any program, an equalizer that moves in the playback bar.
+- **Your rules:** never hear a song, an album or an artist again, and get the explicit or the clean version when Apple has
+  both.
+- **Your numbers:** top artists and songs, a history of what played on this PC, new releases from the artists you listen
+  to, Last.fm scrobbling.
+- **Fixes for Apple Music:** songs stuck at 0:00, sound that cuts out in Lossless, blurry lyrics, a library that will
+  not open after a crash.
 
-Everything also works from a terminal:
+In **Settings > Ampify** you can also put the playback bar at the top or the bottom, reorder the sidebar, pick an accent
+colour, and choose Dolby Atmos or stereo for each audio output.
 
-```
-ampify install glass                      # get a theme from the Marketplace
-ampify theme set glass --scheme Light     # use it
-ampify theme clear                        # back to Apple Music's look
-ampify install sleep-timer                # get an extension
-ampify doctor                             # check that everything is in order
-ampify report                             # an anonymous report to attach to an issue
-```
+Ampify speaks English, French, German, Spanish, Portuguese, Russian, Japanese, Simplified Chinese, Italian and Korean.
 
-The [command line](https://shirowwww.github.io/ampify/cli.html) page lists every command and setting.
+## Good to know
+
+**Does it modify Apple Music?** Not its files. Ampify loads next to the app when it starts, so uninstalling it gives you
+the original back. To drop only the theme, click **Use Apple Music's look** in the Marketplace.
+
+**What happens when Apple updates the app?** Ampify keeps working when the new version's player still matches what it
+knows. When it does not, or after two failed starts, Ampify turns itself off and Apple Music opens as usual until an
+Ampify update fixes it.
+
+**How does Ampify update?** By itself, once a day, while Apple Music is closed, after checking the file's SHA-256. Settings can make
+it ask first, or never look.
+
+**Are extensions safe?** One that needs a permission shows it before you accept, and asks again if an update needs more.
+
+**Something looks wrong?** Run `ampify doctor`, or read [Troubleshooting](docs/troubleshooting.md). If it is still
+there, open an [issue](https://github.com/Shirowwww/ampify/issues) with the zip that `ampify report` makes. It masks your
+name, folders and what you played; have a look through it before you post it.
+
+How does it compare? [Ampify, Spicetify or Cider](https://shirowwww.github.io/ampify/guide.html).
 
 ## Make your own
 
-A theme is a folder of text files. An extension is one JavaScript file (TypeScript and JSX work too) and a manifest.
-Three commands take you from nothing to the Marketplace:
+A theme is CSS with stable names such as `.sidebar`, `.playbar` or `.card`. An extension is one JavaScript file
+(TypeScript and JSX work too, with esbuild). Three commands take you from nothing to the
+Marketplace (the last one needs the GitHub CLI):
 
 ```
-ampify new theme my-theme      # a starter that already runs (or extension, snippet, app)
+ampify new theme my-theme      # a starter that runs (or extension, snippet, app)
 ampify dev my-theme            # Apple Music reloads it each time you save
-ampify publish my-theme        # checks it and opens a pull request on the catalog
+ampify publish my-theme        # checks it, then opens a pull request
 ```
 
-Themes style Apple Music's zones by stable names such as `.sidebar`, `.playbar` or `.card`, in CSS you already know.
-Extensions call the `Ampify` API for the player, menus, panels, storage and a set of ready-made components. Start with
-[Create](https://shirowwww.github.io/ampify/create.html), then see how an element reaches the Marketplace in
-[five steps](https://shirowwww.github.io/ampify/extensions/catalog.html#propose-an-element-in-five-steps).
+Start with [Create](https://shirowwww.github.io/ampify/create.html), your
+[first theme](https://shirowwww.github.io/ampify/themes/guide.html) or your
+[first extension](https://shirowwww.github.io/ampify/extensions/guide.html). The
+[theme format](https://shirowwww.github.io/ampify/themes/format.html), the
+[API](https://shirowwww.github.io/ampify/extensions/api.html) and the
+[command line](https://shirowwww.github.io/ampify/cli.html) each have a page.
 
-## Documentation
+## Help out
 
-| Use | Create | Work on Ampify |
-|---|---|---|
-| [Getting started](https://shirowwww.github.io/ampify/getting-started.html) | [Your first theme](https://shirowwww.github.io/ampify/themes/guide.html) | [Contributing](CONTRIBUTING.md) |
-| [Command line](https://shirowwww.github.io/ampify/cli.html) | [Your first extension](https://shirowwww.github.io/ampify/extensions/guide.html) | [Building](https://shirowwww.github.io/ampify/development/building.html) |
-| [Marketplace](https://shirowwww.github.io/ampify/marketplace.html) | [Theme format](https://shirowwww.github.io/ampify/themes/format.html) and [API](https://shirowwww.github.io/ampify/extensions/api.html) | [How it works](https://shirowwww.github.io/ampify/development/how-it-works.html) |
-| [Changelog](CHANGELOG.md) | [All the docs](https://shirowwww.github.io/ampify/documentation.html) | [Issues](https://github.com/Shirowwww/ampify/issues) |
-
-> [!NOTE]
-> Ampify is experimental. Apple updates Apple Music on its own schedule, and an update can break something. Bug
-> reports and pull requests are welcome: read [Contributing](CONTRIBUTING.md) or open an
-> [issue](https://github.com/Shirowwww/ampify/issues).
-
-## Build from source
-
-Windows 10 or 11 x64, Visual Studio 2022 or later with the C++ workload, and the Windows SDK. Then run
-`pwsh -File scripts\build-msvc.ps1`. [Building](https://shirowwww.github.io/ampify/development/building.html) has the
-details.
-
-## Support the project
+Bug reports and pull requests are welcome: [Contributing](CONTRIBUTING.md) says how, and
+[Building](https://shirowwww.github.io/ampify/development/building.html) how to compile Ampify with Visual Studio. What
+changed in each version is in the [changelog](CHANGELOG.md).
 
 Ampify is free and stays free. If it makes your music nicer, you can buy me a coffee:
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/shirowww)
 
-## Credits and license
+## License and credits
 
-You can use, read and change Ampify under the [PolyForm Noncommercial License 1.0.0](LICENSE), for anything except
-commercial use; any copy or fork keeps the credit line at the top of that file. What you make for Ampify is yours.
-Themes, snippets, extensions and apps that only use its documented formats and the `Ampify` API are not covered by
-Ampify's license, and their authors pick their own, commercial or not. The [examples](examples) and the starters made
-by `ampify new` are under the [MIT license](examples/LICENSE).
+[PolyForm Noncommercial 1.0.0](LICENSE): use, read and change Ampify for anything but commercial use, and keep the credit
+line at the top of that file. What you make for Ampify with its documented formats and API is yours, under the license you
+pick. The [examples](examples) and the starters made by `ampify new` are under the [MIT license](examples/LICENSE).
 
-Ampify builds on QuickJS-ng and on what AMExclusive learned about Apple Music's player. The full list is in
-[CREDITS.md](CREDITS.md). Apple Music is a trademark of Apple Inc. Ampify is not affiliated with Apple.
+Ampify builds on QuickJS-ng and on what AMExclusive learned about Apple Music's player; [CREDITS.md](CREDITS.md) has the
+full list. Apple Music is a trademark of Apple Inc. Ampify is not affiliated with Apple.
