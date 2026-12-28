@@ -9,8 +9,9 @@ Ampify updates itself, and each step back to the original Apple Music takes one 
 
 ## Updates
 
-Once a day, while Apple Music is closed, Ampify looks for a new release, checks it and installs it. The next start of
-Apple Music uses it and shows what changed. If Apple Music stays open in the notification area, the update waits.
+Once a day, after Apple Music closes or when you sign in to Windows, Ampify looks for a new release, checks it and
+installs it. The next start of Apple Music uses it and shows what changed. If Apple Music stays open in the
+notification area, the update waits.
 
 **Settings > Ampify > Advanced > Ampify updates** changes that:
 

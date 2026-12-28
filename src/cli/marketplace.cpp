@@ -78,7 +78,8 @@ void RemoveQuietly(const std::filesystem::path& path) {
 
 }  // namespace
 
-bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
+bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
+    if (kept) *kept = false;
     Settings settings;
     settings.Load(ctx.kit.Settings());
     std::string source = ctx.options.catalog ? *ctx.options.catalog : settings.GetString("catalog.url", std::string(kDefaultCatalogUrl));
@@ -111,6 +112,7 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local) {
                     << ", using the local copy\n";
             for (const std::string& problem : errors) ctx.err << "  - " << problem << "\n";
             text = std::move(copy);
+            if (kept) *kept = true;
         } else if (!fetched) {
             ctx.err << "ampify: catalog unreachable: " << error
                     << ". Check the internet connection, then try again.\n";
@@ -179,6 +181,11 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
             return 1;
         }
     }
+
+    // The download and the folder it is unpacked in have one name per element, and the Marketplace, a terminal and the
+    // launcher's daily update may all want the same one.
+    const FileTurn turn(ctx.kit.Element(ToString(entry.kind), entry.id));
+    if (!turn.Taken()) return Failure(ctx, "another ampify is installing " + entry.id + ": try again once it has ended");
 
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Downloads(), ec);
@@ -296,7 +303,8 @@ bool AsksForNothingNew(const CatalogEntry& entry, const Manifest& installed) {
 std::optional<int> UpdateInstalledElements(Context& ctx) {
     Catalog catalog;
     bool local = false;
-    if (!LoadCatalog(ctx, catalog, local)) return std::nullopt;
+    bool kept = false;
+    if (!LoadCatalog(ctx, catalog, local, &kept) || kept) return std::nullopt;
     Options quiet = ctx.options;
     quiet.yes = true;
     Context updating{quiet, ctx.kit, ctx.in, ctx.out, ctx.err};
@@ -328,9 +336,9 @@ int UpdateAllElements(Context& ctx) {
 }
 
 std::string DefaultReleaseUrl(std::string_view version) {
-    // A given release, by its tag: `ampify install-kit 0.1.0` reads .../releases/tags/v0.1.0.
-    if (version.empty()) return std::string(kReleaseApiUrl) + "/latest";
-    return std::string(kReleaseApiUrl) + "/tags/v" + std::string(version);
+    // A given release, by its tag: `ampify install-kit 0.1.0` reads .../releases/download/v0.1.0/SHA256SUMS.txt.
+    const std::string folder = version.empty() ? "/latest/download/" : "/download/v" + std::string(version) + "/";
+    return std::string(kReleasesUrl) + folder + std::string(kChecksumsFile);
 }
 
 std::optional<ReleaseInfo> FetchRelease(Context& ctx, const std::string& source, std::string& error, int maxSeconds) {
@@ -349,13 +357,7 @@ std::optional<ReleaseInfo> FetchRelease(Context& ctx, const std::string& source,
     }
     RemoveQuietly(releaseFile);
 
-    std::optional<ReleaseInfo> release = ParseRelease(text, error);
-    if (!release) return std::nullopt;
-    if (!IsReleaseVersion(release->version)) {
-        error = "invalid release version: " + release->tag;
-        return std::nullopt;
-    }
-    return release;
+    return ParseRelease(text, source, error);
 }
 
 namespace {
@@ -364,24 +366,17 @@ namespace {
 
 namespace {
 
-// Downloads the release's archive and checksums, checks the archive against them, and unpacks it in `staged`.
-// Returns the reason it stopped, or an empty text.
-std::string StageRelease(Context& ctx, const std::string& archiveUrl, const std::string& sumsUrl,
-                         const std::string& archiveName, const std::filesystem::path& staged) {
+// Downloads the release's archive, checks it against its SHA-256, and unpacks it in `staged`. Returns the reason it
+// stopped, or an empty text.
+std::string StageRelease(Context& ctx, const ReleaseInfo& release, const std::filesystem::path& staged) {
     std::string error;
-    std::filesystem::path archive = ctx.kit.Updates() / archiveName;
-    std::filesystem::path sumsFile = ctx.kit.Updates() / std::string(kChecksumsFile);
-    if (!FetchTo(archiveUrl, archive, error) || !FetchTo(sumsUrl, sumsFile, error)) {
+    std::filesystem::path archive = ctx.kit.Updates() / release.archive;
+    if (!FetchTo(release.archiveUrl, archive, error)) {
         RemoveQuietly(archive);
         return error;
     }
-    std::string sumsText;
-    ReadWholeFile(sumsFile, sumsText);
-    std::map<std::string, std::string> sums = ParseChecksums(sumsText);
-    RemoveQuietly(sumsFile);
-    auto expected = sums.find(archiveName);
     std::optional<std::string> digest = Sha256File(archive);
-    if (expected == sums.end() || !digest || *digest != expected->second) {
+    if (!digest || *digest != release.sha256) {
         RemoveQuietly(archive);
         return "wrong SHA-256 for the update archive: archive refused";
     }
@@ -424,11 +419,21 @@ std::vector<ProgramFile> StagedFiles(const std::filesystem::path& staged, const 
 
 }  // namespace
 
+namespace {
+
+constexpr const char* kCloseAppleMusic = "close Apple Music before installing the update";
+
+bool AppleMusicRuns() {
+    return platform::IsProcessRunning(std::string(kAppleMusicImage)) ||
+           platform::IsProcessRunning(std::string(kLibraryAgentImage));
+}
+
+}  // namespace
+
 int InstallKitRelease(Context& ctx, const std::string& source, const std::string& wanted) {
     std::string error;
     std::optional<ReleaseInfo> release = FetchRelease(ctx, source, error);
     if (!release) return Failure(ctx, error);
-    bool releaseLocal = source.starts_with("file://");
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Updates(), ec);
     // The command to run once Apple Music is closed, to install what this run downloaded.
@@ -459,23 +464,17 @@ int InstallKitRelease(Context& ctx, const std::string& source, const std::string
         }
     }
 
-    std::string archiveName = std::string(kPackagePrefix) + release->version + std::string(kPackageSuffix);
-    const std::string checksums(kChecksumsFile);
-    auto archiveAddress = release->assets.find(archiveName);
-    auto sumsAddress = release->assets.find(checksums);
-    if (archiveAddress == release->assets.end() || sumsAddress == release->assets.end()) {
-        return Failure(ctx, "release " + release->tag + " does not contain " + archiveName + " and " + checksums);
-    }
-    if (!IsAllowedDownloadUrl(archiveAddress->second, releaseLocal) ||
-        !IsAllowedDownloadUrl(sumsAddress->second, releaseLocal)) {
-        return Failure(ctx, "address refused in the release");
-    }
+    if (ctx.options.apply && AppleMusicRuns()) return Failure(ctx, kCloseAppleMusic);  // before a long download
+
+    // One at a time from the download to the last file in place: the launcher runs `ampify update --auto` on its own.
+    const FileTurn turn(ctx.kit.Updates() / "release");
+    if (!turn.Taken()) return Failure(ctx, "another ampify is updating Ampify: try again once it has ended");
 
     Heading(ctx, wanted.empty() ? "update " + std::string(kKitVersion) + " to " + release->version
                                 : "version " + release->version);
     Working download(ctx, "Downloading version " + release->version);
     std::filesystem::path staged = ctx.kit.Updates() / release->version;
-    error = StageRelease(ctx, archiveAddress->second, sumsAddress->second, archiveName, staged);
+    error = StageRelease(ctx, *release, staged);
     download.Finish(error.empty(), "Version " + release->version + " downloaded, SHA-256 checked");
     if (!error.empty()) return Failure(ctx, error);
 
@@ -489,10 +488,7 @@ int InstallKitRelease(Context& ctx, const std::string& source, const std::string
         return 0;
     }
 
-    if (platform::IsProcessRunning(std::string(kAppleMusicImage)) ||
-        platform::IsProcessRunning(std::string(kLibraryAgentImage))) {
-        return Failure(ctx, "close Apple Music before installing the update");
-    }
+    if (AppleMusicRuns()) return Failure(ctx, kCloseAppleMusic);  // opened during the download
     std::filesystem::path installDir = ctx.options.installDir ? Utf8ToPath(*ctx.options.installDir)
                                                               : platform::ExecutableDirectory();
     Working installing(ctx, "Installing version " + release->version, false);

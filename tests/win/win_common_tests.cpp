@@ -9,6 +9,7 @@
 #include <set>
 #include <string>
 
+#include "../../src/win/system/background.hpp"
 #include "../../src/win/system/win_common.hpp"
 #include "../test.hpp"
 
@@ -143,4 +144,23 @@ TEST_CASE(WinCommon_AnUpdateChangesTheVersionOfAnExistingUninstallEntryOnly) {
 TEST_CASE(WinCommon_CatalogStorefrontIsTwoLetters) {
     std::wstring storefront = ampify::win::CatalogStorefront();
     CHECK(storefront.size() == 2);
+}
+
+// With nothing left in the background, the launcher of an Apple Music session looks for an update when it ends: at
+// sign-in alone, a PC only put to sleep never got one.
+TEST_CASE(WinBackground_TheEndOfASessionIsWaitedForThenLeftQuiet) {
+    HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::wstring command = L"cmd.exe /c exit";
+    STARTUPINFOW startup{};
+    startup.cb = sizeof startup;
+    PROCESS_INFORMATION session{};
+    REQUIRE(CreateProcessW(nullptr, command.data(), nullptr, nullptr, FALSE, CREATE_NO_WINDOW, nullptr, nullptr, &startup,
+                           &session));
+    CHECK(ampify::win::WaitForSessionEnd(session.hProcess, stop, 1));
+    SetEvent(stop);  // an installer, an uninstall or `ampify restore` during the quiet minute
+    CHECK(!ampify::win::WaitForSessionEnd(session.hProcess, stop, INFINITE));
+    CHECK(!ampify::win::WaitForSessionEnd(GetCurrentProcess(), stop, INFINITE));  // and while Apple Music still runs
+    CloseHandle(session.hThread);
+    CloseHandle(session.hProcess);
+    CloseHandle(stop);
 }

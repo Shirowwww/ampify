@@ -52,8 +52,8 @@ inline constexpr std::string_view kDecimalCommaLanguages[] = {@AMPIFY_DECIMAL_CO
 inline constexpr std::string_view kProjectOwner = "@AMPIFY_PROJECT_owner@";
 inline constexpr std::string_view kProjectRepository = "@AMPIFY_PROJECT_repository@";
 inline constexpr std::string_view kCatalogRepository = "@AMPIFY_PROJECT_catalogRepository@";
-// GitHub's releases of kProjectRepository: /latest, or /tags/v<version>.
-inline constexpr std::string_view kReleaseApiUrl = "@AMPIFY_PROJECT_releaseApi@";
+// The files of a release of kProjectRepository are under /latest/download/ or /download/v<version>/.
+inline constexpr std::string_view kReleasesUrl = "@AMPIFY_PROJECT_releases@";
 inline constexpr std::string_view kDefaultCatalogUrl = "@AMPIFY_PROJECT_catalogUrl@";
 inline constexpr std::string_view kProjectSite = "@AMPIFY_PROJECT_site@";
 

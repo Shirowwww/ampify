@@ -18,13 +18,22 @@ std::wstring RunCommand(const std::filesystem::path& launcher) {
     return L"\"" + launcher.wstring() + L"\" " + kRegisterArgument;
 }
 
-// Sets the stop event when it exists. The launcher creates it just after its mutex, so a caller that came in between
+// Sets the stop events that exist. The launcher creates its own just after its mutex, so a caller that came in between
 // tries again on its next pass.
 void AskToStop() {
-    HANDLE stop = OpenEventW(EVENT_MODIFY_STATE, FALSE, kBackgroundStopEvent);
-    if (!stop) return;
-    SetEvent(stop);
-    CloseHandle(stop);
+    for (const wchar_t* name : {kBackgroundStopEvent, kSessionStopEvent}) {
+        HANDLE stop = OpenEventW(EVENT_MODIFY_STATE, FALSE, name);
+        if (!stop) continue;
+        SetEvent(stop);
+        CloseHandle(stop);
+    }
+}
+
+// The event goes with the last launcher that holds it.
+bool SessionWaiting() {
+    HANDLE stop = OpenEventW(SYNCHRONIZE, FALSE, kSessionStopEvent);
+    if (stop) CloseHandle(stop);
+    return stop != nullptr;
 }
 
 }  // namespace
@@ -91,9 +100,15 @@ bool StartBackground(const std::filesystem::path& launcher) {
     return false;
 }
 
+bool WaitForSessionEnd(HANDLE process, HANDLE stop, DWORD quietMs) {
+    const HANDLE either[] = {stop, process};
+    if (WaitForMultipleObjects(2, either, FALSE, INFINITE) != WAIT_OBJECT_0 + 1) return false;
+    return WaitForSingleObject(stop, quietMs) == WAIT_TIMEOUT;
+}
+
 bool StopBackground(DWORD timeoutMs) {
-    if (!ResidentRunning()) return true;
-    // The launchers running now, kept to wait for the background one to really end once its mutex is gone.
+    if (!ResidentRunning() && !SessionWaiting()) return true;
+    // The launchers running now, kept to wait for those asked to really end once their mutex and event are gone.
     std::vector<HANDLE> launchers;
     for (DWORD id : ProcessIdsNamed(FromUtf8(kLauncherFile).c_str())) {
         if (launchers.size() == MAXIMUM_WAIT_OBJECTS) break;
@@ -101,7 +116,7 @@ bool StopBackground(DWORD timeoutMs) {
     }
     ULONGLONG deadline = GetTickCount64() + timeoutMs;
     bool stopped = true;
-    while (ResidentRunning()) {
+    while (ResidentRunning() || SessionWaiting()) {
         if (GetTickCount64() >= deadline) {
             stopped = false;
             break;

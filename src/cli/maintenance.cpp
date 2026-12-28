@@ -21,6 +21,7 @@
 #include "internal.hpp"
 #include "kit.hpp"
 #include "platform.hpp"
+#include "release.hpp"
 #include "release_facts.hpp"
 #include "sha256.hpp"
 
@@ -344,17 +345,18 @@ bool MayLookForUpdate(Context& ctx, uirender::KitUpdate mode, const std::filesys
 }
 
 // The elements from the catalog follow their catalog on their own, whatever kit_update says, once a day. An
-// unreachable catalog leaves the day open, so the launcher's next run tries again.
-void UpdateElementsOfTheDay(Context& ctx) {
+// unreachable catalog leaves the day open, so the next run tries again: false then.
+bool UpdateElementsOfTheDay(Context& ctx) {
     std::filesystem::path file = ctx.kit.Cache() / "elements-update.txt";
-    if (!IsInstalledCopy(ctx) || !DayPassed(file) || ListInstalled(ctx.kit).empty()) return;
+    if (!IsInstalledCopy(ctx) || !DayPassed(file) || ListInstalled(ctx.kit).empty()) return true;
     std::optional<int> updated = UpdateInstalledElements(ctx);
-    if (!updated) return;
+    if (!updated) return false;
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Cache(), ec);
     std::string error;
     WriteTextFile(file, "checked=" + std::to_string(NowSeconds()) + "\nupdated=" + std::to_string(*updated) + "\n", error);
     ctx.out << *updated << " element(s) updated from the catalog.\n";
+    return true;
 }
 
 // Apple's library agent often stays open, with the kernel, long after Apple Music closed; Apple Music starts it again
@@ -436,12 +438,10 @@ bool OfferTaken(Context& ctx, const std::string& version) {
     return clicked;
 }
 
-}  // namespace
-
-int CmdAutoUpdate(Context& ctx) {
+int LookForUpdate(Context& ctx, bool& offline) {
     Settings settings;
     settings.Load(ctx.kit.Settings());
-    UpdateElementsOfTheDay(ctx);
+    offline = !UpdateElementsOfTheDay(ctx);
     uirender::KitUpdate mode = uirender::ReadKitUpdate(settings);
     std::filesystem::path file = ctx.kit.Cache() / "auto-update.txt";
     if (!MayLookForUpdate(ctx, mode, file)) return 0;
@@ -449,7 +449,10 @@ int CmdAutoUpdate(Context& ctx) {
     std::string source = ctx.options.releaseUrl ? *ctx.options.releaseUrl : DefaultReleaseUrl("");
     std::string error;
     std::optional<ReleaseInfo> release = FetchRelease(ctx, source, error, kUpdateCheckTimeoutSeconds);
-    if (!release) return Failure(ctx, error);  // not written: offline now, looked for again on the next run
+    if (!release) {  // not written: looked for again
+        offline = true;
+        return Failure(ctx, error);
+    }
     std::error_code ec;
     std::filesystem::create_directories(ctx.kit.Cache(), ec);
     std::string writeError;
@@ -474,6 +477,13 @@ int CmdAutoUpdate(Context& ctx) {
     if (ctx.options.releaseUrl) return 0;
     platform::ShowNotice(i18n::Text("update.doneTitle"), i18n::Text("update.doneText", {{"version", release->version}}));
     return 0;
+}
+
+}  // namespace
+
+int CmdAutoUpdate(Context& ctx) {
+    return AgainWhileOffline([&](bool& offline) { return LookForUpdate(ctx, offline); },
+                             [](std::chrono::seconds pause) { std::this_thread::sleep_for(pause); });
 }
 
 namespace {

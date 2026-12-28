@@ -15,6 +15,7 @@
 #include "../../src/core/extensions/manifest.hpp"
 #include "../../src/core/base/shared_file.hpp"
 #include "../../src/core/base/text_util.hpp"
+#include "../../src/core/kit/program_files.hpp"
 #include "release_facts.hpp"
 #include "../../src/cli/anonymize.hpp"
 #include "../../src/cli/archive.hpp"
@@ -497,22 +498,26 @@ TEST_CASE(Archive_DetectsLinksInExtractedTree) {
     if (!ec) CHECK(ampify::ContainsLink(root));
 }
 
-TEST_CASE(Release_ParsesGitHubJson) {
+TEST_CASE(Release_IsReadFromItsChecksumsFile) {
     std::string error;
-    std::optional<ampify::ReleaseInfo> release = ampify::ParseRelease(R"({
-        "tag_name": "v0.2.0",
-        "assets": [
-          {"name": "ampify-0.2.0-windows-x64.zip", "browser_download_url": "https://example.com/kit.zip"},
-          {"name": "SHA256SUMS.txt", "browser_download_url": "https://example.com/SHA256SUMS.txt", "size": 9}
-        ]})",
-                                                                 error);
-    CHECK(release.has_value());
-    if (!release) return;
+    const std::string address = "https://example.com/releases/latest/download/SHA256SUMS.txt";
+    const std::string sum(64, 'a');
+    std::optional<ampify::ReleaseInfo> release =
+        ampify::ParseRelease(std::string(64, 'b') + " *notes.txt\n" + sum + " *ampify-0.2.0-windows-x64.zip\n", address, error);
+    REQUIRE(release.has_value());
     CHECK(release->version == "0.2.0");
-    CHECK(release->assets.size() == 2);
-    CHECK(release->assets.at("SHA256SUMS.txt") == "https://example.com/SHA256SUMS.txt");
+    CHECK(release->archiveUrl == "https://example.com/releases/latest/download/ampify-0.2.0-windows-x64.zip");
+    CHECK(release->sha256 == sum);
 
-    CHECK(!ampify::ParseRelease(R"({"name": "no tag"})", error).has_value());
+    // The page of a hotel's Wi-Fi, a release without its package, a name that is no version.
+    CHECK(!ampify::ParseRelease("<html><body>Sign in</body></html>", address, error));
+    CHECK(!ampify::ParseRelease(sum + " *notes.txt\n", address, error));
+    CHECK(!ampify::ParseRelease(sum + " *ampify-..%2f..-windows-x64.zip\n", address, error));
+}
+
+TEST_CASE(Release_IsLookedForWhereGitHubSetsNoLimit) {
+    // api.github.com answers an internet address 60 times an hour: a school or a mobile carrier uses that up.
+    CHECK(ampify::kReleasesUrl.starts_with("https://github.com/"));
 }
 
 TEST_CASE(Release_ChecksumsAcceptBothFormats) {
@@ -1223,6 +1228,35 @@ TEST_CASE(Compile_IgnoresNodeModulesAndHiddenFolders) {
     std::string message;
     CHECK(ampify::cli::CompileSources(dir, message, program.Runner()) == ampify::cli::CompileOutcome::UpToDate);
     CHECK(program.calls == 0);
+}
+
+TEST_CASE(AutoUpdate_LooksAgainWhenTheNetworkComesUpAfterSignIn) {
+    int looks = 0;
+    std::vector<std::chrono::seconds> waits;
+    const auto wait = [&](std::chrono::seconds pause) { waits.push_back(pause); };
+    const int code = ampify::AgainWhileOffline([&](bool& offline) {
+        offline = ++looks < 3;
+        return offline ? 1 : 0;
+    }, wait);
+    CHECK(code == 0);
+    CHECK(looks == 3);
+    CHECK(waits.size() == 2);
+
+    // A PC that stays offline: a few looks, then the next sign-in.
+    looks = 0;
+    waits.clear();
+    CHECK(ampify::AgainWhileOffline([&](bool& offline) {
+        looks++;
+        offline = true;
+        return 1;
+    }, wait) == 1);
+    CHECK(looks == 4);
+    CHECK(waits.size() == 3);
+
+    // An update that failed for another reason is not started again.
+    looks = 0;
+    CHECK(ampify::AgainWhileOffline([&](bool&) { return ++looks; }, wait) == 1);
+    CHECK(looks == 1);
 }
 
 TEST_CASE(ReplaceFolder_BringsBackTheCopyAnInterruptedSwapLeft) {

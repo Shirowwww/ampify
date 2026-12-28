@@ -11,9 +11,6 @@
 #
 # To install a given version instead of the latest: $env:AMPIFY_VERSION = '1.9.7' before the line above.
 
-$ErrorActionPreference = 'Stop'
-$ProgressPreference = 'SilentlyContinue'  # the progress bar of Invoke-WebRequest slows downloads a lot in 5.1
-
 $script:Esc = [char]27
 $script:Styled = (-not [Console]::IsOutputRedirected) -and (-not $env:NO_COLOR) -and $Host.UI.SupportsVirtualTerminal
 $script:Unicode = $script:Styled -and ($env:WT_SESSION -or $env:TERM_PROGRAM)  # the classic console's font lacks the marks
@@ -49,7 +46,7 @@ function Write-Done([string]$Text) {
 function Write-Failed([string]$Text) {
     if (-not $script:Styled) { Write-Host "Ampify was not installed: $Text" -ForegroundColor Red; return }
     $cross = if ($script:Unicode) { [char]0x2717 } else { 'x' }
-    Write-Raw "`r$Esc[2K  $($script:Accent)$cross$($script:Reset) Ampify was not installed: $Text`n$Esc[?25h"
+    Write-Raw "`r$Esc[2K  $($script:Accent)$cross$($script:Reset) Ampify was not installed: $Text`n"
 }
 
 function Format-Bar([long]$Done, [long]$Total) {
@@ -102,10 +99,13 @@ function Save-Download([string]$Url, [string]$Path, [string]$Label) {
 function Invoke-Installer([string]$Setup, [string]$Folder) {
     if (-not $script:Styled) { Write-Host '  Installing...' }
     try {
-        $process = Start-Process -FilePath $Setup -ArgumentList '/silent' -WorkingDirectory $Folder -PassThru -ErrorAction Stop
+        # Start-Process reads the brackets of a working directory as a pattern.
+        $process = Start-Process -FilePath $Setup -ArgumentList '/silent' -WorkingDirectory ([WildcardPattern]::Escape($Folder)) -PassThru -ErrorAction Stop
     } catch {
         # Smart App Control (or a work/school policy) refuses programs that are not code-signed, which Ampify is not yet.
-        if ($_.Exception.Message -match 'Application Control') {
+        # Windows says so in its own language: the text of its error 4551.
+        $refusal = (New-Object ComponentModel.Win32Exception 4551).Message.TrimEnd('. ')
+        if ($_.Exception.Message -match 'Application Control' -or $_.Exception.Message.Contains($refusal)) {
             throw 'Windows Smart App Control (or a policy set by your work or school) blocked the installer, because Ampify is not code-signed. See "Smart App Control" in https://github.com/Shirowwww/ampify/blob/main/docs/getting-started.md'
         }
         throw
@@ -120,32 +120,36 @@ function Invoke-Installer([string]$Setup, [string]$Folder) {
 }
 
 function Install-Ampify {
+    # Set here, not above: the line runs in the user's session, which keeps its own preferences afterwards.
+    $ErrorActionPreference = 'Stop'
+    $ProgressPreference = 'SilentlyContinue'  # the progress bar of Invoke-WebRequest slows downloads a lot in 5.1
+
     if ($env:OS -ne 'Windows_NT') { throw 'Ampify runs on Windows only (Apple Music for Windows).' }
     # Windows PowerShell 5.1 may still default to TLS 1.0, which GitHub refuses.
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
     $repository = 'Shirowwww/ampify'
-    $tag = if ($env:AMPIFY_VERSION) { "tags/v$($env:AMPIFY_VERSION.TrimStart('v'))" } else { 'latest' }
+    $releases = "https://github.com/$repository/releases"
+    $wanted = if ($env:AMPIFY_VERSION) { $env:AMPIFY_VERSION.TrimStart('v') } else { 'latest' }
+    $folder = if ($env:AMPIFY_VERSION) { "download/v$wanted" } else { 'latest/download' }
     Write-Heading 'install'
-    if ($script:Styled) { Write-Raw "$Esc[?25l"; Write-Working "Looking for the release ($tag)" } else { Write-Host "  Looking for the release ($tag)..." }
-    $release = Invoke-RestMethod -Uri "https://api.github.com/repos/$repository/releases/$tag" -Headers @{ 'User-Agent' = 'ampify-install' }
-    $zipAsset = $release.assets | Where-Object { $_.name -match '^ampify-[0-9.]+-windows-x64\.zip$' } | Select-Object -First 1
-    $sumsAsset = $release.assets | Where-Object { $_.name -eq 'SHA256SUMS.txt' } | Select-Object -First 1
-    if (-not $zipAsset -or -not $sumsAsset) { throw "release $($release.tag_name) has no Ampify package" }
-    $version = $release.tag_name.TrimStart('v')
+    if ($script:Styled) { Write-Raw "$Esc[?25l"; Write-Working "Looking for the release ($wanted)" } else { Write-Host "  Looking for the release ($wanted)..." }
+    # The checksums name the package. Not api.github.com, which answers 60 requests an hour for one address: people
+    # behind the shared address of a school or an office would be refused.
+    $sums = (Invoke-WebRequest -Uri "$releases/$folder/SHA256SUMS.txt" -UseBasicParsing).Content
+    if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
+    $line = [regex]::Match($sums, '(?m)^([0-9a-fA-F]{64})\s+\*?(ampify-([0-9.]+)-windows-x64\.zip)\s*$')
+    if (-not $line.Success) { throw "release $wanted has no Ampify package" }
+    $expected = $line.Groups[1].Value.ToUpperInvariant()
+    $zipName = $line.Groups[2].Value
+    $version = $line.Groups[3].Value
     if ($script:Styled) { Write-Done "Release $version found" }
 
     $work = Join-Path ([IO.Path]::GetTempPath()) ("ampify-install-" + [Guid]::NewGuid().ToString('N'))
     New-Item -ItemType Directory -Path $work | Out-Null
     try {
-        $zip = Join-Path $work $zipAsset.name
-        Save-Download $zipAsset.browser_download_url $zip $zipAsset.name
-        $sums = (Invoke-WebRequest -Uri $sumsAsset.browser_download_url -UseBasicParsing).Content
-        if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
-
-        $line = ($sums -split "`n") | Where-Object { $_ -match "^([0-9a-fA-F]{64})\s+\*?$([regex]::Escape($zipAsset.name))\s*$" } | Select-Object -First 1
-        if (-not $line) { throw "SHA256SUMS.txt does not list $($zipAsset.name)" }
-        $expected = ([regex]::Match($line, '^[0-9a-fA-F]{64}')).Value.ToUpperInvariant()
+        $zip = Join-Path $work $zipName
+        Save-Download "$releases/download/v$version/$zipName" $zip $zipName
         $actual = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToUpperInvariant()
         if ($actual -ne $expected) { throw "the download does not match its SHA-256 (expected $expected, got $actual)" }
         Write-Done 'SHA-256 checked.'
@@ -166,7 +170,7 @@ function Install-Ampify {
         Write-Done "Ampify $version installed in $installed"
         Write-Raw "`n  $($script:Muted)Open Apple Music as usual, then click $($script:Reset)Ampify$($script:Muted) at the bottom of the left sidebar to pick a theme.$($script:Reset)`n"
         if ($admin) { Write-Raw "  $($script:Muted)This PowerShell runs as administrator: Ampify starts with your next sign-in, or now with $($script:Accent)ampify apply$($script:Muted) in a normal terminal.$($script:Reset)`n" }
-        Write-Raw "  $($script:Muted)In a new terminal, $($script:Accent)ampify help$($script:Muted) lists the commands; $($script:Accent)ampify uninstall$($script:Muted) removes Ampify.$($script:Reset)`n`n$Esc[?25h"
+        Write-Raw "  $($script:Muted)In a new terminal, $($script:Accent)ampify help$($script:Muted) lists the commands; $($script:Accent)ampify uninstall$($script:Muted) removes Ampify.$($script:Reset)`n`n"
         return
     }
     Write-Host ''
@@ -187,5 +191,6 @@ try {
 } catch {
     Write-Failed $_.Exception.Message
 } finally {
+    if ($script:Styled) { Write-Raw "$Esc[?25h" }  # here, so that Ctrl+C brings the cursor back too
     if ($script:Unicode) { [Console]::OutputEncoding = $script:Encoding }
 }

@@ -42,8 +42,8 @@ and `ampify restore` remove it first.
 When Windows refuses the registration, a resident launcher (`--background`) watches for `AppleMusic.exe` and injects
 it. `ampify launch` does the same once and starts Apple Music.
 
-At sign-in, `ampify update --auto` runs too (see [Updates](../updates.md#updates)). Only the installed copy updates
-itself.
+At sign-in, and a minute after Apple Music closes, `ampify update --auto` runs too (see
+[Updates](../updates.md#updates)). Only the installed copy updates itself.
 
 ## Versions and safe mode
 

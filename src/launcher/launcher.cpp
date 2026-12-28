@@ -7,7 +7,8 @@
 //                                      background and loads the kernel each time Apple Music starts
 //   ampify_launcher.exe --attach -p <process> -tid <thread>
 //                                      run by Windows for a process of Apple Music it holds suspended: loads the kernel
-//                                      before the process runs, then resumes it
+//                                      before the process runs, then resumes it. The one of the app itself waits for
+//                                      Apple Music to close, has ampify look for an update, and ends
 //
 // Started by hand or in the background, it follows the package while Apple Music runs, so every process gets the
 // kernel, including ones that appear later (a hand-over to a new process, or AMPLibraryAgent.exe).
@@ -473,8 +474,8 @@ int Run(ampify::Journal& journal, const std::filesystem::path& kit) {
 }
 
 // While Apple Music is closed, the background launcher runs `ampify update --auto` now and then: a few minutes after
-// sign-in, a minute after Apple Music quits, then every hour. ampify follows kit_update and looks for a release at most
-// once a day, so most runs end at once. An update it installs restarts this launcher (src/cli/marketplace.cpp). Only
+// sign-in, a minute after Apple Music quits, then every hour. Without one, it runs at sign-in and a minute after Apple
+// Music quits. ampify follows kit_update and looks for a release at most once a day, so most runs end at once. An update it installs restarts this launcher (src/cli/marketplace.cpp). Only
 // the installed copy does this. Output: logs\update.log, kept to its last runs.
 class AutoUpdater {
 public:
@@ -485,8 +486,10 @@ public:
     // Apple Music has just quit: the next run comes soon, for someone who keeps it open in the notification area.
     void SoonAfterSession() { m_next = (std::min)(m_next, GetTickCount64() + kAfterSessionMs); }
 
-    // One run, now, left to end on its own (sign-in, when nothing stays in the background to run it later).
+    // One run, now, left to end on its own (nothing stays in the background to run it later).
     void StartOnce(ampify::Journal& journal) { Start(journal); }
+
+    static constexpr ULONGLONG kAfterSessionMs = 60 * 1000;
 
     void Step(ampify::Journal& journal) {
         if (m_process) {
@@ -505,7 +508,6 @@ public:
 
 private:
     static constexpr ULONGLONG kFirstDelayMs = 3 * 60 * 1000;
-    static constexpr ULONGLONG kAfterSessionMs = 60 * 1000;
     static constexpr ULONGLONG kEveryMs = 60 * 60 * 1000;
     static constexpr LONGLONG kLogLimitBytes = 64 * 1024;
 
@@ -650,8 +652,8 @@ std::wstring ImageName(DWORD processId) {
 
 // Windows holds the process suspended until this thread is resumed, so the kernel loads before any of Apple Music's
 // code. Only the opening of the app counts for safe mode, not its library agent nor the short AppleMusic.exe that a
-// music:// link starts while the app is open.
-int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD processId, DWORD threadId) {
+// music:// link starts while the app is open. `opened` tells that this is that opening.
+int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD processId, DWORD threadId, bool& opened) {
     HeldThread held(threadId);
     std::string image = ToNarrow(ImageName(processId));
     std::string label = (image.empty() ? std::string("process") : image) + " (" + std::to_string(processId) + ")";
@@ -672,6 +674,7 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
     bool appOpen = isApp &&
                    ampify::launcher::FindPackageProcesses(ampify::kAppleMusicImageW, session->package.directory).size() > 1;
     bool counted = isApp && !appOpen;
+    opened = counted;
     ampify::SafeMode safeMode(kit / "state.txt");
     // Not counted (the library agent, a second AppleMusic.exe): as the app's own launch was. The count itself already
     // holds that launch until it proves healthy: read here, one bad start left the next one's agent without the kernel.
@@ -712,6 +715,20 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
     CloseHandle(process);
     if (!loaded && counted) safeMode.MarkHealthy();
     return loaded ? 0 : 1;
+}
+
+// Nothing stays in the background once Apple Music has closed, and the look at sign-in never comes on a PC only put to
+// sleep, or comes too early where Apple Music opens with Windows: the launcher of this session does it at its end.
+void UpdateAfterSession(ampify::Journal& journal, DWORD processId) {
+    HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, ampify::win::kSessionStopEvent);
+    HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processId);
+    const bool ended = stop && process &&
+                       ampify::win::WaitForSessionEnd(process, stop, static_cast<DWORD>(AutoUpdater::kAfterSessionMs));
+    if (process) CloseHandle(process);
+    if (stop) CloseHandle(stop);  // before ampify runs: an update waits for it to be gone
+    if (!ended || ampify::win::ProcessWatch(ampify::kAppleMusicImageW).Running()) return;
+    AutoUpdater updater;
+    updater.StartOnce(journal);
 }
 
 // ampify_launcher.exe --register (and --background): has Windows start the launcher with each process of Apple Music,
@@ -769,12 +786,14 @@ int MainAttach() {
     }
     HRESULT com = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
     int code = 1;
+    bool opened = false;
     try {
-        code = RunAttach(journal, ampify::win::KitDirectory(), processId, threadId);
+        code = RunAttach(journal, ampify::win::KitDirectory(), processId, threadId, opened);
     } catch (const std::exception& error) {
         journal.Write(std::string("Unexpected error: ") + error.what());
     }
     if (SUCCEEDED(com)) CoUninitialize();
+    if (opened) UpdateAfterSession(journal, processId);  // hours, maybe: nothing held meanwhile but this process
     return code;
 }
 

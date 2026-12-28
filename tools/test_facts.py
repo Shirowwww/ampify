@@ -21,17 +21,15 @@ class InstallScriptFollowsTheReleaseFacts(unittest.TestCase):
 
     def test_it_asks_the_project_repository_for_its_releases(self):
         self.assertIn(f"$repository = '{self.facts['project']['repository']}'", self.script)
-        api = self.facts["project"]["releaseApi"].replace(self.facts["project"]["repository"], "$repository")
-        self.assertIn(f'-Uri "{api}/$tag"', self.script)
+        self.assertIn('$releases = "https://github.com/$repository/releases"', self.script)
         self.assertIn(f"raw.githubusercontent.com/{self.facts['project']['repository']}/main/scripts/install.ps1",
                       self.script)
 
     def test_it_looks_for_the_package_and_its_checksums_by_their_release_names(self):
         package = self.facts["package"]
         literal = lambda text: text.replace(".", "\\.")  # noqa: E731 - the only regex character in the names
-        pattern = "^" + literal(package["prefix"]) + "[0-9.]+" + literal(package["suffix"]) + "$"
-        self.assertIn(f"'{pattern}'", self.script)
-        self.assertIn(f"$_.name -eq '{package['checksums']}'", self.script)
+        self.assertIn(literal(package["prefix"]) + "([0-9.]+)" + literal(package["suffix"]), self.script)
+        self.assertIn(f"$releases/$folder/{package['checksums']}", self.script)
 
     def test_it_runs_the_setup_of_the_package(self):
         self.assertIn(f"Join-Path $files '{self.facts['files']['setup']}'", self.script)

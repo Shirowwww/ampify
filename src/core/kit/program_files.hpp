@@ -1,6 +1,6 @@
 #pragma once
 
-// Replaces the installed programs, for the installer and `ampify update --apply`.
+// Replaces the installed programs, for the installer and `ampify update --apply`, and the folder of an element.
 
 #include <filesystem>
 #include <string>
@@ -23,5 +23,9 @@ std::vector<ProgramFile> FilesToInstall(const std::filesystem::path& source, con
 // overwritten: its old file stays as name.old (IsUpdateLeftover) until a later update or the uninstaller removes it.
 // Returns the reason it stopped, or an empty text.
 std::string ReplaceProgramFiles(const std::vector<ProgramFile>& files);
+
+// Moves the folder `staged` to `destination`, on the same drive. The folder that was there is kept beside it until the
+// new one is in place, and comes back when that fails.
+bool ReplaceFolder(const std::filesystem::path& staged, const std::filesystem::path& destination, std::string& error);
 
 }  // namespace ampify

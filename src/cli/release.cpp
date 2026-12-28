@@ -1,42 +1,27 @@
 #include "release.hpp"
 
-#include "../core/base/json.hpp"
+#include "../core/extensions/manifest.hpp"
+#include "release_facts.hpp"
 #include "sha256.hpp"
 
 namespace ampify {
 
-std::optional<ReleaseInfo> ParseRelease(std::string_view text, std::string& error) {
-    std::string syntaxError;
-    std::optional<Json> document = Json::Parse(text, &syntaxError, Json::DuplicateKeys::Refuse);
-    if (!document || !document->IsObject()) {
-        error = "unreadable release answer" + (syntaxError.empty() ? std::string() : ": " + syntaxError);
-        return std::nullopt;
-    }
-
-    const Json* tag = document->Find("tag_name");
-    if (tag == nullptr || !tag->IsString() || tag->AsString()->empty()) {
-        error = "release without tag_name";
-        return std::nullopt;
-    }
-
-    ReleaseInfo info;
-    info.tag = *tag->AsString();
-    info.version = info.tag;
-    if (!info.version.empty() && (info.version.front() == 'v' || info.version.front() == 'V')) {
-        info.version.erase(0, 1);
-    }
-
-    const Json* assets = document->Find("assets");
-    if (assets != nullptr && assets->IsArray()) {
-        for (const Json& asset : *assets->AsArray()) {
-            const Json* name = asset.Find("name");
-            const Json* url = asset.Find("browser_download_url");
-            if (name && name->IsString() && url && url->IsString()) {
-                info.assets[*name->AsString()] = *url->AsString();
-            }
+std::optional<ReleaseInfo> ParseRelease(std::string_view checksums, std::string_view address, std::string& error) {
+    for (const auto& [name, sha256] : ParseChecksums(checksums)) {
+        if (name.size() <= kPackagePrefix.size() + kPackageSuffix.size() || !name.starts_with(kPackagePrefix) ||
+            !name.ends_with(kPackageSuffix)) {
+            continue;
         }
+        const std::string version =
+            name.substr(kPackagePrefix.size(), name.size() - kPackagePrefix.size() - kPackageSuffix.size());
+        if (!IsReleaseVersion(version)) {
+            error = "invalid release version: " + version;
+            return std::nullopt;
+        }
+        return ReleaseInfo{version, name, std::string(address.substr(0, address.rfind('/') + 1)) + name, sha256};
     }
-    return info;
+    error = "the release does not contain " + std::string(kPackagePrefix) + "<version>" + std::string(kPackageSuffix);
+    return std::nullopt;
 }
 
 std::map<std::string, std::string> ParseChecksums(std::string_view text) {
@@ -60,6 +45,19 @@ std::map<std::string, std::string> ParseChecksums(std::string_view text) {
         sums[std::string(name)] = std::string(hash);
     }
     return sums;
+}
+
+int AgainWhileOffline(const std::function<int(bool& offline)>& look, const std::function<void(std::chrono::seconds)>& wait) {
+    constexpr std::chrono::seconds kPauses[] = {std::chrono::seconds(20), std::chrono::seconds(40), std::chrono::seconds(60)};
+    bool offline = false;
+    int code = look(offline);
+    for (std::chrono::seconds pause : kPauses) {
+        if (!offline) break;
+        wait(pause);
+        offline = false;
+        code = look(offline);
+    }
+    return code;
 }
 
 }  // namespace ampify

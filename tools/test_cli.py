@@ -484,6 +484,16 @@ class Marketplace(AmpifyTestCase):
     def install(self, name, catalog=None):
         return self.ampify("install", name, "--yes", *self.catalog_option(catalog or self.catalog))
 
+    def test_two_installs_of_one_element_at_once_do_not_break_each_other(self):
+        command = [Ampify, "--kit-dir", self.kit, "install", "demo", "--yes", *self.catalog_option(self.catalog)]
+        running = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+                   for _ in range(6)]
+        ended = [(process.communicate(timeout=TIMEOUT_SECONDS)[0], process.returncode) for process in running]
+        self.assertIn(0, [code for _, code in ended])
+        for output, code in ended:  # it had its turn, or it says who has it
+            self.assertTrue(code == 0 or "another ampify is installing demo" in output, output)
+        self.assertEqual(os.listdir(os.path.join(self.kit, "extensions")), ["demo"])
+
     def test_market_lists_the_catalog(self):
         result = self.ampify("market", *self.catalog_option(self.catalog))
         self.assertEqual(result.returncode, 0, result.stderr)
@@ -804,6 +814,20 @@ class Marketplace(AmpifyTestCase):
         self.assertIn('"version": "1.1.0"', self.read("extensions", "demo", "manifest.json"))
         self.assertIn("extension demo 1.1.0", self.read("active.txt"))
 
+    def test_update_elements_offline_does_not_count_the_kept_catalog_as_a_look(self):
+        self.assertEqual(self.install("demo").returncode, 0)
+        os.makedirs(os.path.join(self.kit, "cache"), exist_ok=True)
+        with open(self.write_catalog([self.demo_entry]), encoding="utf-8") as handle:
+            published = handle.read().replace("file:///", "https://example.com/")
+        with open(os.path.join(self.kit, "cache", "catalog.json"), "w", encoding="utf-8") as handle:
+            handle.write(published)
+
+        result = self.ampify("update", "--elements", "--catalog", "https://127.0.0.1:1/catalog.json")
+
+        # The kernel and the daily update take 0 for "looked": they would not try again once the network is back.
+        self.assertEqual(result.returncode, 1, result.stdout)
+        self.assertIn("using the local copy", result.stderr)
+
     def auto_update(self, catalog):
         install_dir = os.path.join(self.tmp, "install")
         os.makedirs(install_dir, exist_ok=True)
@@ -1008,7 +1032,7 @@ class Activation(AmpifyTestCase):
 
 
 class KitUpdate(AmpifyTestCase):
-    def make_release(self, version, sums_hash=None, release_tag=None):
+    def make_release(self, version, sums_hash=None):
         bundle_dir = os.path.join(self.tmp, "release", version)
         os.makedirs(bundle_dir, exist_ok=True)
         archive = os.path.join(bundle_dir, f"ampify-{version}-windows-x64.zip")
@@ -1022,23 +1046,23 @@ class KitUpdate(AmpifyTestCase):
         sums = os.path.join(bundle_dir, "SHA256SUMS.txt")
         with open(sums, "w", encoding="utf-8") as handle:
             handle.write(f"{sums_hash or digest}  ampify-{version}-windows-x64.zip\n")
-        release = {
-            "tag_name": release_tag or f"v{version}",
-            "assets": [
-                {"name": os.path.basename(archive), "browser_download_url": file_url(archive)},
-                {"name": "SHA256SUMS.txt", "browser_download_url": file_url(sums)},
-            ],
-        }
-        release_path = os.path.join(bundle_dir, "latest.json")
-        with open(release_path, "w", encoding="utf-8") as handle:
-            json.dump(release, handle)
-        return release_path
+        return sums
 
     def test_check_reports_a_newer_release(self):
         release = self.make_release("9.9.9", sums_hash="f" * 64)  # --check only reads the version
         result = self.ampify("update", "--check", "--release-url", file_url(release))
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("Version 9.9.9 is available", result.stdout)
+
+    def test_two_downloads_of_one_release_at_once_do_not_break_each_other(self):
+        release = self.make_release("9.9.9")
+        command = [Ampify, "--kit-dir", self.kit, "update", "--release-url", file_url(release)]
+        running = [subprocess.Popen(command, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8")
+                   for _ in range(6)]
+        ended = [(process.communicate(timeout=TIMEOUT_SECONDS)[0], process.returncode) for process in running]
+        self.assertIn(0, [code for _, code in ended])
+        for output, code in ended:
+            self.assertTrue(code == 0 or "another ampify is updating Ampify" in output, output)
 
     def test_same_or_older_release_is_up_to_date(self):
         release = self.make_release("0.1.0")
@@ -1134,6 +1158,7 @@ class KitUpdate(AmpifyTestCase):
         with open(os.path.join(install_dir, "ampify.exe.1.old"), encoding="utf-8") as handle:
             self.assertEqual(handle.read(), "ampify.exe")
 
+    @needs_apple_music_closed
     def test_wrong_checksum_refuses_the_update(self):
         release = self.make_release("9.9.9", sums_hash="f" * 64)
         result = self.ampify("update", "--apply", "--release-url", file_url(release),

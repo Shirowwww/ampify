@@ -7,6 +7,7 @@
 #include <cctype>
 #include <set>
 
+#include "../core/kit/program_files.hpp"
 #include "../core/theme/files.hpp"
 #include "../core/theme/library.hpp"
 #include "../core/theme/theme.hpp"

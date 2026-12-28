@@ -118,8 +118,9 @@ int CmdInstallKit(Context& ctx);
 bool FetchTo(const std::string& url, const std::filesystem::path& destination, std::string& error, int maxSeconds = 0);
 
 // Reads the catalogue given by --catalog, by catalog.url in the settings, or by default. A remote catalogue that
-// cannot be downloaded or read falls back to the last copy that worked. Prints the problem and returns false on failure.
-bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local);
+// cannot be downloaded or read falls back to the last copy that worked, and `kept` says so. Prints the problem and
+// returns false on failure.
+bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept = nullptr);
 
 // The GitHub address of the latest kit release, or of the release tagged v<version>.
 std::string DefaultReleaseUrl(std::string_view version);
@@ -182,13 +183,13 @@ void NotifyKitUpdate(Context& ctx);
 
 // ampify update --auto, which the background launcher runs while Apple Music is closed. Follows kit_update: installs
 // a newer release on its own (auto), once its notification is clicked (ask, cache\update-offer.txt), or does
-// nothing (off). At most one look a day (cache\auto-update.txt); a failed look or install is tried again on the
-// launcher's next run.
+// nothing (off). At most one look a day (cache\auto-update.txt); a look that finds no network is made again
+// within two minutes, and a failed install on the launcher's next run.
 int CmdAutoUpdate(Context& ctx);
 
 // Brings every installed element to its catalog version, keeping its settings and whether it is on. A version that
 // asks for a permission the installed one did not have is left for the Marketplace. Returns how many were updated,
-// or nullopt when the catalog could not be read.
+// or nullopt when the catalog could not be read, the copy kept from an earlier day included.
 std::optional<int> UpdateInstalledElements(Context& ctx);
 
 // Commands in diagnose.cpp.

@@ -4,6 +4,13 @@
 #include <string>
 #include <vector>
 
+#ifdef _WIN32
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
+#include <windows.h>
+#endif
+
 #include "../../src/core/base/settings.hpp"
 #include "../../src/core/base/text_util.hpp"
 #include "../../src/core/kit/kit_layout.hpp"
@@ -28,6 +35,7 @@ TEST_CASE(KitLayout_AnUpdateLeavesOldCopiesAndTheTextFilesOfItsPackage) {
     CHECK(ampify::IsUpdateLeftover("ampify.exe.old"));
     CHECK(ampify::IsUpdateLeftover("ampify_launcher.exe.1.old"));
     CHECK(ampify::IsUpdateLeftover("ampify_kernel.dll.last.old"));
+    CHECK(ampify::IsUpdateLeftover("ampify_kernel.dll.new"));  // the PC went off during the copy
     CHECK(ampify::IsUpdateLeftover("AMPIFY_SETUP.EXE.OLD"));
     CHECK(ampify::IsUpdateLeftover("BUILD_INFO.txt"));
     CHECK(ampify::IsUpdateLeftover("README.txt"));
@@ -126,6 +134,34 @@ TEST_CASE(KitLayout_InstallReplacesTheBundledElementsWithThePackagedOnes) {
     CHECK(ReadAll(kit / "extensions" / "playback-guard" / "main.js") == "new");  // a first install gets it too
     CHECK(!fs::exists(kit / "extensions" / "now-playing"));  // the catalog's, installed at the first start
 }
+
+#ifdef _WIN32
+TEST_CASE(KitLayout_ABundledElementThatCannotBeCopiedStaysAsItWas) {
+    ampify::test::ScratchDir root("bundled-half");
+    const fs::path package = root / "package";
+    const fs::path kit = root / "kit";
+    for (std::string_view element : ampify::BundledElements()) {
+        ampify::test::WriteFile(package / "examples" / fs::path(element) / "manifest.json", "{}");
+        ampify::test::WriteFile(package / "examples" / fs::path(element) / "main.js", "new");
+        ampify::test::WriteFile(kit / fs::path(element) / "manifest.json", "{}");
+        ampify::test::WriteFile(kit / fs::path(element) / "main.js", "old");
+    }
+    std::vector<std::string> failures;
+    {
+        // The copy stops half way, as on a full disk: another program keeps this file to itself.
+        const fs::path source = package / "examples" / "apps" / "marketplace" / "main.js";
+        HANDLE held = CreateFileW(source.c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        REQUIRE(held != INVALID_HANDLE_VALUE);
+        failures = ampify::InstallBundledElements(package, kit);
+        CloseHandle(held);
+    }
+    CHECK(failures.size() == 1 && failures[0].rfind("apps/marketplace: ", 0) == 0);
+    CHECK(ReadAll(kit / "apps" / "marketplace" / "manifest.json") == "{}");
+    CHECK(ReadAll(kit / "apps" / "marketplace" / "main.js") == "old");
+    CHECK(ReadAll(kit / "extensions" / "playback-guard" / "main.js") == "new");
+    CHECK(std::distance(fs::directory_iterator(kit / "apps"), {}) == 1);  // no half copy left beside it
+}
+#endif
 
 TEST_CASE(KitLayout_ABundledElementMissingFromThePackageIsReportedAndKept) {
     ampify::test::ScratchDir root("bundled-missing");

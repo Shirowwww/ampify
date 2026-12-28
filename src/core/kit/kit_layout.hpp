@@ -26,7 +26,7 @@ std::vector<std::string_view> InstalledFiles();
 std::vector<std::string_view> PackageTextFiles();
 
 // True for a file of the install folder besides InstalledFiles(): the old copy of a program an update replaced
-// (name.old, name.1.old, name.last.old) and PackageTextFiles(). The uninstaller removes them, and nothing else it did
+// (name.old, name.1.old, name.last.old), a new one it had no time to put in place (name.new), and PackageTextFiles(). The uninstaller removes them, and nothing else it did
 // not put there.
 bool IsUpdateLeftover(std::string_view fileName);
 
@@ -62,7 +62,7 @@ constexpr bool IsBuiltInExtension(std::string_view id) {
 }
 
 // Copies the bundled elements from <package>\examples into the data folder `kit`, each in place of the copy already
-// there. Returns one line per element left as it was, such as one missing from the package.
+// there, which stays when the new one cannot be copied whole. Returns one line per element left as it was, such as one missing from the package.
 std::vector<std::string> InstallBundledElements(const std::filesystem::path& package, const std::filesystem::path& kit);
 
 // The user's Path (entries separated by ';') with `folder` added at the end, so `ampify` works in any terminal. A Path

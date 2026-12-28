@@ -5056,3 +5056,136 @@ test("Reset in the Marketplace wins over a slider change not written yet", async
   await settle();
   assert.deepEqual(world.commands, ["settings extension demo radius 8"], "the dragged value is not written after");
 });
+
+test("new-releases does not take a check where most artists got no answer for a whole one", async () => {
+  const artist = (name, plays) => [name.toLowerCase(), { name, plays, last: 1 }];
+  const storage = new Map([["artists", Object.fromEntries([artist("One", 3), artist("Two", 2), artist("Three", 1)])]]);
+  const fake = featureAmpify("new-releases", { storage });
+  fake.world.getAnswer = (url) => (/term=One|lookup/.test(url) ? catalog("One")(url) : { status: 0, text: "" });
+  await flush();
+  assert.equal(fake.storage.get("checkedAt"), undefined, "one answer of three is no check");
+  const asked = fake.world.gets.length;
+  fake.react.mount(fake.context.render);
+  await flush();
+  assert.ok(fake.world.gets.length > asked, "opening the page asks again");
+  assert.ok(textsOf(fake.react.page.tree).includes("Apple's catalog did not answer. Try again later."));
+});
+
+test("new-releases takes a check for done when Apple refuses part of many requests", async () => {
+  const artist = (name, plays) => [name.toLowerCase(), { name, plays, last: 1 }];
+  const storage = new Map([["artists", Object.fromEntries([artist("One", 3), artist("Two", 2), artist("Three", 1)])]]);
+  const fake = featureAmpify("new-releases", { storage });
+  fake.world.getAnswer = (url) => (/term=One|lookup/.test(url) ? catalog("One")(url) : { status: 403, text: "" });
+  await flush();
+  assert.ok(fake.storage.get("checkedAt") > 0, "the same requests would be refused at each hour");
+});
+
+test("scrobbler keeps a play until Last.fm has taken it, whatever a 200 answer says", async () => {
+  const { manifest, source } = load("scrobbler");
+  const play = { artist: "Artist", track: "Title", album: "Album", timestamp: 1_699_999_000, duration: 180 };
+  const answers = [
+    { status: 200, text: "<html>Sign in to this network</html>" },  // a filter's page in place of Last.fm's answer
+    lastfm({ error: 16, message: "Service temporarily unavailable" }),
+  ];
+  for (const answer of answers) {
+    const storage = new Map([["pending", [play]]]);
+    const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" }, storage });
+    fake.world.answers = { "track.scrobble": [answer] };
+    runIn(source, fake.context);
+    await settle();
+    await settle();
+    assert.deepEqual(storage.get("pending"), [play], answer.text);
+    assert.match(fake.world.logs.at(-1), /trying again/);
+  }
+});
+
+test("listening-stats shows a title, an artist and an album of over 500 characters", () => {
+  const { source } = load("listening-stats");
+  const long = (word) => word + " 🎵".repeat(300);
+  const song = { title: long("Title"), artist: long("Artist"), album: long("Album"), plays: 2, ms: 120_000 };
+  const stored = new Map([["all", { songs: { "t-1": song } }]]);
+  let detail = null;
+  const clicks = [];
+  const Ampify = {
+    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+             useState: (v) => [v === "library" ? "all" : v, () => {}], useEffect: () => {} },
+    ReactDOM: { render: (element) => (detail = element) },
+    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
+    i18n: fakeI18n("en"),
+    storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback), set: () => {} },
+    player: { state: () => ({ playing: false }), on: () => {} },
+    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
+    onStop: () => {},
+  };
+  const context = { Ampify, setInterval: () => 0, clearInterval: () => {} };
+  runIn(source, context);
+  // The kernel refuses the whole page when one of its texts, keys included, is over 500 characters.
+  const check = (node) => {
+    if (typeof node === "string") return assert.ok([...node].length <= 500, "a text of " + [...node].length);
+    if (!node || typeof node !== "object") return;
+    if (Array.isArray(node)) return node.forEach(check);
+    if (typeof node.type === "function") return check(node.type({ ...node.props, children: node.children }));
+    if (node.props.onClick && node.type === "Card") clicks.push(node.props.onClick);
+    Object.values(node.props).forEach((value) => typeof value === "string" && check(value));
+    node.children.forEach(check);
+  };
+  check(context.render());
+  assert.equal(clicks.length, 3, "one line in each of the three tops");
+  for (const click of clicks.slice()) {
+    click();
+    check(detail);
+  }
+});
+
+test("skip-list lists a name made only of signs, and only that one", () => {
+  const fake = featureAmpify("skip-list");
+  fake.world.menus[0].onClick({ title: "÷", item: { kind: "album", id: "7" } });
+  assert.deepEqual(fake.storage.get("entries"), [{ name: "÷", artist: "", kind: "album", id: "7" }]);
+  fake.emit("trackchange", playing(song("1", "Eraser", "Ed Sheeran", "×"), 200_000));
+  assert.deepEqual(fake.world.commands, [], "another sign is another album");
+  fake.emit("trackchange", playing(song("2", "Eraser", "Ed Sheeran", "÷"), 200_000));
+  assert.deepEqual(fake.world.commands, ["next"]);
+
+  fake.emit("trackchange", playing(song("3", "?", "Someone"), 200_000));
+  fake.world.buttons[0].onClick();
+  assert.deepEqual(fake.storage.get("entries").at(-1), { name: "?", artist: "Someone" });
+});
+
+// The Song panel, open, over a library and the song playing.
+async function openSongPanel(track, tracks) {
+  const react = fakeReact();
+  const ampify = {
+    React: react.React,
+    i18n: fakeI18n("en"),
+    hooks: { usePlayer: () => ({ track, durationMs: 200000 }) },
+    config: { get: () => undefined },
+    storage: { get: () => true, set: () => {} },
+    library: { tracks: async () => tracks },
+    color: { playing: async () => null },
+    player: { queue: { list: () => ({ items: [] }) }, seek: () => true },
+    activeTheme: () => "",
+    log: () => {},
+    ui: { title: { set: () => {} }, playbar: { addButton: () => 1 }, setActive: () => {}, panel: { onClose: () => {} } },
+    ReactDOM: { createRoot: () => ({ render: (tree) => react.mount(() => tree), unmount: () => {} }) },
+  };
+  const source = readFileSync(join(examples, "..", "extensions", "song-panel", "main.js"), "utf-8");
+  runIn(source, { Ampify: ampify, setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval: () => {} });
+  await settle();
+  return allNodes(react.page.tree).map((node) => node.text).filter((text) => text !== undefined);
+}
+
+test("song-panel says nothing about the artist of a song that names none", async () => {
+  const file = (title, album) => ({ title, artist: "", albumArtist: "", album, playCount: 3 });
+  const texts = await openSongPanel({ id: "1", queueItemId: "q", title: "Voice memo", artist: "", album: "" },
+                                    [file("Voice memo", ""), file("Track 01", "Old disc"), file("Track 02", "Old disc")]);
+  assert.ok(texts.includes("Voice memo"));
+  assert.ok(!texts.some((text) => /in your library|About the artist|Performed by/.test(text)), texts.join(" | "));
+});
+
+test("song-panel takes the year and composer from the album playing, not another with the same song", async () => {
+  const on = (album, year, composer) => ({ title: "Song", artist: "Artist", albumArtist: "Artist", album, year, composer });
+  const texts = await openSongPanel({ id: "1", queueItemId: "q", title: "Song", artist: "Artist", album: "Best Of" },
+                                    [on("First Album", 1999, "Early"), on("Best Of", 2015, "Late")]);
+  assert.ok(texts.includes("Best Of · 2015"), texts.join(" | "));
+  assert.ok(texts.includes("Late"));
+});

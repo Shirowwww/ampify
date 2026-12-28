@@ -24,6 +24,9 @@ inline constexpr wchar_t kRunValue[] = L"Ampify";
 inline constexpr wchar_t kBackgroundMutex[] = L"Local\\AmpifyBackground";
 inline constexpr wchar_t kBackgroundStopEvent[] = L"Local\\AmpifyBackgroundStop";
 
+// Held by the launcher Windows started with Apple Music, while it waits for that session to end (WaitForSessionEnd).
+inline constexpr wchar_t kSessionStopEvent[] = L"Local\\AmpifySessionStop";
+
 // True when Windows starts the launcher at sign-in.
 bool BackgroundRegistered();
 
@@ -44,7 +47,11 @@ bool ResidentRunning();
 // so. True when it started or nothing was needed.
 bool StartBackground(const std::filesystem::path& launcher);
 
-// Asks a launcher left in the background to stop and waits for it at most `timeoutMs`. True when none runs any more.
+// Waits for `process` to end, then `quietMs` more. False as soon as `stop` is set.
+bool WaitForSessionEnd(HANDLE process, HANDLE stop, DWORD quietMs);
+
+// Asks the launchers left in the background, or waiting for Apple Music to close, to stop, and waits for them at most
+// `timeoutMs`. True when none runs any more.
 // The package setting stays: UnregisterBackground removes it.
 bool StopBackground(DWORD timeoutMs = 5000);
 

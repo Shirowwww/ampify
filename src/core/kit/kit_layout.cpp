@@ -4,6 +4,7 @@
 #include <system_error>
 
 #include "../base/text_util.hpp"
+#include "program_files.hpp"
 
 namespace ampify {
 
@@ -20,8 +21,7 @@ bool IsUpdateLeftover(std::string_view fileName) {
     for (std::string_view text : PackageTextFiles()) {
         if (name == ToLowerAscii(text)) return true;
     }
-    constexpr std::string_view kOld = ".old";
-    return name.size() > kOld.size() && name.compare(name.size() - kOld.size(), kOld.size(), kOld) == 0;
+    return name.size() > 4 && (name.ends_with(".old") || name.ends_with(".new"));
 }
 
 bool IsKitDataFolder(std::string_view path) {
@@ -88,11 +88,15 @@ std::vector<std::string> InstallBundledElements(const std::filesystem::path& pac
             failures.push_back(element + ": not in the package");
             continue;
         }
-        // The old copy goes first, so a file the new version dropped does not stay behind.
-        fs::remove_all(destination, error);
+        // Copied whole beside the old one first: a full disk leaves the element that was there.
+        const fs::path staged = destination.parent_path() / (".install-" + PathToUtf8(destination.filename()));
+        fs::remove_all(staged, error);
         if (!error) fs::create_directories(destination.parent_path(), error);
-        if (!error) fs::copy(source, destination, fs::copy_options::recursive, error);
-        if (error) failures.push_back(element + ": " + error.message());
+        if (!error) fs::copy(source, staged, fs::copy_options::recursive, error);
+        std::string problem = error ? error.message() : "";
+        if (!error && ReplaceFolder(staged, destination, problem)) continue;
+        failures.push_back(element + ": " + problem);
+        fs::remove_all(staged, error);
     }
     return failures;
 }
