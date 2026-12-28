@@ -184,12 +184,12 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         set(ampify_shaders "${CMAKE_CURRENT_BINARY_DIR}/shaders")
         file(MAKE_DIRECTORY "${ampify_shaders}")
         set(ampify_fluid "${CMAKE_CURRENT_SOURCE_DIR}/src/win/artwork/fluid.hlsl")
-        add_custom_command(OUTPUT "${ampify_shaders}/fluid_cover.h" "${ampify_shaders}/fluid_silk.h" "${ampify_shaders}/fluid_blur.h"
+        add_custom_command(OUTPUT "${ampify_shaders}/fluid_cover.h" "${ampify_shaders}/fluid_folds.h" "${ampify_shaders}/fluid_blur.h"
             COMMAND "${AMPIFY_FXC}" /nologo /T vs_4_0 /E Cover /O3 /WX /Vn kFluidCover /Fh "${ampify_shaders}/fluid_cover.h" "${ampify_fluid}"
-            COMMAND "${AMPIFY_FXC}" /nologo /T ps_4_0 /E Silk /O3 /WX /Vn kFluidSilk /Fh "${ampify_shaders}/fluid_silk.h" "${ampify_fluid}"
+            COMMAND "${AMPIFY_FXC}" /nologo /T ps_4_0 /E Folds /O3 /WX /Vn kFluidFolds /Fh "${ampify_shaders}/fluid_folds.h" "${ampify_fluid}"
             COMMAND "${AMPIFY_FXC}" /nologo /T ps_4_0 /E Blur /O3 /WX /Vn kFluidBlur /Fh "${ampify_shaders}/fluid_blur.h" "${ampify_fluid}"
             DEPENDS "${ampify_fluid}" VERBATIM)
-        target_sources(ampify_kernel PRIVATE "${ampify_shaders}/fluid_cover.h" "${ampify_shaders}/fluid_silk.h" "${ampify_shaders}/fluid_blur.h")
+        target_sources(ampify_kernel PRIVATE "${ampify_shaders}/fluid_cover.h" "${ampify_shaders}/fluid_folds.h" "${ampify_shaders}/fluid_blur.h")
         target_include_directories(ampify_kernel PRIVATE "${ampify_shaders}")
         # The WinUI projection gives objects with more sections than the default COFF limit.
         target_compile_options(ampify_kernel PRIVATE $<$<CXX_COMPILER_ID:MSVC>:/bigobj>)

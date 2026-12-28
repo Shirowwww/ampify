@@ -12,7 +12,7 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/css_values.cpp
     src/core/theme/engine.cpp
     src/core/theme/files.cpp
-    src/core/theme/fluid_drive.cpp src/core/theme/fluid_field.cpp
+    src/core/theme/fluid_drive.cpp src/core/theme/fluid_look.cpp src/core/theme/fluid_field.cpp
     src/core/theme/glass.cpp
     src/core/theme/glyph_rows.cpp
     src/core/theme/ini.cpp

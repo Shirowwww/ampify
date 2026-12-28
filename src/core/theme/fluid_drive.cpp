@@ -16,7 +16,6 @@ constexpr std::int64_t kTooLateMs = 250;  // a hit read later than this is not s
 constexpr float kSurge = 11.0f;           // at the top of a full hit, the picture moves twelve times as fast
 constexpr float kDarkest = .008f, kLightest = .8f;  // luminances of the wash for a black and for a white of the cover
 constexpr float kSaturation = 1.15f;      // the mean of an area is greyer than what the eye keeps of it
-constexpr double kFadeSeconds = 1.6;      // from one song's colours to the next
 
 float Average(const std::vector<float>& levels, std::size_t first, std::size_t last) {
     last = std::min(last, levels.size());
@@ -61,20 +60,27 @@ float FluidDrive::Random() {
     return static_cast<float>(m_random) / 4294967296.0f;
 }
 
+void FluidDrive::Become(const FluidLook& look) {
+    m_bassShare = look.bass / 100, m_midShare = look.mids / 100, m_trebleShare = look.treble / 100;
+    m_turbulence = look.turbulence / 100;
+}
+
 FluidForces FluidDrive::Update(const std::vector<float>& levels, const audio::BeatHit& hit, std::int64_t nowMs,
                                bool playing, double seconds) {
     const double dt = std::clamp(seconds, 0.0, 0.1);
     m_still = playing ? 0 : std::min(kSettleSeconds, m_still + dt);
     m_life = Approach(m_life, playing ? 1.0f : 0.0f, dt, 0.4, 0.5);
-    m_bass = Approach(m_bass, playing ? Average(levels, 0, kBassBands) : 0, dt, 0.035, 0.23);
-    m_mid = Approach(m_mid, playing ? Average(levels, kBassBands, kMidBands) : 0, dt, 0.16, 0.38);
+    m_bass = Approach(m_bass, playing ? Average(levels, 0, kBassBands) * m_bassShare : 0, dt, 0.035, 0.23);
+    m_mid = Approach(m_mid, playing ? Average(levels, kBassBands, kMidBands) * m_midShare : 0, dt, 0.16, 0.38);
+    m_treble = Approach(m_treble, playing ? Average(levels, kMidBands, levels.size()) * m_trebleShare : 0, dt, 0.03, 0.2);
     m_time += dt * m_life;
-    const float pulse = static_cast<float>(m_pulse.Update(hit, nowMs, dt)) * m_life;
+    const float pulse = static_cast<float>(m_pulse.Update(hit, nowMs, dt)) * m_life * m_bassShare;
 
     FluidForces forces;
     forces.currents = {(.10f + .42f * m_bass + .18f * m_mid + .45f * pulse) * Wave(m_time, .47, 0, .2f) * m_life,
                        (.07f + .55f * m_mid + .06f * m_bass) * Wave(m_time, .63, 2, .22f) * m_life,
                        (.055f + .32f * m_bass + .12f * m_mid + .25f * pulse) * Wave(m_time, .79, 1.2, .34f) * m_life};
+    forces.turbulence = (m_turbulence * (.7f + .6f * m_mid) + .8f * m_treble) * m_life;
     // The flow is too heavy to follow a beat: a hit alone only shows as a slow swell. The surge moves every fold on it.
     forces.surge = kSurge * pulse;
     if (!m_known || hit.count == m_count || nowMs < hit.atMs) {
@@ -83,13 +89,13 @@ FluidForces FluidDrive::Update(const std::vector<float>& levels, const audio::Be
         return forces;
     }
     m_count = hit.count;
-    if (!playing || nowMs - hit.atMs > kTooLateMs) return forces;
+    if (!playing || nowMs - hit.atMs > kTooLateMs || m_bassShare <= 0) return forces;
     // Side by side around a point near the middle, turning against each other: the picture bends there and nowhere else.
     const float force = std::clamp(hit.force, 0.0f, 1.0f);
     const float angle = Random() * 2 * std::numbers::pi_v<float>;
     const float x = .28f + .44f * Random(), y = .32f + .36f * Random(), apart = .095f + .055f * Random();
     const float dx = std::cos(angle) * apart, dy = std::sin(angle) * apart;
-    const float curl = (.3f + .6f * force) * (Random() < .5f ? 1.0f : -1.0f);
+    const float curl = (.3f + .6f * force) * std::min(m_bassShare, 1.6f) * (Random() < .5f ? 1.0f : -1.0f);
     const float radius = .09f + .08f * force;
     forces.whirls = {FluidWhirl{x - dx, y - dy, radius, curl}, FluidWhirl{x + dx, y + dy, radius, -curl}};
     return forces;
@@ -120,6 +126,32 @@ FluidPalette FluidPaletteOf(const std::uint8_t* bgra, std::size_t size, std::siz
     return palette;
 }
 
+FluidPalette FluidPaletteFor(const FluidLook& look, const FluidPalette& artwork) {
+    FluidPalette palette = artwork;
+    if (!look.colours.empty()) {
+        std::vector<LinearColour> named;
+        for (const std::uint32_t colour : look.colours) {
+            const auto channel = [colour](int shift) { return Linear(static_cast<std::uint8_t>(colour >> shift)); };
+            named.push_back({channel(16), channel(8), channel(0)});
+        }
+        // From the first to the last across the first dye, a little along the second: every one gets its folds.
+        for (std::size_t i = 0; i < palette.size(); i++) {
+            constexpr float kEnd = kFluidSide - 1;
+            const float along = (.75f * static_cast<float>(i % kFluidSide) + .25f * static_cast<float>(i / kFluidSide)) / kEnd;
+            const float place = along * static_cast<float>(named.size() - 1);
+            const std::size_t first = std::min(static_cast<std::size_t>(place), named.size() - 1);
+            palette[i] = Mix(named[first], named[std::min(first + 1, named.size() - 1)], place - static_cast<float>(first));
+        }
+    }
+    if (look.saturation == 100 && look.light == 100) return palette;
+    for (LinearColour& colour : palette) {
+        const float light = Luminance(colour);
+        const auto push = [&](float channel) { return std::max(0.0f, light + (channel - light) * look.saturation / 100); };
+        colour = AtLuminance({push(colour.r), push(colour.g), push(colour.b)}, light * look.light / 100);
+    }
+    return palette;
+}
+
 bool FluidColours::Follow(const FluidPalette& palette, bool atOnce) {
     if (atOnce || !m_known) {
         const bool changed = !m_known || m_shown != palette;
@@ -135,9 +167,9 @@ bool FluidColours::Follow(const FluidPalette& palette, bool atOnce) {
     return false;
 }
 
-bool FluidColours::Update(double seconds) {
+bool FluidColours::Update(double seconds, double fadeSeconds) {
     if (m_done >= 1) return false;
-    m_done = std::min(1.0, m_done + std::max(0.0, seconds) / kFadeSeconds);
+    m_done = std::min(1.0, m_done + std::max(0.0, seconds) / std::max(fadeSeconds, 0.001));
     const float share = static_cast<float>(m_done * m_done * (3 - 2 * m_done));
     for (std::size_t i = 0; i < m_shown.size(); i++) m_shown[i] = Mix(m_from[i], m_to[i], share);
     if (m_done >= 1) m_shown = m_to;  // not a rounding away from it

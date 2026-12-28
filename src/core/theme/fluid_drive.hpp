@@ -1,6 +1,7 @@
 #pragma once
 // How the music moves `content: fluid`, and its colours. The mids feed the slow currents, the bass bends them, and each
-// hit of the bass surges through every fold and adds two local whirls. The music never touches the brightness, so nothing flashes. Portable.
+// hit of the bass surges through every fold and adds two local whirls; the treble stirs small eddies when a theme asks for
+// it. The music never touches the brightness, so nothing flashes. Portable.
 
 #include <array>
 #include <cstddef>
@@ -9,11 +10,14 @@
 
 #include "../audio/beat_pulse.hpp"
 #include "fluid_field.hpp"
+#include "fluid_look.hpp"
 
 namespace ampify::theme {
 
 class FluidDrive {
 public:
+    // Takes the turbulence of `look` and what it gives to the bass, the mids and the treble.
+    void Become(const FluidLook& look);
     // `levels`: the bands of the analysis, 0 to 1, low notes first (audio::BarMeter). `hit`: the newest hit of the bass.
     FluidForces Update(const std::vector<float>& levels, const audio::BeatHit& hit, std::int64_t nowMs, bool playing,
                        double seconds);
@@ -25,7 +29,8 @@ private:
 
     float Random();
 
-    float m_bass = 0, m_mid = 0;
+    float m_bassShare = 1, m_midShare = 1, m_trebleShare = 0, m_turbulence = 0;
+    float m_bass = 0, m_mid = 0, m_treble = 0;
     float m_life = 0;  // 0 paused, 1 playing: the currents rise and die out with it
     double m_time = 0;
     double m_still = kSettleSeconds;
@@ -52,6 +57,8 @@ struct FluidPalette : std::array<LinearColour, kFluidSide * kFluidSide> {
 // The wash of an artwork's pixels (BGRA, row by row), nearly as light as the artwork: text over it needs a shade of its
 // own. Without pixels, a dark grey.
 FluidPalette FluidPaletteOf(const std::uint8_t* bgra, std::size_t size, std::size_t width, std::size_t height);
+// The colours of `look` instead of the artwork's when it names some, with its saturation and its light.
+FluidPalette FluidPaletteFor(const FluidLook& look, const FluidPalette& artwork);
 
 // The colours on screen, gliding to those of a new song.
 class FluidColours {
@@ -59,7 +66,7 @@ public:
     // True when the colours on screen changed at once: the first ones, or without a glide (`atOnce`).
     bool Follow(const FluidPalette& palette, bool atOnce);
     // True while they glide.
-    bool Update(double seconds);
+    bool Update(double seconds, double fadeSeconds);
     const FluidPalette& Shown() const { return m_shown; }
 
 private:

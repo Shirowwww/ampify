@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Themes
+
+- A fluid background that moves with the music (#53): folds in the cover's own colours, pushed by the bass and the mids. In
+  the Full-screen background snippet, pick Fluid, then one of five looks or your own with the sliders.
+- Themes can put it anywhere with `content: fluid(...)`, the whole window included, and set its style, speed, turbulence,
+  viscosity, colours and more. The options are in the docs.
+
 ### Extensions
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".

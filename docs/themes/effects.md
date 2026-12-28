@@ -23,9 +23,49 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 | `background: artwork` | The song's cover, followed at each new song |
 | `content: artwork cover` | The same as a layer that can move, with a cross-fade between songs |
 | `content: immersion` | A moving wash of its colors, as behind Apple's full-screen player |
-| `content: fluid` | Folds of its own colors, as light as the cover, that bend and curl with the bass and the mids: text over it needs a shade; `fluid(30)` blurs them, from 0 to 100 (an experiment, tried in the full-screen player only) |
+| `content: fluid` | Folds of its own colors, as light as the cover, that bend and curl with the bass and the mids ([its options](#the-fluid)). Text over it needs a shade |
 
 `cover`, `contain` and `fill` set the fit.
+
+## The fluid
+
+`content: fluid(...)` takes a style, then any option followed by its value, in any order. What you leave out keeps its
+usual value.
+
+```css
+.fullscreen-player > Grid::before {
+    content: fluid(contour speed 60 turbulence 20 colors #0b1030 #5a2ee0 #ff5fa8);
+}
+```
+
+| Option | From, to (usual) | What it changes |
+|---|---|---|
+| `silk`, `contour`, `bloom` | `silk` | The style: silk ribbons, glossy level lines, soft clouds |
+| `speed` | 0, 300 (100) | How fast the folds travel |
+| `turbulence` | 0, 100 (0) | Small eddies all over |
+| `viscosity` | 0, 100 (50) | 0 runs like water, 100 like honey |
+| `vortex` | 40, 200 (100) | The size of the whirls |
+| `bass`, `mids` | 0, 200 (100) | How much each one pushes the folds. `bass 0` takes the surge of each hit away |
+| `treble` | 0, 200 (0) | Eddies that follow the treble |
+| `scale` | 40, 250 (100) | The width of the folds |
+| `relief` | 0, 200 (100) | Light and shade on the folds, 0 for flat colors |
+| `saturation` | 0, 200 (100) | The strength of the colors |
+| `light` | 10, 100 (100) | How light they are. Lower it behind white text |
+| `blur` | 0, 100 (0) | A blur over the picture. `fluid(30)` is short for `fluid(blur 30)` |
+| `glide` | 0, 10 (1.6) | Seconds from one song's colors to the next |
+| `quality` | `low`, `medium`, `high` (`medium`) | About 20, 30 or 60 pictures a second, each one finer |
+| `colors` | 2 to 8 colors | Yours instead of the cover's, as `#rrggbb` or `$name` |
+
+It also works behind the whole window. A frosted pane blurs the folds away, so give the pages a clear tint:
+
+```css
+.window::before { content: fluid(silk speed 70 light 70); }
+
+.navigation, .main-column, .page, .content-background { background: transparent; }
+.content, .sidebar { backdrop: none; background: #59101014; }
+```
+
+Elements that ask for the same look share one picture. Each other look on screen is drawn on its own.
 
 ## Artwork that moves with the beat
 

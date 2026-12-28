@@ -167,12 +167,6 @@ std::optional<BarsContent> ReadBarsContent(std::string_view image);
 // player, drawn by Ampify (src/win/artwork/moving_artwork.*) and following the song.
 inline constexpr std::string_view kImmersionContent = "immersion:";
 
-// The text of `content: fluid` or `content: fluid(n)`: silk folds in the colours of the song's artwork, bent by the
-// music (src/win/artwork/fluid_background.*). kFluidContent then the blur over them, from 0 (sharp) to kMaxFluidBlur.
-inline constexpr std::string_view kFluidContent = "fluid:";
-inline constexpr int kMaxFluidBlur = 100;
-int ReadFluidBlur(std::string_view image);
-
 // A decorative image a theme puts into a panel with ::before or ::after and `content: url(...)`, or bars that move
 // with the music (`content: bars(n)`).
 struct Decor {

@@ -1,5 +1,7 @@
 // The CSS values that move or draw over an element: transforms, shadows, filters, clips, transitions, content.
 
+#include "color.hpp"
+#include "fluid_look.hpp"
 #include "properties.hpp"
 #include "properties_detail.hpp"
 
@@ -263,19 +265,68 @@ Conversion ConvertTransition(std::string_view raw) {
     return Ok(ValueKind::Transition, text);
 }
 
-// `content` of ::before or ::after: an image of the theme folder, as for a background, or none. Text, counters and
-// remote addresses are not offered: the decor is an Image element.
-// `fluid`, or `fluid(n)` with the blur over the folds.
-Conversion ConvertFluid(std::string_view lowered, std::string_view text) {
-    if (lowered == "fluid") return Ok(ValueKind::Image, std::string(kFluidContent) + "0");
-    const std::optional<double> blur = ParseNumber(TrimSpace(lowered.substr(6, lowered.size() - 7)));
-    if (!blur || *blur < 0 || *blur > kMaxFluidBlur) {
-        return Fail("fluid() takes a blur from 0 to " + std::to_string(kMaxFluidBlur) + ", like fluid(30) (\"" +
-                    std::string(text) + "\")");
+// The colours after the word `colors` at `at`, which moves to the last one. What is wrong with them, or nothing.
+std::string ReadFluidColours(const std::vector<std::string_view>& words, std::size_t& at, const ValueContext& context,
+                             std::vector<std::uint32_t>& colours) {
+    while (at + 1 < words.size() && (words[at + 1][0] == '#' || words[at + 1][0] == '$')) {
+        const Conversion colour = ConvertColor(words[++at], context);
+        if (!colour.value) return colour.problem;
+        const std::optional<Argb> argb = ParseColor(colour.value->text);
+        if (!argb) return "a color of the theme or like #102040, not \"" + std::string(words[at]) + "\"";
+        colours.push_back(static_cast<std::uint32_t>(argb->r << 16 | argb->g << 8 | argb->b));
     }
-    return Ok(ValueKind::Image, std::string(kFluidContent) + std::to_string(std::lround(*blur)));
+    if (colours.size() >= 2 && colours.size() <= kMostFluidColours) return {};
+    return "colors takes from 2 to " + std::to_string(kMostFluidColours) + " colors, like colors #102040 #f0a060";
 }
 
+// `fluid`, or `fluid(style name value ...)` with spaces or commas between them: a style, a quality, the options of
+// kFluidOptions, and `colors` before those that replace the artwork's. A number alone is the blur.
+Conversion ConvertFluid(std::string_view text, const ValueContext& context) {
+    FluidLook look;
+    if (text.back() != ')') return Ok(ValueKind::Image, WriteFluidLook(look));
+    std::string inside(text.substr(6, text.size() - 7));
+    std::replace(inside.begin(), inside.end(), ',', ' ');
+    const std::vector<std::string_view> words = SplitWords(inside);
+    for (std::size_t i = 0; i < words.size(); i++) {
+        const std::string word = ToLowerAscii(words[i]);
+        const auto among = [](const auto& names, std::string_view name) { return std::find(names.begin(), names.end(), name); };
+        if (const auto style = among(kFluidStyles, word); style != kFluidStyles.end()) {
+            look.style = static_cast<FluidStyle>(style - kFluidStyles.begin());
+            continue;
+        }
+        const bool blur = i == 0 && ParseNumber(word);
+        const std::string value = blur ? word : i + 1 < words.size() ? ToLowerAscii(words[i + 1]) : std::string();
+        if (word == "quality") {
+            const auto quality = among(kFluidQualities, value);
+            if (quality == kFluidQualities.end()) return Fail("fluid(): quality is low, medium or high, not \"" + value + "\"");
+            look.quality = static_cast<FluidQuality>(quality - kFluidQualities.begin());
+            i++;
+            continue;
+        }
+        if (word == "colors") {
+            if (const std::string problem = ReadFluidColours(words, i, context, look.colours); !problem.empty()) return Fail("fluid(): " + problem);
+            continue;
+        }
+        const auto option = std::find_if(kFluidOptions.begin(), kFluidOptions.end(),
+                                         [&](const FluidOption& known) { return known.name == (blur ? "blur" : word); });
+        if (option == kFluidOptions.end()) {
+            std::string names;
+            for (const FluidOption& known : kFluidOptions) names += ", " + std::string(known.name);
+            return Fail("fluid() does not know \"" + word + "\" (silk, contour, bloom, quality, colors" + names + ")");
+        }
+        const std::optional<double> number = ParseNumber(value);
+        if (!number || *number < option->least || *number > option->most) {
+            return Fail("fluid(): " + std::string(option->name) + " goes from " + FormatNumber(option->least) + " to " +
+                        FormatNumber(option->most) + ", not \"" + value + "\"");
+        }
+        look.*option->value = static_cast<float>(*number);
+        if (!blur) i++;
+    }
+    return Ok(ValueKind::Image, WriteFluidLook(look));
+}
+
+// `content` of ::before or ::after: an image of the theme folder, as for a background, or none. Text, counters and
+// remote addresses are not offered: the decor is an Image element.
 Conversion ConvertContent(std::string_view raw, const ValueContext& context) {
     std::string_view text = TrimSpace(raw);
     std::string lowered = ToLowerAscii(text);
@@ -286,7 +337,7 @@ Conversion ConvertContent(std::string_view raw, const ValueContext& context) {
     if (lowered == "immersion" || fluid) {
         // The song's artwork, as `artwork` is: off with the theme's assets.
         if (!context.allowImages) return Fail("images are turned off (assets part of the theme)");
-        return fluid ? ConvertFluid(lowered, text) : Ok(ValueKind::Image, std::string(kImmersionContent));
+        return fluid ? ConvertFluid(text, context) : Ok(ValueKind::Image, std::string(kImmersionContent));
     }
     if (!lowered.starts_with("url(")) {
         return Fail("content takes url(image), artwork, immersion, fluid, bars(n) or none: text is not supported (\"" +
@@ -321,14 +372,6 @@ std::string WriteBarsContent(const BarsContent& bars) {
     if (bars.shape == BarShape::Bars && bars.reach == 100 && !bars.thick) return text;
     auto named = std::find_if(kBarShapes.begin(), kBarShapes.end(), [&](const auto& s) { return s.second == bars.shape; });
     return text + ":" + std::string(named->first) + ":" + std::to_string(bars.reach) + (bars.thick ? ":thick" : "");
-}
-
-int ReadFluidBlur(std::string_view image) {
-    if (!image.starts_with(kFluidContent)) return 0;
-    const std::string_view digits = image.substr(kFluidContent.size());
-    int blur = 0;
-    std::from_chars(digits.data(), digits.data() + digits.size(), blur);
-    return std::clamp(blur, 0, kMaxFluidBlur);
 }
 
 std::optional<BarsContent> ReadBarsContent(std::string_view image) {

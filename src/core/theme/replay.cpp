@@ -11,6 +11,7 @@
 #include "animation.hpp"
 #include "color.hpp"
 #include "color_matrix.hpp"
+#include "fluid_look.hpp"
 #include "inspector.hpp"
 #include "properties.hpp"
 #include "selector.hpp"

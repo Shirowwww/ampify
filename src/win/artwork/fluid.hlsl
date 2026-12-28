@@ -1,4 +1,4 @@
-// The picture of `content: fluid`: silk folds shaded from the two dyes of theme::FluidField, coloured by the artwork in
+// The picture of `content: fluid`: folds in one of three styles shaded from the two dyes of theme::FluidField, coloured by the artwork in
 // linear light, then blurred when asked. Compiled by fxc at build time (CMakeLists.txt), drawn by fluid_painter.cpp.
 
 Texture2D<float2> Dyes : register(t0);
@@ -8,6 +8,10 @@ cbuffer Look : register(b0) {
     float4 Palette[144];  // the artwork as a wash of Side x Side colours, row by row
     float4 Crest;         // its lightest colour, along the ridges
     float4 Field;         // width, height, 1 / width, 1 / height
+    float Style;          // theme::FluidStyle
+    float Density;        // folds for one unit of dye, 1 as usual
+    float Relief;         // light and shade of the folds, 1 as usual
+    float Unused;
 };
 
 struct Pixel {
@@ -57,28 +61,74 @@ float3 Colour(float2 place) {
     return lerp(top, bottom, share.y);
 }
 
-float4 Silk(Pixel pixel) : SV_Target {
+// The dyes seldom reach their ends: spread over the whole artwork. Narrower folds go through its colours several times,
+// there and back.
+float3 Dyed(float dye, float ink) {
+    float2 place = saturate(float2((dye - 0.12) / 0.78, (ink - 0.10) / 0.75));
+    place = (place - 0.5) * lerp(1, Density, 0.8) + 0.5;
+    return Colour(1 - abs(1 - 2 * frac(place / 2)));
+}
+
+struct Fold {
+    float dye, ink;    // the two dyes here
+    float dyeSteep, inkSteep;  // how fast they change
+    float sheen;       // 0 to 1, how much the fold faces the light
+};
+
+// The lightest colour of the artwork where the light catches an edge.
+float3 Lit(float3 light, float amount) { return lerp(light, Crest.rgb, saturate(amount * Relief)); }
+
+// Broad ribbons: ridges along the level lines of the dye, wider where it changes fast, so no line breaks into dots.
+float3 SilkFolds(Fold at) {
+    float along = 2.35 * Density, across = 0.18 * Density;
+    float fold = frac(at.dye * along + across * at.ink);
+    float steep = at.dyeSteep * along + at.inkSteep * across;
+    float ridge = 1 - smoothstep(0.015, 0.16 + clamp(steep * 0.28, 0.025, 0.11), min(fold, 1 - fold));
+    float trough = smoothstep(0.32, 0.72, fold) * (1 - smoothstep(0.72, 0.95, fold));
+    float3 light = Lit(Dyed(at.dye, at.ink), 0.38 * ridge * (0.3 + 0.7 * at.sheen));
+    return light * min(1, 0.94 - Relief * (0.16 * trough - 0.25 * (at.sheen - 0.5)));
+}
+
+// Marbled paper: flat bands of colour with a glossy line between them.
+float3 ContourFolds(Fold at) {
+    float along = 4.7 * Density, across = 0.42 * Density;
+    float place = at.dye * along + across * at.ink;
+    float edge = clamp((at.dyeSteep * along + at.inkSteep * across) * 0.32, 0.07, 0.3);
+    float fold = frac(place);
+    float band = floor(place) - 0.5 + smoothstep(0, 2 * edge, fold);
+    float3 light = Dyed((band + 0.5 - across * at.ink) / along, at.ink);
+    float gloss = 1 - smoothstep(edge * 0.4, edge * 1.6, abs(fold - edge));
+    float below = smoothstep(edge * 2, 0.45, fold) * (1 - smoothstep(0.45, 1, fold));
+    light = Lit(light, 0.6 * gloss * (0.25 + 0.75 * at.sheen));
+    return light * min(1, 0.95 - Relief * (0.14 * (1 - below) * (1 - gloss) - 0.2 * (at.sheen - 0.5)));
+}
+
+// Clouds of light: broad lobes that follow the second dye, another shape through the same flow, with a glow on their skin.
+float3 BloomFolds(Fold at) {
+    float skin = 0.28 * at.dye + 0.72 * at.ink;
+    float place = (skin - 0.5) * 2.1 * Density;
+    float glow = 0.5 + 0.5 * cos(6.2831853 * place);
+    float3 light = Dyed(at.dye, skin);
+    light = Lit(light, 0.42 * glow * glow * glow * (0.5 + 0.5 * at.sheen));
+    return light * min(1, 1 - 0.3 * Relief * (1 - glow) * (1 - 0.6 * at.sheen));
+}
+
+float4 Folds(Pixel pixel) : SV_Target {
     float2 cell = pixel.uv * Field.xy;
     float2 here = Read(cell);
     float2 right = Read(cell + float2(1, 0)) - Read(cell - float2(1, 0));
     float2 down = Read(cell + float2(0, 1)) - Read(cell - float2(0, 1));
-    float dye = here.x;
-    float ink = here.y;
 
     // The dye as a height: folds facing the light catch it.
     float2 slope = float2(right.x, down.x) * Field.xy / float2(10, 7);
-    float sheen = saturate(0.5 + dot(slope, float2(-0.28, 0.42)) / (1 + dot(slope, slope)));
+    Fold at;
+    at.dye = here.x;
+    at.ink = here.y;
+    at.dyeSteep = abs(right.x) + abs(down.x);
+    at.inkSteep = abs(right.y) + abs(down.y);
+    at.sheen = saturate(0.5 + dot(slope, float2(-0.28, 0.42)) / (1 + dot(slope, slope)));
 
-    // Ridges along the level lines of the dye, wider where it changes fast, so no line breaks into dots.
-    float fold = frac(dye * 2.35 + 0.18 * ink);
-    float steep = (abs(right.x) + abs(down.x)) * 2.35 + (abs(right.y) + abs(down.y)) * 0.18;
-    float ridge = 1 - smoothstep(0.015, 0.16 + clamp(steep * 0.28, 0.025, 0.11), min(fold, 1 - fold));
-    float trough = smoothstep(0.32, 0.72, fold) * (1 - smoothstep(0.72, 0.95, fold));
-
-    // The dyes seldom reach their ends: spread over the whole artwork.
-    float3 light = Colour(float2((dye - 0.12) / 0.78, (ink - 0.10) / 0.75));
-    light = lerp(light, Crest.rgb, 0.38 * ridge * (0.3 + 0.7 * sheen));
-    light *= min(1, 0.94 - 0.16 * trough + 0.25 * (sheen - 0.5));
+    float3 light = Style < 0.5 ? SilkFolds(at) : Style < 1.5 ? ContourFolds(at) : BloomFolds(at);
     float3 shown = light <= 0.0031308 ? 12.92 * light : 1.055 * pow(abs(light), 1 / 2.4) - 0.055;
     return float4(shown + Grain(pixel.at.xy), 1);
 }

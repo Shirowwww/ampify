@@ -10,20 +10,18 @@
 
 #include "../../core/theme/fluid_drive.hpp"
 #include "../../core/theme/fluid_field.hpp"
+#include "../../core/theme/fluid_look.hpp"
 
 namespace ampify::win {
 
 class FluidPainter {
 public:
-    // The size of the picture, stretched to where it is shown: the folds are soft.
-    static constexpr int kWidth = 960;
-    static constexpr int kHeight = 540;
+    // `size` is that of the picture, stretched to where it is shown: the folds are soft. Both sides are even.
+    FluidPainter(winrt::com_ptr<ID3D11Device> device, SIZE size);
 
-    explicit FluidPainter(winrt::com_ptr<ID3D11Device> device);
-
-    // kWidth x kHeight pixels of `target` from `corner`. `blur` softens the folds, from 0 (none) to 1.
+    // The whole picture into `target` from `corner`, in the style, relief and blur of `look`.
     void Draw(ID3D11Texture2D* target, POINT corner, const theme::FluidField& field, const theme::FluidPalette& palette,
-              float blur);
+              const theme::FluidLook& look);
 
 private:
     // A picture on its way to the blur, half the size.
@@ -32,16 +30,17 @@ private:
         winrt::com_ptr<ID3D11ShaderResourceView> picture;
     };
 
-    void Upload(const theme::FluidField& field, const theme::FluidPalette& palette);
+    void Upload(const theme::FluidField& field, const theme::FluidPalette& palette, const theme::FluidLook& asked);
     void Spread(float x, float y);
     void Pass(ID3D11RenderTargetView* target, const D3D11_VIEWPORT& viewport, ID3D11PixelShader* shader,
               ID3D11ShaderResourceView* picture);
     Layer MakeLayer() const;
 
     winrt::com_ptr<ID3D11Device> m_device;
+    SIZE m_size;
     winrt::com_ptr<ID3D11DeviceContext> m_context;
     winrt::com_ptr<ID3D11VertexShader> m_cover;
-    winrt::com_ptr<ID3D11PixelShader> m_silk;
+    winrt::com_ptr<ID3D11PixelShader> m_folds;
     winrt::com_ptr<ID3D11SamplerState> m_smooth;
     winrt::com_ptr<ID3D11Buffer> m_look;
     winrt::com_ptr<ID3D11Texture2D> m_dyes;

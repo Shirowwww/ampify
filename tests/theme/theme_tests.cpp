@@ -29,6 +29,7 @@
 #include "../../src/core/theme/css_values.hpp"
 #include "../../src/cli/theme_commands.hpp"
 #include "../../src/core/theme/engine.hpp"
+#include "../../src/core/theme/fluid_look.hpp"
 #include "../../src/core/theme/files.hpp"
 #include "../../src/core/theme/fonts.hpp"
 #include "../../src/core/theme/glass.hpp"
@@ -1266,13 +1267,33 @@ TEST_CASE(Properties_ContentCanBeTheSongsArtwork) {
     CHECK(Converted("content", "artwork contain", palette, files) == std::string(th::kArtworkImage) + "|Uniform");
     CHECK(Converted("content", "artwork tiled", palette, files).find("cover, contain or fill") != std::string::npos);
     CHECK(Converted("content", "artworks", palette, files).find("text is not supported") != std::string::npos);
-    CHECK(Converted("content", "fluid", palette, files) == "fluid:0");
-    CHECK(Converted("content", "fluid( 30 )", palette, files) == "fluid:30");
-    CHECK(Converted("content", "fluid(101)", palette, files).find("a blur from 0 to 100") != std::string::npos);
-    CHECK(Converted("content", "fluid()", palette, files).find("a blur from 0 to 100") != std::string::npos);
-    CHECK(th::ReadFluidBlur("fluid:30") == 30);
-    CHECK(th::ReadFluidBlur("fluid:") == 0);
     CHECK(Converted("content", "fluids", palette, files).find("text is not supported") != std::string::npos);
+}
+
+TEST_CASE(Properties_ContentCanBeAFluidWithItsOwnLook) {
+    th::Palette palette;
+    palette.Define("Night", th::Argb{0xFF, 0x10, 0x20, 0x40});
+    MemoryFiles files;
+    const auto look = [&](std::string_view css) { return th::ReadFluidLook(Converted("content", css, palette, files)); };
+    const auto refused = [&](std::string_view css, std::string_view why) {
+        return Converted("content", css, palette, files).find(why) != std::string::npos;
+    };
+
+    CHECK(look("fluid") == th::FluidLook());
+    CHECK(look("fluid( 30 )").blur == 30);
+    const th::FluidLook set = look("fluid(Contour, speed 60, vortex 62.5 quality high colors $Night #F0A060 glide 0)");
+    CHECK(set.style == th::FluidStyle::Contour && set.quality == th::FluidQuality::High);
+    CHECK(set.speed == 60 && set.vortex == 62.5f && set.glide == 0 && set.bass == 100);
+    CHECK(set.colours == std::vector<std::uint32_t>({0x102040, 0xF0A060}));
+    CHECK(th::ReadFluidLook(th::WriteFluidLook(set)) == set);
+
+    CHECK(refused("fluid(101)", "blur goes from 0 to 100"));
+    CHECK(refused("fluid(speed)", "speed goes from 0 to 300"));
+    CHECK(refused("fluid(speed fast)", "not \"fast\""));
+    CHECK(refused("fluid(wobble 3)", "does not know \"wobble\""));
+    CHECK(refused("fluid(quality ultra)", "low, medium or high"));
+    CHECK(refused("fluid(colors #102040)", "from 2 to 8 colors"));
+    CHECK(refused("fluid(colors #102040 $Nothing)", "$Nothing"));
 }
 
 TEST_CASE(Properties_ConvertLengthsAndThickness) {

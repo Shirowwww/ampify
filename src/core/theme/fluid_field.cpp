@@ -17,6 +17,7 @@ constexpr float kAspect = static_cast<float>(kW) / kH;
 constexpr float kFastest = kH * 0.9f;  // cells a second
 constexpr float kDrag = 1.45f;         // a second: the flow dies out in about two seconds without a force
 constexpr float kWhirlForce = 1.2f;
+constexpr float kEddyForce = .22f;
 constexpr int kPressureSteps = 8;
 constexpr double kShapeTurn = 0.035;   // radians a second: from one shape of the dyes to the other in a minute and a half
 
@@ -56,9 +57,18 @@ struct Whorl {
 constexpr std::array<Whorl, 6> kWhorls{{{.25f, .31f, .39f, 1}, {.68f, .64f, .39f, -1}, {.77f, .19f, .27f, 1},
                                         {.22f, .76f, .29f, -1}, {.48f, .47f, .44f, 1}, {.50f, .15f, .27f, -1}}};
 
+// The small eddies: slanted waves that cross each other, each drifting at its own pace. A wave of the stream turns the
+// flow without gathering anything.
+struct Eddy {
+    float across, down;  // waves in one height of the picture
+    float drift;         // radians a second
+};
+constexpr std::array<Eddy, 6> kEddies{{{1.1f, 1.5f, .61f}, {-1.9f, 1.1f, -.83f}, {.6f, -2.4f, .97f}, {2.6f, .9f, -1.13f},
+                                       {-1.4f, -2.7f, 1.31f}, {3.1f, -1.8f, -.71f}}};
+
 }  // namespace
 
-FluidField::FluidField(std::uint32_t seed) {
+FluidField::FluidField(std::uint32_t seed) : m_drag(kDrag) {
     const std::size_t cells = static_cast<std::size_t>(kW) * kH;
     for (Grid* grid : {&m_dye, &m_ink, &m_dyeNext, &m_inkNext, &m_refresh, &m_u, &m_v, &m_next, &m_nextV, &m_pressure, &m_divergence}) {
         grid->assign(cells, 0.0f);
@@ -73,7 +83,15 @@ FluidField::FluidField(std::uint32_t seed) {
     }
     m_dye = m_dyeShapes[0];
     m_ink = m_inkShapes[0];
-    LayCurrents();
+    LayCurrents(1);
+}
+
+void FluidField::Become(const FluidLook& look) {
+    m_speed = std::max(look.speed, 0.0f) / 100;
+    m_drag = kDrag * std::exp2((look.viscosity - 50) / 30);
+    m_smooth = std::clamp((look.viscosity - 50) / 50, 0.0f, 1.0f) * .8f;
+    const float vortex = std::max(look.vortex, 1.0f) / 100;
+    if (std::exchange(m_vortex, vortex) != vortex) LayCurrents(vortex);
 }
 
 // Broad diagonal folds for one dye, softer pools across them for the other.
@@ -99,18 +117,20 @@ void FluidField::Shape(Grid& dye, Grid& ink, std::uint32_t seed) {
     }
 }
 
-void FluidField::LayCurrents() {
+void FluidField::LayCurrents(float size) {
+    const float strength = std::pow(size, -.7f);  // small ones move less of the picture
     for (int row = 0; row < kH; row++) {
         for (int column = 0; column < kW; column++) {
             const std::size_t i = At(column, row);
             const float x = Share(column, kW), y = Share(row, kH);
             const float edge = std::sin(kPi * x) * std::sin(kPi * y);
             m_refresh[i] = .08f + .04f * (1 - edge);
+            for (std::size_t group = 0; group < m_currentU.size(); group++) m_currentU[group][i] = m_currentV[group][i] = 0;
             for (std::size_t w = 0; w < kWhorls.size(); w++) {
                 const Whorl& whorl = kWhorls[w];
-                const float dx = (x - whorl.x) * kAspect / whorl.radius;
-                const float dy = (y - whorl.y) / whorl.radius;
-                const float force = std::exp(-(dx * dx + dy * dy) * 1.7f) * whorl.way * edge;
+                const float dx = (x - whorl.x) * kAspect / (whorl.radius * size);
+                const float dy = (y - whorl.y) / (whorl.radius * size);
+                const float force = std::exp(-(dx * dx + dy * dy) * 1.7f) * whorl.way * edge * strength;
                 m_currentU[w / 2][i] -= dy * force;
                 m_currentV[w / 2][i] += dx * force;
             }
@@ -122,7 +142,7 @@ void FluidField::Step(const FluidForces& forces, float seconds) {
     const float dt = std::clamp(seconds, 0.0f, 0.05f);
     if (!(dt > 0)) return;
     m_time += dt;
-    const float kept = std::exp(-dt * kDrag);
+    const float kept = std::exp(-dt * m_drag);
     const float push = dt * kH;
     const auto drive = [&](Grid& flow, const std::array<Grid, 3>& currents) {
         const float* first = currents[0].data();
@@ -137,6 +157,8 @@ void FluidField::Step(const FluidForces& forces, float seconds) {
     if (forces.whirls) {
         for (const FluidWhirl& whirl : *forces.whirls) Whirl(whirl);
     }
+    if (forces.turbulence > 0) Eddies(dt * kH * kEddyForce * forces.turbulence);
+    if (m_smooth > 0) Thicken();
     HoldEdges();
     CarryFlow(dt);
     KeepVolume();
@@ -144,7 +166,7 @@ void FluidField::Step(const FluidForces& forces, float seconds) {
 }
 
 void FluidField::Whirl(const FluidWhirl& whirl) {
-    const float radius = std::clamp(whirl.radius, .035f, .35f);
+    const float radius = std::clamp(whirl.radius * m_vortex, .035f, .35f);
     const float force = std::clamp(whirl.curl, -1.0f, 1.0f) * kWhirlForce * kH;
     for (int row = 1; row < kH - 1; row++) {
         const float dy = (Share(row, kH) - whirl.y) / radius;
@@ -157,6 +179,43 @@ void FluidField::Whirl(const FluidWhirl& whirl) {
             m_u[At(column, row)] -= dy * turn;
             m_v[At(column, row)] += dx * turn;
         }
+    }
+}
+
+void FluidField::Eddies(float strength) {
+    std::array<float, kW> acrossSin{}, acrossCos{};
+    for (const Eddy& eddy : kEddies) {
+        const float wide = 2 * kPi * eddy.across / m_vortex, tall = 2 * kPi * eddy.down / m_vortex;
+        const float length = std::hypot(eddy.across, eddy.down);
+        const float right = -strength * eddy.down / length, below = strength * eddy.across / length;
+        for (int x = 0; x < kW; x++) {
+            const float angle = Share(x, kW) * kAspect * wide + static_cast<float>(m_time * eddy.drift);
+            acrossSin[static_cast<std::size_t>(x)] = std::sin(angle);
+            acrossCos[static_cast<std::size_t>(x)] = std::cos(angle);
+        }
+        for (int y = 0; y < kH; y++) {
+            const float rowSin = std::sin(Share(y, kH) * tall), rowCos = std::cos(Share(y, kH) * tall);
+            float* u = m_u.data() + At(0, y);
+            float* v = m_v.data() + At(0, y);
+            for (std::size_t x = 0; x < kW; x++) {
+                const float wave = acrossSin[x] * rowCos + acrossCos[x] * rowSin;
+                u[x] += right * wave;
+                v[x] += below * wave;
+            }
+        }
+    }
+}
+
+// Each speed goes some way to that of its neighbours: broad, slow folds.
+void FluidField::Thicken() {
+    for (auto [flow, next] : {std::pair{&m_u, &m_next}, std::pair{&m_v, &m_nextV}}) {
+        const float* from = flow->data();
+        float* to = next->data();
+        *next = *flow;
+        for (std::size_t i = kW; i < At(0, kH - 1); i++) {
+            to[i] = from[i] + m_smooth * (.25f * (from[i - 1] + from[i + 1] + from[i - kW] + from[i + kW]) - from[i]);
+        }
+        std::swap(*flow, *next);
     }
 }
 
@@ -220,7 +279,7 @@ void FluidField::KeepVolume() {
 // A plain carry blurs the folds away in seconds. The dyes also come back slowly to a shape that itself changes over
 // minutes: without it an hour of music would stir them into one flat colour. Both dyes at once: they move alike.
 void FluidField::CarryDyes(float seconds, float surge) {
-    const float carried = seconds * (1 + surge);  // the way back to the shapes too: a surge alone would stir the dyes flat
+    const float carried = seconds * m_speed * (1 + surge);  // the way back to the shapes too: a surge alone would stir the dyes flat
     const float* u = m_u.data();
     const float* v = m_v.data();
     const auto place = [u, v](int x, int y, float way) {

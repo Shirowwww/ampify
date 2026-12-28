@@ -195,7 +195,7 @@ std::optional<XamlTreeBackend::DecorImage> XamlTreeBackend::MakeDecor(const cont
         made.picture = m_immersion.Make(name);
         if (!made.picture) return std::nullopt;
     } else if (decor.image.starts_with(theme::kFluidContent)) {
-        made.picture = m_fluid.Make(name, theme::ReadFluidBlur(decor.image), [artwork = m_artworkColours] {
+        made.picture = m_fluid.Make(name, theme::ReadFluidLook(decor.image), [artwork = m_artworkColours] {
             std::lock_guard<std::mutex> guard(artwork->lock);
             return artwork->fluid;
         });

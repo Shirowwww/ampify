@@ -7,6 +7,7 @@
 
 #include "../../src/core/theme/fluid_drive.hpp"
 #include "../../src/core/theme/fluid_field.hpp"
+#include "../../src/core/theme/fluid_look.hpp"
 #include "../test.hpp"
 
 namespace {
@@ -22,6 +23,12 @@ struct Played {
     BeatHit hit;
     std::int64_t nowMs = 1000;
     int whirls = 0;
+
+    Played() = default;
+    explicit Played(const th::FluidLook& look) {
+        field.Become(look);
+        drive.Become(look);
+    }
 
     // `seconds` of a song whose bass and mids stand at `level`, with a hit every half second.
     void Play(double seconds, float level, bool playing = true) {
@@ -39,6 +46,19 @@ struct Played {
 float Spread(const std::vector<float>& values) {
     const auto [low, high] = std::minmax_element(values.begin(), values.end());
     return *high - *low;
+}
+
+// How far the first dye moves in one picture, on average over two seconds of a loud song.
+float Flow(const th::FluidLook& look) {
+    Played song(look);
+    song.Play(3, 0.6f);
+    float moved = 0;
+    for (int frame = 0; frame < 60; frame++) {
+        const std::vector<float> before = song.field.Dye();
+        song.Play(kFrame * 1.01, 0.6f);
+        for (std::size_t i = 0; i < before.size(); i++) moved += std::fabs(song.field.Dye()[i] - before[i]);
+    }
+    return moved;
 }
 
 // A cover whose left half has one colour and the right half another (0xRRGGBB), and its wash.
@@ -141,8 +161,71 @@ TEST_CASE(Fluid_ColoursGlideToThoseOfTheNextSong) {
     th::FluidColours colours;
     CHECK(colours.Follow(first, false) && colours.Shown() == first);
     CHECK(!colours.Follow(next, false) && colours.Shown() == first);
-    CHECK(colours.Update(0.8) && colours.Shown() != first && colours.Shown() != next);
-    CHECK(colours.Update(1) && colours.Shown() == next);
-    CHECK(!colours.Update(1));
+    CHECK(colours.Update(0.8, 1.6) && colours.Shown() != first && colours.Shown() != next);
+    CHECK(colours.Update(1, 1.6) && colours.Shown() == next);
+    CHECK(!colours.Update(1, 1.6));
     CHECK(colours.Follow(first, true) && colours.Shown() == first);
+}
+
+TEST_CASE(Fluid_EachOptionOfTheFlowDoesWhatItSays) {
+    const auto with = [](float th::FluidLook::*option, float value) {
+        th::FluidLook look;
+        look.*option = value;
+        return Flow(look);
+    };
+    const float usual = Flow({});
+    CHECK(with(&th::FluidLook::speed, 40) < 0.7f * usual);
+    CHECK(with(&th::FluidLook::speed, 200) > 1.2f * usual);
+    CHECK(with(&th::FluidLook::speed, 0) < 0.3f * usual);
+    CHECK(with(&th::FluidLook::viscosity, 100) < 0.8f * usual);
+    CHECK(with(&th::FluidLook::bass, 0) < 0.7f * usual);
+
+    // The surge of the bass hides the small eddies: they are measured without it.
+    th::FluidLook still, turbulent, bright;
+    still.bass = turbulent.bass = bright.bass = 0;
+    turbulent.turbulence = 60;
+    bright.treble = 150;
+    CHECK(Flow(turbulent) > 1.5f * Flow(still));
+    CHECK(Flow(bright) > 1.5f * Flow(still));
+}
+
+TEST_CASE(Fluid_WithoutBassAHitMovesNothing) {
+    th::FluidLook look;
+    look.bass = 0;
+    Played song(look);
+    song.Play(3, 0.8f);
+    CHECK(song.whirls == 0);
+}
+
+TEST_CASE(Fluid_EveryOptionAtItsEndsStaysBounded) {
+    for (const th::FluidOption& option : th::kFluidOptions) {
+        for (float value : {option.least, option.most}) {
+            th::FluidLook look;
+            look.*option.value = value;
+            Played song(look);
+            song.Play(10, 1);
+            const std::vector<float>& dye = song.field.Dye();
+            CHECK(std::all_of(dye.begin(), dye.end(), [](float dyed) { return dyed >= 0 && dyed <= 1; }));
+            CHECK(Spread(dye) > 0.3f);
+            CHECK(std::isfinite(song.field.Speed()));
+        }
+    }
+}
+
+TEST_CASE(Fluid_ALookCanChangeTheColoursOfTheCover) {
+    const th::FluidPalette cover = Cover(0x8fb4d8, 0xc8784a);
+    CHECK(th::FluidPaletteFor({}, cover) == cover);
+
+    th::FluidLook look;
+    look.saturation = 0;
+    look.light = 50;
+    const th::LinearColour grey = th::FluidPaletteFor(look, cover)[0];
+    CHECK(std::fabs(grey.r - grey.b) < 1e-3f);
+    CHECK(std::fabs(th::Luminance(grey) - 0.5f * th::Luminance(cover[0])) < 0.01f);
+
+    th::FluidLook named;
+    named.colours = {0x0000ff, 0xff0000};
+    const th::FluidPalette own = th::FluidPaletteFor(named, cover);
+    CHECK(own.front().b > 0.95f && own.front().r < 0.05f);
+    CHECK(own.back().r > 0.95f && own.back().b < 0.05f);
 }
