@@ -87,16 +87,6 @@ std::string EncodeHandle(std::uint64_t handle) {
     return std::string(kHandlePrefix) + std::to_string(handle);
 }
 
-std::optional<std::uint64_t> DecodeHandle(std::string_view text) {
-    if (!text.starts_with(kHandlePrefix)) return std::nullopt;
-    text.remove_prefix(kHandlePrefix.size());
-    text = text.substr(0, text.find(';'));
-    std::uint64_t handle = 0;
-    auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), handle);
-    if (error != std::errc() || end != text.data() + text.size()) return std::nullopt;
-    return handle;
-}
-
 std::string_view HandleColour(std::string_view text) {
     size_t colour = text.find(';');
     return colour == std::string_view::npos ? std::string_view() : text.substr(colour + 1);

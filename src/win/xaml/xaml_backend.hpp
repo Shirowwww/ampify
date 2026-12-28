@@ -39,6 +39,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
 #include "../../core/theme/hover.hpp"
+#include "../../core/theme/kept_objects.hpp"
 #include "../../core/theme/tree.hpp"
 #include "../../core/theme/tree_part.hpp"
 #include "../artwork/artwork_fade.hpp"
@@ -225,7 +226,6 @@ private:
     // A value that is not text (a brush with an image, a control template) is kept as an object and given a token.
     // The same object always gets the same token, so a value read on each tick or each hover does not pile up.
     theme::Value Keep(winrt::Windows::Foundation::IInspectable object);
-    winrt::Windows::Foundation::IInspectable Restore(const theme::Value& token) const;
     // The brush Ampify keeps for an application resource, recoloured to `color`; IsOwnBrush tells one of them.
     winrt::Microsoft::UI::Xaml::Media::SolidColorBrush OwnBrush(const std::string& key, winrt::Windows::UI::Color color);
     bool IsOwnBrush(const winrt::Windows::Foundation::IInspectable& value) const;
@@ -270,7 +270,7 @@ private:
     winrt::Windows::Foundation::Point OriginOf(theme::NodeId id, const winrt::Microsoft::UI::Xaml::UIElement& element) const;
     theme::DecorChange PlaceDecor(theme::NodeId id, theme::PseudoElement slot, const theme::Decor& decor);
     theme::DecorChange RemoveDecor(theme::NodeId id, theme::PseudoElement slot);
-    void ForgetDecorMotion(theme::NodeId imageId);
+    void ForgetDecor(theme::NodeId imageId);
     double FilterTransition(theme::NodeId id) const;
     struct DecorImage;
     std::optional<DecorImage> MakeDecor(const winrt::Microsoft::UI::Xaml::Controls::Panel& panel,
@@ -305,6 +305,7 @@ private:
     void WatchPageBuild(const winrt::Microsoft::UI::Xaml::Controls::Frame& frame,
                         const winrt::Microsoft::UI::Xaml::DependencyObject& page);
     void OnPageLayout() noexcept;
+    void ThemeNewPage() noexcept;
     // A value Apple sets again in code (a lyrics line's TextAlignment) asks for a pass at once, not at the next tick.
     void FollowAppleRewrites(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                              std::string_view property);
@@ -369,9 +370,7 @@ private:
     // bar's artwork): held until the next snapshot, or no value ever reached them.
     std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::DependencyObject> m_held;
     std::map<theme::NodeId, std::string> m_templates;  // the XAML text of the template last written to each element
-    std::map<std::uint64_t, winrt::Windows::Foundation::IInspectable> m_kept;
-    std::map<void*, std::uint64_t> m_keptTokens;  // the token of each kept object, by its COM identity
-    std::uint64_t m_nextToken = 1;
+    theme::KeptObjects<winrt::Windows::Foundation::IInspectable> m_kept;
     struct Written {
         theme::Value value;
         winrt::Windows::Foundation::IInspectable object;  // may be null: box-shadow: none writes no shadow
@@ -522,6 +521,7 @@ private:
     bool m_newPageEmpty = false;  // not themed yet
     std::chrono::steady_clock::time_point m_newPageUntil{};
     winrt::Microsoft::UI::Xaml::FrameworkElement::LayoutUpdated_revoker m_newPageLaidOut;
+    winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_newPageFrame;  // of the frame it shows in
     // Flyouts, menus and tooltips open in popups outside the window's tree. Each popup seen open is walked from then on,
     // open or closed: a flyout keeps its content and the theme between two openings. A click or a key in the window
     // (m_inputRoot) looks for a popup that opened at once, a timer every quarter of a second (m_openPopups: the open

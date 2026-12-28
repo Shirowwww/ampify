@@ -221,7 +221,7 @@ bool XamlTreeBackend::WriteResource(std::string_view key, const theme::Value& va
             object = OwnBrush(keyText, *color);
         }
     } else if (value.kind == theme::ValueKind::Opaque) {
-        object = Restore(value);
+        object = m_kept.Find(value);
     }
     if (!object) return false;
 

@@ -505,19 +505,23 @@ void ShowInColors(State& state, const controls::Image& cover) {
         xaml::Media::Imaging::RenderTargetBitmap target;
         auto rendering = target.RenderAsync(cover, kColorSample, kColorSample);
         rendering.Completed([target, finish](auto const&, AsyncStatus status) {
-            if (status != AsyncStatus::Completed) return finish(std::nullopt);
-            target.GetPixelsAsync().Completed([target, finish](auto const& operation, AsyncStatus read) {
-                try {
-                    if (read != AsyncStatus::Completed) return finish(std::nullopt);
-                    auto pixels = operation.GetResults();
-                    std::optional<ExtractedColors> colors =
-                        ExtractColorsFromBgra(pixels.data(), pixels.Length(), static_cast<size_t>(target.PixelWidth()),
-                                              static_cast<size_t>(target.PixelHeight()));
-                    finish(colors ? std::optional<AlbumColors>(AlbumPanelColors(*colors)) : std::nullopt);
-                } catch (...) {
-                    finish(std::nullopt);
-                }
-            });
+            try {
+                if (status != AsyncStatus::Completed) return finish(std::nullopt);
+                target.GetPixelsAsync().Completed([target, finish](auto const& operation, AsyncStatus read) {
+                    try {
+                        if (read != AsyncStatus::Completed) return finish(std::nullopt);
+                        auto pixels = operation.GetResults();
+                        std::optional<ExtractedColors> colors = ExtractColorsFromBgra(
+                            pixels.data(), pixels.Length(), static_cast<size_t>(target.PixelWidth()),
+                            static_cast<size_t>(target.PixelHeight()));
+                        finish(colors ? std::optional<AlbumColors>(AlbumPanelColors(*colors)) : std::nullopt);
+                    } catch (...) {
+                        finish(std::nullopt);
+                    }
+                });
+            } catch (...) {
+                finish(std::nullopt);  // the graphics device lost in between
+            }
         });
     } catch (...) {
         finish(std::nullopt);

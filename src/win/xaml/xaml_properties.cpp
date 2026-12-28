@@ -208,7 +208,7 @@ std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::De
             made = true;
         } else if (value.kind == theme::ValueKind::Opaque) {
             // Null too: an element that had no brush gets none again. Apple Music may have changed it under `own()`.
-            target = followed ? apple : Restore(value).try_as<media::Brush>();
+            target = followed ? apple : m_kept.Find(value).try_as<media::Brush>();
         }
         if (!target) return false;
 
@@ -542,7 +542,7 @@ std::optional<bool> XamlTreeBackend::WriteTransform(theme::NodeId id, const xaml
             return true;
         }
         if (value.kind == theme::ValueKind::Opaque) {
-            element.RenderTransform(Restore(value).try_as<media::Transform>());
+            element.RenderTransform(m_kept.Find(value).try_as<media::Transform>());
             Forget(id, property);
             return true;
         }
@@ -608,7 +608,7 @@ std::optional<bool> XamlTreeBackend::WriteEffect(theme::NodeId id, const xaml::D
             return true;
         }
         if (value.kind == theme::ValueKind::Opaque) {
-            element.Shadow(Restore(value).try_as<media::Shadow>());
+            element.Shadow(m_kept.Find(value).try_as<media::Shadow>());
             if (auto before = m_translations.find(id); before != m_translations.end()) {
                 auto translation = element.Translation();
                 translation.z = before->second;
@@ -653,7 +653,7 @@ std::optional<bool> XamlTreeBackend::WriteClip(theme::NodeId id, const xaml::Dep
         }
         if (value.kind == theme::ValueKind::Opaque) {
             m_clipSizes.erase(id);
-            element.Clip(Restore(value).try_as<media::RectangleGeometry>());
+            element.Clip(m_kept.Find(value).try_as<media::RectangleGeometry>());
             Forget(id, property);
             return true;
         }
@@ -677,7 +677,7 @@ std::optional<bool> XamlTreeBackend::WriteTemplate(theme::NodeId id, const xaml:
             return true;
         }
         if (value.kind == theme::ValueKind::Opaque) {
-            control.Template(Restore(value).try_as<controls::ControlTemplate>());
+            control.Template(m_kept.Find(value).try_as<controls::ControlTemplate>());
             m_templates.erase(id);
             return true;
         }

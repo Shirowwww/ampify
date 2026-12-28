@@ -250,7 +250,7 @@ bool XamlTreeBackend::WriteStoryTransform(theme::NodeId id, const xaml::UIElemen
         animation::Storyboard story = EaseTransform(transform, from, target, ms);
         Remember(id, "RenderTransform", value, transform);
         bool back = value.kind == theme::ValueKind::Opaque;
-        IInspectable original = back ? Restore(value) : nullptr;
+        IInspectable original = back ? m_kept.Find(value) : nullptr;
         if (story.Children().Size() == 0) {
             if (back) {
                 m_storyTransforms.erase(id);

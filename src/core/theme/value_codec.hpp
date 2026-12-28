@@ -38,7 +38,6 @@ std::optional<std::string> CornersInCssOrder(std::string_view text);
 
 // ValueKind::Opaque: "handle:N", optionally followed by ";#AARRGGBB", the colour of a plain brush kept as an object.
 std::string EncodeHandle(std::uint64_t handle);
-std::optional<std::uint64_t> DecodeHandle(std::string_view text);
 // The colour after the handle, empty when there is none.
 std::string_view HandleColour(std::string_view text);
 

@@ -41,18 +41,19 @@ struct __declspec(uuid("6b0f3c52-6d3e-4a8e-9b51-2f6f1c9e7a14")) IGlassText : ::I
     virtual const std::string& Text() const noexcept = 0;
 };
 
-// The effect graphs, one per saturation and compositor; a theme uses one or two.
-std::map<std::string, comp::CompositionEffectFactory>& Factories() {
-    thread_local std::map<std::string, comp::CompositionEffectFactory> factories;
-    return factories;
-}
+// The effect graphs of a thread's compositor, one per saturation; a theme uses one or two.
+struct Graphs {
+    comp::Compositor owner{nullptr};
+    std::map<std::string, comp::CompositionEffectFactory> factories;
+};
 
 comp::CompositionEffectFactory GlassFactory(const comp::Compositor& compositor, double saturation, bool edge) {
-    thread_local comp::Compositor owner{nullptr};
-    auto& factories = Factories();
-    if (owner != compositor || factories.size() >= kMaxFactories) {
+    // Never destroyed: the mini player's thread ends after its XAML.
+    thread_local Graphs& graphs = *new Graphs;
+    auto& factories = graphs.factories;
+    if (graphs.owner != compositor || factories.size() >= kMaxFactories) {
         factories.clear();
-        owner = compositor;
+        graphs.owner = compositor;
     }
     const std::string key = theme::FormatNumber(saturation) + (edge ? ",edge" : "");
     if (auto found = factories.find(key); found != factories.end()) return found->second;

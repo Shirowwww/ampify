@@ -333,14 +333,7 @@ xaml::DependencyObject XamlTreeBackend::Resolve(theme::NodeId id) const {
 }
 
 theme::Value XamlTreeBackend::Keep(IInspectable object) {
-    void* identity = ComIdentity(object);
-    auto known = m_keptTokens.find(identity);
-    if (known != m_keptTokens.end()) return {theme::ValueKind::Opaque, theme::EncodeHandle(known->second)};
-
-    std::uint64_t token = m_nextToken++;
-    m_kept[token] = object;  // holds the object, so its identity cannot be reused while the token exists
-    m_keptTokens[identity] = token;
-    return {theme::ValueKind::Opaque, theme::EncodeHandle(token)};
+    return m_kept.Keep(ComIdentity(object), object);
 }
 
 void XamlTreeBackend::Remember(theme::NodeId id, std::string_view property, const theme::Value& value, IInspectable object) {
@@ -364,12 +357,6 @@ void XamlTreeBackend::Forget(theme::NodeId id, std::string_view property) {
 bool XamlTreeBackend::CollapsedHere(theme::NodeId id, const xaml::UIElement& element) const {
     auto it = m_written.find(std::make_pair(id, std::string("Visibility")));
     return it != m_written.end() && it->second.element.get() == element;
-}
-
-IInspectable XamlTreeBackend::Restore(const theme::Value& token) const {
-    std::optional<std::uint64_t> number = theme::DecodeHandle(token.text);
-    auto it = number ? m_kept.find(*number) : m_kept.end();
-    return it == m_kept.end() ? IInspectable{nullptr} : it->second;
 }
 
 void XamlTreeBackend::WatchChanges(std::function<void()> pass, std::function<bool()> rows) {
@@ -564,9 +551,10 @@ void XamlTreeBackend::WatchPageBuild(const controls::Frame& frame, const xaml::D
     });
 }
 
-// LayoutUpdated comes after each layout and before the frame is drawn. Apple Music shows an empty page (4 elements, an
-// opaque background) until its data arrives, then builds it whole: a pass at each of the two themes it before it shows,
-// where a timer let Apple's own colours through for up to 0.4 s.
+// Apple Music shows an empty page (4 elements, an opaque background) until its data arrives, then builds it whole: a
+// pass at each of the two themes it before it shows, where a timer let Apple's own colours through for up to 0.4 s.
+// LayoutUpdated tells when, but is a part of the layout, which WinUI ends Apple Music for at its 250th step. Apple's
+// own pages reach the 249th: sizes written there were one too many.
 void XamlTreeBackend::OnPageLayout() noexcept {
     try {
         xaml::DependencyObject page = m_newPage.get();
@@ -574,9 +562,24 @@ void XamlTreeBackend::OnPageLayout() noexcept {
             m_newPageLaidOut.revoke();
             return;
         }
-        if (m_inPass) return;
+        if (m_newPageFrame || (!m_newPageEmpty && !PageBuilt(page))) return;
+        std::weak_ptr<bool> alive = m_alive;
+        m_newPageFrame = media::CompositionTarget::Rendering(winrt::auto_revoke, [this, alive](auto&&, auto&&) noexcept {
+            if (!alive.expired()) ThemeNewPage();
+        });
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
+// Rendering comes once the layout is over, in the same frame and before it is drawn; what is written here gets a layout
+// of its own, with all its steps.
+void XamlTreeBackend::ThemeNewPage() noexcept {
+    try {
+        m_newPageFrame.revoke();
+        xaml::DependencyObject page = m_newPage.get();
+        if (!page || WindowClosed()) return;
         const bool built = PageBuilt(page);
-        if (!built && !m_newPageEmpty) return;
         m_newPageEmpty = false;
         if (built) m_newPageLaidOut.revoke();
         ApplyPass();

@@ -199,20 +199,19 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Text(Mounted& mounted, const Re
         callbacks->Fire(true, {});
     });
     ClickOnKeys(callbacks, block);
-    auto underline = [callbacks, weak = winrt::make_weak(block)](bool on) noexcept {
+    auto underline = [callbacks](IInspectable const& sender, bool on) noexcept {
         try {
-            auto text = weak.get();
-            if (!text) return;
+            auto text = sender.as<controls::TextBlock>();
             using winrt::Windows::UI::Text::TextDecorations;
             text.TextDecorations(on && callbacks->onClick > 0 ? TextDecorations::Underline : TextDecorations::None);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     };
-    block.PointerEntered([underline](IInspectable const&, xaml::Input::PointerRoutedEventArgs const&) { underline(true); });
-    block.PointerExited([underline](IInspectable const&, xaml::Input::PointerRoutedEventArgs const&) { underline(false); });
-    block.GotFocus([underline](IInspectable const&, xaml::RoutedEventArgs const&) { underline(true); });
-    block.LostFocus([underline](IInspectable const&, xaml::RoutedEventArgs const&) { underline(false); });
+    block.PointerEntered([underline](IInspectable const& sender, xaml::Input::PointerRoutedEventArgs const&) { underline(sender, true); });
+    block.PointerExited([underline](IInspectable const& sender, xaml::Input::PointerRoutedEventArgs const&) { underline(sender, false); });
+    block.GotFocus([underline](IInspectable const& sender, xaml::RoutedEventArgs const&) { underline(sender, true); });
+    block.LostFocus([underline](IInspectable const& sender, xaml::RoutedEventArgs const&) { underline(sender, false); });
     return {block, block};
 }
 

@@ -426,9 +426,7 @@ void XamlTreeBackend::SweepGone() {
     std::erase_if(m_decors, [this](const auto& entry) {
         if (entry.second.panel.get()) return false;
         m_bars.Drop(entry.second.picture);
-        m_animations.Forget(entry.second.imageId);
-        m_blur.Forget(entry.second.imageId);
-        m_mover.Forget(entry.second.imageId);
+        ForgetDecor(entry.second.imageId);
         return true;
     });
     for (auto it = m_hoverHandlers.begin(); it != m_hoverHandlers.end();) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -59,8 +60,9 @@ enum class ValueKind {
 struct Value {
     ValueKind kind = ValueKind::Text;
     std::string text;
+    std::shared_ptr<const void> object;  // what an Opaque value stands for (kept_objects.hpp), which its text names
 
-    bool operator==(const Value&) const = default;
+    bool operator==(const Value& other) const { return kind == other.kind && text == other.text; }
 };
 
 // One element of the snapshot. `parent` is the index of the visual parent in the same snapshot, or -1.

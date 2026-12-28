@@ -154,8 +154,7 @@ theme::DecorChange XamlTreeBackend::PlaceDecor(theme::NodeId id, theme::PseudoEl
     DecorImage old;  // held until it leaves the panel
     if (known != m_decors.end()) {
         old = known->second;
-        m_animations.Forget(old.imageId);
-        ForgetDecorMotion(old.imageId);
+        ForgetDecor(old.imageId);
     }
     std::optional<DecorImage> made = MakeDecor(panel, slot, decor);
     if (!made) return theme::DecorChange::Refused;
@@ -275,12 +274,10 @@ void XamlTreeBackend::WriteDecor(const DecorImage& held, const controls::Panel& 
     if (!column) controls::Grid::SetColumnSpan(element, span(grid.ColumnDefinitions().Size()));
 }
 
-// A decor's transition, blur and move go with it: a new element at the same address must not ease a transform it
-// never asked to.
-void XamlTreeBackend::ForgetDecorMotion(theme::NodeId imageId) {
-    m_transitions.erase(imageId);
-    m_transitionOriginals.erase(imageId);
-    m_storyDurations.erase(imageId);
+// What a decor was given goes with it: a new element at the same address must not ease a transform it never asked to.
+void XamlTreeBackend::ForgetDecor(theme::NodeId imageId) {
+    m_animations.Forget(imageId);
+    ForgetElement(imageId);
     m_blur.Forget(imageId);
     m_mover.Forget(imageId);
 }
@@ -291,8 +288,7 @@ theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoE
     DecorImage held = std::move(known->second);  // released at the end of this call, on the interface thread
     m_decors.erase(known);
     m_bars.Drop(held.picture);
-    m_animations.Forget(held.imageId);
-    ForgetDecorMotion(held.imageId);
+    ForgetDecor(held.imageId);
     controls::Panel panel = held.panel.get();
     if (!panel) return theme::DecorChange::Refused;
     controls::UIElementCollection children = panel.Children();
