@@ -168,6 +168,10 @@ std::string ChosenAccent(const fs::path& kit) {
     return NormalizeAccent(value).value_or("");
 }
 
+std::string AccentFieldText(const std::string& accent) {
+    return accent.empty() || accent == kArtworkAccent ? std::string() : "#" + accent;
+}
+
 bool ChooseAccent(const fs::path& kit, const std::string& accent, std::string& error) {
     std::optional<std::string> digits = accent.empty() ? std::optional<std::string>("")
                                        : accent == kArtworkAccent ? std::optional<std::string>(accent)

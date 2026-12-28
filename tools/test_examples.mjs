@@ -2240,7 +2240,15 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
     i18n: fakeI18n(language),  // English unless a test asks for French
     icons: { get: (name) => `<svg data-icon="${name}"/>` },
   };
-  const context = { Ampify: ampify };
+  const timeouts = new Map();
+  let nextTimeout = 1;
+  world.runTimeouts = () => {
+    const due = [...timeouts.values()];
+    timeouts.clear();
+    due.forEach((fn) => fn());
+  };
+  const context = { Ampify: ampify, setTimeout: (fn) => (timeouts.set(nextTimeout, fn), nextTimeout++),
+                    clearTimeout: (id) => timeouts.delete(id) };
   runIn(readFileSync(join(examples, "..", "apps", "marketplace", "main.js"), "utf-8"), context);
   pages["/marketplace"] = context.render;
   show("/marketplace");
@@ -4837,3 +4845,52 @@ for (const path of ["examples/play-history", "examples/skip-list", "examples/boo
     }
   });
 }
+
+test("the Marketplace offers Refresh when its first reading fails", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], answer: "half an ans" });
+  await settle();
+  assert.ok(textsOf(page.tree).some((text) => text.startsWith("Cannot read the state of Ampify")));
+  world.answer = null;
+  buttonIn(page.tree, "Refresh").onClick();
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.ok(cardOf(page, "Demo"), "the second reading shows the catalog");
+});
+
+test("an uninstall goes back to the list before the catalog is read again, never later", async () => {
+  const held = [];
+  const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension")], held });
+  held.shift().end();
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  buttonIn(page.tree, "Uninstall").onClick();
+  buttonIn(page.tree, "Confirm uninstall").onClick();
+  await settle();
+  held.shift().end();  // ampify remove
+  await settle();
+  assert.equal(world.route, "/marketplace", "back as soon as the element is gone");
+  assert.ok(textsOf(page.tree).includes("Demo uninstalled"));
+  assert.ok(!cardOf(page, "Demo"), "the removed element is not listed meanwhile");
+
+  const visits = world.routes.length;  // the person may be on another page of Apple Music by now
+  assert.deepEqual(held.map((call) => call.command), ["market --json"], "one reading, after the removal");
+  held.shift().end();
+  await settle();
+  await settle();
+  assert.equal(world.routes.length, visits, "the end of the reading moves nobody");
+});
+
+test("Reset in the Marketplace wins over a slider change not written yet", async () => {
+  const settings = [{ key: "radius", label: "Corners", type: "number", min: 0, max: 24, default: "8", value: "12" }];
+  const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension", [], { settings })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  allNodes(page.tree).find((node) => node.type === "slider").onChange(20);
+  buttonIn(page.tree, "Reset").onClick();
+  await settle();
+  world.runTimeouts();
+  await settle();
+  assert.deepEqual(world.commands, ["settings extension demo radius 8"], "the dragged value is not written after");
+});

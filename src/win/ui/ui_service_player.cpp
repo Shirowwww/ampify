@@ -209,13 +209,13 @@ void FollowPlayerRow(UiService::Shared& shared, const std::shared_ptr<WindowCont
         RetryLater(shared, context);
         return;
     }
-    context->playerTries = 0;
     controls::StackPanel target = mini ? MiniButtonHost(*context, content) : row.panel;
     if (!target) {
         shared.Once("player-row-missing|mini-display", "Interface: " + where + " has no display yet, its buttons wait for it");
         RetryLater(shared, context);
         return;
     }
+    context->playerTries = 0;
     if (context->playerRow.get() != target) {
         RemoveCopies(*context);  // a new player page: the copies of the old one go with it
         context->playerRow = winrt::make_weak(target);

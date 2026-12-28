@@ -146,7 +146,7 @@ void WatchPopupClose(UiService::Shared& shared, const std::shared_ptr<WindowCont
             // Still this surface's dialog: the user closed it. One the model removed is gone from `surfaces` already.
             bool byUser = found != live->surfaces.end() && found->second.dialog == sender;
             if (SharedPtr owner = weakShared.lock(); byUser && closedEvent && owner && owner->sink) owner->sink(*closedEvent);
-            if (found != live->surfaces.end()) {
+            if (byUser) {  // else a popup opened again under this name while the old dialog was on its way out
                 found->second.dismissed = true;
                 found->second.dialog = nullptr;
             }

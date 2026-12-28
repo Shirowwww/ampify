@@ -452,6 +452,9 @@ struct ReachParts {
     controls::TextBlock reason{nullptr};
 };
 
+// What the sliders of a card have yet to write, by setting: each one waits for its hand to rest.
+using PendingWrites = std::map<std::string, std::function<void()>>;
+
 struct SettingsCard {
     controls::StackPanel panel{nullptr};
     controls::TextBlock status{nullptr};
@@ -459,6 +462,9 @@ struct SettingsCard {
     std::map<std::string, controls::Button> resets;  // each setting's Reset, by key
     std::map<std::string, ReachParts> reach;         // each setting's row, by key
     std::map<std::string, xaml::FrameworkElement> rows;  // the same rows whole, for a button that leads to one
+    // A Reset takes its setting out: a slider moved just before must not write its value over it. Shared, for the
+    // slider's timer outlives the rows the reset replaces, and a new one with each filling of the card (FillSettings).
+    std::shared_ptr<PendingWrites> pending = std::make_shared<PendingWrites>();
 };
 
 // One element's settings folded under its name on the Ampify page (a theme, a snippet, an extension): closed until

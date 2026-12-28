@@ -149,7 +149,7 @@ controls::TextBox AccentField(UiService::Shared& shared, const std::string& valu
     box.Width(kAccentFieldWidth);
     box.MaxLength(7);
     box.PlaceholderText(L"#RRGGBB");
-    box.Text(Wide(value.empty() ? value : "#" + value));
+    box.Text(Wide(uirender::AccentFieldText(value)));
     Name(box, "AMPIFY_AccentCustom", i18n::Text("accent.custom"));
     UiService::Shared* owner = &shared;
     auto commit = [owner](const controls::TextBox& field) {
@@ -157,7 +157,7 @@ controls::TextBox AccentField(UiService::Shared& shared, const std::string& valu
         std::string current = uirender::ChosenAccent(owner->kit);
         std::string typed = Utf8(field.Text());
         if (typed.empty() || typed == "#" + current) return;
-        if (!CommitAccent(*owner, typed)) field.Text(Wide(current.empty() ? current : "#" + current));
+        if (!CommitAccent(*owner, typed)) field.Text(Wide(uirender::AccentFieldText(current)));
     };
     box.LostFocus([commit](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
@@ -739,7 +739,7 @@ bool CaptureSettingsStyle(UiService::Shared& shared, const xaml::FrameworkElemen
 }  // namespace
 
 void WatchSettingsPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context) {
-    {
+    if (context->role == WindowRole::Main) {  // Ampify's page is there: the mini player took the news and dropped it
         std::lock_guard<std::mutex> lock(shared.mutex);
         if (shared.cardStale) context->ampifyPageStale = true;
         shared.cardStale = false;

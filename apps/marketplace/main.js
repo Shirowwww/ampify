@@ -1265,6 +1265,7 @@ function settingGroups(settings) {
 
 const SETTING_DELAY_MS = 600;  // a slider or a field is written once the hand stops, not at every step
 const pendingSettings = new Map();
+const settingKey = (item, setting) => item.key + ":" + setting.key;
 
 function changeLater(key, change) {
   clearTimeout(pendingSettings.get(key));
@@ -1279,7 +1280,7 @@ function changeLater(key, change) {
 function controlOf({ item, setting, label, texts, value, setValue, act }) {
   const later = (next) => {
     setValue(String(next));
-    changeLater(item.key + ":" + setting.key, () => act.setting(item, setting, label, String(next)));
+    changeLater(settingKey(item, setting), () => act.setting(item, setting, label, String(next)));
   };
   if (setting.type === "toggle") {
     return h(Toggle, { label, checked: value === "true",
@@ -1307,6 +1308,8 @@ function SettingControl({ item, setting, texts, act }) {
   const fallback = setting.default === undefined ? null : String(setting.default);
   const changed = fallback !== null && value !== fallback;
   const reset = () => {
+    // A slider or a field moved just before has not been written yet: it must not be written after this.
+    clearTimeout(pendingSettings.get(settingKey(item, setting)));
     setValue(fallback);
     act.setting(item, setting, label, fallback);
   };

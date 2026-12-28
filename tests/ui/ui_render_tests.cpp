@@ -850,6 +850,13 @@ TEST_CASE(UiRender_AccentCanFollowTheArtwork) {
     CHECK(ChosenAccent(kit) == "0A84FF");
 }
 
+// A colour that does not read puts the last one back in the field: with the artwork's accent it wrote "#artwork" there.
+TEST_CASE(UiRender_TheCustomAccentFieldOnlyShowsAColour) {
+    CHECK(ampify::uirender::AccentFieldText("0A84FF") == "#0A84FF");
+    CHECK(ampify::uirender::AccentFieldText("").empty());
+    CHECK(ampify::uirender::AccentFieldText(ampify::uirender::kArtworkAccent).empty());
+}
+
 // The engine and the settings window each keep the word; a test is the only thing that keeps them equal.
 TEST_CASE(UiRender_ArtworkAccentWordMatchesTheEngine) {
     CHECK(std::string_view(ampify::uirender::kArtworkAccent) == ampify::theme::kArtworkAccent);

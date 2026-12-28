@@ -257,20 +257,26 @@ xaml::FrameworkElement SettingSlider(UiService::Shared& shared, const SettingOwn
     // strong one in the timer would make a cycle with the slider's own handler.
     auto moved = std::make_shared<double>(RoundToStep(slider.Value(), step));
     UiService::Shared* owner = &shared;
-    OnUiTick(rest, [owner, target, key = spec.key, last, moved](auto const&, auto const&) noexcept {
+    std::shared_ptr<SettingsCard> card = target.card.lock();
+    std::shared_ptr<PendingWrites> pending = card ? card->pending : std::make_shared<PendingWrites>();
+    auto write = [owner, target, key = spec.key, last, moved] {
+        std::string next = ShortestNumberText(*moved);
+        if (next == *last) return;
+        *last = next;
+        CommitSetting(*owner, target, key, next);
+    };
+    OnUiTick(rest, [key = spec.key, pending](auto const&, auto const&) noexcept {
         try {
-            std::string next = ShortestNumberText(*moved);
-            if (next == *last) return;
-            *last = next;
-            CommitSetting(*owner, target, key, next);
+            if (auto waiting = pending->extract(key)) waiting.mapped()();
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    slider.ValueChanged([rest, reading, shown, moved, step](IInspectable const&,
-                                                            primitives::RangeBaseValueChangedEventArgs const& args) noexcept {
+    slider.ValueChanged([rest, reading, shown, moved, step, key = spec.key, pending, write](
+                            IInspectable const&, primitives::RangeBaseValueChangedEventArgs const& args) noexcept {
         try {
             *moved = RoundToStep(args.NewValue(), step);
+            pending->insert_or_assign(key, write);
             reading.Text(shown(*moved));
             rest.Stop();
             rest.Start();
@@ -384,6 +390,11 @@ void ApplySearch(SearchTargets& targets, const std::string& query) {
     if (targets.none) targets.none.Visibility(Show(matches.empty() && !query.empty()));
 }
 
+// Writes now what the sliders of a card were still waiting to write.
+void WritePending(PendingWrites& pending) {
+    for (const auto& [key, write] : std::exchange(pending, {})) write();
+}
+
 // The "Reset" of one setting: its key leaves settings.txt, so it takes the manifest default, then the card is built
 // again. It is off while the setting holds its default (FollowValues keeps it so), so a click does not restart an
 // extension for nothing.
@@ -397,8 +408,10 @@ controls::Button ResetButton(UiService::Shared& shared, SettingsCard& card, cons
     automation::AutomationProperties::SetName(button, Wide(i18n::Text("settings.reset") + " " + label));
     UiService::Shared* owner = &shared;
     button.Click([owner, kind = std::string(ToString(card.mod.kind)), id = card.mod.id, key = spec.key,
-                  refresh](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+                  pending = card.pending, refresh](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
         try {
+            pending->erase(key);
+            WritePending(*pending);  // the card is filled again from settings.txt, and these sliders go
             std::string error;
             if (uirender::ResetElementValues(owner->kit, kind, id, {key}, error)) {
                 owner->journal.Write("Settings: \"" + id + "\" " + key + " back to its default from the Ampify page");
@@ -460,6 +473,12 @@ xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared
     input.HorizontalAlignment(xaml::HorizontalAlignment::Right);
     Name(input, std::string(SettingNamePrefix(mod.kind)) + mod.id + "_" + spec.key,
          home ? i18n::Text("home.go") + " " + shown.label : shown.label);
+    // A panel says nothing to a screen reader: the slider in it carries the name.
+    if (auto panel = input.try_as<controls::Panel>()) {
+        for (const xaml::UIElement& part : panel.Children()) {
+            if (part.try_as<controls::Slider>()) automation::AutomationProperties::SetName(part, Wide(shown.label));
+        }
+    }
     if (!home) card->reach[spec.key] = {labels, input, reason};
 
     controls::StackPanel inputRow;
@@ -584,7 +603,10 @@ controls::StackPanel SettingsToolbar(UiService::Shared& shared, const std::share
     buttons.Orientation(controls::Orientation::Horizontal);
     buttons.Spacing(8);
     if (mod.settings.size() >= kSearchFromSettings) buttons.Children().Append(SearchBox(targets, query));
-    buttons.Children().Append(ToolButton(shared, "settings.resetAll", [&shared, mod, refresh] { ResetAll(shared, mod, refresh); }));
+    buttons.Children().Append(ToolButton(shared, "settings.resetAll", [&shared, mod, pending = card->pending, refresh] {
+        pending->clear();
+        ResetAll(shared, mod, refresh);
+    }));
     buttons.Children().Append(ToolButton(shared, "settings.export", [&shared, mod, say] { ExportElementSettings(shared, mod, say); }));
     buttons.Children().Append(ToolButton(shared, "settings.import", [&shared, mod, refresh, say] {
         ImportElementSettings(shared, mod, refresh, say);
@@ -607,6 +629,7 @@ void FillSettings(UiService::Shared& shared, const std::shared_ptr<SettingsCard>
     card->resets.clear();
     card->reach.clear();
     card->rows.clear();
+    card->pending = std::make_shared<PendingWrites>();  // the sliders that go keep theirs
     card->mod = std::move(mod);
     SettingsRefresh refresh = [owner = &shared, weak = std::weak_ptr<SettingsCard>(card),
                                kind = std::string(ToString(card->mod.kind)), id = card->mod.id, query](const std::string& notice) {

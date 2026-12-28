@@ -89,14 +89,23 @@ class AResetIsTheLastWord(unittest.TestCase):
     def test_a_slider_at_rest_writes_nothing_after_a_reset(self):
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
         slider = body_at(text, text.index("xaml::FrameworkElement SettingSlider("))
-        self.assertRegex(slider, r"if \(\*wasReset \|\| next == \*last\) return;")
-        self.assertEqual(text.count("*wasReset = true;"), text.count("ResetElementValues("))
+        self.assertIn("pending->extract(key)", slider)  # at rest, only what a reset has left there
+        reset = body_at(text, text.index("controls::Button ResetButton("))
+        self.assertLess(reset.index("pending->erase(key);"), reset.index("ResetElementValues("))
+        self.assertRegex(text, r"pending->clear\(\);\s+ResetAll\(")
+
+    def test_a_reset_keeps_the_change_of_another_slider(self):
+        # The mark was the whole card's: a slider moved just before the Reset of another setting lost its value.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
+        reset = body_at(text, text.index("controls::Button ResetButton("))
+        self.assertLess(reset.index("pending->erase(key);"), reset.index("WritePending(*pending);"))
+        self.assertLess(reset.index("WritePending(*pending);"), reset.index("refresh("))
 
     def test_the_sliders_made_after_a_reset_write_again(self):
         # They shared the mark of those it replaced: no slider of the card saved anything until the page was built again.
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
         filling = body_at(text, text.index("void FillSettings("))
-        self.assertIn("card->wasReset = std::make_shared<bool>(false);", filling)
+        self.assertIn("card->pending = std::make_shared<PendingWrites>();", filling)
 
     def test_a_settings_slider_has_the_name_of_its_setting(self):
         # The name was on the panel around it, which a screen reader passes over.

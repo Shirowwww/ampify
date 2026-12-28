@@ -64,6 +64,9 @@ inline constexpr char kArtworkAccent[] = "artwork";
 // empty for the theme's own. The engine applies it with or without a theme.
 std::string ChosenAccent(const std::filesystem::path& kit);
 
+// What the custom accent's field reads for a ChosenAccent: "#RRGGBB", or nothing for the theme's and the artwork's.
+std::string AccentFieldText(const std::string& accent);
+
 // Writes theme.accent: "RRGGBB" or "#RRGGBB", kArtworkAccent, or empty to go back to the theme's accent. Anything else
 // is refused and leaves the setting as it was.
 bool ChooseAccent(const std::filesystem::path& kit, const std::string& accent, std::string& error);

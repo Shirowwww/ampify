@@ -220,9 +220,10 @@ void AddOrderRow(UiService::Shared& shared, SettingsNav& nav, const controls::St
     list.ItemContainerTransitions(transitions);
     const std::string prefix = kind.name;
     Name(list, prefix, i18n::Text(kind.label));
-    list.DragItemsCompleted([order](auto const&, auto const&) noexcept {
+    // The buttons keep `order`, which keeps the list: held here too, neither would ever go.
+    list.DragItemsCompleted([weak = std::weak_ptr(order)](auto const&, auto const&) noexcept {
         try {
-            Save(*order, false);
+            if (auto order = weak.lock()) Save(*order, false);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
