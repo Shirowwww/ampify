@@ -66,6 +66,14 @@ Windows 11 app, Catppuccin, Nord... Spicetify <code>color.ini</code> palettes wo
 other way: a pure black background with only the artwork.</td>
 </tr>
 <tr>
+<td width="50%" valign="top"><img src="docs/assets/readme/look.webp" alt="The pointer going over the themes in the settings, a small Apple Music beside them taking on each one"><br>
+<b>See it before you pick it.</b> In <b>Settings > Ampify > Look</b>, a small Apple Music takes on each theme, bar and
+accent colour as you point at it. Undo takes a choice back.</td>
+<td width="50%" valign="top"><img src="examples/listening-stats/preview.jpg" alt="The Listening stats page: 276 hours in large, then a wall of album artwork"><br>
+<b>Listening stats.</b> Your hours, the artwork of what you play most, your days as charts, and a picture of your year to
+share.</td>
+</tr>
+<tr>
 <td width="50%" valign="top"><img src="extensions/automix/preview.jpg" alt="Two songs overlapping as one fades into the other"><br>
 <b>AutoMix.</b> Each song blends into the next in time with the beat, as Apple's own AutoMix does on a Mac.</td>
 <td width="50%" valign="top"><img src="extensions/sing/preview.jpg" alt="A microphone and a slider that lowers the voice"><br>
@@ -85,13 +93,11 @@ There is more, most of it in the Marketplace inside Apple Music:
   tracks from any program, an equalizer that moves in the playback bar.
 - **Your rules:** never hear a song, an album or an artist again, and get the explicit or the clean version when Apple has
   both.
-- **Your numbers:** top artists and songs, a history of what played on this PC, new releases from the artists you listen
-  to, Last.fm scrobbling.
+- **Your music:** a history of what played on this PC, new releases from the artists you listen to, Last.fm scrobbling.
 - **Fixes for Apple Music:** songs stuck at 0:00, sound that cuts out in Lossless, blurry lyrics, a library that will
   not open after a crash.
 
-In **Settings > Ampify** you can also put the playback bar at the top or the bottom, reorder the sidebar, pick an accent
-colour, and choose Dolby Atmos or stereo for each audio output.
+The other tabs of **Settings > Ampify** reorder the sidebar, choose Dolby Atmos or stereo for each audio output, and more.
 
 Ampify speaks English, French, German, Spanish, Portuguese, Russian, Japanese, Simplified Chinese, Italian and Korean.
 

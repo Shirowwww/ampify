@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+See what a theme, a colour or a layout does before you choose it, in the settings and in the Marketplace, and look at your
+listening in a new way.
+
+### Settings
+
+- The Look tab shows your choices instead of naming them: the themes by their picture, the playback bar, the sidebar, the
+  corners and the gaps as small drawings. A small Apple Music beside them takes each one on as the pointer passes over it.
+- A click keeps a choice, and Undo gives the last one back.
+- A theme's variants are chosen there too, or follow Windows' light and dark mode.
+- Three ideas made with your theme, each taken in one click.
+
+### Listening stats
+
+- Listening stats 1.2.0 is a new page: your listening time in large, a wall of artwork where what you play most is the
+  largest, your days and hours as charts that grow as the page opens.
+- Share makes a picture of your week, your month or your year, square or tall, to copy or to save.
+
 ### Themes
 
 - A fluid background that moves with the music (#53): folds in the cover's own colours, pushed by the bass and the mids. In
@@ -10,12 +27,13 @@
 - Themes can put it anywhere with `content: fluid(...)`, the whole window included, and set its style, speed, turbulence,
   viscosity, colours and more. The options are in the docs.
 - Lyrics style 1.2.0 can brighten the lines around the one being sung, which Apple Music draws very faint.
+- Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
+  opened again.
 
 ### Extensions
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
-- Listening stats 1.1.4, New releases 1.0.4 and Play history 1.0.3 write numbers and dates as your language does, and the
-  stats follow your accent colour.
+- New releases 1.0.4 and Play history 1.0.3 write numbers and dates as your language does.
 - Play history shows a music note, no longer a white square, for a song without a cover.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
 
@@ -23,12 +41,19 @@
 
 - What's new has a new look after an update: the release as an album, its main changes as tracks with a small animation
   each, in your language. The full list is one click away, with the versions you skipped.
+- Everything Ampify draws moves more smoothly: pages, cards and pictures come in with a short fade, a button of the
+  playback bar grows as it turns on, and a panel goes from one song's colour to the next. Nothing moves with Windows'
+  animation effects off.
 - Ampify's dialogs are light under a light theme, even when Windows is dark.
 - The small grey texts of Ampify's settings and pages are easier to read.
 - Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
+- In a narrow window, the volume button is whole again: the song's display covered half of it.
 
 ### Marketplace
 
+- A new Discover page: large pictures first, then shelves by subject. The search looks through everything.
+- Try it puts a theme or a snippet on at once, with Keep and Undo while you look around. Undo gives back what you had.
+- Once something is installed, its card turns it on and off, and the Installed tab has a way to its settings.
 - Snippets and extensions are grouped by what they do: full screen, playback bar, artwork, lyrics, sound, what plays next...
   The Installed tab is grouped by kind, and the site by the same groups.
 - The extensions that only change what is shown (Hi-Res Lossless badge, volume percentage, time under the pointer,
@@ -39,6 +64,10 @@
 
 - `Ampify.i18n.number` and `Ampify.i18n.date` write a number and a day as the display language does.
 - `accent` as the colour of a text, or as the background of a stack, row, layer or card.
+- `Ampify.music.find` gives the page, the artwork and the colour of an artist, an album or a song by its name.
+- `Ampify.picture.draw` makes an image of boxes, artworks and texts, to show, copy or save.
+- Nodes take `enter` (how they arrive), `ratio`, `span`, and a grid `minColumn` and `maxRows`. An icon takes a `color`.
+- Pictures and pages fade in, and cards give a little under the pointer, in every extension's page.
 
 ### Player
 
