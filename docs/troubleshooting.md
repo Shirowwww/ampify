@@ -52,8 +52,22 @@ Ampify again, or run `ampify restore` to open Apple Music without it.
 | What you see | What to try |
 |---|---|
 | Stuck at 0:00 | Keep **Settings > Ampify > Advanced > Network** on IPv4 first, the default |
+| The first song goes silent after about 15 seconds, then comes back | [Rename the licence file](#the-first-song-goes-silent-for-a-few-seconds) |
 | Stops around 15 seconds with Lossless on | Keep the **Playback guard** extension on, the default |
 | Pages and songs slow to load | Run `ampify doctor`. If it reports long proxy detections and you need no proxy, run `ampify config apple.proxy no-autodetect` |
+
+## The first song goes silent for a few seconds
+
+Apple Music does this without Ampify too, when the file with the licences of the songs you played has grown large: at
+25 MB it takes longer to read than the first part of the song lasts. Close Apple Music, open this folder in File
+Explorer, and add `.old` to the name of the file that ends in `.msprhw.hds`:
+
+```
+%LOCALAPPDATA%\Packages\AppleInc.AppleMusicWin_nzyj5cx40ttqa\LocalState\Apple\CS\AppleMusic
+```
+
+Apple Music makes a new, small file when it opens. Rename the old one rather than delete it, so you can put it back.
+Songs downloaded for offline use may need to be downloaded again.
 
 ## The library does not open (error 9039)
 
