@@ -111,10 +111,7 @@ void TakeRowCard(const xaml::DependencyObject& root, const controls::ToggleSwitc
     probe.cardMargin = best.Margin();
     std::vector<controls::TextBlock> texts = RowTexts(best);
     if (!texts.empty() && texts[0].Style()) probe.titleText = texts[0].Style();
-    if (texts.size() > 1 && texts[1].Style()) {
-        probe.captionText = texts[1].Style();
-        probe.captionOpacity = texts[1].Opacity();
-    }
+    if (texts.size() > 1 && texts[1].Style()) probe.captionText = texts[1].Style();
 }
 
 }  // namespace
@@ -195,14 +192,9 @@ controls::TextBlock MakeText(const std::wstring& text, const std::string& varian
     if (!block) block = controls::TextBlock();
     xaml::Style style{nullptr};
     if (probe && variant == "bodyStrong" && probe->titleText) style = probe->titleText;
-    // Dimmed as Apple's own descriptions: as the native row the probe found, else as those of its Settings (0.6).
-    constexpr double kAppleCaptionOpacity = 0.6;
-    if (probe && variant == "caption" && probe->captionText) {
-        style = probe->captionText;
-        block.Opacity(probe->captionOpacity);
-    } else if (secondary) {
-        block.Opacity(kAppleCaptionOpacity);
-    }
+    // Dimmed by its brush alone: with the 0.6 of Apple's own descriptions, whose brush is the primary one, it read at
+    // under 3:1.
+    if (probe && variant == "caption" && probe->captionText) style = probe->captionText;
     if (!style) style = StyleResource(TextStyleKey(variant));
     if (style) block.Style(style);
     block.TextWrapping(xaml::TextWrapping::Wrap);

@@ -1102,7 +1102,7 @@ function NewMark() {
     h(Text, { variant: "caption", weight: 600, wrap: false }, t("badge.new")));
 }
 
-// A card: picture, name, who made it, two lines of description, tags; then the action, the state and Details. The
+// A card: picture, name, who made it, two lines of description; then the action, the state and Details. The
 // permissions are listed in the detail view; the card only counts them, and says nothing when there are none.
 function ItemCard({ item, activeTheme, busy, act, open, previewHeight }) {
   const meta = [kindLabel(item), item.author && t("by", { author: item.author }), item.version && "v" + item.version]
@@ -1119,8 +1119,7 @@ function ItemCard({ item, activeTheme, busy, act, open, previewHeight }) {
     h("row", { gap: 8 }, h(Text, { weight: 600, wrap: false }, item.name), item.fresh ? h(NewMark) : null),
     h(Text, { variant: "caption", wrap: false }, meta),
     h("stack", { height: 34 }, h(Text, { variant: "caption", maxLines: 2 }, textPieces(item.description)[0])),
-    h(Text, { variant: "caption", wrap: false }, [item.tags.slice(0, 3).join(" · "),
-                                                  count ? t(count === 1 ? "perm.one" : "perm.count", { count }) : ""].filter(Boolean).join("   ") || " "),
+    h(Text, { variant: "caption", wrap: false }, count ? t(count === 1 ? "perm.one" : "perm.count", { count }) : " "),
     h("row", { gap: 10 },
       h(MainAction, { item, activeTheme, busy, act, open }),
       state ? h(Text, { variant: "caption", valign: "center", wrap: false }, state) : null,
@@ -1491,7 +1490,8 @@ function Details({ item, activeTheme, scheme, busy, act, message }) {
     h(Fact, { label: t("detail.kind"), value: kindLabel(item) }),
     item.author ? h(Fact, { label: t("detail.author"), value: item.author }) : null,
     item.version ? h(Fact, { label: t("detail.version"), value: item.version }) : null,
-    item.tags.length ? h(Fact, { label: t("detail.tags"), value: item.tags.join(", ") }) : null,
+    // Written in English by their authors.
+    item.tags.length && Ampify.i18n.language === "en" ? h(Fact, { label: t("detail.tags"), value: item.tags.join(", ") }) : null,
     item.installed
       ? h("row", { gap: 8 }, h(Button, { label: t("action.openSettings"), onClick: openSettings }), h("stack", { grow: true }))
       : null);

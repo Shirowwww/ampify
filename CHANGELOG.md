@@ -9,16 +9,23 @@
   It calms down in the quiet parts of a song and gets its full strength back in the loud ones.
 - Themes can put it anywhere with `content: fluid(...)`, the whole window included, and set its style, speed, turbulence,
   viscosity, colours and more. The options are in the docs.
+- Lyrics style 1.2.0 can brighten the lines around the one being sung, which Apple Music draws very faint.
 
 ### Extensions
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
+- Listening stats 1.1.4, New releases 1.0.4 and Play history 1.0.3 write numbers and dates as your language does, and the
+  stats follow your accent colour.
+- Play history shows a music note, no longer a white square, for a song without a cover.
+- New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
 
 ### Interface
 
 - What's new has a new look after an update: the release as an album, its main changes as tracks with a small animation
   each, in your language. The full list is one click away, with the versions you skipped.
 - Ampify's dialogs are light under a light theme, even when Windows is dark.
+- The small grey texts of Ampify's settings and pages are easier to read.
+- Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
 
 ### Marketplace
 
@@ -26,6 +33,12 @@
   The Installed tab is grouped by kind, and the site by the same groups.
 - The extensions that only change what is shown (Hi-Res Lossless badge, volume percentage, time under the pointer,
   animated cover) are listed with the snippets. They are still extensions, and still say what they may do.
+- Its cards no longer show keywords in English.
+
+### For developers
+
+- `Ampify.i18n.number` and `Ampify.i18n.date` write a number and a day as the display language does.
+- `accent` as the colour of a text, or as the background of a stack, row, layer or card.
 
 ### Player
 
