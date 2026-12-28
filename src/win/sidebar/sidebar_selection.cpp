@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <vector>
 
+#include <winrt/Microsoft.UI.Xaml.Automation.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Navigation.h>
 
@@ -33,6 +34,18 @@ controls::Frame PagesFrame(const controls::NavigationView& sidebar) {
 }
 
 }  // namespace
+
+controls::NavigationViewItemBase ShownEntry(const controls::NavigationView& sidebar,
+                                            const winrt::Windows::Foundation::IInspectable& entry) {
+    auto shown = entry.try_as<controls::NavigationViewItemBase>();
+    return shown ? shown : sidebar.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItemBase>();
+}
+
+std::string EntryKey(const controls::NavigationViewItemBase& shown) {
+    if (!shown) return {};
+    std::string key = winrt::to_string(shown.Name());
+    return key.empty() ? winrt::to_string(xaml::Automation::AutomationProperties::GetAutomationId(shown)) : key;
+}
 
 void SelectWithoutNavigating(const controls::NavigationView& sidebar,
                              const winrt::Windows::Foundation::IInspectable& item) {

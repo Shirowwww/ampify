@@ -164,7 +164,7 @@ class AMovedSidebarKeepsItsPageAndItsEntries(unittest.TestCase):
     """WinUI follows the selected entry by its position, and empties the groups inside a moved one."""
 
     def body(self, name):
-        text = dict((os.path.basename(path), text) for path, text in sources())["xaml_values.cpp"]
+        text = dict((os.path.basename(path), text) for path, text in sources())["xaml_order.cpp"]
         return body_at(text, text.index("{", text.index(name)) + 1)
 
     def test_the_selection_is_off_while_an_entry_moves(self):
@@ -196,6 +196,14 @@ class AMovedSidebarKeepsItsPageAndItsEntries(unittest.TestCase):
     def test_a_closed_group_is_filled_when_it_opens(self):
         # Library moved while closed opened on its pinned items' title alone.
         self.assertIn("RefillClosedGroupsOnceOpened(navigation);", self.body("void RefillGroupsAfterMove("))
+
+    def test_a_group_moved_in_a_folded_pane_opens_with_it(self):
+        # WinUI marks the item of each group it closes with the pane. The move gave Playlists another item, without the
+        # mark: Playlists stayed closed at one start in two in a narrow window made wide.
+        move = self.body("MoveMenuItem(const controls::NavigationView& navigation,")
+        self.assertLess(move.index("KeepFoldedMarks(navigation);"), move.index("items.RemoveAt("))
+        give = self.body("void GiveFoldedGroupsBack(")
+        self.assertLess(give.index("mark->second.IsExpanded()"), give.index("group.IsExpanded(open)"))
 
 
 class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):

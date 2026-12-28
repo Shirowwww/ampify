@@ -24,6 +24,7 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "sidebar_selection.hpp"
 #include "../../core/ui/apple_names.hpp"
 #include "../../core/ui/own_names.hpp"
 
@@ -140,8 +141,7 @@ std::vector<OrderEntry> SidebarEntries() noexcept {
         for (const auto& object : objects) {
             auto item = object.try_as<controls::NavigationViewItemBase>();
             if (!item || item.try_as<controls::NavigationViewItemSeparator>()) continue;
-            std::string key = Utf8(item.Name());
-            if (key.empty()) key = Utf8(automation::AutomationProperties::GetAutomationId(item));
+            const std::string key = EntryKey(item);
             if (key.empty()) continue;  // nothing stable to write it with
             std::string label = ItemLabel(item);
             entries.push_back({key, label.empty() ? key : label});
