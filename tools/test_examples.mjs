@@ -404,7 +404,7 @@ test("discord-presence shows what is playing as Listening, with the catalog's co
   assert.equal(shown.stateUrl, "https://music.apple.com/us/artist/artist/7");
   assert.equal(shown.largeUrl, "https://music.apple.com/us/album/album/1");
   assert.deepEqual(shown.buttons, [
-    { label: "Listen on Apple Music", url: "https://music.apple.com/us/album/album/1?i=42" },
+    { label: "Play on Apple Music", url: "https://music.apple.com/us/album/album/1?i=42" },
     { label: "Other platforms", url: "https://song.link/i/42" },
   ]);
 
@@ -457,7 +457,7 @@ test("discord-presence shows a file of your own with its cover, shared for two m
   const before = fake.world.activities.at(-1);
   assert.equal(before.largeImage, "ampify");  // the wait is over, the cover not on the web yet
   assert.deepEqual(before.buttons, [
-    { label: "Listen on Apple Music", url: "https://music.apple.com/search?term=My%20Band%20Demo%20take" },
+    { label: "Play on Apple Music", url: "https://music.apple.com/search?term=My%20Band%20Demo%20take" },
     { label: "Find on YouTube Music", url: "https://music.youtube.com/search?q=My%20Band%20Demo%20take" },
   ]);
 
@@ -623,7 +623,7 @@ test("discord-presence finds on Deezer an explicit song Apple's search leaves ou
   assert.equal(shown.largeImage, "https://cdn-images.dzcdn.net/images/cover/b/1000x1000.jpg");
   assert.equal(shown.detailsUrl, "https://music.apple.com/search?term=Future%20Mask%20Off");
   assert.deepEqual(shown.buttons, [
-    { label: "Listen on Apple Music", url: "https://music.apple.com/search?term=Future%20Mask%20Off" },
+    { label: "Play on Apple Music", url: "https://music.apple.com/search?term=Future%20Mask%20Off" },
     { label: "Other platforms", url: "https://song.link/d/142337683" },
   ]);
   assert.equal(fake.world.forms.length, 0);  // found: nothing is uploaded

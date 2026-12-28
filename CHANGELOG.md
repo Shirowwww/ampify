@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Extensions
+
+- Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
+
 ## 1.9.8 (2026-12-28)
 
 Dolby Atmos or stereo on each audio output, themes that keep up with scrolling, and over a hundred fixes.
