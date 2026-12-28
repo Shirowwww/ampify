@@ -4,6 +4,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "apple_player.hpp"
+#include "player_backdrop.hpp"
 #include "../xaml/xaml_ending.hpp"
 
 // The WinRT headers come before windows.h: its GetClassName macro would rename IAutomationPeer::GetClassName in some
@@ -686,6 +687,7 @@ void Step(Placement& state) {
         if (state.reportPending && std::chrono::steady_clock::now() >= state.reportAt) {
             state.reportPending = false;
             HookInput(player, hwnd);  // a second chance when the content came late
+            RestPlayerBackdrop(player, *state.journal);
             AddPlayerControls(player.Content(), state.mainRoot.get(), *state.journal);
             ShowShrinkButton(player.Content().try_as<xaml::UIElement>(), false);
             ShowFillButton(player.Content().try_as<xaml::UIElement>(), state.filled, [] { SetFilled(!State().filled); });
@@ -748,6 +750,7 @@ void Step(Placement& state) {
                              " window, " + RectText(VisibleRect(WindowHandle(player))) + ", taken as it is");
     }
     if (OpenedListener()) OpenedListener()();
+    RestPlayerBackdrop(player, *state.journal);
     AddPlayerControls(player.Content(), state.mainRoot.get(), *state.journal);
     HugArtwork(player.Content().try_as<xaml::UIElement>());
     SharpenPlayerArtwork(player.Content().try_as<xaml::UIElement>(), *state.journal);
@@ -855,9 +858,10 @@ void FollowApplePlayer(const xaml::Window& mainWindow, Journal& journal, uirende
     try {
         State().mode = mode;
         if (!mainWindow || Following()) return;
-        if (mode == uirender::PlayerMode::Screen && !State().everLaid) return;  // Apple's own way, nothing to undo
         xaml::Window player = AppWindowOf(WindowRole::Player);
         windowing::AppWindow window = player ? player.AppWindow() : nullptr;
+        if (window && window.IsVisible()) RestPlayerBackdrop(player, journal);
+        if (mode == uirender::PlayerMode::Screen && !State().everLaid) return;  // Apple's own way, nothing to undo
         // Shown and not laid out (the timer is idle): whatever presenter Apple gave it, Step waits for it to settle.
         if (!window || !window.IsVisible()) return;
         journal.Write("Apple player: opened by Apple Music itself");

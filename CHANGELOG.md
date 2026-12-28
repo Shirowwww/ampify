@@ -6,6 +6,11 @@
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
 
+### Player
+
+- Apple Music no longer keeps the processor busy once its full-screen player is closed: the moving background behind it
+  now stops while it is not seen (about 70 % of a core before, 2 % now, music paused).
+
 ## 1.9.8 (2026-12-28)
 
 Dolby Atmos or stereo on each audio output, themes that keep up with scrolling, and over a hundred fixes.

@@ -223,6 +223,11 @@ inline constexpr char kMiniPlayerClass[] = "AMP.UI.Views.MiniPlayer";
 inline constexpr char kIidMiniPlayerStatics[] = "73725FCF-EAB9-5408-9E38-8D694C96CFB3";
 inline constexpr char kIidMiniPlayer[] = "5BCBEBFA-C49D-5FB2-BBC4-4BFE6F2247BB";
 
+// The moving artwork behind Apple's players, in AMP.UI.Controls.winmd 1.1792 (GuidAttribute of IImmersionLockup), the
+// same in 1.1795. Animated false holds it on its last frame (src/win/player/player_backdrop.cpp).
+inline constexpr char kClassImmersionLockup[] = "AMP.UI.Controls.ImmersionLockup";
+inline constexpr char kIidImmersionLockup[] = "3E747A87-6F6A-5F04-9576-46923101DC0F";
+
 // The favourite state of the song playing and Apple's way to change it, in AMP.Services.winmd 1.1792 (read with
 // winmdidl). The NowPlayingItem implements IItemStatusProvider; ActionHelper.CreateFavoriteOrSuggestLessAction(
 // ContentDescriptor, Boolean isFavorited, Boolean isSuggestLess, Boolean ignoreSuggestLess, Boolean reportClickMetrics)
@@ -261,6 +266,8 @@ inline constexpr int kFullScreenPlayerShow = 8;
 inline constexpr int kMiniPlayerStaticsInstance = 6;
 inline constexpr int kMiniPlayerViewModel = 6;
 inline constexpr int kMiniPlayerShow = 8;
+// AMP.UI.Controls.IImmersionLockup.
+inline constexpr int kImmersionLockupPutAnimated = 11;
 
 inline constexpr int kPlayerStaticsCurrent = 6;
 
@@ -453,6 +460,7 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Views.IMiniPlayerStatics", "Instance", slot::kMiniPlayerStaticsInstance},
     {"AMP.UI.Views.IMiniPlayer", "get_ViewModel", slot::kMiniPlayerViewModel},
     {"AMP.UI.Views.IMiniPlayer", "Show", slot::kMiniPlayerShow},
+    {"AMP.UI.Controls.IImmersionLockup", "put_Animated", slot::kImmersionLockupPutAnimated},
     {"AMP.UI.Views.INowPlayingControl", "get_ViewModel", kNowPlayingControlViewModel},
     {"AMP.Services.CommonModels.INowPlayingViewModel", "get_GoToNowPlayingItemAction", kNowPlayingViewModelGoToItemAction},
     {"AMP.UI.Controls.IVolumeControl", "get_Level", kVolumeControlGetLevel},
