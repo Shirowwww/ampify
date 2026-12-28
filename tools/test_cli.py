@@ -870,7 +870,7 @@ class Marketplace(AmpifyTestCase):
 
         # The kernel and the daily update take 0 for "looked": they would not try again once the network is back.
         self.assertEqual(result.returncode, 1, result.stdout)
-        self.assertIn("using the local copy", result.stderr)
+        self.assertIn("no element updated", result.stderr)
 
     def auto_update(self, catalog):
         install_dir = os.path.join(self.tmp, "install")

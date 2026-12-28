@@ -353,7 +353,7 @@ std::optional<int> UpdateInstalledElements(Context& ctx) {
 // could not be read.
 int UpdateAllElements(Context& ctx) {
     std::optional<int> updated = UpdateInstalledElements(ctx);
-    if (!updated) return 1;
+    if (!updated) return Failure(ctx, "no element updated: that takes the catalog online");
     ctx.out << *updated << " element(s) updated from the catalog.\n";
     ApplyNow(ctx);
     return 0;
