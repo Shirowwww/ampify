@@ -93,7 +93,8 @@ enum class SingEngine : uint32_t { Auto = 0, DirectMl = 1, Cuda = 2, TensorRt = 
 enum class SingEngineNote : uint32_t { None = 0, DownloadFailed = 1, LoadFailed = 2 };
 // 5 is not used again: Ampify 1.5.0 alone gave it, while AutoMix mixed.
 enum class SingReason : uint32_t {
-    None = 0, NoGraphicsCard = 1, DownloadFailed = 2, ModelFailed = 3, DolbyAtmos = 4, TooSlow = 6
+    None = 0, NoGraphicsCard = 1, DownloadFailed = 2, ModelFailed = 3, DolbyAtmos = 4, TooSlow = 6,
+    SampleRate = 7  // the output's: studio mode does not run at it
 };
 
 struct SingRequest {

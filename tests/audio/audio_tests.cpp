@@ -647,6 +647,9 @@ TEST_CASE(AudioShare_TheSingStatusCrossesWithEveryField) {
     ReadSingStatus(block, status);
     CHECK(status.phase == SingPhase::Failed && status.studio == SingStudio::No);
     CHECK(status.reason == SingReason::NoGraphicsCard);
+    WriteSingStatus(block, {SingMode::Light, SingPhase::On, 0, 0, SingStudio::Yes, SingReason::SampleRate});
+    ReadSingStatus(block, status);
+    CHECK(status.reason == SingReason::SampleRate);
 }
 
 TEST_CASE(AudioShare_TheSingEngineCrossesBothWays) {

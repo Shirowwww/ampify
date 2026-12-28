@@ -489,15 +489,17 @@ void SingTailDrop() { FlushAll({&g_stereoTail, &g_atmosTail}, Fade::Held); }
 
 namespace {
 
-// The loaded model as the splitter runs it, telling whether a stream's step ran a window: only those are timed.
+// The loaded model as the splitter runs it, telling whether a stream's step ran a window, and whether the model did:
+// only windows it ran are timed.
 struct WindowFlag final : core_sing::VocalModel {
     explicit WindowFlag(core_sing::VocalModel& inner) : VocalModel(inner.spec), model(inner) {}
     bool Run(const float* spectrum, float* vocals) override {
         ran = true;
-        return model.Run(spectrum, vocals);
+        return worked = model.Run(spectrum, vocals);
     }
     core_sing::VocalModel& model;
     bool ran = false;
+    bool worked = false;  // the last window
 };
 
 // What Sing's thread knows and tells the interface.
@@ -529,6 +531,7 @@ struct Loading {
 
 constexpr std::string_view kDownloadFailed = "download failed";
 constexpr std::string_view kTooSlow = "too slow on this computer";
+constexpr std::string_view kOtherRate = "studio mode does not run at this output's sample rate";
 
 std::filesystem::path SingFolder() { return KitDirectory() / L"sing"; }
 
@@ -603,6 +606,7 @@ audio::SingReason ReasonCode(const std::string& reason) {
     if (reason == "dolby atmos") return audio::SingReason::DolbyAtmos;
     if (reason == kDownloadFailed) return audio::SingReason::DownloadFailed;
     if (reason == kTooSlow) return audio::SingReason::TooSlow;
+    if (reason == kOtherRate) return audio::SingReason::SampleRate;
     if (reason.find("graphics card") != std::string::npos) return audio::SingReason::NoGraphicsCard;
     return audio::SingReason::ModelFailed;
 }
@@ -805,6 +809,7 @@ private:
     std::vector<std::shared_ptr<Loading>> m_setAside;  // loads for a wish that changed, until they end
     std::chrono::steady_clock::time_point m_restingSince{};  // studio mode last asked for, or the model loaded
     core_sing::PaceWatch m_pace{core_sing::kStandard.RunBudget()};  // the loaded model's windows, timed
+    core_sing::FailureWatch m_failures;                      // and whether they ran
     std::uint64_t m_missesNoted = 0;                         // the playing stream's misses already in the journal
     std::chrono::steady_clock::time_point m_missNotedAt{};
 
@@ -816,13 +821,11 @@ private:
         if (g_localMoveSeen.exchange(false, std::memory_order_relaxed)) {
             Note("Sing: Apple's local file player moved, studio mode starts again from there");
         }
-        const bool retried = m_studio.reason == kDownloadFailed || m_studio.reason == kTooSlow;
         if (wish.mode == Mode::Studio && m_wished != Mode::Studio) {
-            if (retried) {
-                m_studio.failed = false;  // asked again after a failed download or a slow card: it is tried again
-                m_studio.reason.clear();
-            }
-            m_engineFailed = {};  // and so are the engines that failed
+            // Asked again, whatever failed is tried again: a download, a card busy or full of a game at the time.
+            m_studio.failed = false;
+            m_studio.reason.clear();
+            m_engineFailed = {};
         }
         if (wish.model != m_wishedModel) SwitchModel(wish.model);
         if (wish.engine != m_wishedEngine) SwitchEngine(wish.engine);
@@ -926,10 +929,7 @@ private:
             reason = m_studio.reason;
             return false;
         }
-        // No stream yet (0) is fine: the first one is held from its first block. Another rate is left alone.
-        const int rate = MainRate();
-        const bool rateFits = rate == 0 || RateIndex(rate) >= 0;
-        if (m_studio.model) return rateFits;
+        if (m_studio.model) return RateFits(reason);
         const sing_pack::Model& pack = PackModel(m_wishedModel);
         if (!sing_pack::Ready(SingFolder(), pack)) {
             if (Install(std::string(pack.id), sing_pack::DownloadSize(SingFolder(), pack))) {
@@ -949,7 +949,16 @@ private:
         if (plan.run == audio::SingEngine::TensorRt) InstallSeen("tensorrt");
         const bool loaded = Loaded(plan.run);
         reason = m_studio.failed ? m_studio.reason : "";
-        return loaded && rateFits;
+        return loaded && RateFits(reason);
+    }
+
+    // No stream yet (0) is fine: the first one is held from its first block. On another rate (a headset in a call, at
+    // 16 kHz) light mode plays, until the output is back at one studio mode takes.
+    static bool RateFits(std::string& reason) {
+        const int rate = MainRate();
+        if (rate == 0 || RateIndex(rate) >= 0) return true;
+        reason = std::string(kOtherRate);
+        return false;
     }
 
     // The engine that runs the model now, and the part to download first. Auto takes TensorRT only for a model whose
@@ -1081,6 +1090,7 @@ private:
         m_studio.flag = std::make_unique<WindowFlag>(*m_studio.model);
         m_studio.splitter = std::make_unique<core_sing::VocalSplitter>(*m_studio.flag);
         m_pace = core_sing::PaceWatch(spec.RunBudget());
+        m_failures = {};
         m_studio.index = job.index;
         m_engine = job.engine;
         if (job.engine == m_wishedEngine) m_engineNote = audio::SingEngineNote::None;
@@ -1132,6 +1142,8 @@ private:
     bool RunModel() {
         if (!m_studioOn || !m_studio.splitter) return false;
         bool worked = false;
+        using Verdict = core_sing::FailureWatch::Verdict;
+        Verdict verdict = Verdict::Runs;
         for (StudioStore* store : kStores) {
             for (auto& slot : Running(*store)) {
                 core_sing::StudioStream* studio = slot.load(std::memory_order_acquire);
@@ -1139,7 +1151,9 @@ private:
                 m_studio.flag->ran = false;
                 const auto started = std::chrono::steady_clock::now();
                 if (studio->Work(*m_studio.splitter)) worked = true;
-                if (m_studio.flag->ran) {
+                if (!m_studio.flag->ran) continue;
+                if (const Verdict now = m_failures.Add(m_studio.flag->worked); now != Verdict::Runs) verdict = now;
+                if (m_studio.flag->worked) {
                     // The objects' voices come later than the stereo one: the window has that much less time.
                     const double late = static_cast<double>(store->objects > 0 ? core_sing::ObjectVoice::kLatency : 0) /
                                         kRates[&slot - Running(*store).data()];
@@ -1148,7 +1162,21 @@ private:
             }
         }
         if (m_pace.TooSlow()) GiveUpStudio();
+        if (verdict != Verdict::Runs) ModelStopped(verdict == Verdict::LoadAgain);
         return worked;
+    }
+
+    // Every window fails now: the next Follow stops studio mode and loads the model again, or, when it never ran one,
+    // goes on as after a load that failed.
+    void ModelStopped(bool again) {
+        Loading job;
+        job.index = m_studio.index;
+        job.engine = m_engine;
+        job.why = m_studio.model->LastError();
+        UnloadModel();
+        if (!again) return LoadFailed(job);
+        Note("Sing: the " + std::string(core_sing::kModels[job.index]->id) + " model stopped running with " +
+             EngineName(job.engine) + ", loaded again: " + job.why);
     }
 
     // The card cannot run the model within its budget: rather than the voice coming back every hop, light mode
@@ -1188,8 +1216,10 @@ private:
         } else {
             status.phase = effective == Mode::Off ? audio::SingPhase::Off : audio::SingPhase::On;
         }
-        status.engine = m_studio.model ? m_engine : audio::SingEngine::Auto;
-        status.windowMs = m_studio.model ? m_pace.Average() * 1000 : 0;
+        // Light standing in for Studio (too slow here, another sample rate) leaves the loaded model at rest.
+        const bool runs = m_studio.model && (effective == Mode::Studio || reason.empty());
+        status.engine = runs ? m_engine : audio::SingEngine::Auto;
+        status.windowMs = runs ? m_pace.Average() * 1000 : 0;
         status.engineNote = m_engineNote;
         audio::WriteSingStatus(*block, status);
     }

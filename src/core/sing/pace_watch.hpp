@@ -57,4 +57,28 @@ private:
     size_t m_seen = 0;
 };
 
+// Whether the loaded model still runs at all: a graphics card that went away (a driver updated or restarted, a laptop's
+// card put to sleep) fails every window from then on, and only a model loaded again runs on it.
+class FailureWatch {
+public:
+    static constexpr int kInARow = 3;  // windows that fail one after the other: no passing trouble
+    enum class Verdict { Runs, LoadAgain, GiveUp };
+
+    // One window ran, or not. A model that fails from its first window on would only fail again once reloaded.
+    Verdict Add(bool ran) {
+        if (ran) {
+            m_failed = 0;
+            m_everRan = true;
+            return Verdict::Runs;
+        }
+        if (++m_failed < kInARow) return Verdict::Runs;
+        m_failed = 0;
+        return m_everRan ? Verdict::LoadAgain : Verdict::GiveUp;
+    }
+
+private:
+    int m_failed = 0;
+    bool m_everRan = false;
+};
+
 }  // namespace ampify::sing

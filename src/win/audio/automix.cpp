@@ -1698,8 +1698,13 @@ bool JumpInPlace(double back) {
     if (!item) return false;
     const std::optional<double> time = SongTime(item.item());
     if (!time) return false;
-    detail::SpeedPlayerSeeks(item.item());  // after its time was read
+    const bool mixing = g_deckOpen.load();
+    AppleSeeks(item.item());  // after its time was read
     SeekItemExactly(item.item(), std::max(0.0, *time - back));
+    if (mixing) {  // as after any move in the song: out of step from here
+        Instance().Interrupt("moved in the song");
+        Instance().UserMoved(false);
+    }
     return true;
 }
 

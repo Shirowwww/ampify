@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "../audio/k_weighting.hpp"
 #include "real_fft.hpp"
 
 namespace ampify::sing {
@@ -177,7 +178,9 @@ void LightFilter::Process(float* interleaved, size_t frames, int rate, double vo
     const size_t n = m_size, m = m_hop;
     for (size_t i = 0; i < frames; i++) {
         float* sample = interleaved + i * 2;
-        const float dry[2] = {sample[0], sample[1]};
+        // A NaN of Apple's would stay in the averaged powers for good.
+        const float dry[2] = {static_cast<float>(audio::MeasuredSample(sample[0])),
+                              static_cast<float>(audio::MeasuredSample(sample[1]))};
         m_input[0][m_inputAt] = dry[0];
         m_input[1][m_inputAt] = dry[1];
         m_inputAt = m_inputAt + 1 == n ? 0 : m_inputAt + 1;

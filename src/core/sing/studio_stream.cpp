@@ -4,6 +4,7 @@
 #include <cmath>
 #include <numbers>
 
+#include "../audio/k_weighting.hpp"
 #include "vocal_splitter.hpp"
 
 namespace ampify::sing {
@@ -196,14 +197,17 @@ bool StudioStream::Write(const Block& block, size_t frames, float unscale) {
         const auto slot = static_cast<size_t>((first + static_cast<std::int64_t>(i)) % m_capacity);
         const float* from = block.samples + i * block.width;
         float* to = m_dry.data() + slot * m_channels;
-        for (size_t c = 0; c < block.width; c++) to[c] = from[c] * unscale;
-        if (!m_objectVoice) continue;
-        std::fill(to + block.width, to + m_channels, 0.0f);
         float left = 0, right = 0;
         for (size_t c = 0; c < block.width; c++) {
-            left += block.sides[c * 2] * from[c];
-            right += block.sides[c * 2 + 1] * from[c];
+            // A NaN of Apple's would spoil every model window it is in, seconds of them.
+            const auto sample = static_cast<float>(audio::MeasuredSample(from[c]));
+            to[c] = sample * unscale;
+            if (!m_objectVoice) continue;
+            left += block.sides[c * 2] * sample;
+            right += block.sides[c * 2 + 1] * sample;
         }
+        if (!m_objectVoice) continue;
+        std::fill(to + block.width, to + m_channels, 0.0f);
         m_fold[slot * 2] = left;
         m_fold[slot * 2 + 1] = right;
     }

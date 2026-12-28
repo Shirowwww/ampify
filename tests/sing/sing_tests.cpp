@@ -973,23 +973,27 @@ void FillPack(const std::filesystem::path& folder) {
     }
     WriteText(folder / std::string(pack::kRuntimeMarker), pack::kRuntime.sha256);
     WriteText(folder / std::string(pack::kStandard.file), "model");
+    std::filesystem::resize_file(folder / std::string(pack::kStandard.file), pack::kStandard.download.size);
     WriteText(folder / std::string(pack::kStandard.marker), pack::kStandard.download.sha256);
 }
 
 }  // namespace
 
 TEST_CASE(Sing_PackIsReadyOnlyWithItsMarkersAndEveryFile) {
-    ampify::test::ScratchDir whole("sing-pack"), missing("sing-pack"), stale("sing-pack");
+    ampify::test::ScratchDir whole("sing-pack"), missing("sing-pack"), stale("sing-pack"), cut("sing-pack");
     FillPack(whole.path());
     FillPack(missing.path());
     std::filesystem::remove(missing.path() / std::string(pack::kDirectMlLibrary));
     FillPack(stale.path());
     WriteText(stale.path() / std::string(pack::kStandard.marker), "an older model's sha-256");
+    FillPack(cut.path());
+    std::filesystem::resize_file(cut.path() / std::string(pack::kStandard.file), pack::kStandard.download.size / 2);
 
     CHECK(pack::Ready(whole.path(), pack::kStandard));
     CHECK(!pack::Ready(whole.path(), pack::kPrecise));
     CHECK(!pack::Ready(missing.path(), pack::kStandard));
     CHECK(!pack::Ready(stale.path(), pack::kStandard));
+    CHECK(!pack::Ready(cut.path(), pack::kStandard));
 }
 
 TEST_CASE(Sing_PackDownloadsOnlyWhatAModelStillLacks) {
@@ -1052,6 +1056,24 @@ TEST_CASE(Sing_PaceWatchForgivesAFewSlowWindows) {
     CHECK(watch.TooSlow());
 }
 
+TEST_CASE(Sing_FailureWatchLoadsAModelAgainOnceItsCardWentAway) {
+    using Verdict = FailureWatch::Verdict;
+    FailureWatch watch;
+    CHECK(watch.Add(true) == Verdict::Runs);
+    CHECK(watch.Add(false) == Verdict::Runs);
+    CHECK(watch.Add(false) == Verdict::Runs);
+    CHECK(watch.Add(true) == Verdict::Runs);  // a passing trouble
+
+    CHECK(watch.Add(false) == Verdict::Runs);
+    CHECK(watch.Add(false) == Verdict::Runs);
+    CHECK(watch.Add(false) == Verdict::LoadAgain);
+
+    FailureWatch never;
+    never.Add(false);
+    never.Add(false);
+    CHECK(never.Add(false) == Verdict::GiveUp);  // loading it again would go on for ever
+}
+
 TEST_CASE(Sing_StudioStreamFadesTheSongComingInWhenItWasNotPlaying) {
     constexpr int kRate = 44100;
     HalfModel model;
@@ -1072,4 +1094,33 @@ TEST_CASE(Sing_StudioStreamFadesTheSongComingInWhenItWasNotPlaying) {
     }
     CHECK(worst < 1e-6);
     CHECK(Rms(out, 0, fade, kRate / 10) == 0.0);
+}
+
+// A buffer Apple's player never filled can hold a NaN or a huge number: Studio's window kept it for six seconds, and
+// Light's averages of the song's powers for good.
+TEST_CASE(Sing_ABadSampleOfApplesIsNotHeardAfterIt) {
+    constexpr int kRate = 44100;
+    const size_t bad = 2 * kRate;
+    const std::vector<float> song = Song(kRate, 5.0);
+    std::vector<float> broken = song;
+    broken[bad * 2] = std::nanf("");
+    broken[bad * 2 + 3] = 1e30f;
+
+    HalfModel model;
+    VocalSplitter splitter(model);
+    StudioStream stream(kRate);
+    const std::vector<float> studio = Play(stream, splitter, broken, 0, 5 * kRate, kRate, 0.0);
+    const size_t delay = Frames(stream, kRate);
+    CHECK(std::ranges::all_of(studio, [](float s) { return std::fabs(s) < 1; }));
+    CHECK(WorstGap(studio, song, 0, delay, bad + 2 * delay, 5 * kRate, kHalfOut) < 0.01);
+
+    LightFilter clean, hurt;
+    std::vector<float> expected = song, heard = broken;
+    Light(clean, expected, kRate, 0.0, 441);
+    Light(hurt, heard, kRate, 0.0, 441);
+    double worst = 0;
+    for (size_t i = (bad + kRate) * 2; i < heard.size(); i++) {
+        worst = std::max(worst, static_cast<double>(std::fabs(heard[i] - expected[i])));
+    }
+    CHECK(worst < 1e-3);
 }

@@ -104,9 +104,11 @@ windowMs, engineNote, nvidia }`. `mode` to `engine` are what you asked; the rest
 | `windowMs` | Average time the model takes per window, 0 until timed |
 | `engineNote` | `none`, `download-failed`, `load-failed` |
 | `nvidia` | Whether there is an NVIDIA card, or `null` |
-| `reason` | `none`, `no-graphics-card`, `download-failed`, `model-failed`, `dolby-atmos`, `too-slow` |
+| `reason` | `none`, `no-graphics-card`, `download-failed`, `model-failed`, `dolby-atmos`, `too-slow`, `sample-rate` |
 
 With `too-slow`, the card cannot keep up: Light plays until you ask for Studio again or pick the other model.
+With `sample-rate`, Studio does not run at the output's rate (a headset in a call, at 16 kHz): Light plays until the
+output is back at 44.1 to 192 kHz.
 
 Studio works on songs in stereo and in Dolby Atmos (since 1.8.8), which stay in Atmos. Light needs their stereo version: a
 song already playing in Atmos keeps playing as is (`dolby-atmos`), and stereo applies from the next time Apple Music

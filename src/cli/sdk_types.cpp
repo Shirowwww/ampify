@@ -132,7 +132,7 @@ type SingState = {
   phase: "off" | "downloading" | "loading" | "buffering" | "on" | "failed";
   progress: number;
   delay: number;
-  reason: "none" | "no-graphics-card" | "download-failed" | "model-failed" | "dolby-atmos" | "too-slow";
+  reason: "none" | "no-graphics-card" | "download-failed" | "model-failed" | "dolby-atmos" | "too-slow" | "sample-rate";
   installed: boolean | null;
   downloadSize: number;
   running: "directml" | "cuda" | "tensorrt" | null;

@@ -85,10 +85,11 @@ inline bool RuntimeReady(const std::filesystem::path& folder) {
     return true;
 }
 
+// The size too: a file cut short after its install (a full disk, a repair of the drive) would never be fetched again.
 inline bool ModelReady(const std::filesystem::path& folder, const Model& model) {
     std::error_code ec;
     return Marked(folder, model.marker, model.download.sha256) &&
-           std::filesystem::is_regular_file(folder / std::string(model.file), ec);
+           std::filesystem::file_size(folder / std::string(model.file), ec) == model.download.size && !ec;
 }
 
 // Whether `folder` holds all `model` needs (the runtime and its file), and what using it still downloads, in bytes:

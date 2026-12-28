@@ -4565,6 +4565,8 @@ test("sing says in plain words how far it is", () => {
   assert.equal(status().text, "Dolby Atmos songs need the Studio quality");
   fake.emit({ mode: "light", phase: "on", reason: "too-slow" });
   assert.equal(status().text, "Studio is too slow on this PC, Light plays instead", "a card too slow says so, not just On");
+  fake.emit({ mode: "studio", phase: "on", reason: "sample-rate" });
+  assert.equal(status().text, "Studio cannot play at this output's sample rate, Light plays instead");
 });
 
 test("sing shows the voice in per cent and says what each quality does, and the download it needs", () => {
