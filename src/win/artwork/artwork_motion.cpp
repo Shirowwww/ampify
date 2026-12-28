@@ -20,6 +20,7 @@
 #include <chrono>
 #include <cstdint>
 #include <mutex>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -42,6 +43,8 @@ namespace xamlimaging = winrt::Microsoft::UI::Xaml::Media::Imaging;
 constexpr int kMiniSearchLimit = 400;     // the artwork sits near the top of the mini player's tree
 constexpr int kWindowSearchLimit = 6000;  // elements walked in the main window or the full-screen player
 constexpr auto kDownloadTimeout = std::chrono::seconds(20);
+constexpr auto kDownloadAgain = std::chrono::seconds(30);  // after a download that failed (no network for a moment)...
+constexpr int kDownloadAgainDoublings = 3;  // ...twice as long after each other failure, 4 minutes at most
 constexpr std::uint32_t kMaxVideoBytes = 8u * 1024 * 1024;  // Apple's 486 px loop is under 2 MB
 constexpr std::size_t kKeptVideos = 6;  // the albums played lately, so going back to one does not download it again
 
@@ -67,7 +70,9 @@ struct ArtworkMotionState {
     std::string address;  // what plays, or is being loaded
     std::uint64_t generation = 0;  // one more at each new address, so a late download is dropped
     bool loading = false;  // a download of this address is under way
-    bool failed = false;   // this address could not be played: not tried again until another one comes
+    bool failed = false;   // this address could not be played: not tried again until another one comes...
+    std::optional<std::chrono::steady_clock::time_point> againAt;  // ...or this moment, when only its download failed
+    int downloadsFailed = 0;  // of this address, one after the other
     // Strong: Ampify's own elements, released on this thread. The canvas stands in the artwork's frame and asks no
     // room of it (a canvas measures 0): the image inside, sized to the canvas, then never makes Apple's frame grow.
     controls::Canvas element{nullptr};
@@ -293,12 +298,17 @@ void WatchFailure(const playback::MediaPlayer& player, const std::weak_ptr<Artwo
 
 // On the window's thread: the stream goes to the player if the same address is still wanted there.
 void Deliver(const std::weak_ptr<ArtworkMotionState>& weak, std::uint64_t generation,
-             const streams::InMemoryRandomAccessStream& stream, const std::string& failure, Journal* journal) {
+             const streams::InMemoryRandomAccessStream& stream, const std::string& failure, bool again,
+             Journal* journal) {
     auto state = weak.lock();
     if (!state || state->generation != generation || !state->player) return;
     state->loading = false;
     if (!stream) {
         Fail(*state, "loaded", failure, journal);
+        if (again) {
+            const int doublings = std::min(state->downloadsFailed++, kDownloadAgainDoublings);
+            state->againAt = std::chrono::steady_clock::now() + kDownloadAgain * (1 << doublings);
+        }
         return;
     }
     WatchFailure(state->player, weak, generation, journal);
@@ -312,6 +322,7 @@ winrt::fire_and_forget Load(std::string address, std::uint64_t generation, std::
                             dispatching::DispatcherQueue queue, Journal* journal) {
     streams::InMemoryRandomAccessStream stream{nullptr};
     std::string failure;
+    bool again = false;
     try {
         co_await winrt::resume_background();
         streams::IBuffer buffer = Kept(address);
@@ -346,14 +357,15 @@ winrt::fire_and_forget Load(std::string address, std::uint64_t generation, std::
         }
     } catch (const winrt::hresult_error& error) {
         failure = HresultText(error.code().value);
+        again = true;
         stream = nullptr;
     } catch (...) {
         failure = "unknown error";
         stream = nullptr;
     }
-    TryEnqueueUi(queue, [weak, generation, stream, failure, journal]() noexcept {
+    TryEnqueueUi(queue, [weak, generation, stream, failure, again, journal]() noexcept {
         try {
-            Deliver(weak, generation, stream, failure, journal);
+            Deliver(weak, generation, stream, failure, again, journal);
         } catch (...) {
             // Work queued on Apple Music's thread: nothing may escape it.
         }
@@ -390,9 +402,13 @@ bool FollowArtworkMotion(std::shared_ptr<ArtworkMotionState>& state, MotionPlace
             state->generation++;
             state->loading = false;
             state->failed = false;
+            state->againAt.reset();
+            state->downloadsFailed = 0;
             Remove(*state);  // the last album's video goes; the new one shows from its own first frame
         } else if (state->failed) {
-            return true;
+            if (!state->againAt || std::chrono::steady_clock::now() < *state->againAt) return true;
+            state->failed = false;
+            state->againAt.reset();
         }
         // The frame found before, while Apple keeps it: the main window's tree is too large to walk at each refresh.
         controls::Panel frame = state->frame.get();

@@ -38,14 +38,16 @@ std::int64_t NowMs() noexcept {
         .count();
 }
 
-// One Direct3D device for every video, made at the first frame. Never destroyed: a static destructor would run after
-// Windows shut COM down. Multithread-protected: the frames are copied on Media Foundation's threads.
+// One Direct3D device for every video, made at the first frame, and again once Windows has taken it back (a graphics
+// driver updated or restarted): it would refuse every frame from then on. Never destroyed: a static destructor would
+// run after Windows shut COM down. Multithread-protected: the frames are copied on Media Foundation's threads.
 winrt::com_ptr<ID3D11Device> Device() {
     static std::mutex lock;
     static auto* device = new winrt::com_ptr<ID3D11Device>();
     static bool tried = false;  // made once: a machine without one is not asked again at every frame
     std::lock_guard<std::mutex> guard(lock);
-    if (*device || tried) return *device;
+    if (*device && FAILED((*device)->GetDeviceRemovedReason())) *device = nullptr;
+    else if (*device || tried) return *device;
     tried = true;
     for (D3D_DRIVER_TYPE type : {D3D_DRIVER_TYPE_HARDWARE, D3D_DRIVER_TYPE_WARP}) {
         winrt::com_ptr<ID3D11Device> made;
@@ -59,8 +61,7 @@ winrt::com_ptr<ID3D11Device> Device() {
     return *device;
 }
 
-d3d::IDirect3DSurface MakeSurface(int width, int height) {
-    winrt::com_ptr<ID3D11Device> device = Device();
+d3d::IDirect3DSurface MakeSurface(const winrt::com_ptr<ID3D11Device>& device, int width, int height) {
     if (!device) return nullptr;
     D3D11_TEXTURE2D_DESC desc{};
     desc.Width = static_cast<UINT>(width);
@@ -82,6 +83,7 @@ d3d::IDirect3DSurface MakeSurface(int width, int height) {
 
 struct VideoFrames::Shared {
     std::mutex lock;  // the surface and its size, made on Media Foundation's threads
+    winrt::com_ptr<ID3D11Device> device;  // the one the surface belongs to
     d3d::IDirect3DSurface surface{nullptr};
     int width = 0;
     int height = 0;
@@ -161,8 +163,10 @@ void OnFrame(const std::shared_ptr<Shared>& shared, const playback::MediaPlayer&
         d3d::IDirect3DSurface surface{nullptr};
         {
             std::lock_guard<std::mutex> guard(shared->lock);
-            if (!shared->surface || shared->width != width || shared->height != height) {
-                shared->surface = MakeSurface(width, height);
+            const winrt::com_ptr<ID3D11Device> device = Device();
+            if (!shared->surface || shared->device != device || shared->width != width || shared->height != height) {
+                shared->surface = MakeSurface(device, width, height);
+                shared->device = device;
                 shared->width = width;
                 shared->height = height;
             }

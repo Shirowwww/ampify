@@ -124,9 +124,13 @@ void ShowCover(const std::shared_ptr<ArtworkFollow>& follow, const media::ImageS
     media::Imaging::BitmapImage large;
     large.DecodePixelWidth(static_cast<int>(kArtworkPixels));  // a 3000 px catalog cover is not decoded whole
     follow->loading = large;
-    // Only the latest bitmap is shown: a slow cover of the previous song that opens late is ignored.
-    follow->openedToken = large.ImageOpened([follow](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+    // Only the latest bitmap is shown: a slow cover of the previous song that opens late is ignored. The follower holds
+    // the bitmap: held in turn, both would stay for good when the view goes before the cover has loaded.
+    std::weak_ptr<ArtworkFollow> weak = follow;
+    follow->openedToken = large.ImageOpened([weak](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
+            std::shared_ptr<ArtworkFollow> follow = weak.lock();
+            if (!follow) return;
             auto bitmap = sender.as<media::Imaging::BitmapImage>();
             if (follow->loading != bitmap) return;
             if (!follow->off) follow->brush.ImageSource(bitmap);
@@ -134,8 +138,10 @@ void ShowCover(const std::shared_ptr<ArtworkFollow>& follow, const media::ImageS
         } catch (...) {
         }
     });
-    follow->failedToken = large.ImageFailed([follow](IInspectable const& sender, xaml::ExceptionRoutedEventArgs const&) noexcept {
+    follow->failedToken = large.ImageFailed([weak](IInspectable const& sender, xaml::ExceptionRoutedEventArgs const&) noexcept {
         try {
+            std::shared_ptr<ArtworkFollow> follow = weak.lock();
+            if (!follow) return;
             if (follow->loading != sender.as<media::Imaging::BitmapImage>()) return;
             follow->sizer.Source(follow->brush.ImageSource());
             DropLoading(*follow);

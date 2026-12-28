@@ -1938,6 +1938,26 @@ test("play-history asks Apple Music's catalog with the web player's token, the i
   assert.deepEqual([...fake.used].sort(), [...fake.manifest.permissions].sort(), "exactly the permissions it declares");
 });
 
+test("play-history asks again for the covers it looked for without a network", async () => {
+  let online = false;
+  const replies = (url) => {
+    if (!online) return { status: 0, text: "" };
+    if (url.startsWith("https://music.apple.com/")) return { status: 200, text: "" };  // a page without the script
+    return { status: 200, text: JSON.stringify({ results: [{ trackName: "Capuche", artistName: "Ninho", trackId: 8,
+      artworkUrl100: "https://is1-ssl.mzstatic.com/image/thumb/8/100x100bb.jpg", trackViewUrl: "https://music.apple.com/fr/album/a/1?i=8" }] }) };
+  };
+  const fake = historyAmpify({ stored: historyEntries(), replies });
+  fake.draw();
+  fake.world.effects.forEach((effect) => effect());
+  await historyFlush();
+  assert.equal(fake.stored.get("entries")[0].cover, undefined);
+  online = true;  // the page opened again
+  fake.draw();
+  fake.world.effects.forEach((effect) => effect());
+  await historyFlush();
+  assert.equal(fake.stored.get("entries")[0].cover, "https://is1-ssl.mzstatic.com/image/thumb/8/120x120bb.jpg");
+});
+
 test("play-history takes the cover of the very album when the song came out more than once", async () => {
   const song = (id, album) => ({
     id: String(id),
@@ -4626,7 +4646,7 @@ const MINI_MASTER = "https://mvod.itunes.apple.com/itunes-assets/HLSMusic112/v4/
 const MINI_VARIANT_486 = "https://mvod.itunes.apple.com/itunes-assets/HLSMusic122/v4/be/42/f8/P517392561_gr210_486x486.m3u8";
 const MINI_FILE = "https://mvod.itunes.apple.com/itunes-assets/HLSMusic122/v4/be/42/f8/P517392561_gr210_486x486_-.mp4";
 
-function fakeArtworkExtension(id, { config = {}, catalogId = "1649434280", albumVideo = true, storage = new Map(), catalogStatus = 200 } = {}) {
+function fakeArtworkExtension(id, { config = {}, catalogId = "1649434280", albumVideo = true, storage = new Map(), catalogStatus = 200, offline = false } = {}) {
   const dir = join(examples, "..", "extensions", id);
   const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
   const settings = Object.fromEntries(manifest.settings.map((setting) => [setting.key, setting.default]));
@@ -4636,7 +4656,7 @@ function fakeArtworkExtension(id, { config = {}, catalogId = "1649434280", album
   const track = { id: "t-0123456789abcdef", queueItemId: 7, title: "Lavender Haze" };
   const world = {
     binds: [], sets: [], covers: [], toggles: 0, gets: [], listeners: {}, timers: [], catalogId, track, queueTitle: track.title,
-    catalogStatus,
+    catalogStatus, offline,
   };
   const need = (permission) => {
     used.add(permission);
@@ -4687,6 +4707,7 @@ function fakeArtworkExtension(id, { config = {}, catalogId = "1649434280", album
     get: (url, options = {}) => {
       need("network:" + new URL(url).hostname);
       world.gets.push({ url, options });
+      if (world.offline) return Promise.resolve({ status: 0, text: "" });
       if (url.startsWith("https://amp-api.music.apple.com/")) {
         const video = { motionDetailSquare: { video: MINI_MASTER, previewFrame: {} } };
         const album = { attributes: albumVideo ? { editorialVideo: video } : {} };
@@ -4799,6 +4820,18 @@ test("animated-cover asks the catalog again for a song whose answer was an error
   fake.world.listeners.trackchange();
   for (let i = 0; i < 6; i++) await settle();
   assert.equal(songs(), 2);
+  assert.equal(coverShown(fake), MINI_FILE);
+});
+
+test("animated-cover finds the next song's cover when the network was down for the first one", async () => {
+  const storage = new Map([["webToken", { token: null, until: 0 }]]);
+  const fake = fakeAnimatedCover({ storage, offline: true });
+  for (let i = 0; i < 6; i++) await settle();
+  assert.equal(coverShown(fake), null);
+  fake.world.offline = false;
+  fake.world.track = { ...fake.world.track, queueItemId: 9 };
+  fake.world.listeners.trackchange();
+  for (let i = 0; i < 6; i++) await settle();
   assert.equal(coverShown(fake), MINI_FILE);
 });
 

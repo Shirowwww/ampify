@@ -144,6 +144,14 @@ void SquareCover(const xaml::FrameworkElement& element, Original& original) {
     original.squared++;
     original.square = winrt::to_hstring(square);
     xaml::Media::Imaging::BitmapImage larger;
+    // Not loaded (no network, while Apple has its own picture kept): the artwork would stay blank.
+    larger.ImageFailed([weak = winrt::make_weak(image), bitmap](auto const& sender, auto const&) noexcept {
+        try {
+            if (auto shown = weak.get(); shown && shown.Source() == sender) shown.Source(bitmap);
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
     larger.UriSource(winrt::Windows::Foundation::Uri(original.square));
     image.Source(larger);
 }

@@ -210,21 +210,25 @@ void XamlTreeBackend::SampleArtwork(const controls::Image& image, const std::str
         using winrt::Windows::Foundation::AsyncStatus;
         target.RenderAsync(image, kSampleSize, kSampleSize)
             .Completed([target, key, done](auto const&, AsyncStatus status) {
-                if (status != AsyncStatus::Completed) return done(std::nullopt, key);
-                target.GetPixelsAsync().Completed([target, key, done](auto const& operation, AsyncStatus read) {
-                    try {
-                        if (read != AsyncStatus::Completed) return done(std::nullopt, key);
-                        auto buffer = operation.GetResults();
-                        const size_t width = static_cast<size_t>(target.PixelWidth());
-                        const size_t height = static_cast<size_t>(target.PixelHeight());
-                        std::optional<ExtractedColors> colors =
-                            ExtractColorsFromBgra(buffer.data(), buffer.Length(), width, height);
-                        if (!colors) return done(std::nullopt, key);
-                        done(ArtworkVariables(*colors), key);
-                    } catch (...) {
-                        done(std::nullopt, key);
-                    }
-                });
+                try {
+                    if (status != AsyncStatus::Completed) return done(std::nullopt, key);
+                    target.GetPixelsAsync().Completed([target, key, done](auto const& operation, AsyncStatus read) {
+                        try {
+                            if (read != AsyncStatus::Completed) return done(std::nullopt, key);
+                            auto buffer = operation.GetResults();
+                            const size_t width = static_cast<size_t>(target.PixelWidth());
+                            const size_t height = static_cast<size_t>(target.PixelHeight());
+                            std::optional<ExtractedColors> colors =
+                                ExtractColorsFromBgra(buffer.data(), buffer.Length(), width, height);
+                            if (!colors) return done(std::nullopt, key);
+                            done(ArtworkVariables(*colors), key);
+                        } catch (...) {
+                            done(std::nullopt, key);
+                        }
+                    });
+                } catch (...) {
+                    done(std::nullopt, key);  // the graphics device lost in between: the next pass reads again
+                }
             });
     } catch (...) {
         done(std::nullopt, key);

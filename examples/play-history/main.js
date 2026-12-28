@@ -221,11 +221,13 @@ async function searchCatalog(entry) {
   });
 }
 
+// The same from the iTunes search; null when it could not be asked either.
 async function searchItunes(entry) {
   const query = entry.catalogId ? "lookup?id=" + entry.catalogId
     : "search?media=music&entity=song&limit=25&term=" + encodeURIComponent(searchWords(entry));
   const answer = parsed(await Ampify.http.get(ITUNES + query + "&country=" + storefront()));
-  return ((answer && answer.results) || []).filter((hit) => hit.trackName).map((hit) => ({
+  if (!answer) return null;
+  return (answer.results || []).filter((hit) => hit.trackName).map((hit) => ({
     trackName: hit.trackName, artistName: hit.artistName, albumName: hit.collectionName, trackId: hit.trackId,
     cover: String(hit.artworkUrl100 || "").replace(/\d+x\d+bb/, COVER_SIZE + "bb"), link: hit.trackViewUrl || "",
   }));
@@ -242,8 +244,9 @@ function matchOf(entry, hits) {
   return songs.find((hit) => entry.album && plain(hit.albumName) === plain(entry.album)) || songs[0];
 }
 
-// Fills the cover and link of the entries shown that have none, once per start; the page draws again as each one
-// arrives. Two at a time, under the four requests an element may have in flight.
+// Fills the cover and link of the entries shown that have none, once per start, or again the next time the page shows
+// one when nobody answered (no network). The page draws again as each one arrives. Two at a time, under the four
+// requests an element may have in flight.
 const asked = new Set();
 async function resolve(shown) {
   const missing = shown.filter((entry) => !(entry.cover && entry.link) && !asked.has(entry.at));
@@ -251,7 +254,9 @@ async function resolve(shown) {
   const next = async () => {
     const entry = missing.shift();
     if (!entry) return;
-    const hit = matchOf(entry, (await searchCatalog(entry)) || (await searchItunes(entry)));
+    const hits = (await searchCatalog(entry)) || (await searchItunes(entry));
+    if (!hits) asked.delete(entry.at);
+    const hit = hits && matchOf(entry, hits);
     if (hit) {
       const link = String(hit.link).startsWith(APPLE_MUSIC) ? hit.link : "";
       const cover = String(hit.cover).startsWith("https://") ? hit.cover : "";

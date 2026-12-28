@@ -1,4 +1,5 @@
-"""Apple Music ends its interface thread by draining its DispatcherQueue after XAML has shut down, and any XAML call
+"""Rules of the interface code of src/win that no test can run without Apple Music.
+Apple Music ends its interface thread by draining its DispatcherQueue after XAML has shut down, and any XAML call
 there crashed it: every interface timer's tick and every queued task of src/win goes through OnUiTick or TryEnqueueUi
 (src/win/xaml/xaml_ending.hpp), which do nothing by then. Run with: python -m unittest test_ui_guards (in tools/)."""
 
@@ -31,6 +32,19 @@ def offences(pattern):
             if pattern.search(line):
                 found.append(f"{path}:{number}: {line.strip()}")
     return found
+
+
+def body_at(text, start):
+    """The code between the brace that ends at `start` and the one that closes it."""
+    depth, end = 1, start
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[end], 0)
+        end += 1
+    return text[start:end - 1]
+
+
+def line_of(text, position):
+    return text.count("\n", 0, position) + 1
 
 
 class InterfaceWorkStopsWhenXamlEnds(unittest.TestCase):
@@ -213,6 +227,17 @@ class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
         # In the mini player that row is Ampify's own panel.
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_detail.hpp"]
         self.assertRegex(text, r"HeldElement<controls::StackPanel> playerRow;")
+class NothingWaitsForAReadingThatFailed(unittest.TestCase):
+    def test_a_failed_reading_of_an_image_is_told(self):
+        # A completion that throws tells nobody: the colours of the artwork stayed those of the song before.
+        path = os.path.join(WIN, "xaml", "xaml_artwork.cpp")
+        with open(path, encoding="utf-8") as handle:
+            text = handle.read()
+        completions = list(re.finditer(r"\.Completed\(\[[^{}]*?AsyncStatus \w+\)\s*\{", text))
+        self.assertEqual(len(completions), 2)
+        outside = [line_of(text, found.start()) for found in completions
+                   if not body_at(text, found.end()).lstrip().startswith("try {")]
+        self.assertEqual(outside, [])
 
 
 if __name__ == "__main__":
