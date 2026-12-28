@@ -44,7 +44,7 @@ namespace natives {
 void DefineCore(api::NativeScope& scope);
 void DefineConfig(api::NativeScope& scope);
 void DefineStorage(api::NativeScope& scope);
-void StartStorage(ScriptExtension& extension);
+void StartStorage(ScriptExtension& extension); void StopStorage(ScriptExtension& extension);
 void DefinePlayer(api::NativeScope& scope);
 void DefineAudio(api::NativeScope& scope);
 void StopAudio(ScriptExtension& extension);
@@ -101,7 +101,7 @@ namespace {
 const ApiModule kModules[] = {
     {"core", prelude::kCore, natives::DefineCore, nullptr, nullptr},
     {"config", prelude::kConfig, natives::DefineConfig, nullptr, nullptr},
-    {"storage", prelude::kStorage, natives::DefineStorage, natives::StartStorage, nullptr},
+    {"storage", prelude::kStorage, natives::DefineStorage, natives::StartStorage, natives::StopStorage},
     {"player", prelude::kPlayer, natives::DefinePlayer, nullptr, nullptr},
     {"audio", prelude::kAudio, natives::DefineAudio, nullptr, natives::StopAudio},
     {"audioAnalysis", prelude::kAudioAnalysis, natives::DefineAudioAnalysis, nullptr, natives::StopAudioAnalysis},

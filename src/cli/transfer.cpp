@@ -124,7 +124,7 @@ int ProfileSave(Context& ctx, const std::string& name) {
         return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
     }
     std::string error;
-    if (!WriteTextFile(ctx.kit.Profiles() / name / "settings.txt", WithoutSecrets(text), error)) return Failure(ctx, error);
+    if (!WriteTextFile(ctx.kit.Profiles() / name / "settings.txt", WithoutSecrets(TextAsUtf8(text)), error)) return Failure(ctx, error);
     ctx.out << "Profile " << name << " saved. It only holds the settings, not the elements.\n";
     return 0;
 }
@@ -187,7 +187,7 @@ int CmdExport(Context& ctx) {
     if (!IsMissing(ctx.kit.Settings())) {
         std::string text;
         if (!ReadWholeFile(ctx.kit.Settings(), text)) return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
-        files.push_back({"settings.txt", {}, WithoutSecrets(text)});
+        files.push_back({"settings.txt", {}, WithoutSecrets(TextAsUtf8(text))});
     }
     for (std::string_view kind : kElementKindNames) {
         std::vector<ZipSource> part = FilesUnder(ctx.kit.Folder(kind), std::string(FolderOfKind(kind)));

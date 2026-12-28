@@ -2750,6 +2750,133 @@ test("a card shows the whole preview, never cut", async () => {
   assert.equal(image.fit, "contain");
 });
 
+test("the Marketplace reads its state once at start, for its list and its detail page", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")], bothPages: true });
+  await settle();
+  assert.ok(cardOf(page, "Night"), "the list is drawn");
+  assert.equal(world.readings, 1);
+});
+
+for (const [what, answer] of [["null", "null"], ["an object without its lists", "{}"], ["a list", "[]"],
+                              ["half of its catalog", '{"catalogOk":true,"catalog":[{"id":"ni']]) {
+  test(`the Marketplace says that the state is unreadable when ampify answers ${what}, then recovers`, async () => {
+    const { world, page, open } = fakeMarketplace({ catalog: [marketEntry("night", "theme")], answer });
+    await settle();
+    assert.deepEqual(textsOf(page.tree), ["Cannot read the state of Ampify: unreadable reply"]);
+    world.answer = null;
+    open();
+    await settle();
+    assert.ok(cardOf(page, "Night"));
+  });
+}
+
+test("the Marketplace keeps the list it has when a later answer is unreadable", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")] });
+  await settle();
+  world.answer = '{"catalogOk":false}';
+  buttonIn(page.tree, "Refresh").onClick();
+  await settle();
+  assert.ok(cardOf(page, "Night"), "the list stays");
+  assert.ok(textsOf(page.tree).includes("Cannot read the state of Ampify: unreadable reply"));
+});
+
+test("the Marketplace runs an install once when its button is clicked twice", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")] });
+  await settle();
+  const install = buttonIn(cardOf(page, "Night"), "Install");
+  install.onClick();
+  install.onClick();  // the second click comes before the button greys
+  await settle();
+  await settle();
+  assert.deepEqual(world.commands, ["install night --yes", "theme set night"]);
+});
+
+test("the Marketplace waits for an install started on a detail page before another from the list", async () => {
+  const { world, page, back } = fakeMarketplace({ catalog: [marketEntry("dawn", "theme"), marketEntry("night", "theme")] });
+  await settle();
+  buttonIn(cardOf(page, "Dawn"), "Details").onClick();
+  await settle();
+  world.held = [];
+  buttonIn(page.tree, "Install").onClick();
+  back();
+  await settle();
+  assert.equal(buttonIn(cardOf(page, "Night"), "Install").disabled, true, "ampify is at work");
+  assert.ok(textsOf(page.tree).includes("Working…"));
+  while (world.held.length) {
+    world.held.shift().end();
+    await settle();
+  }
+  assert.equal(buttonIn(cardOf(page, "Night"), "Install").disabled, false);
+  assert.ok(textsOf(page.tree).includes("Dawn installed and in use"), "the list says how it ended");
+});
+
+test("the Marketplace writes two settings changed in a row one after the other", async () => {
+  const settings = ["first", "second"].map((key) => ({ key, label: key, type: "toggle", default: false, value: false }));
+  const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension", [], { settings })] });
+  await settle();
+  buttonIn(page.tree, "Installed").onClick();
+  buttonIn(cardOf(page, "Demo"), "Settings of Demo").onClick();
+  await settle();
+  world.held = [];
+  const [first, second] = allNodes(page.tree).filter((node) => node.type === "toggle");
+  first.onChange(true);
+  second.onChange(true);
+  await settle();
+  assert.deepEqual(world.commands, ["settings extension demo first true"], "both rewrite settings.txt");
+  while (world.held.length) {
+    world.held.shift().end();
+    await settle();
+  }
+  assert.deepEqual(world.commands, ["settings extension demo first true", "settings extension demo second true"]);
+  assert.equal(world.readings, 2, "one reading at start, one after both");
+});
+
+test("the Marketplace writes a setting while the catalog is still being read after another", async () => {
+  const settings = ["first", "second"].map((key) => ({ key, label: key, type: "toggle", default: false, value: false }));
+  const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension", [], { settings })] });
+  await settle();
+  buttonIn(page.tree, "Installed").onClick();
+  buttonIn(cardOf(page, "Demo"), "Settings of Demo").onClick();
+  await settle();
+  const toggle = (index) => allNodes(page.tree).filter((node) => node.type === "toggle")[index];
+  world.held = [];
+  toggle(0).onChange(true);
+  await settle();
+  world.held.shift().end();
+  await settle();
+  assert.deepEqual(world.held.map((run) => run.command), ["market --json"], "a slow catalog");
+  toggle(1).onChange(true);
+  await settle();
+  assert.deepEqual(world.commands, ["settings extension demo first true", "settings extension demo second true"]);
+
+  for (const run of [world.held.pop(), world.held.shift()]) {
+    run.end();
+    await settle();
+  }
+  assert.deepEqual(world.held.map((run) => run.command), ["market --json"], "read again after the last one");
+  world.held.shift().end();
+  await settle();
+  assert.deepEqual([0, 1].map((index) => toggle(index).checked), [true, true]);
+});
+
+test("the Marketplace shows the state after an action, not that of a reading started before it", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")] });
+  await settle();
+  world.held = [];
+  buttonIn(page.tree, "Refresh").onClick();
+  buttonIn(cardOf(page, "Night"), "Install").onClick();
+  await settle();
+  const early = world.held.splice(world.held.findIndex((run) => run.command === "market --json"), 1)[0];
+  while (world.held.length) {
+    world.held.shift().end();
+    await settle();
+  }
+  early.end();
+  await settle();
+  assert.ok(textsOf(cardOf(page, "Night")).includes("In use"));
+  assert.ok(textsOf(page.tree).includes("Night installed and in use"));
+});
+
 test("the Marketplace's Settings button opens Ampify's settings page", async () => {
   const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")] });
   await settle();

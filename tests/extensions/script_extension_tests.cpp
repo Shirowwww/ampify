@@ -72,6 +72,24 @@ TEST_CASE(Element_StorageSurvivesARestart) {
     CHECK(f.Logged("launch 2"));
 }
 
+TEST_CASE(Element_StorageThatCouldNotBeWrittenIsWrittenWhenItStops) {
+    Fixture f;
+    f.host.storageHeld = true;
+    auto element = f.Make("late", R"("storage")", R"(Ampify.storage.set("plays", 12);)");
+    CHECK(element->Start());
+    CHECK(f.host.storage.empty());
+    f.host.storageHeld = false;
+    element->Stop();
+    CHECK(f.host.storage["late"] == R"({"plays":12})");
+
+    // Nothing left to write: the file is not written again.
+    f.host.storage.clear();
+    auto idle = f.Make("late", R"("storage")", R"(Ampify.storage.get("plays");)");
+    CHECK(idle->Start());
+    idle->Stop();
+    CHECK(f.host.storage.empty());
+}
+
 TEST_CASE(Element_ConfigReadsTypedValuesAndWritesOnlyItsOwnKeys) {
     Fixture f;
     f.host.settings["extensions.cfg.volume"] = "7";

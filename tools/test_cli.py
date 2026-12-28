@@ -1458,6 +1458,15 @@ class Verification(AmpifyTestCase):
 
 
 class Transfer(AmpifyTestCase):
+    def test_export_leaves_out_the_token_of_settings_saved_as_utf_16(self):
+        os.makedirs(self.kit)
+        with open(os.path.join(self.kit, "settings.txt"), "w", encoding="utf-16") as handle:  # PowerShell 5's `>`
+            handle.write("remote.token = " + "a" * 40 + "\nlanguage = fr\n")
+        archive = os.path.join(self.tmp, "export.zip")
+        self.assertEqual(self.ampify("export", archive).returncode, 0)
+        with zipfile.ZipFile(archive) as bundle:
+            self.assertEqual(bundle.read("settings.txt").decode("utf-8").splitlines(), ["language = fr"])
+
     def export_one(self, name):
         folder = self.write_element(name, "extension")
         self.assertEqual(self.ampify("dev", folder, "--max-cycles", "1").returncode, 0)

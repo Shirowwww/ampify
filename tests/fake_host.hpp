@@ -28,6 +28,7 @@ struct FakeHost : Host, KeyUnbindHost {
     std::string locale = "en-US";
     std::map<std::string, std::string> settings;
     std::map<std::string, std::string> storage;  // element id -> JSON object text
+    bool storageHeld = false;                    // true: another program holds the file, a write fails
     PlayerSnapshot player;
     std::vector<PlayerCommand> commands;
     std::vector<std::pair<std::string, double>> gains;  // (element, dB) as set
@@ -55,6 +56,7 @@ struct FakeHost : Host, KeyUnbindHost {
         return found->second;
     }
     bool WriteStorage(const std::string& elementId, const std::string& json) override {
+        if (storageHeld) return false;
         storage[elementId] = json;
         return true;
     }

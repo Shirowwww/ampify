@@ -167,6 +167,21 @@ std::ifstream OpenShared(const std::filesystem::path& file) {
     return in;
 }
 
+void FlushToDisk(const std::filesystem::path& file) {
+#ifdef _WIN32
+    HANDLE handle = CreateFileW(file.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr,
+                                OPEN_EXISTING, 0, nullptr);
+    if (handle == INVALID_HANDLE_VALUE) return;
+    FlushFileBuffers(handle);
+    CloseHandle(handle);
+#else
+    const int handle = open(file.c_str(), O_WRONLY | O_CLOEXEC);
+    if (handle < 0) return;
+    fsync(handle);
+    close(handle);
+#endif
+}
+
 bool MoveOver(const std::filesystem::path& temporary, const std::filesystem::path& target) {
     for (int tries = 1; !MoveInOneStep(temporary, target); tries++) {
         std::error_code ignored;

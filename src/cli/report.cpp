@@ -114,7 +114,7 @@ int CmdReport(Context& ctx) {
     auto addFile = [&](const std::string& name, const std::filesystem::path& file, bool secrets) {
         std::string text;
         if (!ReadWholeFile(file, text)) return;
-        add(name, secrets ? HideSecretSettings(text) : Tail(std::move(text)));
+        add(name, secrets ? HideSecretSettings(TextAsUtf8(text)) : Tail(std::move(text)));
     };
 
     files.push_back({"README.txt", {}, std::string(kReadme)});

@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "../../core/airplay/device.hpp"
+#include "../../core/airplay/pairing_store.hpp"
 #include "../../core/natives/airplay.hpp"
 
 namespace ampify::win {
@@ -58,12 +59,10 @@ public:
 private:
     std::string DevicesJson();
     std::optional<airplay::Device> FindDevice(const std::string& deviceId);
-    std::map<std::string, std::string> Pairings() const;  // device id -> credentials text
-    void StoreCredentials(const std::string& deviceId, const std::string& text);
     std::function<void(Event)> MakeSink(uint64_t link);
     void Close(std::map<std::string, std::unique_ptr<Link>>& links, const std::string& elementId);
 
-    std::filesystem::path m_pairingsFile;
+    airplay::PairingStore m_store;
     Discovery* m_discovery = nullptr;  // kept until the process ends: DNS-SD callbacks may still arrive after a cancel
     std::set<std::string> m_scanners;
     std::map<std::string, std::unique_ptr<Link>> m_links;     // element id -> connection

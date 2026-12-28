@@ -30,10 +30,10 @@ std::string_view WithoutVersionPrefix(std::string_view version) {
     return !version.empty() && (version.front() == 'v' || version.front() == 'V') ? version.substr(1) : version;
 }
 
-#ifdef _WIN32
 // UTF-16 as UTF-8. path::u8string() throws on half a surrogate pair, which Windows allows in a file name: it becomes
 // U+FFFD here, and the text then names no file.
-std::string Utf16ToUtf8(std::wstring_view wide) {
+template <typename Utf16>
+std::string Utf16ToUtf8(const Utf16& wide) {
     std::string out;
     out.reserve(wide.size());
     for (size_t at = 0; at < wide.size(); at++) {
@@ -49,7 +49,6 @@ std::string Utf16ToUtf8(std::wstring_view wide) {
     }
     return out;
 }
-#endif
 
 }  // namespace
 
@@ -69,7 +68,18 @@ std::optional<std::string> ReadWholeFile(const std::filesystem::path& file) {
     return buffer.str();
 }
 
-WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes) {
+std::string TextAsUtf8(std::string bytes) {
+    const bool littleEndian = bytes.starts_with("\xFF\xFE");
+    if (!littleEndian && !bytes.starts_with("\xFE\xFF")) return bytes;
+    std::u16string units;
+    for (size_t at = 2; at + 1 < bytes.size(); at += 2) {
+        const auto first = static_cast<unsigned char>(bytes[at]), second = static_cast<unsigned char>(bytes[at + 1]);
+        units.push_back(static_cast<char16_t>(littleEndian ? first | second << 8 : first << 8 | second));
+    }
+    return Utf16ToUtf8(units);
+}
+
+WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes, Flush flush) {
     const std::filesystem::path temporary = TemporaryBeside(file);
     std::error_code ec;
     {
@@ -81,6 +91,7 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
             return WriteResult::CannotWrite;
         }
     }
+    if (flush == Flush::OnDisk) FlushToDisk(temporary);
     if (MoveOver(temporary, file)) {
         RemoveLeftovers(file);
         return WriteResult::Written;

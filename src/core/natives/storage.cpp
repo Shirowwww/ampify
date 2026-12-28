@@ -42,8 +42,20 @@ std::string DumpStorage(const std::map<std::string, std::string>& values) {
     return out + '}';
 }
 
+// Whether the last write failed, as when an antivirus or a backup holds the file: the next one carries everything, and
+// there is one more when the element stops.
+struct UnsavedStorage {
+    bool yes = false;
+};
+
 struct StorageNatives : ScriptBridge {
-    static void Persist(ScriptExtension* ext) { HostOf(ext).WriteStorage(ext->id(), DumpStorage(StorageOf(ext))); }
+    static void Persist(ScriptExtension* ext) {
+        State<UnsavedStorage>(ext).yes = !HostOf(ext).WriteStorage(ext->id(), DumpStorage(StorageOf(ext)));
+    }
+
+    static void PersistUnsaved(ScriptExtension* ext) {
+        if (State<UnsavedStorage>(ext).yes) Persist(ext);
+    }
 
     AMPIFY_NATIVE(StorageGet) {
         ScriptExtension* ext = Owner(ctx);
@@ -150,5 +162,7 @@ void DefineStorage(api::NativeScope& scope) {
 void StartStorage(ScriptExtension& extension) {
     ScriptBridge::StorageOf(&extension) = ParseStorage(ScriptBridge::HostOf(&extension).ReadStorage(extension.id()));
 }
+
+void StopStorage(ScriptExtension& extension) { StorageNatives::PersistUnsaved(&extension); }
 
 }  // namespace ampify::natives

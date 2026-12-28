@@ -6,6 +6,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 
 #include "../../core/extensions/app_info.hpp"
@@ -131,6 +132,8 @@ private:
     Settings& m_settings;
     Journal& m_journal;
 
+    std::set<std::string> m_storageUnread;  // elements whose file exists but could not be read: it is not written over
+    std::set<std::string> m_storageUnwritten;  // elements whose last write failed, already in the log
     std::map<int, Hotkey> m_hotkeys;
     int m_nextHotkeyId = 1;
 

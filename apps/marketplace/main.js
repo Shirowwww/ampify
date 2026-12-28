@@ -1450,6 +1450,55 @@ const readers = new Set();  // each mounted page hears a new reading: the list i
 function publish(state) {
   lastState = state;
   readers.forEach((read) => read(state));
+  tell({ state });
+}
+
+// What `market --json` printed, null when it is not the whole state.
+function stateOfReply(text) {
+  try {
+    const state = JSON.parse(text);
+    return state && Array.isArray(state.catalog) && Array.isArray(state.installed) ? state : null;
+  } catch {
+    return null;
+  }
+}
+
+// The reading under way, shared by the pages that ask for one: both mount when Apple Music starts. One asked for after
+// an action (anew) takes its place, and what the earlier one says is dropped.
+let reading = null;
+function readMarket(anew) {
+  if (reading && !anew) return reading;
+  const mine = Ampify.kit.run(["market", "--json"]).then((result) => {
+    if (reading !== mine) return { overtaken: true };
+    const state = stateOfReply(result.out);
+    if (state) publish(state);
+    const said = lastLine(result.err);
+    return { said, error: state ? "" : said || t("status.unreadableReply") };
+  }, (error) => ({ said: "", error: String(error) })).finally(() => {
+    if (reading === mine) reading = null;
+  });
+  reading = mine;
+  return mine;
+}
+
+// Each ampify command is a process of its own, and two at once would write the same files: the actions of every page
+// wait for one another. What reads the state again once the last has run (`after`) holds none of them up: it asks the
+// catalog, which can take a minute to answer, and a setting not written by then is lost if Apple Music closes.
+let actions = Promise.resolve();
+let running = 0;  // actions whose commands are not over
+let waiting = 0;  // actions not over, what follows them included
+function inTurn(action, after) {
+  running += 1;
+  waiting += 1;
+  tell({ busy: true });
+  const ran = actions.then(action).finally(() => {
+    running -= 1;
+  });
+  actions = ran.catch(() => {});
+  return ran.then((result) => (running > 0 ? result : after().then(() => result))).finally(() => {
+    waiting -= 1;
+    if (waiting === 0) tell({ busy: false });
+  });
 }
 
 function goTo(path, note = "") {
@@ -1523,6 +1572,10 @@ function useMarket(onItemPage) {
         return refresh().then(() => !failure);
       })
       .finally(() => setBusy(false));
+        tell({ message: failure || success });
+        if (!failure && done) done();
+        return !failure;
+      }), () => refresh(false));
   };
 
   // Installing puts the element on: a theme in use, anything else turned on. One with permissions is installed from

@@ -204,6 +204,70 @@ TEST_CASE(WinHost_StorageRoundTripsThroughTheKitFolder) {
     CHECK(ampify::test::NoTemporaryIn(kit / "storage"));
 }
 
+TEST_CASE(WinHost_StorageThatCouldNotBeReadIsNotReplaced) {
+    ampify::test::ScratchDir kit("storage-held");
+    ampify::Settings settings;
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::WinHost host("ui", kit, settings, journal);
+    REQUIRE(host.WriteStorage("demo", R"({"plays":1000})"));
+
+    // A backup program holds the file while the element starts, then lets it go.
+    HANDLE held = CreateFileW((kit / "storage" / "demo.json").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+    REQUIRE(held != INVALID_HANDLE_VALUE);
+    CHECK(!host.ReadStorage("demo").has_value());
+    CloseHandle(held);
+    CHECK(!host.WriteStorage("demo", R"({"plays":1})"));
+    CHECK(log.str().find("demo.json") != std::string::npos);
+
+    CHECK(host.ReadStorage("demo").value_or("") == R"({"plays":1000})");  // the element's next start
+    CHECK(host.WriteStorage("demo", R"({"plays":1001})"));
+}
+
+TEST_CASE(WinHost_StorageCutShortIsKeptAsideBeforeTheElementWritesAgain) {
+    ampify::test::ScratchDir kit("storage-cut");
+    ampify::Settings settings;
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::WinHost host("ui", kit, settings, journal);
+    const std::string cut = R"({"plays":{"2026-12-01":41,"2026-12-)";
+    ampify::test::WriteFile(kit / "storage" / "demo.json", cut);
+
+    host.ReadStorage("demo");
+    CHECK(host.WriteStorage("demo", R"({"plays":{}})"));  // the element starts again from nothing
+    CHECK(ampify::test::ReadFile(kit / "storage" / "demo.damaged.json") == cut);
+    CHECK(log.str().find("demo.damaged.json") != std::string::npos);
+
+    host.ReadStorage("demo");  // a whole file changes nothing to the copy
+    CHECK(ampify::test::ReadFile(kit / "storage" / "demo.damaged.json") == cut);
+}
+
+TEST_CASE(WinHost_StorageSavedByAWindowsEditorIsNotDamaged) {
+    ampify::test::ScratchDir kit("storage-bom");
+    ampify::Settings settings;
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::WinHost host("ui", kit, settings, journal);
+    ampify::test::WriteFile(kit / "storage" / "demo.json", "\xEF\xBB\xBF{\"plays\":3}");
+
+    CHECK(host.ReadStorage("demo").value_or("").ends_with("{\"plays\":3}"));
+    CHECK(!std::filesystem::exists(kit / "storage" / "demo.damaged.json"));
+}
+
+TEST_CASE(WinHost_StorageThatCannotBeWrittenIsSaidOnce) {
+    ampify::test::ScratchDir kit("storage-full");
+    ampify::Settings settings;
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::WinHost host("ui", kit, settings, journal);
+    ampify::test::WriteFile(kit / "storage", "a file where the folder should be");
+    CHECK(!host.WriteStorage("demo", "{}"));
+    CHECK(!host.WriteStorage("demo", "{}"));
+    const size_t said = log.str().find("demo.json could not be written");
+    CHECK(said != std::string::npos);
+    CHECK(log.str().find("demo.json could not be written", said + 1) == std::string::npos);
+}
+
 TEST_CASE(WinHost_SettingsArePersistedToSettingsTxt) {
     ampify::test::ScratchDir kit("settings");
     ampify::Settings settings;

@@ -17,6 +17,10 @@ std::string_view TrimSpace(std::string_view text);
 // one that is being replaced is waited for (OpenShared, shared_file.hpp).
 std::optional<std::string> ReadWholeFile(const std::filesystem::path& file);
 
+// The bytes of a text file as UTF-8: a file that starts with the UTF-16 mark, which PowerShell 5's `>` and Notepad write,
+// is converted. Any other is returned as it is.
+std::string TextAsUtf8(std::string bytes);
+
 // How WriteFileAtomically ended. CannotWrite: the temporary file could not be written. CannotReplace: the target could
 // not be replaced, for instance because another program holds it open.
 enum class WriteResult { Written, CannotWrite, CannotReplace };
@@ -24,7 +28,10 @@ enum class WriteResult { Written, CannotWrite, CannotReplace };
 // Replaces `file` with `bytes` (binary, no newline translation) through a temporary file beside it, so a crash
 // mid-write keeps the previous content. The change is made in one step (shared_file.hpp): ReadWholeFile and Settings see
 // the old content or the new one, never a missing file. The temporary file is gone after a failure. The folder must exist.
-WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes);
+// OnDisk waits for the disk before the replacement: without it, a power cut can leave the new name on a file of zeros.
+// It costs a few milliseconds: for what the user cannot get back (settings, storage), not for a cache.
+enum class Flush { Later, OnDisk };
+WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes, Flush flush = Flush::Later);
 
 // True for well-formed UTF-8: no overlong form, surrogate, stray continuation byte or value above U+10FFFF.
 bool IsUtf8(std::string_view text);

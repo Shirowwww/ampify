@@ -73,6 +73,29 @@ TEST_CASE(Settings_ReadsAFileSavedWithAByteOrderMark) {
     CHECK(settings.GetString("theme.active", "") == "greenroom");
 }
 
+TEST_CASE(Settings_AFileSavedAsUtf16KeepsItsValues) {
+    ampify::test::ScratchDir scratch("settings-utf16");
+    const std::filesystem::path path = scratch / "settings.txt";
+    // PowerShell 5 writes this with `>`, and Notepad as "UTF-16 LE" or "UTF-16 BE".
+    const std::u16string text = u"\uFEFFplayer.name = Zo\u00EB\r\nlanguage = fr\r\n";
+    for (bool bigEndian : {false, true}) {
+        {
+            std::ofstream out(path, std::ios::binary);
+            for (char16_t unit : text) {
+                const char low = static_cast<char>(unit & 0xFF), high = static_cast<char>(unit >> 8);
+                out << (bigEndian ? high : low) << (bigEndian ? low : high);
+            }
+        }
+        std::string error;
+        CHECK(ampify::Settings::UpdateFile(path, "theme.active", "glass", error));
+        ampify::Settings read;
+        CHECK(read.Load(path));
+        CHECK(read.GetString("player.name", "") == "Zo\xC3\xAB");
+        CHECK(read.GetString("language", "") == "fr");
+        CHECK(read.GetString("theme.active", "") == "glass");
+    }
+}
+
 TEST_CASE(Settings_BadNumbersFallBack) {
     ampify::Settings settings;
     settings.Set("count", "twelve");

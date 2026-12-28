@@ -16,6 +16,9 @@ std::filesystem::path TemporaryBeside(const std::filesystem::path& file);
 // are ten minutes old: each name is new, so nothing else would ever replace them.
 void RemoveLeftovers(const std::filesystem::path& file);
 
+// Waits until what was written to `file` is on the disk. A drive that cannot say (some network shares) is not waited for.
+void FlushToDisk(const std::filesystem::path& file);
+
 // Moves `temporary` over `target` in one step. A reader that holds it open makes Windows refuse: tried again for a fifth
 // of a second. False, with both files left as they are, after that. Windows' step is not always instant: once in some
 // thousands, the target cannot be found for 6 to 52 ms. Read it with OpenShared, and ask IsMissing whether it exists.

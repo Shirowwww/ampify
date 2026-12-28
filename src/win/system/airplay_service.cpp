@@ -370,7 +370,7 @@ private:
 
 // ---- The service, on the JavaScript thread.
 
-AirPlayService::AirPlayService(std::filesystem::path pairingsFile) : m_pairingsFile(std::move(pairingsFile)) {}
+AirPlayService::AirPlayService(std::filesystem::path pairingsFile) : m_store(std::move(pairingsFile)) {}
 
 AirPlayService::~AirPlayService() {
     m_links.clear();
@@ -394,24 +394,6 @@ std::string AirPlayService::AirPlayScan(const std::string& elementId) {
     return DevicesJson();
 }
 
-std::map<std::string, std::string> AirPlayService::Pairings() const {
-    std::map<std::string, std::string> out;
-    std::optional<std::string> text = ReadWholeFile(m_pairingsFile);
-    std::optional<Json> root = text ? Json::Parse(*text) : std::nullopt;
-    const Json::Object* object = root ? root->AsObject() : nullptr;
-    for (const auto& [id, value] : object ? *object : Json::Object{}) {
-        if (const std::string* credentials = value.AsString()) out[id] = *credentials;
-    }
-    return out;
-}
-
-void AirPlayService::StoreCredentials(const std::string& deviceId, const std::string& text) {
-    Json root(Json::Object{});
-    for (const auto& [id, credentials] : Pairings()) root.Set(id, Json(credentials));
-    root.Set(deviceId, Json(text));
-    WriteFileAtomically(m_pairingsFile, root.Dump());
-}
-
 std::optional<airplay::Device> AirPlayService::FindDevice(const std::string& deviceId) {
     if (!m_discovery) return std::nullopt;
     std::lock_guard<std::mutex> guard(m_discovery->mutex);
@@ -421,7 +403,7 @@ std::optional<airplay::Device> AirPlayService::FindDevice(const std::string& dev
 }
 
 std::string AirPlayService::DevicesJson() {
-    std::map<std::string, std::string> pairings = Pairings();
+    std::map<std::string, std::string> pairings = m_store.All();
     std::string out = "[";
     if (m_discovery) {
         std::lock_guard<std::mutex> guard(m_discovery->mutex);
@@ -471,7 +453,8 @@ bool AirPlayService::AirPlayConnect(const std::string& elementId, const std::str
     if (!device || !airplay::CanControl(*device)) return false;
     std::optional<airplay::Credentials> credentials;
     if (airplay::NeedsPin(*device)) {
-        std::map<std::string, std::string> pairings = Pairings();
+        m_store.Save();  // a pairing the disk refused earlier
+        std::map<std::string, std::string> pairings = m_store.All();
         auto found = pairings.find(deviceId);
         credentials = found == pairings.end() ? std::nullopt : airplay::Credentials::FromText(found->second);
         if (!credentials) return false;  // pair first
@@ -535,7 +518,7 @@ void AirPlayService::Pump(const Emit& emit) {
         events.swap(*m_events);
     }
     for (Event& event : events) {
-        if (!event.credentials.empty()) StoreCredentials(event.deviceId, event.credentials);  // a pairing made holds
+        if (!event.credentials.empty()) m_store.Add(event.deviceId, event.credentials);  // a pairing made holds
         if (!m_liveLinks.count(event.link)) continue;  // sent before its link was closed: about a device left
         if (!event.nowPlaying.empty()) m_nowPlaying[event.elementId] = event.nowPlaying;
         emit("{\"to\":" + Json::Quote(event.elementId) + "," + event.json.substr(1));

@@ -5,7 +5,9 @@
 #include <filesystem>
 #include <fstream>
 #include <mutex>
+#include <sstream>
 #include <system_error>
+#include <utility>
 
 #include "shared_file.hpp"
 #include "text_util.hpp"
@@ -47,10 +49,14 @@ bool Settings::Load(const std::filesystem::path& path) {
     // Binary: in text mode Windows' runtime ends a file at the first 0x1A character, and the next save lost the rest.
     std::ifstream in = OpenShared(path);
     if (!in) return IsMissing(path);
+    std::ostringstream bytes;
+    bytes << in.rdbuf();
+    if (in.bad() || bytes.bad()) return false;
 
+    std::istringstream text(TextAsUtf8(std::move(bytes).str()));
     std::string line;
     bool first = true;
-    while (std::getline(in, line)) {
+    while (std::getline(text, line)) {
         if (first) line = std::string(WithoutBom(line));
         first = false;
         std::string trimmed(TrimSpace(line));
@@ -63,13 +69,13 @@ bool Settings::Load(const std::filesystem::path& path) {
         std::string value(TrimSpace(std::string_view(trimmed).substr(equals + 1)));
         if (!key.empty()) m_values[key] = value;
     }
-    return !in.bad();
+    return true;
 }
 
 bool Settings::Save(const std::filesystem::path& path) const {
     std::string text = std::string("# Ampify settings. Edit by hand if you like.") + kLineEnd;
     for (const auto& [key, value] : m_values) text += key + " = " + value + kLineEnd;
-    return WriteFileAtomically(path, text) == WriteResult::Written;
+    return WriteFileAtomically(path, text, Flush::OnDisk) == WriteResult::Written;
 }
 
 std::optional<std::string> Settings::Get(const std::string& key) const {
