@@ -1,7 +1,97 @@
 {
   "$comment": "What the panel shown after an update puts forward, in every language. tools/whats_new.py starts this file, checks it and shows it in Apple Music. The full list of changes stays in CHANGELOG.md.",
-  "version": "1.9.9",
+  "version": "2.0.0",
   "highlights": [
+    {
+      "title": {
+        "en": "See it before you choose it",
+        "fr": "Voir avant de choisir",
+        "de": "Erst sehen, dann wählen",
+        "es": "Míralo antes de elegir",
+        "pt": "Veja antes de escolher",
+        "ru": "Сначала увидеть, потом выбрать",
+        "ja": "選ぶ前に見られる",
+        "zh": "先看效果，再做选择",
+        "it": "Guarda prima di scegliere",
+        "ko": "고르기 전에 먼저 보기"
+      },
+      "text": {
+        "en": "Settings > Look draws every theme, bar and colour. Point at one and a small Apple Music takes it on. Click to keep it, Undo to go back.",
+        "fr": "Réglages > Apparence dessine chaque thème, barre et couleur. Survolez-en un : un petit Apple Music l'essaie. Cliquez pour le garder, Annuler pour revenir.",
+        "de": "Einstellungen > Darstellung zeichnet jedes Theme und jede Farbe. Zeig darauf, und ein kleines Apple Music probiert es an. Klicken behält es, Rückgängig nimmt es zurück.",
+        "es": "Ajustes > Aspecto dibuja cada tema, barra y color. Pasa por encima y un pequeño Apple Music se lo prueba. Haz clic para quedártelo, Deshacer para volver.",
+        "pt": "Ajustes > Aparência desenha cada tema, barra e cor. Passe o mouse e um pequeno Apple Music experimenta. Clique para manter, Desfazer para voltar.",
+        "ru": "«Оформление» в настройках рисует каждую тему, панель и цвет. Наведите курсор, и маленький Apple Music их примерит. Щелчок оставит, «Отменить» вернёт.",
+        "ja": "設定の「外観」で、テーマやバー、色を絵で確認できます。ポインタを重ねると小さな Apple Music が試着し、クリックで決定、「元に戻す」で戻せます。",
+        "zh": "设置中的“外观”把每个主题、播放栏和颜色都画了出来。指向其中一个，小小的 Apple Music 就会换上它。点击保留，“撤销”即可还原。",
+        "it": "Impostazioni > Aspetto disegna ogni tema, barra e colore. Passaci sopra e un piccolo Apple Music lo prova. Clicca per tenerlo, Annulla per tornare indietro.",
+        "ko": "설정의 ‘모양’에서 모든 테마, 재생 막대, 색상을 그림으로 보여 줍니다. 가리키면 작은 Apple Music이 입어 보고, 클릭하면 유지, ‘실행 취소’로 되돌립니다."
+      },
+      "scene": {
+        "kind": "looks"
+      },
+      "opens": "settings"
+    },
+    {
+      "title": {
+        "en": "A Marketplace to look around in",
+        "fr": "Un Marketplace où l'on se promène",
+        "de": "Ein Marketplace zum Stöbern",
+        "es": "Un Marketplace para curiosear",
+        "pt": "Um Marketplace para explorar",
+        "ru": "Marketplace, где приятно бродить",
+        "ja": "見て回りたくなる Marketplace",
+        "zh": "值得逛一逛的 Marketplace",
+        "it": "Un Marketplace da sfogliare",
+        "ko": "둘러보기 좋은 Marketplace"
+      },
+      "text": {
+        "en": "Large pictures, shelves by subject and one search for everything. Try it puts a theme or a snippet on at once, and Undo gives you back what you had.",
+        "fr": "De grandes images, des rayons par sujet et une seule recherche pour tout. Essayer pose un thème ou un snippet aussitôt, Annuler vous rend ce que vous aviez.",
+        "de": "Große Bilder, Regale nach Thema und eine Suche für alles. „Ausprobieren“ setzt ein Theme oder Snippet sofort ein, „Rückgängig“ bringt den alten Stand zurück.",
+        "es": "Imágenes grandes, estantes por tema y una sola búsqueda para todo. Probar pone un tema o un snippet al instante, y Deshacer te devuelve lo que tenías.",
+        "pt": "Imagens grandes, prateleiras por assunto e uma busca para tudo. Experimentar aplica um tema ou snippet na hora, e Desfazer devolve o que você tinha.",
+        "ru": "Крупные картинки, полки по темам и один поиск на всё. «Попробовать» сразу включает тему или сниппет, а «Отменить» возвращает прежний вид.",
+        "ja": "大きな画像、テーマ別の棚、すべてを探せる検索。「試す」でテーマやスニペットをすぐに適用し、「元に戻す」で前の状態に戻せます。",
+        "zh": "大图展示、按主题分类的货架，以及一个搜遍全部的搜索框。“试用”立即套用主题或片段，“撤销”恢复原样。",
+        "it": "Immagini grandi, scaffali per argomento e una sola ricerca per tutto. Prova applica subito un tema o uno snippet, Annulla ti ridà quello che avevi.",
+        "ko": "큰 이미지, 주제별 선반, 모든 것을 찾는 검색 하나. ‘사용해 보기’로 테마나 스니펫을 바로 적용하고 ‘실행 취소’로 원래대로 돌립니다."
+      },
+      "scene": {
+        "kind": "tiles"
+      },
+      "opens": "marketplace"
+    },
+    {
+      "title": {
+        "en": "Your listening, in pictures",
+        "fr": "Vos écoutes en images",
+        "de": "Deine Musik in Bildern",
+        "es": "Tu música en imágenes",
+        "pt": "Sua música em imagens",
+        "ru": "Ваша музыка в картинках",
+        "ja": "あなたの再生を絵で見る",
+        "zh": "用画面看你的收听",
+        "it": "I tuoi ascolti in immagini",
+        "ko": "그림으로 보는 나의 감상"
+      },
+      "text": {
+        "en": "Listening stats has a new page: your artworks sized by how much you play them, your days, your hours, and a picture to share. It is in the Marketplace.",
+        "fr": "Statistiques d'écoute a une nouvelle page : vos pochettes, plus grandes quand vous les écoutez plus, vos jours, vos heures, et une image à partager. Dans le Marketplace.",
+        "de": "Die Hörstatistik hat eine neue Seite: Cover, je größer, desto öfter gehört, deine Tage und Stunden und ein Bild zum Teilen. Du findest sie im Marketplace.",
+        "es": "Estadísticas de escucha estrena página: tus portadas, más grandes cuanto más suenan, tus días, tus horas y una imagen para compartir. En el Marketplace.",
+        "pt": "Estatísticas de audição tem página nova: suas capas, maiores quanto mais você ouve, seus dias, suas horas e uma imagem para compartilhar. No Marketplace.",
+        "ru": "У «Статистики прослушиваний» новая страница: обложки тем крупнее, чем чаще вы их слушаете, дни, часы и картинка, чтобы поделиться. Она в Marketplace.",
+        "ja": "「再生統計」が新しいページに。よく聴くほど大きくなるアートワーク、日ごと・時間ごとのグラフ、シェアできる画像。Marketplace にあります。",
+        "zh": "“收听统计”有了新页面：听得越多封面越大，还有每天、每小时的图表，以及可分享的图片。可在 Marketplace 中找到。",
+        "it": "Statistiche di ascolto ha una pagina nuova: le copertine, più grandi quanto più le ascolti, i giorni, le ore e un'immagine da condividere. È nel Marketplace.",
+        "ko": "‘감상 통계’가 새 페이지로 바뀌었습니다. 많이 들을수록 커지는 커버, 요일과 시간대 그래프, 공유용 이미지까지. Marketplace에 있습니다."
+      },
+      "scene": {
+        "kind": "bars"
+      },
+      "opens": "marketplace"
+    },
     {
       "title": {
         "en": "A fluid background behind the music",
@@ -29,112 +119,6 @@
       },
       "scene": {
         "kind": "cover"
-      },
-      "opens": "marketplace"
-    },
-    {
-      "title": {
-        "en": "A tidier Marketplace",
-        "fr": "Un Marketplace mieux rangé",
-        "de": "Ein aufgeräumter Marketplace",
-        "es": "Un Marketplace más ordenado",
-        "pt": "Um Marketplace mais organizado",
-        "ru": "Порядок в Marketplace",
-        "ja": "整理された Marketplace",
-        "zh": "更整洁的 Marketplace",
-        "it": "Un Marketplace più ordinato",
-        "ko": "더 깔끔해진 Marketplace"
-      },
-      "text": {
-        "en": "Snippets and extensions are grouped by what they do: full screen, playback bar, artwork, lyrics, sound.",
-        "fr": "Les snippets et les extensions sont groupés selon ce qu'ils font : plein écran, barre de lecture, pochettes, paroles, son.",
-        "de": "Snippets und Erweiterungen sind danach gruppiert, was sie tun: Vollbild, Wiedergabeleiste, Cover, Songtexte, Klang.",
-        "es": "Los snippets y las extensiones se agrupan por lo que hacen: pantalla completa, barra de reproducción, portadas, letras, sonido.",
-        "pt": "Snippets e extensões agrupados pelo que fazem: tela cheia, barra de reprodução, capas, letras, som.",
-        "ru": "Сниппеты и расширения сгруппированы по назначению: полный экран, панель воспроизведения, обложки, тексты, звук.",
-        "ja": "スニペットと拡張機能を、フルスクリーン、再生バー、アートワーク、歌詞、サウンドなど機能ごとにまとめました。",
-        "zh": "片段和扩展按用途分组：全屏、播放栏、封面、歌词、声音。",
-        "it": "Snippet ed estensioni sono raggruppati per ciò che fanno: schermo intero, barra di riproduzione, copertine, testi, audio.",
-        "ko": "스니펫과 확장 프로그램을 전체 화면, 재생 막대, 커버, 가사, 사운드 등 기능별로 묶었습니다."
-      },
-      "scene": {
-        "kind": "tiles"
-      },
-      "opens": "marketplace"
-    },
-    {
-      "title": {
-        "en": "Your processor gets a rest",
-        "fr": "Le processeur se repose",
-        "de": "Dein Prozessor macht Pause",
-        "es": "Tu procesador descansa",
-        "pt": "Seu processador descansa",
-        "ru": "Процессор отдыхает",
-        "ja": "プロセッサもひと休み",
-        "zh": "让处理器歇一歇",
-        "it": "Il processore si riposa",
-        "ko": "프로세서도 쉬어 갑니다"
-      },
-      "text": {
-        "en": "Once full screen is closed with the music paused, Apple Music drops from about 70% of a core to 2%.",
-        "fr": "Une fois le plein écran fermé et la musique en pause, Apple Music passe d'environ 70 % d'un cœur à 2 %.",
-        "de": "Ist der Vollbildmodus geschlossen und die Musik pausiert, sinkt Apple Music von etwa 70 % eines Kerns auf 2 %.",
-        "es": "Al cerrar la pantalla completa con la música en pausa, Apple Music baja de cerca del 70 % de un núcleo al 2 %.",
-        "pt": "Com a tela cheia fechada e a música pausada, o Apple Music cai de cerca de 70% de um núcleo para 2%.",
-        "ru": "Когда полный экран закрыт, а музыка на паузе, Apple Music занимает не около 70 % ядра, а 2 %.",
-        "ja": "フルスクリーンを閉じて音楽を一時停止すると、Apple Music の負荷は1コアの約70%から2%に下がります。",
-        "zh": "关闭全屏并暂停音乐后，Apple Music 的占用从单核约 70% 降到 2%。",
-        "it": "Chiuso lo schermo intero e con la musica in pausa, Apple Music scende da circa il 70% di un core al 2%.",
-        "ko": "전체 화면을 닫고 음악을 일시 정지하면 Apple Music의 사용량이 코어 하나의 약 70%에서 2%로 줄어듭니다."
-      },
-      "scene": {
-        "kind": "number",
-        "from": 70,
-        "to": 2,
-        "unit": {
-          "en": "%",
-          "fr": " %",
-          "de": " %",
-          "es": " %",
-          "pt": "%",
-          "ru": " %",
-          "ja": "%",
-          "zh": "%",
-          "it": "%",
-          "ko": "%"
-        }
-      }
-    },
-    {
-      "title": {
-        "en": "Listen from Discord",
-        "fr": "Écouter depuis Discord",
-        "de": "Aus Discord heraus anhören",
-        "es": "Escuchar desde Discord",
-        "pt": "Ouvir pelo Discord",
-        "ru": "Слушать из Discord",
-        "ja": "Discord から聴く",
-        "zh": "从 Discord 收听",
-        "it": "Ascolta da Discord",
-        "ko": "Discord에서 듣기"
-      },
-      "text": {
-        "en": "With Discord presence, the button under your status now reads “Play on Apple Music”, so friends know where it leads.",
-        "fr": "Avec Discord presence, le bouton sous votre statut s'appelle maintenant « Play on Apple Music » : vos amis savent où il mène.",
-        "de": "Mit Discord presence heißt die Schaltfläche unter deinem Status jetzt „Play on Apple Music“: Freunde wissen, wohin sie führt.",
-        "es": "Con Discord presence, el botón bajo tu estado ahora dice «Play on Apple Music»: tus amigos saben adónde lleva.",
-        "pt": "Com o Discord presence, o botão abaixo do seu status agora diz “Play on Apple Music”: seus amigos sabem aonde ele leva.",
-        "ru": "С Discord presence кнопка под вашим статусом теперь называется «Play on Apple Music»: друзьям понятно, куда она ведёт.",
-        "ja": "Discord presence のステータス下のボタンが「Play on Apple Music」になり、どこにつながるか友だちにもわかります。",
-        "zh": "使用 Discord presence 时，状态下方的按钮现在显示“Play on Apple Music”，朋友一看就知道通往哪里。",
-        "it": "Con Discord presence, il pulsante sotto il tuo stato ora dice “Play on Apple Music”: gli amici sanno dove porta.",
-        "ko": "Discord presence를 쓰면 상태 아래 버튼이 이제 ‘Play on Apple Music’으로 표시되어 어디로 연결되는지 친구가 알 수 있습니다."
-      },
-      "scene": {
-        "kind": "card",
-        "title": "Espresso",
-        "detail": "Sabrina Carpenter",
-        "button": "Play on Apple Music"
       },
       "opens": "marketplace"
     }

@@ -19,11 +19,13 @@
 #include "../../core/kit/kit_layout.hpp"
 #include "../../core/kit/release_screen.hpp"
 #include "../../core/kit/whats_new.hpp"
+#include "../../core/theme/look.hpp"
 #include "../../core/ui/topbar.hpp"
 #include "../artwork/fluid_background.hpp"
 #include "../theme/dialog_fonts.hpp"
 #include "../xaml/xaml_ending.hpp"
 #include "release_facts.hpp"
+#include "look_scene.hpp"
 #include "release_notes.hpp"
 #include "ui_renderer_detail.hpp"
 
@@ -278,12 +280,95 @@ xaml::FrameworkElement IconPicture(const ReleaseScene& scene) {
     return icon;
 }
 
+// Four windows that share nothing: their colours, where the bar stands, the gaps and the corners.
+std::array<theme::Look, 4> SampleLooks() {
+    const auto look = [](bool dark, std::array<theme::Argb, 5> panels, theme::Argb accent, double gap, double corner,
+                         theme::BarPlace place, bool folded) {
+        theme::Look made;
+        made.dark = dark;
+        made.window = panels[0];
+        made.page = panels[1];
+        made.sidebar = panels[2];
+        made.bar = panels[3];
+        made.card = panels[4];
+        made.text = dark ? theme::Argb{255, 255, 255, 255} : theme::Argb{255, 0x22, 0x20, 0x24};
+        made.muted = dark ? theme::Argb{140, 255, 255, 255} : theme::Argb{140, 0x22, 0x20, 0x24};
+        made.accent = accent;
+        made.gap = gap;
+        made.corner = corner;
+        made.barCorner = place == theme::BarPlace::Centred ? 32 : corner;
+        made.barShare = place == theme::BarPlace::Centred ? 0.84 : 1;
+        made.place = place;
+        made.foldedSidebar = folded;
+        return made;
+    };
+    const auto rgb = [](std::uint32_t value) {
+        return theme::Argb{255, static_cast<std::uint8_t>(value >> 16), static_cast<std::uint8_t>(value >> 8),
+                           static_cast<std::uint8_t>(value)};
+    };
+    using theme::BarPlace;
+    return {look(true, {rgb(0x1c1c1e), rgb(0x242426), rgb(0x1c1c1e), rgb(0x2c2c2e), rgb(0x2f2f32)}, rgb(0xfa2d48), 0, 0, BarPlace::Top, false),
+            look(false, {rgb(0xf3e8dc), rgb(0xfdf8f1), rgb(0xf7eee3), rgb(0xffffff), rgb(0xefe3d5)}, rgb(0xb0552d), 14, 16, BarPlace::Centred, false),
+            look(true, {rgb(0x000000), rgb(0x141414), rgb(0x141414), rgb(0x000000), rgb(0x222222)}, rgb(0x1ed760), 10, 10, BarPlace::Bottom, true),
+            look(true, {rgb(0x1a1530), rgb(0x272045), rgb(0x211a3c), rgb(0x34295c), rgb(0x34295c)}, rgb(0xb79cff), 12, 14, BarPlace::Centred, false)};
+}
+
+xaml::FrameworkElement LooksPicture(const State& state) {
+    constexpr double kSceneWidth = 304, kSceneHeight = 206;
+    constexpr auto kNextLook = std::chrono::milliseconds(1500);
+    auto scene = std::make_shared<LookScene>(kSceneWidth, kSceneHeight);
+    xaml::FrameworkElement root = scene->Root();
+    root.HorizontalAlignment(xaml::HorizontalAlignment::Center);
+    root.VerticalAlignment(xaml::VerticalAlignment::Center);
+    scene->Show(SampleLooks()[0]);
+    if (!MotionAllowed()) return root;
+    state->count = root.DispatcherQueue().CreateTimer();
+    state->count.Interval(kNextLook);
+    OnUiTick(state->count, [scene, shown = std::size_t{0}](auto&&, auto&&) mutable {
+        const auto looks = SampleLooks();
+        shown = (shown + 1) % looks.size();
+        scene->Show(looks[shown]);
+    });
+    state->count.Start();
+    return root;
+}
+
+xaml::FrameworkElement BarsPicture() {
+    constexpr std::array<double, 7> kDays{0.42, 0.66, 0.38, 0.74, 0.58, 1.0, 0.82};
+    constexpr double kBarWidth = 30, kTallest = 190, kBetween = 12;
+    constexpr int kGrowMs = 700, kAfterMs = 60;
+    controls::StackPanel chart;
+    chart.Orientation(controls::Orientation::Horizontal);
+    chart.Spacing(kBetween);
+    chart.Height(kTallest);
+    chart.HorizontalAlignment(xaml::HorizontalAlignment::Center);
+    chart.VerticalAlignment(xaml::VerticalAlignment::Center);
+    const double best = *std::max_element(kDays.begin(), kDays.end());
+    int index = 0;
+    for (double day : kDays) {
+        controls::Border bar;
+        bar.Width(kBarWidth);
+        bar.Height(day * kTallest);
+        bar.VerticalAlignment(xaml::VerticalAlignment::Bottom);
+        bar.CornerRadius(xaml::CornerRadius{8, 8, 8, 8});
+        bar.Background(day == best ? Solid(0xffd2ae) : Solid(0xffffff, 130));
+        const uirender::Entrance grow{uirender::Entrance::Move::GrowUp, kGrowMs, static_cast<double>(300 + kAfterMs * index++)};
+        bar.Loaded([grow](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+            Guarded([&] { motion::Arrive(sender.as<xaml::FrameworkElement>(), grow); });
+        });
+        chart.Children().Append(bar);
+    }
+    return chart;
+}
+
 xaml::FrameworkElement PictureOf(const State& state, const ReleaseScene& scene) {
     switch (scene.kind) {
         case ReleaseScene::Kind::Number: return NumberPicture(state, scene);
         case ReleaseScene::Kind::Tiles: return TilesPicture();
         case ReleaseScene::Kind::Card: return CardPicture(scene);
         case ReleaseScene::Kind::Icon: return IconPicture(scene);
+        case ReleaseScene::Kind::Looks: return LooksPicture(state);
+        case ReleaseScene::Kind::Bars: return BarsPicture();
         case ReleaseScene::Kind::Cover: break;
     }
     return nullptr;

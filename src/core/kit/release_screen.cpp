@@ -29,8 +29,9 @@ double NumberOf(const Json& object, std::string_view key) {
 
 ReleaseScene SceneOf(const Json* value, std::string_view language) {
     using Kind = ReleaseScene::Kind;
-    constexpr std::array<std::pair<std::string_view, Kind>, 5> kKinds{{
-        {"cover", Kind::Cover}, {"number", Kind::Number}, {"tiles", Kind::Tiles}, {"card", Kind::Card}, {"icon", Kind::Icon}}};
+    constexpr std::array<std::pair<std::string_view, Kind>, 7> kKinds{{
+        {"cover", Kind::Cover}, {"number", Kind::Number}, {"tiles", Kind::Tiles}, {"card", Kind::Card}, {"icon", Kind::Icon},
+        {"looks", Kind::Looks}, {"bars", Kind::Bars}}};
     ReleaseScene scene;
     if (!value) return scene;
     const std::string kind = TextIn(value->Find("kind"), language);

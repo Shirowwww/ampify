@@ -19,6 +19,8 @@ struct ReleaseScene {
         Tiles,   // scattered squares fall into order
         Card,    // a song's card with a button
         Icon,    // one symbol of Segoe Fluent Icons
+        Looks,   // a small Apple Music that goes from one look to the next
+        Bars,    // a chart that grows
     };
     Kind kind = Kind::Cover;
     double from = 0, to = 0;

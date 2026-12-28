@@ -35,6 +35,8 @@ TEST_CASE(APictureThatCannotBeDrawnLeavesTheCover) {
     CHECK(kindOf(R"({"kind":"film"})") == ReleaseScene::Kind::Cover);
     CHECK(kindOf(R"({"kind":"icon"})") == ReleaseScene::Kind::Cover);
     CHECK(kindOf(R"({"kind":"icon","glyph":"E8D6"})") == ReleaseScene::Kind::Icon);
+    CHECK(kindOf(R"({"kind":"looks"})") == ReleaseScene::Kind::Looks);
+    CHECK(kindOf(R"({"kind":"bars"})") == ReleaseScene::Kind::Bars);
 }
 
 TEST_CASE(AFileWithoutHighlightsShowsNoScreen) {

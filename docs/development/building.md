@@ -114,7 +114,8 @@ python tools/whats_new.py try         # shows it in the installed Ampify: Settin
 python tools/whats_new.py check       # every language filled, texts that fit, known pictures
 ```
 
-Each one has a title, a text and a picture: the release's cover, a number that counts, tiles, a song's card or an icon.
+Each one has a title, a text and a picture: the release's cover, a number that counts, tiles, a chart, a song's card, a
+small Apple Music that changes its look, or an icon.
 The head of the tool lists what each picture takes. A small release can leave the file alone: its panel shows the earlier
 highlights to those who skipped that release, and the changelog alone to the others.
 
