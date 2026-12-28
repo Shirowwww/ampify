@@ -12,12 +12,15 @@ TEST_CASE(Json_ParsesNestedValuesAndDumpsThemBack) {
     CHECK(value->Dump() == R"({"b":[1,2.5,true,null],"a":{"s":"x"}})");
     CHECK(value->Find("a")->Find("s")->AsString() != nullptr);
     CHECK(*value->Find("a")->Find("s")->AsString() == "x");
+    CHECK(value->Find("missing") == nullptr);
+    CHECK(*ampify::Json::Parse("-2.5e1")->AsNumber() == -25.0);
 }
 
 TEST_CASE(Json_DecodesEscapesAndSurrogatePairs) {
     auto value = ampify::Json::Parse(R"("\u00e9\n\ud83c\udfb5")");
     CHECK(value.has_value());
     CHECK(*value->AsString() == "\xC3\xA9\n\xF0\x9F\x8E\xB5");  // é, newline, U+1F3B5
+    CHECK(*ampify::Json::Parse(R"("tab\there \"q\"")")->AsString() == "tab\there \"q\"");
 }
 
 TEST_CASE(Json_RejectsMalformedInput) {
@@ -28,7 +31,9 @@ TEST_CASE(Json_RejectsMalformedInput) {
     CHECK(!ampify::Json::Parse("\"\x01\""));            // raw control character
     CHECK(!ampify::Json::Parse("\"ab\x01\""));          // and after other characters
     CHECK(!ampify::Json::Parse("\"\\ud800\""));         // lone surrogate
+    CHECK(!ampify::Json::Parse("\"raw\nline\""));       // a line break too
     CHECK(!ampify::Json::Parse("{} {}"));               // trailing text
+    CHECK(!ampify::Json::Parse(""));
 }
 
 TEST_CASE(Json_LimitsNestingDepth) {

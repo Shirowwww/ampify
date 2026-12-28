@@ -691,10 +691,13 @@ TEST_CASE(AmpPlayer_ReadsTheCoverAndTheLyricsOfTheItem) {
     CHECK(g.unexpected == 0);
 }
 
+// Retry delays no test has to wait for: one that never comes, however busy the PC, and one already over.
+constexpr unsigned long long kRetryNeverMs = 24ull * 3600 * 1000, kRetryAtOnceMs = 0;
+
 TEST_CASE(AmpPlayer_ASecondTrackIsReadAgainAndLyricsLateAreRetried) {
     Reset();
     Hook hook(FakeActivation);
-    ampify::win::AmpPlayer player;
+    ampify::win::AmpPlayer player(kRetryNeverMs);
     std::string failure;
     CHECK(player.Activate(failure));
     g.haveLyrics = 0;
@@ -712,29 +715,31 @@ TEST_CASE(AmpPlayer_ASecondTrackIsReadAgainAndLyricsLateAreRetried) {
     CHECK(g.lyricsRequested == 0);
 
     // Lyrics that show up some seconds later are found by the retry.
-    g.queueId = 44;
+    ampify::win::AmpPlayer later(kRetryAtOnceMs);
+    CHECK(later.Activate(failure));
     g.haveLyrics = 0;
-    CHECK(!player.Read()->lyricsAvailable);
+    CHECK(!later.Read()->lyricsAvailable);
     g.haveLyrics = 1;
-    Sleep(3200);
-    CHECK(player.Read()->lyricsAvailable);
+    CHECK(later.Read()->lyricsAvailable);
     CHECK(g.unexpected == 0);
 }
 
 TEST_CASE(AmpPlayer_ATrackAsksItsWordTimedLyricsByItsDescriptorAgainUntilApplesPlayerAnswers) {
     Reset();
     Hook hook(FakeActivation);
-    ampify::win::AmpPlayer player;
+    ampify::win::AmpPlayer player(kRetryNeverMs);
     std::string failure;
     CHECK(player.Activate(failure));
     g.itemDescriptor = true;
     CHECK(player.Read().has_value());
     CHECK(g.wordsRequested == 1);
     CHECK(player.Read().has_value() && g.wordsRequested == 1);  // not before the retry delay
-    Sleep(3200);
-    CHECK(player.Read().has_value() && g.wordsRequested == 2);  // no answer: asked again
     g.queueId = 43;
-    CHECK(player.Read().has_value() && g.wordsRequested == 3);  // a new track asks at once
+    CHECK(player.Read().has_value() && g.wordsRequested == 2);  // a new track asks at once
+    ampify::win::AmpPlayer later(kRetryAtOnceMs);
+    CHECK(later.Activate(failure));
+    CHECK(later.Read().has_value() && g.wordsRequested == 3);
+    CHECK(later.Read().has_value() && g.wordsRequested == 4);  // no answer: asked again
     CHECK(g.lyricsRequested == 0);  // never the now playing lyrics, Apple's panes' own request
     CHECK(g.unexpected == 0);
 }

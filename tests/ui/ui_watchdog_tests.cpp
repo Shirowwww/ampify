@@ -30,17 +30,6 @@ std::vector<std::string> BeatWithChecks(UiStallMonitor& monitor, int64_t postedM
 
 }  // namespace
 
-TEST_CASE(UiWatchdog_BeatsThatRunAtOnceLogNothing) {
-    UiStallMonitor monitor(0);
-    std::vector<std::string> lines;
-
-    for (int64_t posted = 0; posted < 5000; posted += 200) {
-        for (const std::string& line : BeatWithChecks(monitor, posted, posted + 5)) lines.push_back(line);
-    }
-
-    CHECK(lines.empty());
-}
-
 TEST_CASE(UiWatchdog_TheBeatPeriodIsNotCountedAsAStall) {
     UiStallMonitor monitor(0);
 

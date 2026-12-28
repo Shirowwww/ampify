@@ -2,8 +2,6 @@
 // item, named popups shown and closed by code, the title read and reset, storage.clear, the uri predicates, Apple
 // Music's version and the active theme, ConfirmDialog and useArtworkColor.
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -15,11 +13,10 @@
 #include "../../src/core/ui/ui_model.hpp"
 #include "../../src/core/ui/ui_vocab.hpp"
 #include "../fake_host.hpp"
+#include "../support.hpp"
 #include "../test.hpp"
 
 namespace {
-
-namespace fs = std::filesystem;
 
 struct InfoHost : ampify::test::FakeHost, ampify::AppInfoHost {
     std::string theme = "ember";
@@ -31,29 +28,16 @@ struct InfoHost : ampify::test::FakeHost, ampify::AppInfoHost {
     }
 };
 
-struct Fixture {
-    InfoHost host;
-    std::ostringstream out;
-    ampify::Journal journal{out, [] { return std::string("t"); }};
-
+struct Fixture : ampify::test::ElementFixture<InfoHost> {
     std::unique_ptr<ampify::ScriptExtension> Make(ampify::Host& on, const std::string& id, const std::string& permissions,
                                                const std::string& main) {
-        fs::path dir = fs::temp_directory_path() / "ampify-tests" / ("extras-api-" + id);
-        fs::remove_all(dir);
-        fs::create_directories(dir);
-        const std::string manifest =
-            R"({"id":")" + id + R"(","name":"Demo","version":"1.0.0","kind":"extension","author":"Shirowwww",)" +
-            R"("description":"Test.","kitApi":"1.0","main":"main.js","permissions":[)" + permissions + "]}";
-        std::ofstream(dir / "main.js") << main;
-        ampify::ManifestResult result = ampify::ParseManifest(manifest, id, 1, [](const std::string&) { return true; });
-        return std::make_unique<ampify::ScriptExtension>(*result.manifest, dir, on, journal);
+        return ElementFixture::Make({.id = id, .permissions = permissions}, main, on);
     }
     std::unique_ptr<ampify::ScriptExtension> Make(const std::string& id, const std::string& permissions,
                                                const std::string& main) {
         return Make(host, id, permissions, main);
     }
 
-    bool Logged(const std::string& text) const { return out.str().find(text) != std::string::npos; }
     bool HasPopup(const std::string& id) {
         for (const auto& popup : host.ui.Popups()) {
             if (popup.id == id) return true;

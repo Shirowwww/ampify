@@ -76,7 +76,3 @@ TEST_CASE(FsModule_WritesOnlyInTheElementFolder) {
     CHECK(f.Logged("size RangeError"));
     CHECK(ReadText(f.host.outputRoot / "fs-demo" / "now-playing.txt") == "Title - Artist");
 }
-
-TEST_CASE(Permissions_FsOutputIsKnown) {
-    CHECK(ampify::IsKnownPermission("fs.output"));
-}

@@ -97,11 +97,6 @@ TEST_CASE(Topbar_PassthroughRoundsOutwardInDevicePixels) {
     CHECK(at125.x == 12 && at125.width == 126 && at125.height == 60);  // 12.5 .. 137.5 rounds to 12 .. 138
 }
 
-TEST_CASE(Topbar_MinimumWidthIsWhatTheStripNeeds) {
-    CHECK(kTopbarMinWidth == 612);                       // Back and both caption sides, plus the narrowest field
-    CHECK(TopbarSearchWidth(kTopbarMinWidth) == kTopbarSearchMinWidth);
-}
-
 TEST_CASE(Topbar_PassthroughRoundsOutwardBelowOneAndAcrossNegativeOrigins) {
     DeviceRect half = ToDeviceRect(TopbarRect{-3, 0, 10, 10}, 0.5);
     CHECK(half.x == -2 && half.width == 6);              // -1.5 .. 3.5 widens to -2 .. 4

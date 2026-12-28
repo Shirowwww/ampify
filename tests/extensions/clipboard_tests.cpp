@@ -1,7 +1,5 @@
 // Ampify.clipboard (copy and paste, each behind its own permission) and Ampify.keyboard.unbind, with a fake host.
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
 #include <optional>
 #include <sstream>
@@ -11,11 +9,10 @@
 #include "../../src/core/natives/clipboard.hpp"
 #include "../../src/core/extensions/script_extension.hpp"
 #include "../fake_host.hpp"
+#include "../support.hpp"
 #include "../test.hpp"
 
 namespace {
-
-namespace fs = std::filesystem;
 
 struct ClipboardFakeHost : ampify::test::FakeHost, ampify::ClipboardHost {
     std::optional<std::string> clipboard;
@@ -33,29 +30,15 @@ struct ClipboardFakeHost : ampify::test::FakeHost, ampify::ClipboardHost {
     }
 };
 
-struct Fixture {
-    ClipboardFakeHost host;
-    std::ostringstream out;
-    ampify::Journal journal{out, [] { return std::string("t"); }};
-
+struct Fixture : ampify::test::ElementFixture<ClipboardFakeHost> {
     std::unique_ptr<ampify::ScriptExtension> Make(ampify::Host& on, const std::string& id, const std::string& permissions,
                                                const std::string& main) {
-        fs::path dir = fs::temp_directory_path() / "ampify-tests" / ("clip-" + id);
-        fs::remove_all(dir);
-        fs::create_directories(dir);
-        const std::string manifest =
-            R"({"id":")" + id + R"(","name":"Demo","version":"1.0.0","kind":"extension","author":"Shirowwww",)" +
-            R"("description":"Test.","kitApi":"1.0","main":"main.js","permissions":[)" + permissions + "]}";
-        std::ofstream(dir / "main.js") << main;
-        ampify::ManifestResult result = ampify::ParseManifest(manifest, id, 1, [](const std::string&) { return true; });
-        return std::make_unique<ampify::ScriptExtension>(*result.manifest, dir, on, journal);
+        return ElementFixture::Make({.id = id, .permissions = permissions}, main, on);
     }
     std::unique_ptr<ampify::ScriptExtension> Make(const std::string& id, const std::string& permissions,
                                                const std::string& main) {
         return Make(host, id, permissions, main);
     }
-
-    bool Logged(const std::string& text) const { return out.str().find(text) != std::string::npos; }
 };
 
 }  // namespace

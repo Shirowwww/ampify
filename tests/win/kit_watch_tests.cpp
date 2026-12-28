@@ -12,9 +12,9 @@ using ampify::win::KitWatch;
 
 namespace {
 
-// Windows signals a change a moment after the write: looked at for up to a second.
+// Windows signals a change a moment after the write: looked at for up to a minute, for a busy PC.
 bool MovedSoon(KitWatch& watch) {
-    for (int look = 0; look < 50; look++) {
+    for (int look = 0; look < 3000; look++) {
         if (watch.Moved()) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }

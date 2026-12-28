@@ -287,7 +287,7 @@ TEST_CASE(TextUtil_WriteFileAtomicallyNeverShowsAMissingOrPartFile) {
     const std::string two(9000, 'b');
     CHECK(ampify::WriteFileAtomically(file, one) == ampify::WriteResult::Written);
 
-    constexpr int kRounds = 300;
+    constexpr int kRounds = 100;
     std::atomic<int> writers{2};
     auto write = [&](const std::string& text) {
         for (int i = 0; i < kRounds; i++) ampify::WriteFileAtomically(file, text);

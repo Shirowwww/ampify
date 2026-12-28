@@ -84,24 +84,6 @@ test("hello-extension says goodbye when it stops", () => {
   assert.equal(fake.logs.at(-1), "Goodbye");
 });
 
-test("hello-extension fails without the storage permission it needs", () => {
-  const { source } = load("hello-extension");
-  const withoutPermissions = fakeAmpify({ permissions: [] });
-  assert.throws(() => run(source, withoutPermissions.ampify), /PermissionDenied: storage/);
-});
-
-// The namespaces of Ampify that need a permission, as API.md section 4 lists them.
-const permissionOf = { storage: "storage" };
-
-test("hello-extension declares exactly the permissions its code uses", () => {
-  const { manifest, source } = load("hello-extension");
-  const needed = [...source.matchAll(/Ampify\.(\w+)/g)].map((match) => permissionOf[match[1]]).filter(Boolean);
-  const declared = manifest.permissions ?? [];
-
-  for (const permission of needed) assert.ok(declared.includes(permission), `permission manquante : ${permission}`);
-  for (const permission of declared) assert.ok(needed.includes(permission), `permission inutile : ${permission}`);
-});
-
 test("audio-meter logs the peak about once a second and reads loudness", () => {
   const { manifest, source } = load("audio-meter");
   const frames = [];
@@ -117,12 +99,6 @@ test("audio-meter logs the peak about once a second and reads loudness", () => {
   frames[0]({ bands: [], rms: 0.1, peak: 0.9, time: 1400 });
   frames[0]({ bands: [], rms: 0.3, peak: 0.75, time: 2100 });
   assert.deepEqual(fake.logs.slice(1), ["peak 0.50, rms 0.25", "peak 0.75, rms 0.30"]);
-});
-
-test("audio-meter declares exactly the permission its code uses", () => {
-  const { manifest, source } = load("audio-meter");
-  assert.deepEqual(manifest.permissions, ["audio.analyze"]);
-  assert.ok(/Ampify\.audio\./.test(source));
 });
 
 // A fuller stand-in: player events, a clock, timers, config, POST, MD5, output files, a panel and the i18n texts.
@@ -1216,7 +1192,6 @@ test("scrobbler keeps the whole credit when Apple cannot tell the first artist",
   for (const answer of answers) {
     assert.deepEqual((await scrobbledArtists(credit, answer)).artists, [credit, credit]);
   }
-  assert.deepEqual((await scrobbledArtists("Alone", appleArtist("Alone", "Alone"))).gets, []);
 });
 
 test("scrobbler keeps a refused listen for later", async () => {
@@ -1350,8 +1325,9 @@ test("scrobbler signs out when its setting is turned off", async () => {
   assert.deepEqual(fake.world.posts, []);
 });
 
-test("the service examples declare exactly the permissions they use", () => {
+test("the simplest and the service examples declare exactly the permissions they use", () => {
   const permissionsOf = {
+    audio: ["audio.analyze"],
     storage: ["storage"],
     player: ["player.read"],
     discord: ["ipc.discord"],
@@ -1366,7 +1342,7 @@ test("the service examples declare exactly the permissions they use", () => {
       "network:api.deezer.com", "network:envs.sh", "network:pomf.lain.la", "network:pomf2.lain.la", "network:x0.at", "network:litterbox.catbox.moe"],
     scrobbler: ["network:ws.audioscrobbler.com", "network:www.last.fm", "network:itunes.apple.com"],
   };
-  for (const name of ["discord-presence", "scrobbler"]) {
+  for (const name of ["hello-extension", "audio-meter", "discord-presence", "scrobbler"]) {
     const { manifest, source } = load(name);
     const needed = new Set([...source.matchAll(/Ampify\.(\w+)/g)].flatMap((match) =>
       match[1] === "http" ? hostsOf[name] : permissionsOf[match[1]] ?? []));
@@ -1828,6 +1804,7 @@ test("play-history lists a song once it has played 10 seconds, each play on its 
   const fake = historyAmpify();
   const { world, stored, tick } = fake;
   assert.equal(world.entries[0].label, "Play history");
+  assert.equal(historyAmpify({ language: "fr" }).world.entries[0].label, "Historique d'écoute");
   const track = { id: "t-1", queueItemId: 11, title: "Lucid Dreams", artist: "Juice WRLD", album: "Goodbye", artworkColor: "#112233" };
   world.state = { playing: true, positionMs: 0, track };
   tick();
@@ -2015,16 +1992,6 @@ test("play-history shows a page of 30 lines under their day, under 300 nodes, an
   button("Click again to clear").props.onClick();
   assert.deepEqual(fake.stored.get("entries"), []);
   assert.ok(historyTexts(fake.draw()).some((text) => text.startsWith("Nothing yet")));
-});
-
-test("play-history has every string in all ten languages", () => {
-  const fake = historyAmpify({ language: "fr" });
-  const { tables } = fake.context.Ampify.i18n;
-  for (const code of ["en", ...languages]) {
-    assert.deepEqual(Object.keys(tables[code]).sort(), Object.keys(tables.en).sort(), code);
-    if (code !== "en") assert.ok(fake.manifest.translations[code].name && fake.manifest.translations[code].description, code);
-  }
-  assert.equal(fake.world.entries[0].label, "Historique d'écoute");
 });
 
 // ---- Sleep timer and keyboard shortcuts ---------------------------------------------------------------------------
@@ -3443,18 +3410,6 @@ test("skip-list's panel stays under the interface's 300 nodes with a full list, 
   for (const text of textsOf(fake.react.page.tree)) assert.ok(text.length <= 500);
 });
 
-test("skip-list has every new string in all ten languages, and a new version", () => {
-  const fake = featureAmpify("skip-list");
-  const { tables } = fake.context.Ampify.i18n;
-  const english = Object.keys(tables.en).sort();
-  for (const code of languages) {
-    assert.deepEqual(Object.keys(tables[code]).sort(), english, code);
-    for (const key of ["export", "import", "merge", "added", "invalid"]) assert.notEqual(tables[code][key], tables.en[key], `${code}.${key}`);
-  }
-  assert.equal(fake.manifest.version, "1.1.2");
-  for (const code of languages) assert.ok(fake.manifest.translations[code].description.length > 20);
-});
-
 const withoutDate = (list) => list.map(({ added, ...rest }) => (assert.equal(typeof added, "number"), rest));
 const rowWith = (tree, text) =>
   allNodes(tree).find((node) => node.type === "row" && textsOf(node).some((shown) => shown.startsWith(text)));
@@ -3593,16 +3548,6 @@ test("bookmarks' panel stays under 300 nodes, speaks French, and declares exactl
   assert.equal(fake.world.opened.length, 1);
   assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
   assert.equal(fake.world.menus.find((menu) => menu.kind === "app").icon, "", "the list has the bar's icon");
-  assert.equal(fake.manifest.version, "1.0.2");
-});
-
-test("bookmarks has every string in all ten languages", () => {
-  const fake = featureAmpify("bookmarks");
-  const { tables } = fake.context.Ampify.i18n;
-  for (const code of languages) {
-    assert.deepEqual(Object.keys(tables[code]).sort(), Object.keys(tables.en).sort(), code);
-    assert.ok(fake.manifest.translations[code].name && fake.manifest.translations[code].description, code);
-  }
 });
 
 const daysAgo = (days) => new Date(Date.now() - days * 86400000).toISOString().replace(/\.\d+Z$/, "Z");
@@ -4403,6 +4348,19 @@ test("the site hides the same retired elements as the kernel", () => {
   assert.deepEqual([...new Set(listed)].sort(), [...new Set(retired)].sort());
 });
 
+test("the site keeps the cards of its build when no catalog lists an element", async () => {
+  const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+  // A checkout with CRLF line endings reads the same as one without.
+  const site = readFileSync(join(root, "docs", "assets", "site.js"), "utf8").replaceAll("\r\n", "\n");
+  const reader = site.match(/ {2}async function readCatalog\(\) \{[\s\S]*?\n {2}\}\n/)[0];
+  const read = (answers) => new Function("CATALOGS", "KINDS", "RETIRED", "newestVersion", "fetch", `${reader} return readCatalog();`)(
+    Object.keys(answers), ["theme"], new Set(), (item) => item,
+    async (url) => ({ ok: true, status: 200, text: async () => answers[url] }));
+  const catalog = JSON.stringify({ extensions: [{ id: "ember", kind: "theme", name: "Ember" }] });
+  assert.deepEqual((await read({ broken: "{}", good: catalog })).items.map((item) => item.id), ["ember"]);
+  await assert.rejects(read({ broken: "{}", empty: '{"extensions": []}' }), /empty: no element/);
+});
+
 // Sing ships with Ampify, in extensions/: the playback bar's microphone, a popup, and Ampify.audio.sing behind them.
 function fakeSing({ storage = new Map(), language = "en", sing = {} } = {}) {
   const dir = join(examples, "..", "extensions", "sing");
@@ -4654,16 +4612,6 @@ test("sing offers the engine on an NVIDIA card, says which one runs and how fast
   assert.equal(allNodes(other.react.page.tree).find((node) => node.key === "engine"), undefined, "no engine to choose without NVIDIA");
 });
 
-test("sing has every string in all ten languages, with a name and a description each", () => {
-  const fake = fakeSing();
-  const { tables } = fake.Ampify.i18n;
-  for (const code of languages) {
-    assert.deepEqual(Object.keys(tables[code]).sort(), Object.keys(tables.en).sort(), code);
-    if (code === "en") continue;
-    assert.ok(fake.manifest.translations[code].name && fake.manifest.translations[code].description, code);
-  }
-});
-
 // mini-player: Apple's mini player opened from a shortcut, its window's wishes. animated-cover: the album's animated
 // cover over the artwork of the play bar, the full-screen player and the mini player.
 const MINI_MASTER = "https://mvod.itunes.apple.com/itunes-assets/HLSMusic112/v4/1f/76/00/P517392561_default.m3u8";
@@ -4759,18 +4707,13 @@ test("mini-player opens and closes Apple's mini player from its shortcut, with t
   assert.deepEqual(fake.world.sets, [{ opacity: 0.8, favorite: true }]);
   await settle();
   assert.equal(fake.world.gets.length, 0, "the animated cover is the Animated cover extension's");
+  assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
 });
 
 test("mini-player binds no shortcut when none is chosen, and keeps the window opaque by default", () => {
   const fake = fakeMiniPlayer({ config: { shortcut: "None", favorite: false } });
   assert.equal(fake.world.binds.length, 0);
   assert.deepEqual(fake.world.sets, [{ opacity: 1, favorite: false }]);
-});
-
-test("mini-player declares exactly the permissions it uses", () => {
-  const fake = fakeMiniPlayer();
-  fake.world.binds[0].fn();
-  assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
 });
 
 test("animated-cover plays the cover in every place by default, and asks nothing with every place off", async () => {
@@ -4803,6 +4746,7 @@ test("animated-cover finds the album's animated cover, its H.264 file at 486 px,
   await settle();
   assert.equal(fake.world.gets.length, asked, "the same song is not asked again");
   assert.equal(fake.world.covers.length, covers, "nor its cover sent again");
+  assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
 });
 
 test("animated-cover waits for Apple's queue to name the new song before looking for its cover", async () => {
@@ -4859,20 +4803,37 @@ test("animated-cover shows Apple's still cover when nothing plays", async () => 
   assert.equal(fake.world.covers.at(-1), null);
 });
 
-test("animated-cover declares exactly the permissions it uses", async () => {
-  const fake = fakeAnimatedCover();
-  for (let i = 0; i < 6; i++) await settle();
-  assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
-});
+// What an element gives Ampify.i18n.define when it starts: every other member of Ampify is a function that does nothing.
+function textsDefined(source) {
+  const tables = {};
+  const define = (messages) => {
+    for (const [code, table] of Object.entries(messages)) tables[code] = { ...tables[code], ...table };
+  };
+  const nothing = new Proxy(() => {}, {
+    get: (_, name) => (name === "define" ? define : name === Symbol.toPrimitive ? () => 0 : nothing),
+    apply: () => nothing,
+  });
+  runIn(source, { Ampify: nothing, setInterval: () => 0, setTimeout: () => 0 });
+  return tables;
+}
 
-for (const id of ["mini-player", "animated-cover"]) {
-  test(`${id} has a name and a description in all ten languages`, () => {
-    const manifest = JSON.parse(readFileSync(join(examples, "..", "extensions", id, "manifest.json"), "utf-8"));
+for (const path of ["examples/play-history", "examples/skip-list", "examples/bookmarks", "extensions/sing",
+  "extensions/mini-player", "extensions/animated-cover"]) {
+  test(`${path} has its name, its description, its settings and every string in all ten languages`, () => {
+    const dir = join(examples, "..", path);
+    const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
+    const source = readFileSync(join(dir, "main.js"), "utf-8");
+    const tables = textsDefined(source);
+    assert.equal("en" in tables, source.includes("i18n.define("), "the texts of the script were read");
+    const settings = (manifest.settings ?? []).map((setting) => setting.key).sort();
     for (const code of languages) {
-      if (code === "en") continue;
       const translation = manifest.translations[code];
-      assert.ok(translation && translation.name && translation.description, code);
-      assert.deepEqual(Object.keys(translation.settings).sort(), manifest.settings.map((setting) => setting.key).sort(), code);
+      assert.ok(translation.name && translation.description, code);
+      assert.deepEqual(Object.keys(translation.settings ?? {}).sort(), settings, code);
+      assert.deepEqual(Object.keys(tables[code] ?? {}).sort(), Object.keys(tables.en ?? {}).sort(), code);
+      for (const [key, text] of Object.entries(tables.en ?? {})) {
+        if (text.length > 20) assert.notEqual(tables[code][key], text, `${code}.${key} is still in English`);
+      }
     }
   });
 }

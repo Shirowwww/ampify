@@ -150,15 +150,8 @@ TEST_CASE(SettingsCatalog_TurningTheRemoteOnCreatesItsSecretTokenOnce) {
     CHECK(ampify::remote::IsValidToken(token));
     CHECK(!ampify::FillDerivedSettings(settings, "remote.enabled"));
     CHECK(settings.GetString("remote.token", "") == token);
+    CHECK(ampify::RemoteTokenToCreate(std::string("short")).has_value());  // one the server would refuse
     CHECK(ampify::IsSecretSetting("remote.token") && !ampify::IsSecretSetting("remote.port"));
-}
-
-TEST_CASE(SettingsCatalog_TheKernelAndTheCommandLineCreateTheSameToken) {
-    CHECK(ampify::RemoteTokenToCreate(std::nullopt).has_value());
-    CHECK(ampify::RemoteTokenToCreate(std::string("short")).has_value());
-    std::optional<std::string> token = ampify::RemoteTokenToCreate(std::nullopt);
-    CHECK(token && ampify::remote::IsValidToken(*token));
-    CHECK(!ampify::RemoteTokenToCreate(token));
 }
 
 TEST_CASE(SettingsCatalog_TogglesFallBackToTheDefaultTheirRowShows) {

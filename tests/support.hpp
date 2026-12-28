@@ -156,14 +156,15 @@ inline Manifest ParseTestManifest(const std::string& text, const std::string& fo
     return *result.manifest;
 }
 
-// One element in a scratch folder of its own.
+// One element in a scratch folder of its own. Its manifest is read from the text: only main.js is written, since an
+// antivirus makes each file cost more than the test.
 struct ElementFolder {
     ScratchDir dir;
     Manifest manifest;
 
     ElementFolder(const ManifestSpec& spec, const std::string& main)
         : dir(spec.id), manifest(ParseTestManifest(ManifestJson(spec), spec.id)) {
-        WriteElement(dir.path(), spec, main);
+        WriteFile(dir / "main.js", main);
     }
 };
 
@@ -263,13 +264,32 @@ private:
     std::string before_;
 };
 
+// A sine, one sample after the other, `step` radians apart: each is turned from the one before, which takes a tenth
+// of the time of a std::sin.
+class SineWave {
+public:
+    SineWave(double phase, double step)
+        : sine_(std::sin(phase)), cosine_(std::cos(phase)), turnSine_(std::sin(step)), turnCosine_(std::cos(step)) {}
+
+    double Next() {
+        const double now = sine_;
+        sine_ = now * turnCosine_ + cosine_ * turnSine_;
+        cosine_ = cosine_ * turnCosine_ - now * turnSine_;
+        return now;
+    }
+
+private:
+    double sine_, cosine_, turnSine_, turnCosine_;
+};
+
 // Interleaved sine, the same on every channel.
 inline std::vector<float> Sine(double frequency, double amplitude, double sampleRate, size_t frames, int channels = 2,
                                size_t phase = 0) {
     std::vector<float> out(frames * static_cast<size_t>(channels));
+    const double step = 2 * std::numbers::pi * frequency / sampleRate;
+    SineWave wave(step * static_cast<double>(phase), step);
     for (size_t i = 0; i < frames; i++) {
-        float value = static_cast<float>(
-            amplitude * std::sin(2 * std::numbers::pi * frequency * static_cast<double>(i + phase) / sampleRate));
+        const float value = static_cast<float>(amplitude * wave.Next());
         for (int c = 0; c < channels; c++) out[i * static_cast<size_t>(channels) + static_cast<size_t>(c)] = value;
     }
     return out;

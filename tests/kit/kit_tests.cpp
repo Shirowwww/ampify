@@ -23,15 +23,6 @@ std::string ReadAll(const fs::path& file) {
 
 }  // namespace
 
-TEST_CASE(KitLayout_InstalledFilesAreTheFourTheInstallerCopies) {
-    std::vector<std::string_view> files = ampify::InstalledFiles();
-    CHECK(files.size() == 4);
-    CHECK(files[0] == "ampify_launcher.exe");
-    CHECK(files[1] == "ampify_kernel.dll");
-    CHECK(files[2] == "ampify_setup.exe");
-    CHECK(files[3] == "ampify.exe");  // beside the kernel: the Marketplace page runs it (Ampify.kit.run)
-}
-
 TEST_CASE(KitLayout_AnUpdateLeavesOldCopiesAndTheTextFilesOfItsPackage) {
     // What `ampify update --apply` leaves in the install folder, and the uninstaller then removes.
     CHECK(ampify::IsUpdateLeftover("ampify.exe.old"));

@@ -118,32 +118,6 @@ std::optional<ampify::Json> ParseStrict(std::string_view text, std::string& erro
 
 }  // namespace
 
-TEST_CASE(Json_ParsesNestedDocument) {
-    std::string error;
-    std::optional<ampify::Json> document = ParseStrict(R"({"a": [1, -2.5e1, true, null, "x"], "b": {"c": false}})", error);
-    CHECK(document.has_value());
-    if (!document) return;
-    const ampify::Json* a = document->Find("a");
-    CHECK(a != nullptr && a->IsArray() && a->AsArray()->size() == 5);
-    CHECK(a && *(*a->AsArray())[1].AsNumber() == -25.0);
-    CHECK(a && (*a->AsArray())[3].IsNull());
-    const ampify::Json* b = document->Find("b");
-    CHECK(b && b->Find("c") && !*b->Find("c")->AsBool());
-    CHECK(document->Find("missing") == nullptr);
-}
-
-TEST_CASE(Json_StrictDecodesEscapesAndSurrogatePairs) {
-    std::string error;
-    std::optional<ampify::Json> document = ParseStrict(R"(["é", "🎵", "tab\there\n", "\"q\""])", error);
-    CHECK(document.has_value() && document->AsArray()->size() == 4);
-    if (!document || document->AsArray()->size() != 4) return;
-    const ampify::Json::Array& items = *document->AsArray();
-    CHECK(*items[0].AsString() == "\xC3\xA9");          // é
-    CHECK(*items[1].AsString() == "\xF0\x9F\x8E\xB5");  // U+1F3B5
-    CHECK(*items[2].AsString() == "tab\there\n");
-    CHECK(*items[3].AsString() == "\"q\"");
-}
-
 TEST_CASE(Json_ReadsADocumentSavedWithAByteOrderMark) {
     // Notepad and PowerShell 5 start a UTF-8 file with EF BB BF: both readers of manifest.json skip it.
     std::optional<ampify::Json> kernel = ampify::Json::Parse("\xEF\xBB\xBF{\"id\": \"my-theme\"}");
@@ -153,45 +127,11 @@ TEST_CASE(Json_ReadsADocumentSavedWithAByteOrderMark) {
     CHECK(cli && cli->Find("id") && cli->Find("id")->AsString() && *cli->Find("id")->AsString() == "my-theme");
 }
 
-TEST_CASE(Json_RejectsMalformedDocuments) {
+TEST_CASE(Json_RefusesARepeatedMemberOnlyWhenAsked) {
     std::string error;
-    CHECK(!ParseStrict(R"({"a": 1,})", error).has_value());
-    CHECK(!ParseStrict(R"({"a": 1} x)", error).has_value());
-    error.clear();
     CHECK(!ParseStrict(R"({"a": 1, "a": 2})", error).has_value());
     CHECK(error.find("duplicate member") != std::string::npos);
     CHECK(ampify::Json::Parse(R"({"a": 1, "a": 2})").has_value());  // the kernel's own files allow it
-    CHECK(!ParseStrict("\"unterminated", error).has_value());
-    CHECK(!ParseStrict("[01]", error).has_value());
-    CHECK(!ParseStrict("\"\\ud800\"", error).has_value());
-    CHECK(!ParseStrict("\"raw\ncontrol\"", error).has_value());
-    CHECK(!ParseStrict("", error).has_value());
-}
-
-TEST_CASE(Json_RefusesExcessiveNesting) {
-    std::string deep(100, '[');
-    deep += std::string(100, ']');
-    std::string error;
-    CHECK(!ParseStrict(deep, error).has_value());
-    CHECK(error.find("nesting") != std::string::npos);
-}
-
-TEST_CASE(Json_QuoteEscapesControlCharacters) {
-    CHECK(ampify::Json::Quote("a\"b\\c\n") == "\"a\\\"b\\\\c\\n\"");
-    CHECK(ampify::Json::Quote(std::string(1, '\x01')) == "\"\\u0001\"");
-}
-
-TEST_CASE(Manifest_ValidExtensionParses) {
-    std::vector<std::string> errors;
-    std::optional<ampify::Manifest> manifest = ParseAuthored(kValidExtension, errors);
-    CHECK(errors.empty());
-    CHECK(manifest.has_value());
-    if (!manifest) return;
-    CHECK(manifest->id == "demo");
-    CHECK(manifest->name == "Demo");
-    CHECK(manifest->kind == ampify::ElementKind::Extension);
-    CHECK(manifest->main && *manifest->main == "main.js");
-    CHECK(manifest->permissions.size() == 2);
 }
 
 TEST_CASE(Manifest_RejectsUnknownKeysAndMissingFields) {
@@ -212,23 +152,6 @@ TEST_CASE(Manifest_RejectsBadIdVersionKindAndAuthor) {
     CHECK(MentionsField(with("\"1.2.3\"", "\"1.2\""), "version"));
     CHECK(MentionsField(with("\"extension\"", "\"plugin\""), "kind"));
     CHECK(MentionsField(with("\"Shirowwww\"", "\"-bad\""), "author"));
-}
-
-TEST_CASE(Manifest_RejectsUnsupportedKitApiMajor) {
-    std::string text = kValidExtension;
-    text.replace(text.find("\"1.0\""), 5, "\"2.0\"");
-    CHECK(MentionsField(ErrorsOf(text), "kitApi: unsupported API version"));
-    CHECK(ErrorsOf(kValidExtension).empty());
-}
-
-TEST_CASE(Manifest_RejectsUnknownPermissionAndDuplicates) {
-    std::string text = kValidExtension;
-    text.replace(text.find("\"storage\""), 9, "\"fairplay\"");
-    CHECK(MentionsField(ErrorsOf(text), "permissions[0]"));
-
-    std::string duplicate = kValidExtension;
-    duplicate.replace(duplicate.find("\"network:api.example.com\""), 25, "\"storage\"");
-    CHECK(MentionsField(ErrorsOf(duplicate), "permissions[1]: duplicate value"));
 }
 
 TEST_CASE(Manifest_CountsCharactersNotBytes) {
@@ -332,8 +255,7 @@ TEST_CASE(Catalog_PublicCatalogIsValid) {
     const std::string name(url.substr(url.rfind('/') + 1));
     std::string path = std::string(AMPIFY_SOURCE_DIR) + "/../ampify-catalog/" + name;
     if (!std::filesystem::exists(path)) {
-        std::cout << "Catalog: no ampify-catalog clone next to the repository, test skipped\n";
-        return;
+        SKIP("no ampify-catalog clone next to the repository");
     }
     std::vector<std::string> errors;
     std::optional<ampify::Catalog> catalog = ampify::ParseCatalog(ReadFile(path), false, errors);
@@ -573,13 +495,6 @@ TEST_CASE(Archive_DetectsLinksInExtractedTree) {
     std::error_code ec;
     std::filesystem::create_directory_symlink(root / "manifest.json", root / "link.json", ec);
     if (!ec) CHECK(ampify::ContainsLink(root));
-}
-
-TEST_CASE(Version_ComparesNumerically) {
-    CHECK(ampify::CompareDottedVersions("0.10.0", "0.9.0") == 1);
-    CHECK(ampify::CompareDottedVersions("v1.2.3", "1.2.3") == 0);
-    CHECK(ampify::CompareDottedVersions("1.2", "1.2.0") == 0);
-    CHECK(ampify::CompareDottedVersions("0.1.0", "0.2.0") == -1);
 }
 
 TEST_CASE(Release_ParsesGitHubJson) {
@@ -907,34 +822,6 @@ TEST_CASE(ZipPiece_RefusesBytesThatAreNotOneWholeSafeEntry) {
     WriteFile(root / "escape.part", escaping);
     CHECK(ampify::cli::CloseZipPiece(root / "escape.part", entry).find("../ab") == 0);
     CHECK(ReadFile(root / "escape.part") == escaping);  // left as it was
-}
-
-TEST_CASE(Manifest_ProcessesAreOneOrTwoDistinctNames) {
-    const std::string base =
-        R"({"id": "demo", "name": "Demo", "version": "1.0.0", "kind": "extension", "author": "Shirowwww", )"
-        R"("description": "Test.", "kitApi": "1.0", "main": "main.js", )";
-    std::vector<std::string> errors;
-    CHECK(ParseAuthored(base + R"("processes": ["ui"]})", errors).has_value());
-    CHECK(ParseAuthored(base + R"("processes": ["ui", "engine"]})", errors).has_value());
-    CHECK(errors.empty());
-    CHECK(!ParseAuthored(base + R"("processes": []})", errors).has_value());
-    CHECK(!ParseAuthored(base + R"("processes": ["ui", "ui"]})", errors).has_value());
-    CHECK(!ParseAuthored(base + R"("processes": ["gpu"]})", errors).has_value());
-    CHECK(!errors.empty());
-}
-
-
-TEST_CASE(Manifest_TypeIsScriptOrModuleForTheCli) {
-    const std::string base =
-        R"({"id": "demo", "name": "Demo", "version": "1.0.0", "kind": "extension", "author": "Shirowwww", )"
-        R"("description": "Test.", "kitApi": "1.0", "main": "main.js", )";
-    std::vector<std::string> errors;
-    std::optional<ampify::Manifest> module = ParseAuthored(base + R"("type": "module"})", errors);
-    CHECK(module && module->module);
-    CHECK(ParseAuthored(base + R"("type": "script"})", errors).has_value());
-    CHECK(errors.empty());
-    CHECK(!ParseAuthored(base + R"("type": "commonjs"})", errors).has_value());
-    CHECK(MentionsField(errors, "type: invalid value"));
 }
 
 // The command line takes every member of a translation the kernel takes.

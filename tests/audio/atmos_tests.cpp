@@ -221,10 +221,10 @@ TEST_CASE(Leveler_LevelsAnAtmosTrackToTheStereoTarget) {
     atmos::AtmosLeveler leveler(config, kRate, kRate);
 
     // Two stereo tracks at -16 LUFS set the target.
+    const std::vector<float> stereo = ToneAtLufs(kRate, 2, 40.0, -16.0);
     for (const char* id : {"stereo-1", "stereo-2"}) {
         leveler.StartTrack(id, false);
-        std::vector<float> tone = ToneAtLufs(kRate, 2, 40.0, -16.0);
-        leveler.Feed(tone.data(), tone.size() / 2, 1.0f);
+        leveler.Feed(stereo.data(), stereo.size() / 2, 1.0f);
     }
     leveler.StartTrack("atmos-a", true);
     CHECK(leveler.StereoHistory().Size() == 2);
@@ -251,10 +251,10 @@ TEST_CASE(Leveler_AQuietStartDoesNotPushASongUpUntilItIsKnown) {
     constexpr double kRate = 48000;
     atmos::LevelerConfig config;
     atmos::AtmosLeveler leveler(config, kRate, kRate);
+    const std::vector<float> stereo = ToneAtLufs(kRate, 2, 40.0, -16.0);
     for (const char* id : {"stereo-1", "stereo-2"}) {
         leveler.StartTrack(id, false);
-        std::vector<float> tone = ToneAtLufs(kRate, 2, 40.0, -16.0);
-        leveler.Feed(tone.data(), tone.size() / 2, 1.0f);
+        leveler.Feed(stereo.data(), stereo.size() / 2, 1.0f);
     }
 
     // Heard for the first time, a song 8 dB under the target from its start: it keeps the gain it starts at.
@@ -281,10 +281,10 @@ TEST_CASE(Leveler_AShortSongHeardWholeIsKnownToo) {
     constexpr double kSongSeconds = 100.0;  // shorter than settleSeconds and minSecondsToTrust together
     atmos::LevelerConfig config;
     atmos::AtmosLeveler leveler(config, kRate, kRate);
+    const std::vector<float> stereo = ToneAtLufs(kRate, 2, 40.0, -16.0);
     for (const char* id : {"stereo-1", "stereo-2"}) {
         leveler.StartTrack(id, false);
-        std::vector<float> tone = ToneAtLufs(kRate, 2, 40.0, -16.0);
-        leveler.Feed(tone.data(), tone.size() / 2, 1.0f);
+        leveler.Feed(stereo.data(), stereo.size() / 2, 1.0f);
     }
     std::vector<float> song = ToneAtLufs(kRate, 2, kSongSeconds, -24.0);
     leveler.StartTrack("atmos-short", true, kSongSeconds);
@@ -337,10 +337,10 @@ TEST_CASE(Leveler_AtmosPeakCeilingUsesTheRawObjectPeak) {
     atmos::LevelerConfig config;
     config.settleSeconds = 0;
     atmos::AtmosLeveler leveler(config, kRate, kRate);
+    const std::vector<float> stereo = ToneAtLufs(kRate, 2, 40.0, -10.0);
     for (const char* id : {"stereo-1", "stereo-2"}) {
         leveler.StartTrack(id, false);
-        std::vector<float> tone = ToneAtLufs(kRate, 2, 40.0, -10.0);
-        leveler.Feed(tone.data(), tone.size() / 2, 1.0f);
+        leveler.Feed(stereo.data(), stereo.size() / 2, 1.0f);
     }
 
     leveler.StartTrack("peaky", true);
@@ -364,10 +364,10 @@ TEST_CASE(Leveler_StereoAt96kAndAtmosAt48kAreBothMeasured) {
     CHECK(leveler.StreamRate() == 96000);
     CHECK(leveler.ObjectRate() == 48000);
 
+    const std::vector<float> stereo = ToneAtLufs(96000, 2, 40.0, -16.0);
     for (const char* id : {"stereo-1", "stereo-2"}) {
         leveler.StartTrack(id, false);
-        std::vector<float> tone = ToneAtLufs(96000, 2, 40.0, -16.0);
-        leveler.Feed(tone.data(), tone.size() / 2, 1.0f);
+        leveler.Feed(stereo.data(), stereo.size() / 2, 1.0f);
     }
     leveler.StartTrack("atmos", true);
     CHECK(leveler.StereoHistory().Size() == 2);

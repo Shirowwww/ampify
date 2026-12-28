@@ -25,6 +25,7 @@
 
 using namespace ampify::sing;
 using ampify::Json;
+using ampify::test::SineWave;
 
 namespace {
 
@@ -76,9 +77,8 @@ std::vector<float> BandNoise(unsigned seed) {
     };
     for (int tone = 0; tone < 40; tone++) {
         const double hz = 200 + next() * 14800, phase = next() * 2 * kPi;
-        for (size_t i = 0; i < kChunk; i++) {
-            out[i] += static_cast<float>(0.02 * std::sin(2 * kPi * hz * static_cast<double>(i) / kModelRate + phase));
-        }
+        SineWave wave(phase, 2 * kPi * hz / kModelRate);
+        for (float& value : out) value += static_cast<float>(0.02 * wave.Next());
     }
     return out;
 }
@@ -86,8 +86,9 @@ std::vector<float> BandNoise(unsigned seed) {
 std::vector<float> Sine(int rate, double seconds, double hz, double left, double right) {
     const size_t frames = static_cast<size_t>(seconds * rate);
     std::vector<float> out(frames * 2);
+    SineWave wave(0, 2 * kPi * hz / rate);
     for (size_t i = 0; i < frames; i++) {
-        const double value = std::sin(2 * kPi * hz * static_cast<double>(i) / rate);
+        const double value = wave.Next();
         out[i * 2] = static_cast<float>(left * value);
         out[i * 2 + 1] = static_cast<float>(right * value);
     }
@@ -98,11 +99,11 @@ std::vector<float> Sine(int rate, double seconds, double hz, double left, double
 std::vector<float> Song(int rate, double seconds) {
     const size_t frames = static_cast<size_t>(seconds * rate);
     std::vector<float> out(frames * 2);
+    const double turn = 2 * kPi / rate;
+    SineWave left(0, 440 * turn), leftHigh(0, 3000 * turn), right(1, 660 * turn), rightHigh(0, 2000 * turn);
     for (size_t i = 0; i < frames; i++) {
-        const double t = static_cast<double>(i) / rate;
-        out[i * 2] = static_cast<float>(0.3 * std::sin(2 * kPi * 440 * t) + 0.1 * std::sin(2 * kPi * 3000 * t));
-        out[i * 2 + 1] =
-            static_cast<float>(0.25 * std::sin(2 * kPi * 660 * t + 1) + 0.1 * std::sin(2 * kPi * 2000 * t));
+        out[i * 2] = static_cast<float>(0.3 * left.Next() + 0.1 * leftHigh.Next());
+        out[i * 2 + 1] = static_cast<float>(0.25 * right.Next() + 0.1 * rightHigh.Next());
     }
     return out;
 }
@@ -1000,23 +1001,6 @@ TEST_CASE(Sing_PackDownloadsOnlyWhatAModelStillLacks) {
     CHECK(pack::DownloadSize(standard.path(), pack::kPrecise) == pack::kPrecise.download.size);
     CHECK(pack::FindModel("precise") == &pack::kPrecise);
     CHECK(pack::FindModel("loud") == nullptr);
-}
-
-TEST_CASE(Sing_PackLookAnswersReadyAndDownloadSizeTogether) {
-    ampify::test::ScratchDir empty("sing-pack"), standard("sing-pack"), noMarker("sing-pack");
-    FillPack(standard.path());
-    FillPack(noMarker.path());
-    std::filesystem::remove(noMarker.path() / std::string(pack::kStandard.marker));
-
-    for (const auto* folder : {&empty, &standard, &noMarker}) {
-        for (const pack::Model* model : pack::kModels) {
-            const pack::Look look = pack::LookAt(folder->path(), *model);
-            CHECK(look.ready == pack::Ready(folder->path(), *model));
-            CHECK(look.downloadSize == pack::DownloadSize(folder->path(), *model));
-        }
-    }
-    CHECK(pack::LookAt(standard.path(), pack::kStandard).ready);
-    CHECK(pack::LookAt(noMarker.path(), pack::kStandard).downloadSize == pack::kStandard.download.size);
 }
 
 TEST_CASE(Sing_StudioStreamHoldsTheDelayAndLessWhileItFillsAgain) {

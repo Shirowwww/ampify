@@ -59,7 +59,3 @@ TEST_CASE(OrphanAgent_ARefusedIdIsForgottenOnceItsProcessIsGone) {
 
     CHECK(untried == std::vector<uint32_t>({120}));
 }
-
-TEST_CASE(OrphanAgent_GraceIsTenSeconds) {
-    CHECK(ampify::kOrphanGraceMs == 10000);
-}

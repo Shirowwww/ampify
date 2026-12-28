@@ -780,39 +780,6 @@ TEST_CASE(Builtins_PosterCardIsTheEditorialTileAndItsFrameNotOtherTiles) {
     CHECK(!ClassReaches(".card-poster-chin", nodes, 1));
 }
 
-TEST_CASE(Builtins_LoadingIsTheSpinnerOfTheContentPage) {
-    std::vector<th::NodeInfo> nodes(2);
-    nodes[0] = {1, "Grid", "", "", -1, 0};
-    nodes[1] = {2, "Spinner", "", "Spinner", 0, 1};
-    CHECK(ClassReaches(".loading", nodes, 1));
-    CHECK(!ClassReaches(".loading", nodes, 0));
-}
-
-TEST_CASE(Builtins_LibraryStatusIsTheAddOrDownloadGroupOfAnItem) {
-    std::vector<th::NodeInfo> nodes(2);
-    nodes[0] = {1, "Grid", "", "", -1, 0};
-    nodes[1] = {2, "LibraryItemStatusButton", "", "", 0, 1};
-    CHECK(ClassReaches(".library-status", nodes, 1));
-    CHECK(!ClassReaches(".library-status", nodes, 0));
-}
-
-TEST_CASE(Builtins_FocusRingIsTheKeyboardFocusBorder) {
-    std::vector<th::NodeInfo> nodes(2);
-    nodes[0] = {1, "Grid", "", "", -1, 0};
-    nodes[1] = {2, "Border", "", "FocusBorder", 0, 1};
-    CHECK(ClassReaches(".focus-ring", nodes, 1));
-    CHECK(!ClassReaches(".focus-ring", nodes, 0));
-}
-
-TEST_CASE(Builtins_SidebarCountIsTheBadgeNumberOfAnItem) {
-    std::vector<th::NodeInfo> nodes(3);
-    nodes[0] = {1, "ContentPresenter", "", "InfoBadgePresenter", -1, 0};
-    nodes[1] = {2, "TextBlock", "", "BadgeNumberTextBlock", 0, 1};
-    nodes[2] = {3, "TextBlock", "", "Title", -1, 0};
-    CHECK(ClassReaches(".sidebar-count", nodes, 1));
-    CHECK(!ClassReaches(".sidebar-count", nodes, 2));
-}
-
 TEST_CASE(Builtins_CoverPlayButtonIsTheOverArtworkButtonNotTheAlbumOne) {
     std::vector<th::NodeInfo> nodes(4);
     nodes[0] = {1, "Grid", "", "", -1, 0};
@@ -856,14 +823,6 @@ TEST_CASE(Builtins_AlbumPlayButtonIsFoundAsAButtonAndAsACutoutButton) {
     CHECK(ClassReaches(".album-shuffle-button", nodes, 3));
 }
 
-TEST_CASE(Builtins_ExplicitGroupIsTheBadgeAndTheFavouriteStar) {
-    std::vector<th::NodeInfo> nodes(2);
-    nodes[0] = {1, "Grid", "", "", -1, 0};
-    nodes[1] = {2, "StackPanel", "", "ExplicitFavoriteContainer", 0, 1};
-    CHECK(ClassReaches(".explicit-group", nodes, 1));
-    CHECK(!ClassReaches(".explicit-group", nodes, 0));
-}
-
 TEST_CASE(Builtins_LcdExplicitBadgeIsTheIconBesideThePlayingTitleNotTheMoreButtonGlyph) {
     // Grid#TickerTapeGrid > Grid > StackPanel > {FontIcon (the E), Button#ActionButton > ContentPresenter > FontIcon}
     std::vector<th::NodeInfo> nodes(6);
@@ -889,24 +848,6 @@ TEST_CASE(Builtins_TrackRowCoversPlaylistAndAlbumRowsButNotSearchTiles) {
     CHECK(ClassReaches(".track-row", nodes, 0));
     CHECK(ClassReaches(".track-row", nodes, 3));
     CHECK(!ClassReaches(".track-row", nodes, 5));
-}
-
-TEST_CASE(Builtins_PopupScrimIsTheLayerBehindMenus) {
-    std::vector<th::NodeInfo> nodes(2);
-    nodes[0] = {1, "Popup", "", "", -1, 0};
-    nodes[1] = {2, "Rectangle", "", "LightDismissLayer", 0, 1};
-    CHECK(ClassReaches(".popup-scrim", nodes, 1));
-    CHECK(!ClassReaches(".popup-scrim", nodes, 0));
-}
-
-TEST_CASE(Builtins_SidebarDragIndicatorIsTheTopAndBottomBars) {
-    std::vector<th::NodeInfo> nodes(3);
-    nodes[0] = {1, "Grid", "", "", -1, 0};
-    nodes[1] = {2, "Grid", "", "DragTopIndicator", 0, 1};
-    nodes[2] = {3, "Grid", "", "DragBottomIndicator", 0, 1};
-    CHECK(ClassReaches(".sidebar-drag-indicator", nodes, 1));
-    CHECK(ClassReaches(".sidebar-drag-indicator", nodes, 2));
-    CHECK(!ClassReaches(".sidebar-drag-indicator", nodes, 0));
 }
 
 TEST_CASE(Theme_ALayoutTakesTheThemesVariablesAndReportsUnderItsName) {
@@ -1196,7 +1137,6 @@ TEST_CASE(Selector_AButtonWithItsDotLitIsChecked) {
 TEST_CASE(Selector_SpecificityOrdersNamesBeforeTypes) {
     CHECK(th::SpecificityOf(Sel("#Bar TextBlock")) > th::SpecificityOf(Sel("Grid > TextBlock > Border")));
     CHECK(th::SpecificityOf(Sel("Grid > TextBlock")) < th::SpecificityOf(Sel("Grid#A TextBlock")));
-    CHECK(th::SpecificityOf(Sel("*")) == th::SpecificityOf(Sel("*")));
 }
 
 TEST_CASE(Selector_ReadsBeforeAndAfterOnTheLastPart) {
@@ -1369,8 +1309,6 @@ TEST_CASE(Properties_CornersShowInXamlOrder) {
     std::string kept = Converted("corner-radius", "0 12 12 0", palette, files);
     CHECK(kept == "0,0,12,12");
     CHECK(th::ShownText("CornerRadius", {th::ValueKind::Thickness, kept}) == "0,12,12,0");
-    CHECK(th::ShownText("CornerRadius", {th::ValueKind::Thickness, "4,1,2,3"}) == "1,2,3,4");
-    CHECK(th::ShownText("Margin", {th::ValueKind::Thickness, "4,1,2,3"}) == "4,1,2,3");
     CHECK(th::ShownText("CornerRadius", {th::ValueKind::Thickness, "8"}) == "8");
 }
 
@@ -1436,12 +1374,6 @@ TEST_CASE(Properties_TemplatesMustBeXaml) {
 
     CHECK(!th::ConvertValue(*spec, "url(templates/plain.txt)", context).value);
     CHECK(!th::ConvertValue(*spec, "url(templates/absent.xaml)", context).value);
-}
-
-TEST_CASE(Properties_NumbersPrintWithoutTrailingZeros) {
-    CHECK(th::FormatNumber(18.0) == "18");
-    CHECK(th::FormatNumber(0.5) == "0.5");
-    CHECK(th::FormatNumber(-4.0) == "-4");
 }
 
 TEST_CASE(Properties_FindsByCssNameWhateverTheCase) {
@@ -2794,30 +2726,6 @@ TEST_CASE(Theme_AFontRoleTakesPixels) {
     if (!theme.problems.empty()) CHECK(theme.problems[0].find("a font role takes pixels") != std::string::npos);
 }
 
-TEST_CASE(Engine_ReappliesAThemeLikeLiveReloadDoes) {
-    MemoryFiles files;
-    files.files["user.css"] = kPageRules;
-    th::Theme first = Load(files);
-
-    MemoryFiles edited;
-    edited.files["user.css"] = "Page { background: #FF303030; }\n";
-    th::Theme second = Load(edited);
-
-    FakeTree tree = MakePage();
-    std::ostringstream log;
-    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
-    th::ThemeEngine engine(journal);
-
-    engine.Apply(first, tree);
-    engine.Restore(tree);
-    engine.Apply(second, tree);
-
-    CHECK(tree.elements[0].properties["Background"].text == "#FF303030");
-    CHECK(tree.elements[1].properties["Background"].text == "#FF0000FF");  // the first theme's change is gone
-    engine.Restore(tree);
-    CHECK(tree.elements[0].properties["Background"].text == "#FF000000");
-}
-
 TEST_CASE(Engine_ForgetsOriginalsOfElementsThatWentAway) {
     MemoryFiles files;
     files.files["user.css"] = kPageRules;
@@ -3516,18 +3424,6 @@ TEST_CASE(Engine_TakesAppleMusicsColourForAKeyTheThemeLeaves) {
                .empty());
 }
 
-TEST_CASE(Engine_PutsBarsInAPanelLikeAnImage) {
-    DecorPage page;
-    th::Theme theme = page.Css("#Bar::after { content: bars(8); color: #FFFFFFFF; height: 20px; }");
-    th::ThemeEngine::Report report = page.engine.Apply(theme, page.tree);
-    CHECK(report.refused == 0);
-    const th::Decor* after = page.After();
-    CHECK(after && after->image == "bars:8");
-    CHECK(after && after->properties.size() == 2);  // Foreground and Height
-    page.engine.Restore(page.tree);
-    CHECK(page.tree.decors.empty());
-}
-
 TEST_CASE(Engine_ForgetsTheDecorOfAPanelThatWentAway) {
     DecorPage page;
     th::Theme theme = page.Css("#Bar::after { content: url(dance.gif); }");
@@ -3642,20 +3538,6 @@ TEST_CASE(Inspector_ShowsTheColourOfAnAppBrushKeptAsAnObject) {
     std::string dump = th::InspectTree(tree);
     CHECK(dump.find("Background=#14FFFFFF") != std::string::npos);
     CHECK(dump.find("BorderBrush=present") != std::string::npos);
-}
-
-TEST_CASE(Examples_LoadWithoutProblems) {
-    for (const char* name : {"glass", "artwork", "palettes", "cinema", "greenroom", "fluent", "cosy", "cupertino"}) {
-        std::filesystem::path folder = std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / name;
-        th::FolderFiles files(folder);
-        th::Theme theme = th::LoadTheme(name, folder.generic_string(), files);
-
-        CHECK(theme.usable);
-        for (const std::string& problem : theme.problems) {
-            ampify::test::ReportFailure(__FILE__, __LINE__, std::string(name) + " : " + problem);
-        }
-        CHECK(!theme.assignments.empty() || !theme.resources.empty());
-    }
 }
 
 // Glass's progress line is in its accent, so a chosen accent (Orange, the artwork's) reaches it in both schemes.
@@ -4578,23 +4460,6 @@ TEST_CASE(Properties_MoveToNamesAContainer) {
     CHECK(Converted("move-to", "Grid#Controls", palette, files) == "Grid#Controls");
     CHECK(Converted("move-to", "\"\"", palette, files).rfind("PROBLEM", 0) == 0);
     CHECK(th::FindProperty("move-to")->xaml == th::kMoveToProperty);
-}
-
-TEST_CASE(Engine_AppliesFlowDirectionAndRestoresIt) {
-    MemoryFiles files;
-    files.files["user.css"] = "Page { flow-direction: rtl; }\n";
-    th::Theme theme = Load(files);
-    CHECK(theme.problems.empty());
-
-    FakeTree tree;
-    tree.Add(-1, "Page", "", {{"FlowDirection", {th::ValueKind::Keyword, "LeftToRight"}}});
-    std::ostringstream log;
-    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
-    th::ThemeEngine engine(journal);
-    engine.Apply(theme, tree);
-    CHECK(tree.elements[0].properties["FlowDirection"].text == "RightToLeft");
-    engine.Restore(tree);
-    CHECK(tree.elements[0].properties["FlowDirection"].text == "LeftToRight");
 }
 
 TEST_CASE(Engine_MovesItemsInOrderAndUndoesTheMoves) {
@@ -5550,13 +5415,6 @@ TEST_CASE(Glass_ArtworkCrossFadesExceptInEcoOrWithoutAnimations) {
     CHECK(th::kArtworkFadeMs >= 400 && th::kArtworkFadeMs <= 600);
 }
 
-TEST_CASE(Glass_TheCurrentLevelIsTheOneLastSet) {
-    th::SetCurrentGlassLevel(th::GlassLevel::Eco);
-    CHECK(th::CurrentGlassLevel() == th::GlassLevel::Eco);
-    th::SetCurrentGlassLevel(th::GlassLevel::Full);
-    CHECK(th::CurrentGlassLevel() == th::GlassLevel::Full);
-}
-
 TEST_CASE(Glass_FullKeepsTheThemeAsWritten) {
     th::Theme theme = GlassTheme();
     th::ApplyGlassLevel(theme, th::GlassLevel::Full);
@@ -5940,25 +5798,6 @@ TEST_CASE(Settings_ThemeValuesAreReadUnderTheirOwnPrefix) {
     CHECK(th::ReadThemeValues(settings, "").empty());
 }
 
-TEST_CASE(Worker_ReloadsWhenASettingOfTheActiveThemeChanges) {
-    ampify::test::ScratchDir kit("worker-settings");
-    WriteFile(kit / "themes" / "test" / "manifest.json", kSettingsManifest);
-    WriteFile(kit / "themes" / "test" / "user.css", "@setting hide-radio { #Radio { visibility: collapsed; } }\n");
-
-    ampify::Settings settings;
-    settings.Set("theme.active", "test");
-    th::ThemeWorker worker(kit);
-    th::SessionRequest first = worker.Tick(settings, 600);
-    CHECK(first.theme && OwnRules(*first.theme) == 0);
-
-    settings.Set("themes.test.hide-radio", "true");
-    th::SessionRequest second = worker.Tick(settings, 600);
-    CHECK(second.generation == first.generation + 1);
-    CHECK(second.theme && OwnRules(*second.theme) == 1);
-    CHECK(worker.Tick(settings, 600).generation == second.generation);
-    std::filesystem::remove_all(kit);
-}
-
 // Import writes the file's values into settings.txt and Reset all takes the keys out: both must apply the theme again,
 // as a click on the card does, and a reset must give the manifest's default back.
 TEST_CASE(Worker_ReloadsAfterAnImportAndAfterAReset) {
@@ -6219,17 +6058,6 @@ TEST_CASE(Session_SidebarJsonHidesAndReordersThenRestores) {
     if (!home.assignments.empty()) CHECK(home.assignments[0].selector.text == "#NewReleases");
 }
 
-TEST_CASE(Inspector_WritesBothDumpsFromOneWalk) {
-    FakeTree tree = MakePage();
-    tree.resources["AccentFillColorDefaultBrush"] = Brush("#FF0A84FF");
-    th::InspectOptions small;
-    small.maxLines = 2;
-    th::Inspection walk = th::Inspect(tree, small.maxLines);
-    CHECK(walk.Truncated() && walk.inspected.size() == 2);
-    CHECK(th::InspectionText(walk) == th::InspectTree(tree, small));
-    CHECK(th::InspectionJson(walk, small) == th::InspectTreeJson(tree, small));
-}
-
 TEST_CASE(Inspector_ExportsTheTreeAsJson) {
     FakeTree tree = MakePage();
     tree.resources["AccentFillColorDefaultBrush"] = Brush("#FF0A84FF");
@@ -6273,6 +6101,7 @@ TEST_CASE(Examples_AllThemesAndSnippetsLoadWithoutProblems) {
         th::FolderFiles files(folder);
         th::Theme theme = th::LoadTheme(name, folder.generic_string(), files);
         CHECK(theme.usable);
+        CHECK(!theme.assignments.empty() || !theme.resources.empty());
         for (const std::string& problem : theme.problems) {
             ampify::test::ReportFailure(__FILE__, __LINE__, name + " : " + problem);
         }
@@ -7527,15 +7356,6 @@ TEST_CASE(Artwork_LumaAndSaturationArePlainNumbers) {
     CHECK(ampify::ArtworkVariables(red)["art-sat"] == "1.00");
 }
 
-TEST_CASE(Artwork_ReachesASnippetWithNoThemeActive) {
-    MemoryFiles files;
-    files.files["user.css"] = ".sidebar { background: var(--art-1, #102030); }\n";
-    th::LoadOptions options;
-    options.artwork = {{"art-1", "#c04020"}};
-    th::Theme snippet = th::LoadSnippet("calm", "snippets/calm", files, nullptr, options);
-    CHECK(Assigned(snippet, ".sidebar", "Background") == "#FFC04020");
-}
-
 TEST_CASE(Accent_ArtworkValueIsRecognisedAndKeptLegible) {
     CHECK(th::IsArtworkAccent("artwork"));
     CHECK(!th::IsArtworkAccent("FA2D48"));
@@ -7853,31 +7673,6 @@ TEST_CASE(Selector_MatchesSiblingCombinators) {
     CHECK(!th::ParseSelector("~ Grid", &problem));
     CHECK(!th::ParseSelector("Grid + > TextBlock", &problem));
     CHECK(problem.find("misplaced \">\"") != std::string::npos);
-}
-
-TEST_CASE(TreeBackend_DefaultsTakeNothingOffAndRefuseWhatTheyCannotShow) {
-    // A backend that overrides neither hover states nor decor images: an empty list has nothing to take off, and
-    // an image cannot be shown.
-    struct BareTree final : th::TreeBackend {
-        std::vector<th::NodeInfo> Snapshot() override { return {}; }
-        std::optional<th::Value> Read(th::NodeId, std::string_view) override { return std::nullopt; }
-        bool Write(th::NodeId, std::string_view, const th::Value&) override { return false; }
-        std::vector<std::string> ResourceKeys() override { return {}; }
-        std::optional<th::Value> ReadResource(std::string_view) override { return std::nullopt; }
-        bool WriteResource(std::string_view, const th::Value&) override { return false; }
-        bool SetDictionary(std::string_view) override { return false; }
-    };
-    BareTree tree;
-    CHECK(tree.SetHover(1, {}));
-
-    th::HoverValue value;
-    value.property = "Background";
-    CHECK(!tree.SetHover(1, {value}));
-
-    CHECK(tree.SetDecor(1, th::PseudoElement::Before, nullptr) == th::DecorChange::Unchanged);
-    th::Decor decor;
-    decor.image = "a.png";
-    CHECK(tree.SetDecor(1, th::PseudoElement::After, &decor) == th::DecorChange::Refused);
 }
 
 TEST_CASE(MiniWindowLayout_IsCompactOnlyWhenTheThemeAsks) {

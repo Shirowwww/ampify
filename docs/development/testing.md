@@ -10,12 +10,13 @@ bench, and sound and looks need a real PC.
 
 ## Before a push
 
-Everything runs on your own PC: the build, `ampify_tests`, the Node and Python tests and `npm run lint:js`
+Everything runs on your own PC: the build, `python tools/run_tests.py` and `npm run lint:js`
 ([commands](building.md#tests)). Then open Apple Music with the build and look at what you changed.
 
 ## Write a unit test
 
 `tests/test.hpp` gives `TEST_CASE`, `CHECK`, `CHECK_NEAR`, `REQUIRE` (ends the case on failure) and `SKIP(reason)`.
+Wait for what the test expects (`pump.hpp`), never for a fixed time: the suite runs on all cores at once.
 Windows-only tests go in `tests/win/`, data in `tests/data/`.
 
 | Helper in `tests/support.hpp` | Use |

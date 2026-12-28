@@ -23,7 +23,7 @@ namespace ampify::win {
 
 class DiscordIpc {
 public:
-    // `pipeBase` is followed by 0 to 9. The tests keep the default name and skip when Discord holds it. Discord
+    // `pipeBase` is followed by 0 to 9. The tests take a name of their own: Discord holds the default one. Discord
     // accepts 5 updates in 20 s: changes closer than `minGap` wait, and only the latest one is sent.
     DiscordIpc(Journal& journal, std::wstring pipeBase = L"\\\\.\\pipe\\discord-ipc-",
                std::chrono::milliseconds minGap = std::chrono::milliseconds(4000));

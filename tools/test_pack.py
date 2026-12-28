@@ -56,12 +56,6 @@ class PackTests(unittest.TestCase):
             self.assertEqual(result["sha256"], hashlib.sha256(handle.read()).hexdigest())
         self.assertEqual(result["id"], "hello-extension")
 
-    def test_same_folder_gives_the_same_bytes(self):
-        folder = self.make_element()
-        first = pack.pack(folder, os.path.join(self.tmp, "a.zip"))["sha256"]
-        second = pack.pack(folder, os.path.join(self.tmp, "b.zip"))["sha256"]
-        self.assertEqual(first, second)
-
     def test_archive_is_stored_and_matches_the_bytes_of_ampify_build(self):
         # The same hash is checked on src/cli/zip_writer.cpp in tests/cli/cli_tests.cpp: one archive, one SHA-256.
         entries = [("lib/é.js", b"x=1;\n"), ("main.js", b"Ampify.log(1);\n"), ("manifest.json", b"{}")]

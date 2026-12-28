@@ -1,7 +1,7 @@
 #pragma once
 
 // Network calls of an element finish on a worker thread and resolve on a later Pump: a test pumps until what it
-// expects shows up.
+// expects shows up. The limit only ends a wait for something that never comes: a busy PC may hold a thread for seconds.
 
 #include <chrono>
 #include <functional>
@@ -12,7 +12,7 @@
 namespace ampify::test {
 
 inline bool PumpUntil(ScriptExtension& element, const std::function<bool()>& done,
-                      std::chrono::milliseconds limit = std::chrono::seconds(5)) {
+                      std::chrono::milliseconds limit = std::chrono::seconds(60)) {
     auto deadline = std::chrono::steady_clock::now() + limit;
     for (;;) {
         element.Pump();

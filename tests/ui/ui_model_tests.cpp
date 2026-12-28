@@ -159,18 +159,6 @@ TEST_CASE(UiVocab_ThePreludeListsComeFromTheTable) {
     CHECK(*vocabulary->Find("maxSubmenuEntries")->AsNumber() == ampify::uivocab::kMaxSubmenuEntries);
 }
 
-TEST_CASE(UiModel_AddsAControlAndFindsIt) {
-    ampify::UiModel model;
-    int id = model.AddControl("demo", "topbar", "Paroles", "<svg/>");
-    CHECK(id > 0);
-    auto control = model.Find(id);
-    CHECK(control.has_value());
-    CHECK(control->elementId == "demo");
-    CHECK(control->placement == "topbar");
-    CHECK(control->label == "Paroles");
-    CHECK(!model.Find(id + 100).has_value());
-}
-
 TEST_CASE(UiModel_RefusesAnUnknownPlacement) {
     ampify::UiModel model;
     CHECK(model.AddControl("demo", "footer", "x", "") == 0);

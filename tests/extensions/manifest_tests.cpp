@@ -56,11 +56,7 @@ TEST_CASE(Manifest_RejectsAnIdThatDiffersFromTheFolder) {
     CHECK(!Check(kHello, "other-folder").manifest);
 }
 
-TEST_CASE(Manifest_RejectsUnknownAndDuplicatePermissions) {
-    std::string unknown = kHello;
-    unknown.replace(unknown.find("\"storage\""), 9, "\"filesystem\"");
-    CHECK(!Check(unknown, "hello-extension").manifest);
-
+TEST_CASE(Manifest_RejectsARepeatedPermission) {
     std::string duplicate = kHello;
     duplicate.replace(duplicate.find("\"network:api.listenbrainz.org\""), 30, "\"storage\"");
     CHECK(!Check(duplicate, "hello-extension").manifest);
@@ -79,6 +75,7 @@ TEST_CASE(Manifest_NamesNoSuggestionWhenNothingIsClose) {
     std::string unknown = kHello;
     unknown.replace(unknown.find("\"storage\""), 9, "\"filesystem\"");
     ampify::ManifestResult result = Check(unknown, "hello-extension");
+    CHECK(!result.manifest);
     CHECK(result.errors.size() == 1);
     CHECK(result.errors[0] == "permissions[0]: unknown permission: filesystem");
 }
@@ -117,11 +114,7 @@ TEST_CASE(Manifest_ShowsAnExampleWhenPermissionsIsNotAList) {
     CHECK(result.errors[0] == "permissions: list expected");
 }
 
-TEST_CASE(Manifest_AcceptsEveryPermissionOfTheV2Schema) {
-    for (const char* permission : {"ipc.discord", "midi.input", "library.write", "services.read", "ui.panel",
-                                   "ui.window", "ui.tray", "audio.gain", "player.control"}) {
-        CHECK(ampify::IsKnownPermission(permission));
-    }
+TEST_CASE(Manifest_KnowsNeitherAnUppercaseHostNorAnotherFilePermission) {
     CHECK(!ampify::IsKnownPermission("network:Api.Example.com"));  // hosts are lowercase
     CHECK(!ampify::IsKnownPermission("fs.write"));
 }

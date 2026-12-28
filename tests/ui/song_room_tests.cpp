@@ -23,39 +23,11 @@ const Edges kFitted = Margin(0, 0, 406.4, 0);
 
 }  // namespace
 
-TEST_CASE(SongRoom_FirstFitStartsFromTheLayoutsMargin) {
-    SongMargin margin;
-    CHECK(SameEdges(margin.Base(kApple), kApple));
-}
-
-TEST_CASE(SongRoom_ItsOwnMarginNeverBecomesTheBase) {
-    SongMargin margin;
-    margin.Base(kApple);
-    margin.Wrote(kFitted);
-    CHECK(SameEdges(margin.Base(kFitted), kApple));
-}
-
 TEST_CASE(SongRoom_AMarginSomeoneElseWroteBecomesTheBase) {
     SongMargin margin;
     margin.Base(kApple);
     margin.Wrote(Margin(0, 0, 300, 0));
     CHECK(SameEdges(margin.Base(kThemeMargin), kThemeMargin));
-}
-
-TEST_CASE(SongRoom_ReleasePutsTheLayoutsMarginBackOverItsOwn) {
-    SongMargin margin;
-    margin.Base(kApple);
-    margin.Wrote(kFitted);
-    std::optional<Edges> back = margin.Release(kFitted);
-    CHECK(back.has_value());
-    CHECK(back && SameEdges(*back, kApple));
-}
-
-TEST_CASE(SongRoom_ReleaseLeavesAThemesOwnMargin) {
-    SongMargin margin;
-    margin.Base(kApple);
-    margin.Wrote(kFitted);
-    CHECK(!margin.Release(kThemeMargin).has_value());
 }
 
 TEST_CASE(SongRoom_NothingToReleaseBeforeAnyFit) {

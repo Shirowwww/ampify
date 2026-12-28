@@ -19,17 +19,6 @@ ampify::PlayerSnapshot Snapshot(const std::string& trackId, const std::string& v
 
 }  // namespace
 
-TEST_CASE(PlayerWatcher_TheFirstSnapshotOnlyRecordsTheState) {
-    ampify::PlayerWatcher watcher;
-    CHECK(watcher.Poll(Snapshot("1", "v1", true)).empty());
-}
-
-TEST_CASE(PlayerWatcher_NoEventWhenNothingChanged) {
-    ampify::PlayerWatcher watcher;
-    watcher.Poll(Snapshot("1", "v1", true));
-    CHECK(watcher.Poll(Snapshot("1", "v1", true)).empty());
-}
-
 TEST_CASE(PlayerWatcher_ReportsAPauseAndAResume) {
     ampify::PlayerWatcher watcher;
     watcher.Poll(Snapshot("1", "v1", true));

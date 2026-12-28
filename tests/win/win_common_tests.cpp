@@ -97,7 +97,7 @@ TEST_CASE(WinCommon_ProcessWatchSeesAProgramStartAndEnd) {
     CHECK(watch.Running());
 
     TerminateProcess(started.hProcess, 0);
-    WaitForSingleObject(started.hProcess, 5000);
+    WaitForSingleObject(started.hProcess, 60000);
     CloseHandle(started.hThread);
     CloseHandle(started.hProcess);
     CHECK(!watch.Running());

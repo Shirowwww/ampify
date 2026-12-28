@@ -30,8 +30,7 @@ constexpr int kRemovePropertyChangedSlot = 7;
 constexpr DWORD kCommandTimeoutMs = 3000;
 constexpr unsigned long long kStringsEveryMs = 5000;
 // Apple may fetch the lyrics some seconds after a track starts, or later (when its lyrics panel opens).
-constexpr unsigned long long kLyricsRetryMs = 3000;
-// 200 tries of kLyricsRetryMs: the lyrics are looked for during 10 minutes.
+// 200 tries, 3 s apart: the lyrics are looked for during 10 minutes.
 constexpr int kLyricsMaxTries = 200;
 // GetLyricsAsync starts a download in Apple's player: a song without word-timed lyrics is asked three times, not for
 // 10 minutes.
@@ -104,7 +103,7 @@ bool TimedByWord(const RawLyrics& raw) { return raw.ttml.find("timing=\"Word\"")
 
 }  // namespace
 
-AmpPlayer::AmpPlayer() = default;
+AmpPlayer::AmpPlayer(unsigned long long lyricsRetryMs) : m_lyricsRetryMs(lyricsRetryMs) {}
 
 AmpPlayer::~AmpPlayer() { Drop(); }
 
@@ -251,7 +250,7 @@ std::optional<AmpReading> AmpPlayer::Read() {
         lyricsDue = lyricsDue && !m_lyrics;
         if (lyricsDue || wordsDue) {
             ++m_lyricsTries;
-            m_lyricsNextTry = now + kLyricsRetryMs;
+            m_lyricsNextTry = now + m_lyricsRetryMs;
             if (lyricsDue) {
                 if (itemLayout->lyricsInfo >= 0) m_lyrics = ReadLyrics(item, *itemLayout);
                 else m_lyricsTries = kLyricsMaxTries;

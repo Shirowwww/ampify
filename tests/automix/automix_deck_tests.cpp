@@ -9,9 +9,11 @@
 #include "../../src/core/automix/mix_plan.hpp"
 #include "../../src/core/automix/mix_session.hpp"
 #include "../../src/core/automix/tempo_stretch.hpp"
+#include "../support.hpp"
 #include "../test.hpp"
 
 using namespace ampify::automix;
+using ampify::test::SineWave;
 
 namespace {
 
@@ -25,14 +27,13 @@ std::vector<float> Song(double seconds, unsigned seed) {
     std::vector<float> song(frames * 2);
     unsigned state = seed;
     double low = 0;
+    SineWave root(0, 2 * kPi * 220 / kRate), tenth(1, 2 * kPi * 523.25 / kRate), slow(0, 2 * kPi * 0.7 / kRate);
     for (size_t i = 0; i < frames; i++) {
         state = state * 1664525u + 1013904223u;
         const double noise = (state >> 8) / 8388608.0 - 1.0;
         low += 0.2 * (noise - low);
-        const double t = static_cast<double>(i) / kRate;
-        const double tone = 0.3 * std::sin(2 * kPi * 220 * t) + 0.2 * std::sin(2 * kPi * 523.25 * t + 1);
-        const double swell = 0.6 + 0.4 * std::sin(2 * kPi * 0.7 * t);
-        const double value = (tone + 0.5 * low) * swell * 0.5;
+        const double tone = 0.3 * root.Next() + 0.2 * tenth.Next();
+        const double value = (tone + 0.5 * low) * (0.6 + 0.4 * slow.Next()) * 0.5;
         song[i * 2] = static_cast<float>(value);
         song[i * 2 + 1] = static_cast<float>(value * 0.8 + 0.05 * noise);
     }
@@ -57,6 +58,12 @@ std::vector<float> LoopedSong(double seconds, double bar, unsigned seed) {
     return song;
 }
 
+std::vector<float> BothSides(const std::vector<double>& mono, double level) {
+    std::vector<float> stereo(mono.size() * 2);
+    for (size_t i = 0; i < mono.size(); i++) stereo[i * 2] = stereo[i * 2 + 1] = static_cast<float>(mono[i] * level);
+    return stereo;
+}
+
 // Bright music: partials up to three quarters of the band, as loud high as low, each swelling at its own pace. Read
 // `delay` frames later, it is the same music exactly, as a second decoder that resamples it from another place gives
 // it: half a frame off, the two differ by 8 dB over the whole band. With a `drift`, frame n holds the music of frame
@@ -73,17 +80,14 @@ std::vector<float> Partials(double seconds, unsigned seed, double delay = 0, dou
     };
     std::vector<Partial> partials(kCount);
     for (Partial& p : partials) p = {100 * std::pow(90.0, next()), 2 * kPi * next(), 0.5 + 4 * next(), 2 * kPi * next()};
-    const size_t frames = static_cast<size_t>(seconds * kRate);
-    std::vector<float> song(frames * 2);
-    for (size_t i = 0; i < frames; i++) {
-        const double t = (static_cast<double>(i) * (1 + drift) - delay) / kRate;
-        double value = 0;
-        for (const Partial& p : partials) {
-            value += (0.6 + 0.4 * std::sin(2 * kPi * p.swellHz * t + p.swellPhase)) * std::sin(2 * kPi * p.hz * t + p.phase);
-        }
-        song[i * 2] = song[i * 2 + 1] = static_cast<float>(value * 0.05);
+    std::vector<double> song(static_cast<size_t>(seconds * kRate));
+    for (const Partial& p : partials) {
+        const double pitch = 2 * kPi * p.hz / kRate, pace = 2 * kPi * p.swellHz / kRate;
+        SineWave tone(p.phase - pitch * delay, pitch * (1 + drift));
+        SineWave swell(p.swellPhase - pace * delay, pace * (1 + drift));
+        for (double& value : song) value += (0.6 + 0.4 * swell.Next()) * tone.Next();
     }
-    return song;
+    return BothSides(song, 0.05);
 }
 
 // Music as bright as can be, as loud mastered dance music nearly is (issue #15): partials spread evenly over the band
@@ -101,26 +105,18 @@ std::vector<float> Bright(double seconds, unsigned seed, double delay = 0, doubl
         hz = 50 + next() * 0.45 * kRate;
         phase = 2 * kPi * next();
     }
-    const size_t frames = static_cast<size_t>(seconds * kRate);
-    std::vector<float> song(frames * 2);
-    for (size_t i = 0; i < frames; i++) {
-        const double t = (static_cast<double>(i) * (1 + drift) - delay) / kRate;
-        double value = 0;
-        for (const auto& [hz, phase] : partials) {
-            value += (hz > kRate / 8.0 ? treble : 1) * std::sin(2 * kPi * hz * t + phase);
-        }
-        song[i * 2] = song[i * 2 + 1] = static_cast<float>(value * 0.03);
+    std::vector<double> song(static_cast<size_t>(seconds * kRate));
+    for (const auto& [hz, phase] : partials) {
+        const double perFrame = 2 * kPi * hz / kRate;
+        const double level = hz > kRate / 8.0 ? treble : 1;
+        SineWave tone(phase - perFrame * delay, perFrame * (1 + drift));
+        for (double& value : song) value += level * tone.Next();
     }
-    return song;
+    return BothSides(song, 0.03);
 }
 
 std::vector<float> Tone(double seconds, double hz, double level) {
-    const size_t frames = static_cast<size_t>(seconds * kRate);
-    std::vector<float> tone(frames * 2);
-    for (size_t i = 0; i < frames; i++) {
-        tone[i * 2] = tone[i * 2 + 1] = static_cast<float>(level * std::sin(2 * kPi * hz * i / kRate));
-    }
-    return tone;
+    return ampify::test::SineSeconds(kRate, 2, seconds, hz, level);
 }
 
 // Apple's stream and the second player's, as Windows plays them: every 10 ms it takes one block from each, and each
@@ -374,21 +370,10 @@ TEST_CASE(AutoMixDeck_APlaceThatOnlyLooksLikeApplesSoundIsNotTaken) {
     CHECK(step->match > 0.999);
 }
 
-TEST_CASE(AutoMixDeck_FindsApplesSoundHalfAFrameOffAtItsLevel) {
+TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsFoundAndMeasuredAsApplesSound) {
     // Each player resamples the song to the stream's rate from where it began playing: Apple's sound can lie between
     // two of the second player's frames. Bright music then matches at 0.92 frame for frame (0.87 seen in real songs,
     // 20/11/2026), for a copy in step to a fiftieth of a millisecond.
-    Rig rig(Partials(8, 3));
-    rig.ghost = Partials(8, 3, 0.5);
-    rig.Run(3.0);
-    const std::optional<DeckStep> step = rig.Align();
-    REQUIRE(step.has_value());
-    CHECK_NEAR(step->lead, 2.0, 0.011);
-    CHECK(step->match > 0.99);
-    CHECK_NEAR(step->scale, rig.volume, 0.005);  // not the level of a copy that only half matches
-}
-
-TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
     // Half a frame apart, two copies of bright music differ by 8 dB over the whole band, by far less under a few
     // kilohertz; a lost block or a wrong place differs by more than 0 dB in any band. Half a frame is twice as far at
     // 48 kHz as at 96: measured under the same kilohertz, such a copy came out at -14 to -17 dB and its mix was called
@@ -397,7 +382,11 @@ TEST_CASE(AutoMixDeck_ACopyHalfAFrameOffIsMeasuredAsApplesSound) {
         Rig rig(apple);
         rig.ghost = ghost;
         rig.Run(3.0);
-        REQUIRE(rig.Align().has_value());
+        const std::optional<DeckStep> step = rig.Align();
+        REQUIRE(step.has_value());
+        CHECK_NEAR(step->lead, 2.0, 0.011);
+        CHECK(step->match > 0.99);
+        CHECK_NEAR(step->scale, rig.volume, 0.005);  // not the level of a copy that only half matches
         rig.Run(1.0);
         CHECK(rig.deck.ResidualDb() < MixSession::kMaxCopyErrorDb);
     }
@@ -1440,37 +1429,36 @@ TEST_CASE(AutoMixDeck_TwoSongsGlidingToOneTempoKeepOneBeat) {
         plan.bStart = 3;
         CHECK(Check(plan, 40, 60).empty());
         const std::vector<float> a = Knocks(40, 8, kBeat, 21), b = Knocks(60, 3, kBeat / rate, 22);
-        std::vector<float> heard[2];
-        for (const bool next : {false, true}) {
-            Rig rig(a);
-            rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
-            rig.Run(6.0);
-            REQUIRE(rig.Align().has_value());
-            rig.deck.SetGlide(plan.keys.front().at, plan.glideTo, plan.rate);
-            const Pace pace = NextPace(plan);
-            // B's stream as Ampify gives it to Windows, from where Apple's player is sought.
-            ampify::audio::StreamSpeed speed(kRate, 4800);
-            const auto start = static_cast<size_t>((plan.bStart + rig.deck.NextLead(pace.from)) * kRate);
-            size_t played = 0;
-            while (rig.b.size() < static_cast<size_t>(24 * kRate) * 2) {
-                const double now = pace.At(static_cast<double>(played) / kRate);
-                const std::uint32_t in = ampify::audio::StreamSpeed::InputFor(kBlock, now, speed.Capacity());
-                std::copy_n(b.begin() + static_cast<std::ptrdiff_t>((start + played) * 2), in * 2, speed.Staging());
-                played += in;
-                std::vector<float> block(speed.OutputFor(in, now, 2 * kBlock) * 2);
-                speed.Render(in, block.data(), static_cast<std::uint32_t>(block.size() / 2), false);
-                rig.b.insert(rig.b.end(), block.begin(), block.end());
-            }
-            rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
-            rig.Run(2.0);
-            rig.SwitchToB(0);
-            rig.deck.SetGains({next ? 1.0 : 0.0, next ? 0.0 : 1.0, 1, 1}, rig.volume);
-            rig.Run(SecondsBetween(plan, 8, 24) + 1);
-            heard[next] = rig.out;
+        const double span = SecondsBetween(plan, 8, 24) + 1;
+        Rig rig(a);
+        rig.lead = static_cast<size_t>(LeadFor(plan) * kRate / kBlock + 1) * kBlock;
+        rig.Run(6.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetGlide(plan.keys.front().at, plan.glideTo, plan.rate);
+        const Pace pace = NextPace(plan);
+        // B's stream as Ampify gives it to Windows, from where Apple's player is sought.
+        ampify::audio::StreamSpeed speed(kRate, 4800);
+        const auto start = static_cast<size_t>((plan.bStart + rig.deck.NextLead(pace.from)) * kRate);
+        size_t played = 0;
+        while (rig.b.size() < static_cast<size_t>(span * kRate) * 2) {
+            const double now = pace.At(static_cast<double>(played) / kRate);
+            const std::uint32_t in = ampify::audio::StreamSpeed::InputFor(kBlock, now, speed.Capacity());
+            std::copy_n(b.begin() + static_cast<std::ptrdiff_t>((start + played) * 2), in * 2, speed.Staging());
+            played += in;
+            std::vector<float> block(speed.OutputFor(in, now, 2 * kBlock) * 2);
+            speed.Render(in, block.data(), static_cast<std::uint32_t>(block.size() / 2), false);
+            rig.b.insert(rig.b.end(), block.begin(), block.end());
         }
+        rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
+        rig.Run(2.0);
+        rig.SwitchToB(0);
+        rig.deck.SetGains({1, 1, 1, 1}, rig.volume);
+        rig.Run(span);
+        // B alone is in Apple's stream, A alone in the second player's.
+        const std::vector<float> heardOld(rig.tailOut.begin() + rig.Apart() * 2, rig.tailOut.end());
         for (int beat = 2; beat < 31; beat++) {
             const double at = 8 + SecondsBetween(plan, 8, 8 + beat * kBeat);
-            const double old = KnockAt(heard[0], at), fresh = KnockAt(heard[1], at);
+            const double old = KnockAt(heardOld, at), fresh = KnockAt(rig.mainOut, at);
             CHECK_NEAR(old, at, 0.03);
             CHECK_NEAR(fresh - old, 0, 0.004);
         }
@@ -1479,30 +1467,37 @@ TEST_CASE(AutoMixDeck_TwoSongsGlidingToOneTempoKeepOneBeat) {
 
 // The curves' filters are Apple's: 12 dB an octave, 0 dB at the cutoff.
 TEST_CASE(AutoMixDeck_TheCurvesFilterEachSongAtTheirHertz) {
-    auto level = [](double hz, DeckGains gains, bool next) {
-        Rig rig(Tone(12, hz, 0.5), Tone(12, hz, 0.5));
-        const std::vector<float> rustle = Song(12, 9);
+    const std::vector<float> rustle = Song(12, 9);
+    DeckGains low, high;
+    low.tailLowPass = low.mainLowPass = 1000;
+    high.tailHighPass = high.mainHighPass = 1000;
+    for (const double hz : {250.0, 1000.0, 4000.0}) {
+        Rig rig(Tone(12, hz, 0.5), Tone(8, hz, 0.5));
         for (size_t i = 0; i < rig.a.size(); i++) rig.a[i] += rustle[i] * 0.05f;
         rig.Run(3.0);
         REQUIRE(rig.Align().has_value());
         rig.deck.SetGains({0, 1, 1, 1}, rig.volume);
         rig.Run(0.5);
         rig.SwitchToB(0);
-        gains.main = next ? 1 : 0;
-        gains.tail = next ? 0 : 1;
-        rig.deck.SetGains(gains, rig.volume);
-        rig.Run(1.5);
-        return Db(Rms(rig.out, rig.at - kRate, rig.at) / (0.5 * 0.5 / std::sqrt(2)));
-    };
-    DeckGains low, high;
-    low.tailLowPass = low.mainLowPass = 1000;
-    high.tailHighPass = high.mainHighPass = 1000;
-    for (const bool next : {false, true}) {
-        CHECK_NEAR(level(1000, low, next), 0, 0.15);
-        CHECK_NEAR(level(1000, high, next), 0, 0.15);
-        CHECK(level(4000, low, next) < -22);
-        CHECK(level(250, high, next) < -20);
-        CHECK_NEAR(level(250, low, next), 0.3, 0.2);
-        CHECK_NEAR(level(4000, high, next), 0.3, 0.3);
+        for (const bool next : {false, true}) {
+            auto level = [&](DeckGains gains) {
+                gains.main = next ? 1 : 0;
+                gains.tail = next ? 0 : 1;
+                rig.deck.SetGains(gains, rig.volume);
+                rig.Run(1.5);
+                return Db(Rms(rig.out, rig.at - kRate, rig.at) / (0.5 * 0.5 / std::sqrt(2)));
+            };
+            const double lowPassed = level(low), highPassed = level(high);
+            if (hz == 1000) {
+                CHECK_NEAR(lowPassed, 0, 0.15);
+                CHECK_NEAR(highPassed, 0, 0.15);
+            } else if (hz < 1000) {
+                CHECK_NEAR(lowPassed, 0.3, 0.2);
+                CHECK(highPassed < -20);
+            } else {
+                CHECK(lowPassed < -22);
+                CHECK_NEAR(highPassed, 0.3, 0.3);
+            }
+        }
     }
 }

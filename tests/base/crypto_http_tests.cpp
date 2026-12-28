@@ -161,7 +161,7 @@ TEST_CASE(HttpPost_AnAnswerThatComesBeforeTheStartEndsIsKept) {
         while (Date.now() < until) {}
     )", R"("network:api.example.org")");
     CHECK(element->Start());
-    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("early 201"); }, std::chrono::seconds(2)));
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("early 201"); }));
 }
 
 TEST_CASE(HttpPost_HostWithoutTheServiceAnswersStatusZero) {

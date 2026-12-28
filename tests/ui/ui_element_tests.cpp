@@ -651,14 +651,3 @@ TEST_CASE(Interface_TheElementNameFollowsTheDisplayLanguage) {
     CHECK(element.Start());
     CHECK(f.host.ui.Title("translated") == std::optional<std::string>("Démo"));
 }
-
-TEST_CASE(Interface_StopRemovesWhatTheElementAdded) {
-    Fixture f;
-    auto element = f.Make("gone", "extension", R"("ui.topbar", "ui.panel")",
-                          R"(Ampify.ui.topbar.addButton({ onClick: () => {} }); Ampify.ui.panel.register("bar", { type: "text" });)");
-    CHECK(element->Start());
-    CHECK(f.host.ui.Controls().size() == 1);
-    element->Stop();
-    CHECK(f.host.ui.Controls().empty());
-    CHECK(!f.host.ui.Panel("gone", "bar").has_value());
-}

@@ -37,7 +37,7 @@ const std::string kToken = "abcdefghijklmnopqrstuvwxyz0123456789ABCD";
 
 // Waits up to `limit` for `done`, calling `tick` in between (the JavaScript thread's Service()).
 template <class Done, class Tick>
-bool WaitFor(Done done, Tick tick, std::chrono::milliseconds limit = 5000ms) {
+bool WaitFor(Done done, Tick tick, std::chrono::milliseconds limit = 60s) {
     auto deadline = std::chrono::steady_clock::now() + limit;
     while (!done()) {
         if (std::chrono::steady_clock::now() >= deadline) return false;
@@ -110,12 +110,9 @@ struct StaticBackend : ampify::remote::Backend {
 }  // namespace
 
 TEST_CASE(WinDiscord_HandshakeThenActivityReachAFakeDiscord) {
-    HANDLE server = CreateNamedPipeW(L"\\\\.\\pipe\\discord-ipc-0", PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+    HANDLE server = CreateNamedPipeW(L"\\\\.\\pipe\\ampify-test-discord-0", PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
-    if (server == INVALID_HANDLE_VALUE) {
-        std::cout << "WinDiscord: \\\\.\\pipe\\discord-ipc-0 is already taken (Discord open?), test skipped\n";
-        return;
-    }
+    REQUIRE(server != INVALID_HANDLE_VALUE);
     std::string handshake;
     std::string command;
     std::thread fake([&] {
@@ -143,7 +140,7 @@ TEST_CASE(WinDiscord_HandshakeThenActivityReachAFakeDiscord) {
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("t"); });
     {
-        ampify::win::DiscordIpc ipc(journal);
+        ampify::win::DiscordIpc ipc(journal, L"\\\\.\\pipe\\ampify-test-discord-");
         ampify::discord::Activity activity;
         activity.details = "Test title";
         activity.state = "Artist";
@@ -164,10 +161,11 @@ TEST_CASE(WinDiscord_QuickChangesAreSpacedAndOnlyTheLatestIsSent) {
     HANDLE server = CreateNamedPipeW(L"\\\\.\\pipe\\ampify-test-discord-spacing-0",
                                      PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
                                      PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
-    CHECK(server != INVALID_HANDLE_VALUE);
-    if (server == INVALID_HANDLE_VALUE) return;
+    REQUIRE(server != INVALID_HANDLE_VALUE);
     std::vector<std::string> commands;
-    std::vector<std::chrono::steady_clock::time_point> times;
+    constexpr auto kSpacing = 500ms;  // longer than a loaded computer holds this thread between two changes
+    std::chrono::steady_clock::time_point firstAsked;
+    std::chrono::steady_clock::time_point latestCame;
     std::thread fake([&] {
         if (!ConnectNamedPipe(server, nullptr) && GetLastError() != ERROR_PIPE_CONNECTED) return;
         ampify::discord::FrameReader reader;
@@ -175,7 +173,7 @@ TEST_CASE(WinDiscord_QuickChangesAreSpacedAndOnlyTheLatestIsSent) {
         WriteFrame(server, ampify::discord::Opcode::Frame, R"({"cmd":"DISPATCH","evt":"READY","data":{"v":1}})");
         while (auto frame = ReadFrame(server, reader)) {
             commands.push_back(frame->json);
-            times.push_back(std::chrono::steady_clock::now());
+            latestCame = std::chrono::steady_clock::now();
             std::optional<ampify::Json> parsed = ampify::Json::Parse(frame->json);
             const ampify::Json* nonce = parsed ? parsed->Find("nonce") : nullptr;
             WriteFrame(server, ampify::discord::Opcode::Frame,
@@ -187,18 +185,19 @@ TEST_CASE(WinDiscord_QuickChangesAreSpacedAndOnlyTheLatestIsSent) {
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("t"); });
     {
-        ampify::win::DiscordIpc ipc(journal, L"\\\\.\\pipe\\ampify-test-discord-spacing-", 400ms);
+        ampify::win::DiscordIpc ipc(journal, L"\\\\.\\pipe\\ampify-test-discord-spacing-", kSpacing);
         auto show = [&](const std::string& title) {
             ampify::discord::Activity activity;
             activity.details = title;
             ipc.Set("123456789012345678", activity);
         };
+        firstAsked = std::chrono::steady_clock::now();
         show("First");
         CHECK(WaitFor([&] { return ipc.accepted() == 1; }, [] {}));
         show("Skipped");
         show("Latest");
         CHECK(WaitFor([&] { return ipc.accepted() == 2; }, [] {}));
-        std::this_thread::sleep_for(600ms);
+        std::this_thread::sleep_for(kSpacing + 50ms);  // "Skipped" would have its turn by then
         CHECK(ipc.accepted() == 2);
     }
     fake.join();
@@ -207,15 +206,14 @@ TEST_CASE(WinDiscord_QuickChangesAreSpacedAndOnlyTheLatestIsSent) {
     CHECK(commands.size() == 2);
     if (commands.size() == 2) {
         CHECK(commands[1].find("Latest") != std::string::npos);
-        CHECK(times[1] - times[0] >= 350ms);
+        CHECK(latestCame - firstAsked >= kSpacing);
     }
 }
 
 TEST_CASE(WinSmtc_TheThumbnailIsAnImageWhenAppleMusicHasOne) {
     std::optional<ampify::ArtworkHost::File> file = ampify::win::ReadSmtcThumbnail(3000);
     if (!file) {
-        std::cout << "WinSmtc: no Apple Music session with a cover, test skipped\n";
-        return;
+        SKIP("no Apple Music session with a cover");
     }
     bool jpeg = file->bytes.rfind("\xFF\xD8\xFF", 0) == 0;
     bool png = file->bytes.rfind("\x89PNG", 0) == 0;
@@ -227,17 +225,18 @@ TEST_CASE(WinSmtc_TheThumbnailIsAnImageWhenAppleMusicHasOne) {
 TEST_CASE(WinDiscord_NoClientMeansARetryLaterNotABlock) {
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("t"); });
-    auto start = std::chrono::steady_clock::now();
+    std::chrono::steady_clock::time_point stopping;
     {
         ampify::win::DiscordIpc ipc(journal, L"\\\\.\\pipe\\ampify-test-no-discord-");
         ampify::discord::Activity activity;
         activity.details = "Title";
         ipc.Set("123456789012345678", activity);
-        WaitFor([&] { return log.str().find("not found") != std::string::npos; }, [] {}, 3000ms);
+        WaitFor([&] { return log.str().find("not found") != std::string::npos; }, [] {});
         CHECK(ipc.accepted() == 0);
+        stopping = std::chrono::steady_clock::now();
     }
     CHECK(log.str().find("Discord: client not found") != std::string::npos);
-    CHECK(std::chrono::steady_clock::now() - start < 10s);  // the destructor does not wait for the 15 s retry
+    CHECK(std::chrono::steady_clock::now() - stopping < 10s);  // the destructor does not wait for the 15 s retry
 }
 
 TEST_CASE(WinRemote_RefusesEveryAddressButLoopback) {
@@ -283,19 +282,53 @@ TEST_CASE(WinRemote_LoopbackClientNeedsTheToken) {
     CHECK(!server.running());
 }
 
+// A port nobody holds: remote.port refuses 0 and falls back to 8974, which another test or a running Ampify may hold.
+std::string FreePort() {
+    WinsockScope winsock;
+    SOCKET probe = socket(AF_INET, SOCK_STREAM, IPPROTO_TCP);
+    sockaddr_in address{};
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+    int size = sizeof address;
+    const bool bound = bind(probe, reinterpret_cast<sockaddr*>(&address), size) == 0 &&
+                       getsockname(probe, reinterpret_cast<sockaddr*>(&address), &size) == 0;
+    closesocket(probe);
+    return bound ? std::to_string(ntohs(address.sin_port)) : std::string();
+}
+
+TEST_CASE(WinServices_ARemoteCommandAnsweredAsRefusedDoesNotRunLater) {
+    ampify::test::ScratchDir kit("remote-late");
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::test::FakeHost host;
+    host.settings["remote.enabled"] = "1";
+    host.settings["remote.port"] = FreePort();
+    ampify::win::Services services(host, "engine", kit, journal);
+    services.Service();
+    REQUIRE(services.remotePort() != 0);
+
+    // The JavaScript thread is busy: no Service() until the client was told that nothing was done.
+    WinsockScope winsock;
+    std::string answer = HttpExchange(services.remotePort(), Request("POST", "/next", host.settings["remote.token"]));
+    CHECK(answer.rfind("HTTP/1.1 409", 0) == 0);
+    services.Service();
+    CHECK(host.commands.empty());
+}
+
 TEST_CASE(WinServices_RemoteControlRunsCommandsOnTheJavaScriptThread) {
     ampify::test::ScratchDir kit("remote");
     std::ostringstream log;
     ampify::Journal journal(log, [] { return std::string("t"); });
     ampify::test::FakeHost host;
     host.settings["remote.enabled"] = "1";
-    host.settings["remote.port"] = "0";  // a free port, for the test
+    host.settings["remote.port"] = FreePort();
     ampify::win::Services services(host, "engine", kit, journal);
     services.Service();
 
     std::string token = host.settings["remote.token"];
     CHECK(ampify::remote::IsValidToken(token));  // created on the first start
-    CHECK(services.remotePort() != 0);
+    if (services.remotePort() == 0) std::cout << log.str();  // why it could not listen
+    REQUIRE(services.remotePort() != 0);
     CHECK(log.str().find("token created") != std::string::npos);
     CHECK(services.PublishRemoteState("counter", R"({"plays":4})"));
 
@@ -371,11 +404,8 @@ TEST_CASE(WinServices_TrayIconWhenTheSessionHasANotificationArea) {
     services.SetEventSink([&](const std::string& entry, const std::string& payload) { events.push_back(entry + " " + payload); });
     services.Service();
     if (!services.trayRunning()) {
-        std::cout << "WinTray: the notification icon was refused (no notification area), test "
-                     "skipped. Log: "
-                  << log.str();
         CHECK(log.str().find("Windows refused") != std::string::npos);
-        return;
+        SKIP("no notification area");
     }
     CHECK(log.str().find("Notification area icon shown") != std::string::npos);
 
@@ -407,8 +437,7 @@ TEST_CASE(WinTray_MenuChoicePostedToTheIconWindow) {
     std::atomic<unsigned> chosen{0};
     std::string error;
     if (!tray.Start(L"Test", [&](UINT command) { chosen = command; }, &error)) {
-        std::cout << "WinTray: icon refused (" << error << "), test skipped\n";
-        return;
+        SKIP("icon refused: " + error);
     }
     PostMessageW(tray.window(), WM_COMMAND, 7, 0);
     CHECK(WaitFor([&] { return chosen == 7; }, [] {}));

@@ -98,7 +98,7 @@ struct FakeHost : Host, KeyUnbindHost {
 
     // Requests come from a worker thread. A test that holds the gate shut makes them wait, as a slow network would
     // (at most kHttpHoldLimit, so a test that forgets to release does not hang).
-    static constexpr std::chrono::seconds kHttpHoldLimit{5};
+    static constexpr std::chrono::seconds kHttpHoldLimit{60};
     void HoldHttp() {
         std::lock_guard<std::mutex> lock(httpMutex);
         httpHeld = true;

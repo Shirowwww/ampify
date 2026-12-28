@@ -31,7 +31,8 @@ namespace ampify::win {
 
 class AmpPlayer {
 public:
-    AmpPlayer();
+    // `lyricsRetryMs`: how long absent lyrics wait before they are looked for again. The tests shorten it.
+    explicit AmpPlayer(unsigned long long lyricsRetryMs = 3000);
     ~AmpPlayer();
     AmpPlayer(const AmpPlayer&) = delete;
     AmpPlayer& operator=(const AmpPlayer&) = delete;
@@ -86,6 +87,7 @@ private:
     int m_wordsTries = 0;              // GetLyricsAsync calls for the item
     int m_lyricsTries = 0;
     unsigned long long m_lyricsNextTry = 0;
+    const unsigned long long m_lyricsRetryMs;
 };
 
 // Apple's play queue (AMP.Services.PlayQueue). Its collections feed Apple's queue panel and belong to the interface

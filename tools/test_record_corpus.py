@@ -19,15 +19,17 @@ AMPIFY = os.environ.get("AMPIFY_BIN") or os.path.join(ROOT, "build-msvc", "relea
 PWSH = shutil.which("pwsh")
 
 
-def run(*args):
+def run(*args, env=None):
     return subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-File", SCRIPT, *args], capture_output=True,
-                          text=True, encoding="utf-8", errors="replace", timeout=120)
+                          text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
 
 
 @unittest.skipUnless(PWSH, "PowerShell 7 (pwsh) is needed")
 class RecordCorpusArguments(unittest.TestCase):
-    def test_lists_every_page_and_state_without_touching_anything(self):
-        result = run("-ListPages", "-Kit", os.path.join(tempfile.gettempdir(), "no-such-kit"))
+    def test_lists_every_page_and_state_even_with_no_windows_profile_variable(self):
+        # Linux CI: USERPROFILE is unset, and the default kit folder must not stop the script before it starts.
+        env = {key: value for key, value in os.environ.items() if key.upper() != "USERPROFILE"}
+        result = run("-ListPages", env=env)
         self.assertEqual(result.returncode, 0, result.stderr)
         for page in ("home", "new", "radio", "albums", "album", "artist", "playlists", "songs", "search", "settings",
                      "lyrics", "queue", "marketplace", "dialog"):
@@ -40,15 +42,6 @@ class RecordCorpusArguments(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertLess(result.stdout.index("  queue"), result.stdout.index("  home"))
         self.assertNotRegex(result.stdout, r"\n  playing +")
-
-    def test_reads_its_arguments_where_no_windows_profile_variable_is_set(self):
-        # Linux CI: USERPROFILE is unset, and the default kit folder must not stop the script before it starts.
-        env = {key: value for key, value in os.environ.items() if key.upper() != "USERPROFILE"}
-        result = subprocess.run([PWSH, "-NoProfile", "-NonInteractive", "-File", SCRIPT, "-ListPages"],
-                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120,
-                                env=env)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("idle", result.stdout)
 
     def test_refuses_an_unknown_page_or_state(self):
         page = run("-ListPages", "-Pages", "home,lobby")

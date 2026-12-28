@@ -416,7 +416,7 @@ TEST_CASE(AudioEngine_DeliveryThreadSendsFrames) {
     engine.SubscribeFrames("a", [&](const ampify::audio::AnalysisFrame&) { calls++; });
     engine.StartDeliveryThread(std::chrono::milliseconds(5));
     std::vector<float> sine = Sine(1000, 0.5, 48000, 4800);
-    for (int attempt = 0; attempt < 200 && calls.load() == 0; attempt++) {
+    for (int attempt = 0; attempt < 12000 && calls.load() == 0; attempt++) {
         engine.FeedAnalysis(sine.data(), 4800, 2, 48000);
         std::this_thread::sleep_for(std::chrono::milliseconds(5));
     }

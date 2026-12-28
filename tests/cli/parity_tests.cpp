@@ -176,8 +176,7 @@ TEST_CASE(VersionsCatalog_RefusesBadDocuments) {
 TEST_CASE(VersionsCatalog_PublicFileIsUsable) {
     fs::path path = fs::path(AMPIFY_SOURCE_DIR) / ".." / "ampify-catalog" / "versions.json";
     if (!fs::exists(path)) {
-        std::cout << "VersionsCatalog: no ampify-catalog clone next to the repository, test skipped\n";
-        return;
+        SKIP("no ampify-catalog clone next to the repository");
     }
     std::ifstream in(path, std::ios::binary);
     std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());

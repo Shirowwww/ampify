@@ -32,19 +32,27 @@ Targets: `ampify_kernel`, `ampify_launcher`, `ampify_setup`, `ampify`, `ampify_t
 ## Tests
 
 ```powershell
-build-msvc\release\ampify_tests.exe                  # C++ unit tests
-npm run test:js                                      # example extensions and the Marketplace page
-npm run lint:js                                      # oxlint
+python tools/run_tests.py             # every test, on all cores
+python tools/run_tests.py --repeat 5  # five times over, to catch a test that fails now and then
+npm run lint:js                       # oxlint
+```
+
+It runs the C++ tests, the Node ones (example extensions, Marketplace page, AutoMix) and the Python ones (validator,
+`pack.py`, facts, command line), and exits 0 when all of them pass. To run a part of them:
+
+```powershell
+build-msvc\release\ampify_tests.exe Lyrics Settings_   # the C++ cases whose name holds one of these
+build-msvc\release\ampify_tests.exe --slowest=20       # all of them, then the 20 slowest
+npm run test:js                                        # example extensions and the Marketplace page
 $env:AMPIFY_BIN = "$PWD\build-msvc\release\ampify.exe"
-python -m unittest discover -s tools -p "test_*.py"  # validator, pack.py, facts, command line
+cd tools; python -m unittest test_cli.Marketplace      # one class of a Python file
 ```
 
 Everything except `src/win`, the kernel, the launcher and the installer also builds on Linux or WSL:
 
 ```bash
 cmake -S . -B build -G Ninja && cmake --build build --target ampify_tests ampify
-./build/ampify_tests
-AMPIFY_BIN=$PWD/build/ampify python3 -m unittest discover -s tools -p 'test_*.py'
+python3 tools/run_tests.py
 ```
 
 To run the quick tests before each push: `git config core.hooksPath scripts/hooks`.

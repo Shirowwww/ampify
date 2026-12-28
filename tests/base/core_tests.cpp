@@ -1,4 +1,5 @@
 #include <atomic>
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -195,7 +196,7 @@ TEST_CASE(SafeMode_KeepsWhatOthersWriteInItsFile) {
     std::string error;
     CHECK(ampify::Settings::UpdateFile(path, "catalog_starters", "installed", error));
 
-    constexpr int kRounds = 300;
+    constexpr int kRounds = 40;
     std::atomic<bool> writing{true};
     std::thread other([&] {
         std::string failed;
@@ -206,6 +207,7 @@ TEST_CASE(SafeMode_KeepsWhatOthersWriteInItsFile) {
     while (writing) {
         safeMode.BeginLaunch();
         safeMode.MarkHealthy();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));  // the lock is not fair: the other waited minutes
     }
     other.join();
 

@@ -198,28 +198,15 @@ TEST_CASE(PlayerModel_SplitsArtistAndAlbumOnTheEmDash) {
     CHECK(snapshot.track && snapshot.track->album == "WHEN WE ALL FALL ASLEEP");
 }
 
-TEST_CASE(AmpAbi_TheVolumeMuteAndEqMethodsAreNeverInTheTable) {
-    auto types = WinmdMethods();
-    const auto& player = types["AMP.Services.IPlayer"];
-    const int volume = SlotIn(player, "SetVolumeAsync");
-    const int mute = SlotIn(player, "SetMuteAsync");
-    CHECK(volume > 0 && mute > 0);
-    for (const ampify::amp::SlotEvidence& evidence : ampify::amp::kSlotEvidence) {
-        const std::string method = evidence.method;
-        CHECK(method.find("Volume") == std::string::npos);
-        CHECK(method.find("Mute") == std::string::npos);
-        CHECK(method.find("EQ") == std::string::npos);
-        if (std::string(evidence.interfaceName) == "AMP.Services.IPlayer") {
-            CHECK(evidence.slot != volume && evidence.slot != mute);
-        }
-    }
-}
-
 TEST_CASE(AmpAbi_TheAudioFormatEnumHasTheFieldsTheMappingAssumes) {
     std::ifstream file(fs::path(AMPIFY_SOURCE_DIR) / "tests" / "data" / "apple" / "winmd" / "AMP.Services.txt");
     std::string text((std::istreambuf_iterator<char>(file)), std::istreambuf_iterator<char>());
-    const std::string fields =
-        "fields: Other = 0, Lossless = 1, HiResLossless = 2, DolbyAtmos = 3, Spatial = 4, Surround = 5";
+    using ampify::amp::AudioFormat;
+    auto value = [](AudioFormat format) { return std::to_string(static_cast<int>(format)); };
+    const std::string fields = "fields: Other = " + value(AudioFormat::Other) + ", Lossless = " +
+                               value(AudioFormat::Lossless) + ", HiResLossless = " + value(AudioFormat::HiResLossless) +
+                               ", DolbyAtmos = " + value(AudioFormat::DolbyAtmos) + ", Spatial = " +
+                               value(AudioFormat::Spatial) + ", Surround = " + value(AudioFormat::Surround);
     CHECK(text.find("AMP.Services.CommonModels.AudioFormat\n  " + fields) != std::string::npos ||
           text.find("AMP.Services.CommonModels.AudioFormat\r\n  " + fields) != std::string::npos);
 }

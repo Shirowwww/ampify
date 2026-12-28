@@ -20,10 +20,6 @@ double Remeasured(double appleAxis, double entryAxis, double shift, double scale
 
 }  // namespace
 
-TEST_CASE(SidebarEntry_FoldedWidthIsTheColumnLessTheMargins) {
-    CHECK(ampify::FoldedEntryWidth(48, 4, 4) == 40);
-}
-
 TEST_CASE(SidebarEntry_FoldedWidthCountsEachSideMargin) {
     CHECK(ampify::FoldedEntryWidth(48, 1, 7) == 40);
     CHECK(ampify::FoldedEntryWidth(48, 0, 0) == 48);
