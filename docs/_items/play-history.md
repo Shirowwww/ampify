@@ -3,10 +3,10 @@
 item_id: "play-history"
 title: "Play history"
 element: "app"
-version: "1.0.1"
+version: "1.0.2"
 author: "Shirowwww"
 description: "Every song played on this PC, newest first, stations such as Discovery included: Apple Music shows no history for them. Each line opens the song in Apple Music."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/play-history-1.0.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/play-history-1.0.2.jpg"
 tags: ["history", "stations"]
 permissions: ["player.read", "storage", "ui.page", "ui.sidebar", "network:music.apple.com", "network:amp-api.music.apple.com", "network:itunes.apple.com"]
 min_ampify: "1.3.0"
