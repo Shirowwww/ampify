@@ -58,10 +58,10 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 
 <table>
 <tr>
-<td width="50%" valign="top"><img src="themes/cupertino/preview.jpg" alt="An album page with the Cupertino theme, coloured by its cover"><br>
+<td width="50%" valign="top"><img src="docs/assets/readme/themes.webp" alt="The same album page going through eight themes"><br>
 <b>Change the whole look.</b> Nine themes and 21 colour schemes: Apple's Liquid Glass, Apple Music as on a Mac, a
 Windows 11 app, Catppuccin, Nord... Spicetify <code>color.ini</code> palettes work too.</td>
-<td width="50%" valign="top"><img src="themes/snippets/artwork-beat/preview.jpg" alt="The full-screen player with the cover tilted on the beat"><br>
+<td width="50%" valign="top"><img src="docs/assets/readme/fullscreen.webp" alt="The full-screen player, its cover moving to the beat"><br>
 <b>Bring full screen to life.</b> The cover pulses on the beat, and albums that have an animated cover play it. Or go the
 other way: a pure black background with only the artwork.</td>
 </tr>
@@ -72,14 +72,14 @@ other way: a pure black background with only the artwork.</td>
 <b>Sing.</b> Turn the singer's voice down, or all the way off, and take over. A Studio quality uses your graphics card.</td>
 </tr>
 <tr>
-<td width="50%" valign="top"><img src="extensions/song-panel/preview.jpg" alt="The Song panel beside an album: cover, tempo and key"><br>
+<td width="50%" valign="top"><img src="docs/assets/readme/song-panel.webp" alt="The Song panel opening beside an album, then scrolling from the cover to the lyrics and the queue"><br>
 <b>Song panel.</b> Lyrics lit word by word, tempo, key, credits and what comes next, beside the page you are on.</td>
 <td width="50%" valign="top"><img src="examples/discord-presence/preview.jpg" alt="Discord showing the song playing in Apple Music"><br>
 <b>Discord.</b> Your status shows the song, its cover and its progress, with a button that opens it in Apple Music.</td>
 </tr>
 </table>
 
-There is more in the Marketplace, inside Apple Music:
+There is more, most of it in the Marketplace inside Apple Music:
 
 - **Listening:** playback speed from half to double, a queue sorted so that songs flow, a sleep timer, shortcuts to skip
   tracks from any program, an equalizer that moves in the playback bar.
@@ -87,6 +87,8 @@ There is more in the Marketplace, inside Apple Music:
   both.
 - **Your numbers:** top artists and songs, a history of what played on this PC, new releases from the artists you listen
   to, Last.fm scrobbling.
+- **Fixes for Apple Music:** songs stuck at 0:00, sound that cuts out in Lossless, blurry lyrics, a library that will
+  not open after a crash.
 
 In **Settings > Ampify** you can also put the playback bar at the top or the bottom, reorder the sidebar, pick an accent
 colour, and choose Dolby Atmos or stereo for each audio output.
