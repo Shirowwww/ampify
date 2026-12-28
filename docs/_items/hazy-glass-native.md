@@ -3,6 +3,8 @@
 item_id: "hazy-glass-native"
 title: "Hazy Glass"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "1.7.2"
 author: "YikNYak"
 description: "A glass theme heavily inspired by Astromations' Hazy, with a floating playback bar inspired by Shirowww's Cinema."

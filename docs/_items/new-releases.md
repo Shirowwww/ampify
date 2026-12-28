@@ -3,6 +3,8 @@
 item_id: "new-releases"
 title: "New releases"
 element: "app"
+tab: "app"
+shelf: "other"
 version: "1.0.3"
 author: "Shirowwww"
 description: "Recent albums, EPs and singles from the artists you listen to, like Spicetify's New Releases. Checked once a day in Apple's public catalog; click a release to open it in Apple Music."

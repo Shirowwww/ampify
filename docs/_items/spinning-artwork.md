@@ -3,6 +3,8 @@
 item_id: "spinning-artwork"
 title: "Spinning artwork"
 element: "snippet"
+tab: "snippet"
+shelf: "artwork"
 version: "1.3.0"
 author: "Shirowwww"
 description: "Example snippet: the artwork of the play bar and of the full-screen player becomes a round record with grooves that turns, with @keyframes and animation. Settings keep it still, take the grooves away or leave the full-screen player alone."

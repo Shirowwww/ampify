@@ -3,6 +3,8 @@
 item_id: "mini-player"
 title: "Mini player"
 element: "extension"
+tab: "extension"
+shelf: "player"
 version: "1.1.0"
 author: "Shirowwww"
 description: "Apple's mini player, closer at hand: a shortcut opens and closes it from any program, its window can be see-through, and a star marks the song as a favourite. The album's animated cover in it is now the Animated cover extension's."

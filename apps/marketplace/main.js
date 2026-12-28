@@ -18,7 +18,9 @@ Ampify.i18n.define({
     "intro.theme": "A theme changes how Apple Music looks: colours, shapes and fonts. One is used at a time.",
     "intro.extension": "An extension adds a feature to Apple Music. It lists what it is allowed to do before you turn it on.",
     "intro.app": "An app is a page of its own inside Apple Music, with an entry in the sidebar.",
-    "intro.snippet": "A snippet is a small tweak to the look: a few lines of style that you turn on besides a theme.",
+    "intro.snippet": "A snippet is a small tweak to the look, turned on besides a theme. A few need code: they list what they may do before you turn them on.",
+    "shelf.player": "Full screen and mini player", "shelf.playbar": "Playback bar", "shelf.artwork": "Artwork and colors", "shelf.lyrics": "Lyrics", "shelf.window": "Pages and sidebar",
+    "shelf.sound": "Sound and playback", "shelf.queue": "What plays next", "shelf.sharing": "Library and sharing", "shelf.developer": "Developers", "shelf.other": "Other",
     "intro.developer": "Examples for people who make extensions: small pieces of code to read and start from. They add little or nothing to Apple Music.",
     "broken.title": "Why it cannot load",
     "broken.hint": "Uninstall it and install it again. If the problem comes back, tell its author.",
@@ -67,7 +69,9 @@ Ampify.i18n.define({
     "intro.theme": "Un thème change l'apparence d'Apple Music : couleurs, formes et polices. On en utilise un à la fois.",
     "intro.extension": "Une extension ajoute une fonction à Apple Music. Elle liste ce qu'elle a le droit de faire avant que vous l'activiez.",
     "intro.app": "Une app est une page à part dans Apple Music, avec son entrée dans la barre latérale.",
-    "intro.snippet": "Un snippet est un petit réglage d'apparence : quelques lignes de style à activer en plus d'un thème.",
+    "intro.snippet": "Un snippet est une petite retouche d'apparence, à activer en plus d'un thème. Quelques-uns ont besoin de code : ils listent d'abord ce qu'ils ont le droit de faire.",
+    "shelf.player": "Plein écran et mini lecteur", "shelf.playbar": "Barre de lecture", "shelf.artwork": "Pochettes et couleurs", "shelf.lyrics": "Paroles", "shelf.window": "Pages et barre latérale",
+    "shelf.sound": "Son et lecture", "shelf.queue": "Ce qui passe ensuite", "shelf.sharing": "Bibliothèque et partage", "shelf.developer": "Développeurs", "shelf.other": "Autres",
     "intro.developer": "Des exemples pour qui crée des extensions : de petits morceaux de code à lire pour démarrer. Ils n'ajoutent presque rien à Apple Music.",
     "broken.title": "Pourquoi il ne se charge pas",
     "broken.hint": "Désinstallez-le puis réinstallez-le. Si le problème revient, prévenez son auteur.",
@@ -117,7 +121,9 @@ Ampify.i18n.define({
     "intro.theme": "Ein Design ändert das Aussehen von Apple Music: Farben, Formen und Schriften. Es ist immer nur eines aktiv.",
     "intro.extension": "Eine Erweiterung fügt Apple Music eine Funktion hinzu. Sie listet auf, was sie darf, bevor Sie sie aktivieren.",
     "intro.app": "Eine App ist eine eigene Seite in Apple Music mit einem Eintrag in der Seitenleiste.",
-    "intro.snippet": "Ein Snippet ist eine kleine Anpassung des Aussehens: ein paar Zeilen Stil, die Sie zusätzlich zu einem Design aktivieren.",
+    "intro.snippet": "Ein Snippet ist eine kleine Anpassung des Aussehens, zusätzlich zu einem Design. Einige brauchen dafür Code: Sie zeigen zuerst, was sie dürfen.",
+    "shelf.player": "Vollbild und Mini-Player", "shelf.playbar": "Wiedergabeleiste", "shelf.artwork": "Cover und Farben", "shelf.lyrics": "Liedtexte", "shelf.window": "Seiten und Seitenleiste",
+    "shelf.sound": "Ton und Wiedergabe", "shelf.queue": "Was als Nächstes läuft", "shelf.sharing": "Mediathek und Teilen", "shelf.developer": "Entwickler", "shelf.other": "Weitere",
     "intro.developer": "Beispiele für alle, die Erweiterungen entwickeln: kleine Codestücke zum Lesen und als Ausgangspunkt. Sie fügen Apple Music kaum etwas hinzu.",
     "broken.title": "Warum es sich nicht laden lässt",
     "broken.hint": "Deinstallieren Sie es und installieren Sie es erneut. Kehrt das Problem zurück, melden Sie es dem Autor.",
@@ -167,7 +173,9 @@ Ampify.i18n.define({
     "intro.theme": "Un tema cambia el aspecto de Apple Music: colores, formas y fuentes. Se usa uno a la vez.",
     "intro.extension": "Una extensión añade una función a Apple Music. Muestra lo que puede hacer antes de que la actives.",
     "intro.app": "Una app es una página propia dentro de Apple Music, con su entrada en la barra lateral.",
-    "intro.snippet": "Un snippet es un pequeño ajuste de aspecto: unas líneas de estilo que activas además de un tema.",
+    "intro.snippet": "Un snippet es un pequeño retoque de aspecto que activas además de un tema. Algunos necesitan código: antes indican lo que pueden hacer.",
+    "shelf.player": "Pantalla completa y minirreproductor", "shelf.playbar": "Barra de reproducción", "shelf.artwork": "Portadas y colores", "shelf.lyrics": "Letras", "shelf.window": "Páginas y barra lateral",
+    "shelf.sound": "Sonido y reproducción", "shelf.queue": "Qué suena después", "shelf.sharing": "Biblioteca y compartir", "shelf.developer": "Desarrolladores", "shelf.other": "Otros",
     "intro.developer": "Ejemplos para quien crea extensiones: pequeños fragmentos de código para leer y empezar. Apenas añaden nada a Apple Music.",
     "broken.title": "Por qué no se puede cargar",
     "broken.hint": "Desinstálalo y vuelve a instalarlo. Si el problema vuelve, avisa a su autor.",
@@ -217,7 +225,9 @@ Ampify.i18n.define({
     "intro.theme": "Um tema muda a aparência do Apple Music: cores, formas e fontes. Usa-se um de cada vez.",
     "intro.extension": "Uma extensão adiciona uma função ao Apple Music. Ela lista o que pode fazer antes de você ativá-la.",
     "intro.app": "Um app é uma página própria dentro do Apple Music, com uma entrada na barra lateral.",
-    "intro.snippet": "Um snippet é um pequeno ajuste de aparência: algumas linhas de estilo que você ativa além de um tema.",
+    "intro.snippet": "Um snippet é um pequeno ajuste de aparência que você ativa além de um tema. Alguns precisam de código: antes, eles listam o que podem fazer.",
+    "shelf.player": "Tela cheia e miniplayer", "shelf.playbar": "Barra de reprodução", "shelf.artwork": "Capas e cores", "shelf.lyrics": "Letras", "shelf.window": "Páginas e barra lateral",
+    "shelf.sound": "Som e reprodução", "shelf.queue": "O que toca depois", "shelf.sharing": "Biblioteca e compartilhamento", "shelf.developer": "Desenvolvedores", "shelf.other": "Outros",
     "intro.developer": "Exemplos para quem cria extensões: pequenos trechos de código para ler e começar. Quase não acrescentam nada ao Apple Music.",
     "broken.title": "Por que não carrega",
     "broken.hint": "Desinstale e instale de novo. Se o problema voltar, avise o autor.",
@@ -267,7 +277,9 @@ Ampify.i18n.define({
     "intro.theme": "Тема меняет внешний вид Apple Music: цвета, формы и шрифты. Одновременно используется одна.",
     "intro.extension": "Расширение добавляет Apple Music новую функцию. Перед включением оно показывает, что ему разрешено делать.",
     "intro.app": "Приложение — это отдельная страница внутри Apple Music со своим пунктом в боковой панели.",
-    "intro.snippet": "Сниппет — небольшая правка оформления: несколько строк стиля, которые включаются вместе с темой.",
+    "intro.snippet": "Сниппет — небольшая правка оформления, которая включается вместе с темой. Некоторым нужен код: они сначала показывают, что им разрешено.",
+    "shelf.player": "Полный экран и мини-плеер", "shelf.playbar": "Панель воспроизведения", "shelf.artwork": "Обложки и цвета", "shelf.lyrics": "Тексты песен", "shelf.window": "Страницы и боковая панель",
+    "shelf.sound": "Звук и воспроизведение", "shelf.queue": "Что играет дальше", "shelf.sharing": "Медиатека и обмен", "shelf.developer": "Разработчикам", "shelf.other": "Другое",
     "intro.developer": "Примеры для тех, кто пишет расширения: небольшие фрагменты кода, чтобы прочитать их и начать с них. Почти ничего не добавляют в Apple Music.",
     "broken.title": "Почему не загружается",
     "broken.hint": "Удалите и установите заново. Если проблема повторится, сообщите автору.",
@@ -317,7 +329,9 @@ Ampify.i18n.define({
     "intro.theme": "テーマは Apple Music の見た目 (色、形、フォント) を変えます。一度に使えるのは 1 つです。",
     "intro.extension": "拡張機能は Apple Music に機能を追加します。オンにする前に、許可される操作が一覧で表示されます。",
     "intro.app": "アプリは Apple Music の中にある専用ページで、サイドバーに項目が追加されます。",
-    "intro.snippet": "スニペットは見た目の小さな調整です。テーマに加えてオンにできる数行のスタイルです。",
+    "intro.snippet": "スニペットは見た目の小さな調整で、テーマに加えてオンにできます。一部はコードを使うため、できることを先に表示します。",
+    "shelf.player": "フルスクリーンとミニプレーヤー", "shelf.playbar": "再生バー", "shelf.artwork": "アートワークと色", "shelf.lyrics": "歌詞", "shelf.window": "ページとサイドバー",
+    "shelf.sound": "サウンドと再生", "shelf.queue": "次に再生する曲", "shelf.sharing": "ライブラリと共有", "shelf.developer": "開発者向け", "shelf.other": "その他",
     "intro.developer": "拡張機能を作る人のためのサンプルです。読んで出発点にできる、小さなコードです。Apple Music にはほとんど何も加えません。",
     "broken.title": "読み込めない理由",
     "broken.hint": "いったんアンインストールして、もう一度インストールしてください。再発する場合は作者にお知らせください。",
@@ -367,7 +381,9 @@ Ampify.i18n.define({
     "intro.theme": "主题会改变 Apple Music 的外观：颜色、形状和字体。同一时间只使用一个。",
     "intro.extension": "扩展会为 Apple Music 增加功能。开启前，它会列出自己被允许做的事。",
     "intro.app": "应用是 Apple Music 里的独立页面，在侧边栏中有自己的入口。",
-    "intro.snippet": "代码片段是对外观的小调整：几行样式，可在主题之外额外开启。",
+    "intro.snippet": "代码片段是对外观的小调整，可在主题之外额外开启。少数需要运行代码，会先列出它们可以做什么。",
+    "shelf.player": "全屏和迷你播放器", "shelf.playbar": "播放栏", "shelf.artwork": "封面和颜色", "shelf.lyrics": "歌词", "shelf.window": "页面和边栏",
+    "shelf.sound": "声音和播放", "shelf.queue": "接下来播放", "shelf.sharing": "资料库和分享", "shelf.developer": "开发者", "shelf.other": "其他",
     "intro.developer": "为制作扩展的人准备的示例：可以阅读并以此起步的小段代码。它们几乎不会给 Apple Music 增加任何功能。",
     "broken.title": "无法加载的原因",
     "broken.hint": "请卸载后重新安装。如果问题再次出现，请告知其作者。",
@@ -417,7 +433,9 @@ Ampify.i18n.define({
     "intro.theme": "Un tema cambia l'aspetto di Apple Music: colori, forme e caratteri. Se ne usa uno alla volta.",
     "intro.extension": "Un'estensione aggiunge una funzione ad Apple Music. Elenca ciò che può fare prima che tu la attivi.",
     "intro.app": "Un'app è una pagina a sé dentro Apple Music, con una voce nella barra laterale.",
-    "intro.snippet": "Uno snippet è un piccolo ritocco all'aspetto: poche righe di stile da attivare oltre a un tema.",
+    "intro.snippet": "Uno snippet è un piccolo ritocco all'aspetto, da attivare oltre a un tema. Alcuni hanno bisogno di codice: prima elencano cosa possono fare.",
+    "shelf.player": "Schermo intero e mini player", "shelf.playbar": "Barra di riproduzione", "shelf.artwork": "Copertine e colori", "shelf.lyrics": "Testi", "shelf.window": "Pagine e barra laterale",
+    "shelf.sound": "Suono e riproduzione", "shelf.queue": "Cosa suona dopo", "shelf.sharing": "Libreria e condivisione", "shelf.developer": "Sviluppatori", "shelf.other": "Altro",
     "intro.developer": "Esempi per chi crea estensioni: piccoli pezzi di codice da leggere e da cui partire. Aggiungono poco o nulla ad Apple Music.",
     "broken.title": "Perché non si carica",
     "broken.hint": "Disinstallalo e installalo di nuovo. Se il problema si ripresenta, avvisa l'autore.",
@@ -467,7 +485,9 @@ Ampify.i18n.define({
     "intro.theme": "테마는 Apple Music의 모양(색, 형태, 글꼴)을 바꿉니다. 한 번에 하나만 사용합니다.",
     "intro.extension": "확장 기능은 Apple Music에 기능을 더합니다. 켜기 전에 허용된 작업 목록을 보여 줍니다.",
     "intro.app": "앱은 Apple Music 안의 별도 페이지이며, 사이드바에 항목이 생깁니다.",
-    "intro.snippet": "스니펫은 모양을 살짝 바꾸는 몇 줄의 스타일로, 테마와 함께 켤 수 있습니다.",
+    "intro.snippet": "스니펫은 모양을 살짝 바꾸는 기능으로, 테마와 함께 켤 수 있습니다. 일부는 코드가 필요하며, 할 수 있는 일을 먼저 알려 줍니다.",
+    "shelf.player": "전체 화면 및 미니 플레이어", "shelf.playbar": "재생 막대", "shelf.artwork": "앨범 아트 및 색상", "shelf.lyrics": "가사", "shelf.window": "페이지 및 사이드바",
+    "shelf.sound": "사운드 및 재생", "shelf.queue": "다음에 재생할 곡", "shelf.sharing": "보관함 및 공유", "shelf.developer": "개발자용", "shelf.other": "기타",
     "intro.developer": "확장 기능을 만드는 분을 위한 예제입니다. 읽고 시작점으로 삼을 수 있는 작은 코드이며, Apple Music에는 거의 아무것도 더하지 않습니다.",
     "broken.title": "로드되지 않는 이유",
     "broken.hint": "제거한 뒤 다시 설치하세요. 문제가 계속되면 제작자에게 알려 주세요.",
@@ -916,6 +936,30 @@ function merge(entry, installed) {
   };
 }
 
+// The groups of the Snippets and Extensions tabs, in order: where an element shows, or what it is for. One that is not
+// written here goes by the first of its tags that names a group. LOOKS, or the "look" tag: the extensions that only
+// change what is shown, listed with the snippets. The site has the same two lists (docs/assets/site.js).
+const SHELVES = {
+  player: ["fullscreen-background", "mini-player", "minimal-fullscreen", "minimal-mini-player", "now-playing"],
+  playbar: ["display-equalizer", "hi-res-badge", "hover-time", "progress-line", "volume-percentage"],
+  artwork: ["album-colors", "animated-cover", "artwork-beat", "artwork-filters", "large-album-artwork", "spinning-artwork"],
+  lyrics: ["lyrics-style", "sing", "song-panel"],
+  window: ["artist-backdrop", "declutter", "round-corners", "sidebar-style"],
+  sound: ["ab-loop", "airplay-remote", "automix", "keyboard-skip", "playback-guard", "playback-speed", "sleep-timer"],
+  queue: ["explicit-filter", "queue-flow", "skip-list"],
+  sharing: ["bookmarks", "copy-link", "discord-presence", "scrobbler"],
+  developer: [],
+  other: [],
+};
+const LOOKS = ["animated-cover", "hi-res-badge", "hover-time", "volume-percentage"];
+const SHELF_NAMES = Object.keys(SHELVES);
+const shelfOf = (item) => SHELF_NAMES.find((name) => SHELVES[name].includes(item.id))
+  || item.tags.find((tag) => SHELF_NAMES.includes(tag)) || "other";
+
+// The tab an element belongs to, by what it does. Its card and Ampify's commands keep saying its kind.
+const tabOf = (item) =>
+  (item.kind === "extension" && (LOOKS.includes(item.id) || item.tags.includes("look")) ? "snippet" : item.kind);
+
 // A theme that only brings colours, by its "colors" tag: the card says so, as Spicetify's colour schemes.
 const kindLabel = (item) =>
   t(item.kind === "theme" && item.tags.includes("colors") ? "kind.palette" : "kind." + item.kind);
@@ -940,10 +984,40 @@ const forDevelopers = (item) => item.tags.includes("developer");
 function itemsInTab(items, tab) {
   if (tab === "installed") {
     return items.filter((item) => item.installed)
-      .sort((a, b) => KIND_ORDER.indexOf(a.kind) - KIND_ORDER.indexOf(b.kind) || a.name.localeCompare(b.name));
+      .sort((a, b) => KIND_ORDER.indexOf(tabOf(a)) - KIND_ORDER.indexOf(tabOf(b)) || a.name.localeCompare(b.name));
   }
   if (tab === "developer") return items.filter(forDevelopers);
-  return items.filter((item) => item.kind === tab && !forDevelopers(item));
+  return items.filter((item) => tabOf(item) === tab && !forDevelopers(item));
+}
+
+// The items of a tab under their titles: what is installed by kind, snippets and extensions by shelf, the rest as one.
+function groupsOf(items, tab) {
+  const [names, nameOf, prefix] = tab === "installed" ? [KIND_ORDER, tabOf, "tab."]
+    : tab === "snippet" || tab === "extension" ? [SHELF_NAMES, shelfOf, "shelf."] : [[""], () => "", ""];
+  return names.map((name) => ({ name, title: name && t(prefix + name), items: items.filter((item) => nameOf(item) === name) }))
+    .filter((group) => group.items.length);
+}
+
+// The groups page by page. One starts on the next page rather than being cut; one no page can hold is cut after a full
+// row, and starts where there is room.
+function pagesOf(groups) {
+  const pages = [];
+  let room = 0;
+  groups.forEach((group) => {
+    for (let rest = group.items; rest.length;) {
+      const fullRows = room - (room % COLUMNS);
+      if (rest.length > room && (group.items.length <= PAGE_SIZE || !fullRows)) {
+        pages.push([]);
+        room = PAGE_SIZE;
+        continue;
+      }
+      const items = rest.length <= room ? rest : rest.slice(0, fullRows);
+      pages[pages.length - 1].push({ ...group, items });
+      room -= items.length;
+      rest = rest.slice(items.length);
+    }
+  });
+  return pages;
 }
 
 const matches = (item, search) => {
@@ -1065,16 +1139,22 @@ function StatusLine({ text }) {
   return h("stack", { height: STATUS_HEIGHT }, h(Text, { variant: "caption", maxLines: 2 }, text || " "));
 }
 
-function Grid({ items, renderCard }) {
-  const rows = [];
-  for (let start = 0; start < items.length; start += COLUMNS) {
-    const row = items.slice(start, start + COLUMNS);
-    const previewHeight = row.some((item) => item.preview) ? PICTURE_HEIGHT : BAND_HEIGHT;
-    const cells = row.map((item) => renderCard(item, previewHeight));
-    while (cells.length < COLUMNS) cells.push(h("stack", { key: "filler" + cells.length, grow: true }));
-    rows.push(h("row", { key: "row" + start, gap: 16 }, cells));
-  }
-  return h("stack", { gap: 16 }, rows);
+// Titles and rows of cards side by side in one stack: a stack for each group would pass the kernel's 8 levels.
+function Grid({ groups, renderCard }) {
+  const lines = groups.flatMap(({ name, title, items }, index) => {
+    const rows = title
+      ? [h("stack", { key: "title-" + name, padding: index ? "20,0,0,0" : 0 }, h(Text, { variant: "subtitle" }, title))]
+      : [];
+    for (let start = 0; start < items.length; start += COLUMNS) {
+      const row = items.slice(start, start + COLUMNS);
+      const previewHeight = row.some((item) => item.preview) ? PICTURE_HEIGHT : BAND_HEIGHT;
+      const cells = row.map((item) => renderCard(item, previewHeight));
+      while (cells.length < COLUMNS) cells.push(h("stack", { key: "filler" + cells.length, grow: true }));
+      rows.push(h("row", { key: "row" + name + start, gap: 16 }, cells));
+    }
+    return rows;
+  });
+  return h("stack", { gap: 16 }, lines);
 }
 
 // The element's picture at full width, or without one a square tile with the icon of its kind.
@@ -1677,9 +1757,10 @@ function Marketplace() {
   const items = itemsOf(state);
   const current = TABS.includes(tab) ? tab : TABS[0];
   const shown = itemsInTab(items, current).filter((item) => matches(item, search));
-  const pages = Math.max(1, Math.ceil(shown.length / PAGE_SIZE));
+  const paged = pagesOf(groupsOf(shown, current));
+  const pages = Math.max(1, paged.length);
   const shownPage = Math.min(page, pages - 1);
-  const visible = shown.slice(shownPage * PAGE_SIZE, (shownPage + 1) * PAGE_SIZE);
+  const visible = paged[shownPage] || [];
   const catalogTab = current !== "installed";
   const offline = catalogTab && !state.catalogOk && visible.length > 0;
 
@@ -1708,7 +1789,7 @@ function Marketplace() {
       ? h(ThemeBar, { key: "theme", items, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act })
       : null,
     visible.length
-      ? h(Grid, { key: "grid", items: visible,
+      ? h(Grid, { key: "grid", groups: visible,
                   renderCard: (item, previewHeight) => h(ItemCard, { key: item.key, item, activeTheme, busy, act, previewHeight,
                                                                      open: () => openItem(item) }) })
       : empty,

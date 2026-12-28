@@ -3,6 +3,8 @@
 item_id: "keyboard-skip"
 title: "Skip tracks from the keyboard"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "1.0.2"
 author: "Shirowwww"
 description: "Global shortcuts: Ctrl+Alt+Right for the next track, Ctrl+Alt+Left for the previous one."

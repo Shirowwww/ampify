@@ -3,6 +3,8 @@
 item_id: "volume-percentage"
 title: "Volume percentage"
 element: "extension"
+tab: "snippet"
+shelf: "playbar"
 version: "1.0.2"
 author: "Shirowwww"
 description: "Shows Apple Music's volume as a percentage in the playback bar, next to the volume button, as Spicetify's Volume Percentage does."

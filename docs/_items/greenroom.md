@@ -3,6 +3,8 @@
 item_id: "greenroom"
 title: "Greenroom"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "1.5.0"
 author: "Shirowwww"
 description: "A familiar layout from another music app: the playback bar at the bottom across the window, the track on the left, rounded dark panels and a green accent."

@@ -38,6 +38,28 @@ class SiteCatalogTests(unittest.TestCase):
         site = (ROOT / "docs/assets/site.js").read_text(encoding="utf-8")
         self.assertEqual(site_catalog.retired_ids(site), set(re.findall(r'\.id = "([a-z0-9-]+)"', table)))
 
+    def test_an_extension_that_only_changes_the_look_is_listed_with_the_snippets(self):
+        self.assertEqual(site_catalog.tab_of({"id": "hi-res-badge", "kind": "extension"}), "snippet")
+        self.assertEqual(site_catalog.shelf_of({"id": "hi-res-badge", "kind": "extension"}), "playbar")
+        self.assertEqual(site_catalog.tab_of({"id": "new", "kind": "extension", "tags": ["look"]}), "snippet")
+        self.assertEqual(site_catalog.shelf_of({"id": "new", "kind": "extension", "tags": ["odd", "lyrics"]}), "lyrics")
+        self.assertEqual(site_catalog.shelf_of({"id": "new", "kind": "extension"}), "other")
+
+    def test_the_site_groups_as_the_marketplace_does(self):
+        app = (ROOT / "apps/marketplace/main.js").read_text(encoding="utf-8")
+        self.assertEqual(site_catalog.shelves(app), (site_catalog.SHELVES, site_catalog.LOOKS))
+        everywhere = [id for ids in site_catalog.SHELVES.values() for id in ids]
+        self.assertEqual(len(everywhere), len(set(everywhere)), "an element is on two shelves")
+
+    def test_every_snippet_and_extension_here_has_a_shelf(self):
+        written = {id for ids in site_catalog.SHELVES.values() for id in ids}
+        for folder in ("extensions", "examples", "themes/snippets"):
+            for path in (ROOT / folder).glob("*/manifest.json"):
+                manifest = json.loads(path.read_text(encoding="utf-8"))
+                if manifest["kind"] in ("extension", "snippet") and "developer" not in manifest.get("tags", []):
+                    with self.subTest(manifest["id"]):
+                        self.assertIn(manifest["id"], written)
+
     def test_readme_loses_its_heading_and_is_kept_from_liquid(self):
         body = site_catalog.readme_body("# Name\r\n\r\nUses {{ braces }}.\r\n")
         self.assertTrue(body.startswith("{% raw %}\nUses {{ braces }}."))

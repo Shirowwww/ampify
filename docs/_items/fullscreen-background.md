@@ -3,6 +3,8 @@
 item_id: "fullscreen-background"
 title: "Full-screen background"
 element: "snippet"
+tab: "snippet"
+shelf: "player"
 version: "1.0.1"
 author: "Shirowwww"
 description: "Apple's full-screen player on a plain background instead of its moving artwork: pure black for OLED screens, dark grey, a dark colour of the song's artwork, or a colour of your own."

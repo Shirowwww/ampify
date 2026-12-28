@@ -3,6 +3,8 @@
 item_id: "cosy"
 title: "Cosy"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "1.3.0"
 author: "Shirowwww"
 description: "A soft, flat evening look: the sidebar and the pages share one colour, the playback bar runs along the bottom with a large rounded artwork, and albums start under a wash of their own colours. Four schemes: Dusk, Night, Moss and Linen."

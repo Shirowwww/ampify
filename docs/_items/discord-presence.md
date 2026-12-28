@@ -3,6 +3,8 @@
 item_id: "discord-presence"
 title: "Discord presence"
 element: "extension"
+tab: "extension"
+shelf: "sharing"
 version: "1.2.5"
 author: "Shirowwww"
 description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; a cover it lacks (your own files) goes to a free host that deletes it after a few months, which can be turned off."

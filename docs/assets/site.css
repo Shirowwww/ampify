@@ -170,7 +170,10 @@ section + section { border-top: 1px solid var(--line); }
   mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .tag-row:empty { display: none; }
 
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 32px 24px; padding-bottom: 96px; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 32px 24px; }
+.shelves { padding-bottom: 96px; }
+.shelf + .shelf { margin-top: 56px; }
+.shelf h2 { font-size: 24px; margin: 0 0 20px; }
 .item { position: relative; display: grid; gap: 14px; align-content: start; animation: rise 480ms var(--ease-out) both;
   animation-delay: var(--delay, 0ms); }
 .item-open { position: absolute; inset: -8px; z-index: 1; border: 0; padding: 0; background: transparent; cursor: pointer;

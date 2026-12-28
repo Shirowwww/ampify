@@ -3,6 +3,8 @@
 item_id: "automix"
 title: "AutoMix"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "1.6.3"
 author: "Shirowwww"
 description: "Mixes each song into the next like a DJ: Apple's analysis of both songs picks the bar where the next one comes in, and Ampify keeps the two in step to the millisecond while their volumes cross."

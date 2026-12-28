@@ -3,6 +3,8 @@
 item_id: "playback-speed"
 title: "Playback speed"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "1.1.1"
 author: "Shirowwww"
 description: "A button of the playback bar that plays songs from half to double speed, with a slider and presets. The speed holds across pauses and songs until it is set back to normal. The pitch stays as it is, or follows the speed as on a record."

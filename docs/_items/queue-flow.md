@@ -3,6 +3,8 @@
 item_id: "queue-flow"
 title: "Queue flow"
 element: "extension"
+tab: "extension"
+shelf: "queue"
 version: "1.0.2"
 author: "Shirowwww"
 description: "A button of the playback bar that sorts the songs to come so that each one leads into the next, from Apple's own analysis of every song: close tempos, keys that sit together, no jump in energy or loudness. A second click puts the queue back."

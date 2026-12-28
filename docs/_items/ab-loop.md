@@ -3,6 +3,8 @@
 item_id: "ab-loop"
 title: "A-B loop"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "1.1.1"
 author: "Shirowwww"
 description: "Loops a passage of the song playing, like Spicetify's Loopy Loop: the playback bar button marks its start, then its end, and the song goes back to the start each time it reaches the end."

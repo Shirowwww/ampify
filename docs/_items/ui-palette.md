@@ -3,6 +3,8 @@
 item_id: "ui-palette"
 title: "UI palette, example for creators"
 element: "extension"
+tab: "extension"
+shelf: "developer"
 version: "1.1.0"
 author: "Shirowwww"
 description: "For people who make extensions: a panel with the grid, tabs, menu, check box, progress bar, spinner and divider components (Ampify.components). Nothing useful to listen with."

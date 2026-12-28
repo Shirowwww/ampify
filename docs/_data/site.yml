@@ -52,6 +52,17 @@ en:
   kind_snippet: Snippet
   kind_extension: Extension
   kind_app: App
+  shelves:
+    player: "Full screen and mini player"
+    playbar: "Playback bar"
+    artwork: "Artwork and colors"
+    lyrics: "Lyrics"
+    window: "Pages and sidebar"
+    sound: "Sound and playback"
+    queue: "What plays next"
+    sharing: "Library and sharing"
+    developer: "Developers"
+    other: "Other"
 fr:
   all_guides: "Tous les guides"
   on_page: "Sur cette page"
@@ -102,6 +113,17 @@ fr:
   kind_snippet: Snippet
   kind_extension: Extension
   kind_app: App
+  shelves:
+    player: "Plein écran et mini lecteur"
+    playbar: "Barre de lecture"
+    artwork: "Pochettes et couleurs"
+    lyrics: "Paroles"
+    window: "Pages et barre latérale"
+    sound: "Son et lecture"
+    queue: "Ce qui passe ensuite"
+    sharing: "Bibliothèque et partage"
+    developer: "Développeurs"
+    other: "Autres"
 it:
   all_guides: "Tutte le guide"
   on_page: "In questa pagina"
@@ -152,6 +174,17 @@ it:
   kind_snippet: Snippet
   kind_extension: Estensione
   kind_app: App
+  shelves:
+    player: "Schermo intero e mini player"
+    playbar: "Barra di riproduzione"
+    artwork: "Copertine e colori"
+    lyrics: "Testi"
+    window: "Pagine e barra laterale"
+    sound: "Suono e riproduzione"
+    queue: "Cosa suona dopo"
+    sharing: "Libreria e condivisione"
+    developer: "Entwickler"
+    other: "Altro"
 ko:
   all_guides: "모든 가이드"
   on_page: "이 페이지의 내용"
@@ -202,6 +235,17 @@ ko:
   kind_snippet: 스니펫
   kind_extension: 확장 기능
   kind_app: 앱
+  shelves:
+    player: "전체 화면 및 미니 플레이어"
+    playbar: "재생 막대"
+    artwork: "앨범 아트 및 색상"
+    lyrics: "가사"
+    window: "페이지 및 사이드바"
+    sound: "사운드 및 재생"
+    queue: "다음에 재생할 곡"
+    sharing: "보관함 및 공유"
+    developer: "Desarrolladores"
+    other: "기타"
 de:
   all_guides: "Alle Anleitungen"
   on_page: "Auf dieser Seite"
@@ -252,6 +296,17 @@ de:
   kind_snippet: Snippet
   kind_extension: Erweiterung
   kind_app: App
+  shelves:
+    player: "Vollbild und Mini-Player"
+    playbar: "Wiedergabeleiste"
+    artwork: "Cover und Farben"
+    lyrics: "Liedtexte"
+    window: "Seiten und Seitenleiste"
+    sound: "Ton und Wiedergabe"
+    queue: "Was als Nächstes läuft"
+    sharing: "Mediathek und Teilen"
+    developer: "Desenvolvedores"
+    other: "Weitere"
 es:
   all_guides: "Todas las guías"
   on_page: "En esta página"
@@ -302,6 +357,17 @@ es:
   kind_snippet: Snippet
   kind_extension: Extensión
   kind_app: App
+  shelves:
+    player: "Pantalla completa y minirreproductor"
+    playbar: "Barra de reproducción"
+    artwork: "Portadas y colores"
+    lyrics: "Letras"
+    window: "Páginas y barra lateral"
+    sound: "Sonido y reproducción"
+    queue: "Qué suena después"
+    sharing: "Biblioteca y compartir"
+    developer: "Разработчикам"
+    other: "Otros"
 pt:
   all_guides: "Todos os guias"
   on_page: "Nesta página"
@@ -352,6 +418,17 @@ pt:
   kind_snippet: Snippet
   kind_extension: Extensão
   kind_app: App
+  shelves:
+    player: "Tela cheia e miniplayer"
+    playbar: "Barra de reprodução"
+    artwork: "Capas e cores"
+    lyrics: "Letras"
+    window: "Páginas e barra lateral"
+    sound: "Som e reprodução"
+    queue: "O que toca depois"
+    sharing: "Biblioteca e compartilhamento"
+    developer: "開発者向け"
+    other: "Outros"
 ru:
   all_guides: "Все руководства"
   on_page: "На этой странице"
@@ -402,6 +479,17 @@ ru:
   kind_snippet: Сниппет
   kind_extension: Расширение
   kind_app: Приложение
+  shelves:
+    player: "Полный экран и мини-плеер"
+    playbar: "Панель воспроизведения"
+    artwork: "Обложки и цвета"
+    lyrics: "Тексты песен"
+    window: "Страницы и боковая панель"
+    sound: "Звук и воспроизведение"
+    queue: "Что играет дальше"
+    sharing: "Медиатека и обмен"
+    developer: "开发者"
+    other: "Другое"
 ja:
   all_guides: "すべてのガイド"
   on_page: "このページの内容"
@@ -452,6 +540,17 @@ ja:
   kind_snippet: スニペット
   kind_extension: 拡張機能
   kind_app: アプリ
+  shelves:
+    player: "フルスクリーンとミニプレーヤー"
+    playbar: "再生バー"
+    artwork: "アートワークと色"
+    lyrics: "歌詞"
+    window: "ページとサイドバー"
+    sound: "サウンドと再生"
+    queue: "次に再生する曲"
+    sharing: "ライブラリと共有"
+    developer: "Sviluppatori"
+    other: "その他"
 zh:
   all_guides: "所有指南"
   on_page: "本页内容"
@@ -502,3 +601,14 @@ zh:
   kind_snippet: 代码片段
   kind_extension: 扩展
   kind_app: 应用
+  shelves:
+    player: "全屏和迷你播放器"
+    playbar: "播放栏"
+    artwork: "封面和颜色"
+    lyrics: "歌词"
+    window: "页面和边栏"
+    sound: "声音和播放"
+    queue: "接下来播放"
+    sharing: "资料库和分享"
+    developer: "개발자용"
+    other: "其他"

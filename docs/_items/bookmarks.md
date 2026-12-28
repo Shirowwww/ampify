@@ -3,6 +3,8 @@
 item_id: "bookmarks"
 title: "Bookmarks"
 element: "extension"
+tab: "extension"
+shelf: "sharing"
 version: "1.0.3"
 author: "Shirowwww"
 description: "Save songs, albums, artists and playlists from the context menu, or the exact moment of the song playing from the playback bar, like Spicetify's bookmark.js. Come back to them from the main menu."

@@ -209,6 +209,7 @@
           .filter((item) => item && KINDS.includes(item.kind) && typeof item.id === "string" && !RETIRED.has(item.id))
           .map(newestVersion)
           .filter((item) => typeof item.name === "string")
+          .map((item) => ({ ...item, tab: tabOf(item) }))
           .sort((a, b) => a.name.localeCompare(b.name));
         if (!items.length) throw new Error(`${url}: no element`);
         return { text, items };
@@ -247,7 +248,7 @@
       el("span", { class: "sr", text: `${texts.details}: ${item.name}` }),
     ]);
     open.addEventListener("click", () => onOpen(item, open));
-    const node = el("article", { class: "item", "data-kind": item.kind }, [
+    const node = el("article", { class: "item", "data-kind": item.tab }, [
       shot(item, index < 3),
       el("div", { class: "item-body" }, [
         el("p", { class: "kind", text: texts.kinds[item.kind] }),
@@ -315,6 +316,41 @@
     return { show, close };
   }
 
+  // ---- Shelves -----------------------------------------------------------------------------------------------------
+
+  // The Marketplace's own two lists (apps/marketplace/main.js): the groups of the snippets and the extensions, and the
+  // extensions that only change what is shown, listed with the snippets.
+  const SHELVES = {
+    player: ["fullscreen-background", "mini-player", "minimal-fullscreen", "minimal-mini-player", "now-playing"],
+    playbar: ["display-equalizer", "hi-res-badge", "hover-time", "progress-line", "volume-percentage"],
+    artwork: ["album-colors", "animated-cover", "artwork-beat", "artwork-filters", "large-album-artwork", "spinning-artwork"],
+    lyrics: ["lyrics-style", "sing", "song-panel"],
+    window: ["artist-backdrop", "declutter", "round-corners", "sidebar-style"],
+    sound: ["ab-loop", "airplay-remote", "automix", "keyboard-skip", "playback-guard", "playback-speed", "sleep-timer"],
+    queue: ["explicit-filter", "queue-flow", "skip-list"],
+    sharing: ["bookmarks", "copy-link", "discord-presence", "scrobbler"],
+    developer: [],
+    other: [],
+  };
+  const LOOKS = ["animated-cover", "hi-res-badge", "hover-time", "volume-percentage"];
+  const SHELF_NAMES = Object.keys(SHELVES);
+  const shelfOf = (item) => SHELF_NAMES.find((name) => SHELVES[name].includes(item.id))
+    || tagsOf(item).find((tag) => SHELF_NAMES.includes(tag)) || "other";
+  const tabOf = (item) =>
+    (item.kind === "extension" && (LOOKS.includes(item.id) || tagsOf(item).includes("look")) ? "snippet" : item.kind);
+
+  // The items under their titles: by kind when every kind shows, else snippets and extensions by shelf.
+  function groupsOf(items, shownKinds, texts) {
+    const shelved = (kind) => shownKinds.length && (kind === "snippet" || kind === "extension");
+    const titled = shownKinds.length !== 1;
+    return KINDS.flatMap((kind) => {
+      const ofKind = items.filter((item) => item.tab === kind);
+      return shelved(kind)
+        ? SHELF_NAMES.map((name) => ({ title: texts.shelves[name], items: ofKind.filter((item) => shelfOf(item) === name) }))
+        : [{ title: titled ? texts.kindsPlural[kind] : "", items: ofKind }];
+    }).filter((group) => group.items.length);
+  }
+
   // ---- Marketplace and galleries ----------------------------------------------------------------------------------
 
   function readTexts(gallery) {
@@ -325,11 +361,12 @@
       version: d.version, inApp: d.inApp, updated: d.updated, count: d.count, moreTags: d.moreTags,
       kinds: { theme: d.kindTheme, snippet: d.kindSnippet, extension: d.kindExtension, app: d.kindApp },
       kindsPlural: { theme: d.pluralTheme, snippet: d.pluralSnippet, extension: d.pluralExtension, app: d.pluralApp },
+      shelves: JSON.parse(d.shelves || "{}"),
     };
   }
 
   function matches(item, state) {
-    if (state.kinds.length && !state.kinds.includes(item.kind)) return false;
+    if (state.kinds.length && !state.kinds.includes(item.tab)) return false;
     if (state.tag && !tagsOf(item).includes(state.tag)) return false;
     if (!state.query) return true;
     const haystack = [item.name, item.id, asText(item.description), ...tagsOf(item)].join(" ").toLowerCase();
@@ -363,7 +400,7 @@
       },
       counts(items) {
         buttons.forEach((b) => {
-          const n = b.dataset.kind ? items.filter((it) => it.kind === b.dataset.kind).length : items.length;
+          const n = b.dataset.kind ? items.filter((it) => it.tab === b.dataset.kind).length : items.length;
           b.querySelector(".n").textContent = String(n);
         });
         movePill();
@@ -411,7 +448,7 @@
       tabs.select(kind);
       draw();
     }) : null;
-    const grid = el("div", { class: "grid", "aria-live": "polite" });
+    const grid = el("div", { class: "shelves", "aria-live": "polite" });
     const count = el("p", { class: "count" });
     const bar = el("div", { class: "filters" }, [tabs ? tabs.node : null, el("div", { class: "search-row" }, [search, count]), tagRow.node]);
     search.addEventListener("input", () => { state.query = search.value.trim().toLowerCase(); draw(); });
@@ -419,16 +456,21 @@
     const open = (item, from) => dialog.show(item, from);
 
     function draw() {
-      const inKind = items.filter((item) => !state.kinds.length || state.kinds.includes(item.kind));
+      const inKind = items.filter((item) => !state.kinds.length || state.kinds.includes(item.tab));
       const tags = [...new Set(inKind.flatMap(tagsOf))].sort();
       if (state.tag && !tags.includes(state.tag)) state.tag = "";
       tagRow.fill(tags, state.tag);
       const shown = items.filter((item) => matches(item, state));
-      grid.replaceChildren(...shown.map((item, i) => {
-        const node = card(item, texts, i, open);
-        if (!reducedMotion.matches) node.style.setProperty("--delay", `${Math.min(i, STAGGER_MAX) * STAGGER_MS}ms`);
-        return node;
-      }));
+      let drawn = 0;
+      grid.replaceChildren(...groupsOf(shown, state.kinds, texts).map((group) => el("section", { class: "shelf" }, [
+        group.title ? el("h2", { text: group.title }) : null,
+        el("div", { class: "grid" }, group.items.map((item) => {
+          const node = card(item, texts, drawn, open);
+          if (!reducedMotion.matches) node.style.setProperty("--delay", `${Math.min(drawn, STAGGER_MAX) * STAGGER_MS}ms`);
+          drawn += 1;
+          return node;
+        })),
+      ])));
       count.textContent = texts.count.replace("{n}", String(shown.length));
       status.textContent = shown.length ? "" : texts.empty;
       status.hidden = shown.length > 0;
@@ -487,7 +529,7 @@
     const STRIP_SIZE = 6;
     try {
       const { items } = await readCatalog();
-      const queues = ["snippet", "extension", "app"].map((kind) => items.filter((it) => it.kind === kind && isImage(it.preview)));
+      const queues = ["snippet", "extension", "app"].map((kind) => items.filter((it) => it.tab === kind && isImage(it.preview)));
       const picks = [];
       for (let i = 0; picks.length < STRIP_SIZE && queues.some((q) => q.length); i++) {
         const queue = queues[i % queues.length];

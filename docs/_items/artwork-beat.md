@@ -3,6 +3,8 @@
 item_id: "artwork-beat"
 title: "Artwork on the beat"
 element: "snippet"
+tab: "snippet"
+shelf: "artwork"
 version: "1.1.0"
 author: "Shirowwww"
 description: "The cover of the song playing pulses to the beat, and settles when it pauses: in the playback bar, in the full-screen player, in the Song panel, and behind the window when a theme puts it there. You choose how strongly, how smoothly, and whether it sways."

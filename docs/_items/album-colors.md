@@ -3,6 +3,8 @@
 item_id: "album-colors"
 title: "Artwork colours"
 element: "snippet"
+tab: "snippet"
+shelf: "artwork"
 version: "1.2.9"
 author: "Shirowwww"
 description: "The colours of the artwork, on top of any theme: albums and playlists take those of their cover, at the top or on the whole page; the song playing glows in its own, on the display or the whole playback bar; and its artwork moves, blurred, behind the window."

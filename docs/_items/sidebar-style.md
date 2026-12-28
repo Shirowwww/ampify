@@ -3,6 +3,8 @@
 item_id: "sidebar-style"
 title: "Sidebar style"
 element: "snippet"
+tab: "snippet"
+shelf: "window"
 version: "1.1.1"
 author: "Shirowwww"
 description: "Tighter rows in the sidebar, so more of your playlists fit on screen, and one shape for every pinned item and playlist, round or square with softened corners, and a search box that shows under the pointer, on top of any theme, like Comfy's compact sidebar."

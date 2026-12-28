@@ -3,6 +3,8 @@
 item_id: "cinema"
 title: "Cinema"
 element: "theme"
+tab: "theme"
+shelf: "artwork"
 version: "1.4.3"
 author: "Shirowwww"
 description: "A dark room with one screen: deep black, the pages in a centred column with wide margins, and the playback bar as a floating capsule under it, tinted by the artwork of the song."

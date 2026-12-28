@@ -39,7 +39,7 @@ The [schema](../../schemas/manifest.schema.json) has every rule.
 | `translations` | no | Name, description and labels in other languages ([below](#translations)) |
 | `homepage` | no | An `https://` URL |
 | `license` | no | 1 to 64 characters |
-| `tags` | no | Up to 5 unique `[a-z0-9][a-z0-9-]{0,19}`; `developer` lists it in the Developers tab |
+| `tags` | no | Up to 5 unique `[a-z0-9][a-z0-9-]{0,19}`; `developer` lists it in the Developers tab. `player`, `playbar`, `artwork`, `lyrics`, `window`, `sound`, `queue` or `sharing` puts a snippet or an extension in that group, and `look` lists an extension that only changes what is shown with the snippets |
 | `preview` | no | A `.png`, `.jpg` or `.jpeg` at the root, 2 MB at most, for the Marketplace |
 | `appVersions` | no | Up to 16 Apple Music versions it was tested on |
 | `permissions` | no | Up to 32 [permissions](api.md#permissions), shown before activation |

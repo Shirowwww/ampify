@@ -3,6 +3,8 @@
 item_id: "animated-cover"
 title: "Animated cover"
 element: "extension"
+tab: "snippet"
+shelf: "artwork"
 version: "1.2.1"
 author: "Shirowwww"
 description: "The album's animated cover, which Apple only shows on album pages, plays over the artwork of the play bar, of the full-screen player, of the mini player and of the Song panel. Each place can be turned off."

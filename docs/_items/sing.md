@@ -3,6 +3,8 @@
 item_id: "sing"
 title: "Sing"
 element: "extension"
+tab: "extension"
+shelf: "lyrics"
 version: "1.2.1"
 author: "Shirowwww"
 description: "A karaoke mode: a microphone button on the playback bar turns the singer's voice down, or all the way off, while the music plays on, with a Light quality and a Studio quality that uses the graphics card."

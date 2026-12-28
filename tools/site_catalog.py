@@ -35,6 +35,29 @@ def retired_ids(site_js: str) -> set[str]:
     return set(re.findall(r'"([a-z0-9-]+)"', found.group(1))) if found else set()
 
 
+def shelves(site_js: str) -> tuple[dict[str, list[str]], list[str]]:
+    """The groups of the galleries and the extensions listed with the snippets, read from site.js as well."""
+    table = re.search(r"const SHELVES = \{(.*?)\n\s*\};", site_js, re.DOTALL).group(1)
+    looks = re.search(r"const LOOKS = \[(.*?)\]", site_js, re.DOTALL).group(1)
+    ids = r'"([a-z0-9-]+)"'
+    return {name: re.findall(ids, row) for name, row in re.findall(r"(\w+): \[(.*?)\]", table)}, re.findall(ids, looks)
+
+
+SHELVES, LOOKS = shelves(SITE_JS.read_text(encoding="utf-8"))
+
+
+def shelf_of(item: dict) -> str:
+    """As shelfOf of site.js: where an element is written, else the first of its tags that names a group."""
+    written = [name for name, ids in SHELVES.items() if item["id"] in ids]
+    return (written + [tag for tag in strings(item.get("tags")) if tag in SHELVES] + ["other"])[0]
+
+
+def tab_of(item: dict) -> str:
+    """As tabOf of site.js: an extension that only changes what is shown is listed with the snippets."""
+    look = item["kind"] == "extension" and (item["id"] in LOOKS or "look" in strings(item.get("tags")))
+    return "snippet" if look else item["kind"]
+
+
 def newest(item: dict) -> dict:
     """An entry is its first version; later ones are in `newer`, oldest first."""
     newer = [v for v in item.get("newer") or [] if isinstance(v, dict)]
@@ -66,6 +89,8 @@ def page(item: dict, readme: str) -> str:
         "item_id": item["id"],
         "title": item.get("name") or item["id"],
         "element": item["kind"],
+        "tab": tab_of(item),
+        "shelf": shelf_of(item),
         "version": item.get("version", ""),
         "author": item.get("author", ""),
         "description": item.get("description", ""),

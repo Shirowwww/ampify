@@ -3,6 +3,8 @@
 item_id: "hello-extension"
 title: "Hello, example for creators"
 element: "extension"
+tab: "extension"
+shelf: "developer"
 version: "1.0.1"
 author: "Shirowwww"
 description: "For people who make extensions: it shows nothing in Apple Music. The smallest extension, to read and copy: it writes to Ampify's log and counts the launches."

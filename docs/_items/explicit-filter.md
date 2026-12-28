@@ -3,6 +3,8 @@
 item_id: "explicit-filter"
 title: "Explicit or clean"
 element: "extension"
+tab: "extension"
+shelf: "queue"
 version: "1.1.0"
 author: "Shirowwww"
 description: "Plays the version you want of the songs Apple has in both, explicit or clean: when the other one comes up, yours plays in its place. Songs Apple has in one version only play as they are. Needs Apple Music 1.1795."

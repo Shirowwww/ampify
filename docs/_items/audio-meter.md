@@ -3,6 +3,8 @@
 item_id: "audio-meter"
 title: "Audio meter, example"
 element: "extension"
+tab: "extension"
+shelf: "developer"
 version: "1.0.1"
 author: "Shirowwww"
 description: "For people who make extensions: writes the loudness and the peak of the sound to Ampify's log. It changes no sound and shows nothing in Apple Music."

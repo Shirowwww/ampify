@@ -3,6 +3,8 @@
 item_id: "artist-backdrop"
 title: "Artist backdrop"
 element: "snippet"
+tab: "snippet"
+shelf: "window"
 version: "1.1.0"
 author: "Shirowwww"
 description: "Blurs and darkens the large picture behind an artist's page so the text on it reads clearly, with a blur of its own for ordinary pages (a photo and a round portrait) and for featured ones made full screen (Eminem, The Weeknd)."

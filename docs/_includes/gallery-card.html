@@ -1,0 +1,16 @@
+{%- comment -%} One element of the galleries, as site.js draws it. {%- endcomment -%}
+{%- assign item = include.item -%}{%- assign kind_key = 'kind_' | append: item.element %}
+<article class="item" data-kind="{{ item.tab }}" data-id="{{ item.item_id }}">
+  {%- if item.preview != "" %}
+  <div class="shot loaded"><img src="{{ item.preview | escape }}" alt="" loading="lazy" decoding="async" width="1280" height="720"></div>
+  {%- else %}
+  <div class="shot glyph" aria-hidden="true"><span>{{ item.title | slice: 0 | escape }}</span></div>
+  {%- endif %}
+  <div class="item-body">
+    <p class="kind">{{ t[kind_key] }}</p>
+    <h3>{{ item.title | escape }}<small>v{{ item.version | escape }}</small></h3>
+    <p class="desc">{{ item.description | escape }}</p>
+    <div class="cmd"><code>ampify install {{ item.item_id }}</code></div>
+  </div>
+  <a class="item-open" href="{{ item.url | relative_url }}"><span class="sr">{{ t.details }}: {{ item.title | escape }}</span></a>
+</article>

@@ -3,6 +3,8 @@
 item_id: "play-history"
 title: "Play history"
 element: "app"
+tab: "app"
+shelf: "other"
 version: "1.0.2"
 author: "Shirowwww"
 description: "Every song played on this PC, newest first, stations such as Discovery included: Apple Music shows no history for them. Each line opens the song in Apple Music."

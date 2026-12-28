@@ -3,6 +3,8 @@
 item_id: "react-panel"
 title: "React panel, example for creators"
 element: "extension"
+tab: "extension"
+shelf: "developer"
 version: "1.0.1"
 author: "Shirowwww"
 description: "For people who make extensions: a panel written like React, without JSX, with a counter, a timer and settings (Ampify.React and Ampify.components). Nothing useful to listen with."

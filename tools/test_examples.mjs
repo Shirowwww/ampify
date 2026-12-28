@@ -2625,6 +2625,41 @@ test("examples tagged developer live in the Developers tab, not in the list of t
   assert.ok(cardOf(page, "Hello"), "an installed example is still listed with what is installed");
 });
 
+test("snippets and extensions are listed in groups, and an extension that only changes the look is with the snippets", async () => {
+  const { page } = fakeMarketplace({ catalog: [
+    marketEntry("lyrics-style", "snippet"), marketEntry("progress-line", "snippet"),
+    marketEntry("hi-res-badge", "extension", ["ui.playbar"]), marketEntry("automix", "extension"),
+    marketEntry("unknown", "extension"), { ...marketEntry("tagged", "extension"), tags: ["queue"] }],
+    installed: [marketCopy("hi-res-badge", "extension", ["ui.playbar"]), marketCopy("automix", "extension")] });
+  const titles = () => allNodes(page.tree).filter((node) => node.variant === "subtitle").map((node) => node.text);
+  await settle();
+  buttonIn(page.tree, "Snippets").onClick();
+  assert.deepEqual(titles(), ["Playback bar", "Lyrics"]);
+  assert.ok(cardOf(page, "Hi-res-badge"));
+  const depth = (node) => (typeof node === "object" ? 1 + Math.max(0, ...node.children.map(depth)) : 0);
+  assert.ok(depth(page.tree) <= 8, `${depth(page.tree)} levels, the kernel draws 8 at most`);
+
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.deepEqual(titles(), ["Sound and playback", "What plays next", "Other"]);
+  assert.ok(!cardOf(page, "Hi-res-badge"));
+
+  buttonIn(page.tree, "Installed").onClick();
+  assert.deepEqual(titles(), ["Extensions", "Snippets"]);
+});
+
+test("a group of the Marketplace that does not fit starts on the next page instead of being cut", async () => {
+  const many = (count, shelf) => Array.from({ length: count }, (_, i) => ({ ...marketEntry(shelf + i, "extension"), tags: [shelf] }));
+  const { page } = fakeMarketplace({ catalog: [...many(5, "lyrics"), ...many(9, "sound"), ...many(14, "queue")] });
+  const cards = (name) => allNodes(page.tree).filter((node) => node.type === "text" && new RegExp(`^${name}\\d+$`).test(node.text)).length;
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.deepEqual([cards("Lyrics"), cards("Sound")], [5, 0]);
+  buttonIn(page.tree, "Next").onClick();
+  assert.deepEqual([cards("Lyrics"), cards("Sound"), cards("Queue")], [0, 9, 3], "too long for any page, it fills this one");
+  buttonIn(page.tree, "Next").onClick();
+  assert.equal(cards("Queue"), 11);
+});
+
 test("the Developers tab says so when the catalog has no example", async () => {
   const { page } = fakeMarketplace({ catalog: [marketEntry("timer", "extension")] });
   await settle();
@@ -4705,8 +4740,8 @@ test("the site keeps the cards of its build when no catalog lists an element", a
   // A checkout with CRLF line endings reads the same as one without.
   const site = readFileSync(join(root, "docs", "assets", "site.js"), "utf8").replaceAll("\r\n", "\n");
   const reader = site.match(/ {2}async function readCatalog\(\) \{[\s\S]*?\n {2}\}\n/)[0];
-  const read = (answers) => new Function("CATALOGS", "KINDS", "RETIRED", "newestVersion", "fetch", `${reader} return readCatalog();`)(
-    Object.keys(answers), ["theme"], new Set(), (item) => item,
+  const read = (answers) => new Function("CATALOGS", "KINDS", "RETIRED", "newestVersion", "tabOf", "fetch", `${reader} return readCatalog();`)(
+    Object.keys(answers), ["theme"], new Set(), (item) => item, (item) => item.kind,
     async (url) => ({ ok: true, status: 200, text: async () => answers[url] }));
   const catalog = JSON.stringify({ extensions: [{ id: "ember", kind: "theme", name: "Ember" }] });
   assert.deepEqual((await read({ broken: "{}", good: catalog })).items.map((item) => item.id), ["ember"]);

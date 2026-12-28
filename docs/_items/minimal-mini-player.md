@@ -3,6 +3,8 @@
 item_id: "minimal-mini-player"
 title: "Minimal mini player"
 element: "snippet"
+tab: "snippet"
+shelf: "player"
 version: "1.0.0"
 author: "Shirowwww"
 description: "Apple's mini player with less around the song: a compact window whose progress line and buttons show under the pointer, and the title, times, volume, lyrics and Up Next buttons or Apple's moving background hidden, on top of any theme."

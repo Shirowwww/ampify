@@ -2,8 +2,8 @@
 text comes from the catalog: escaped here, never trusted as HTML. {%- endcomment -%}
 {%- assign t = site.data.site[page.lang] -%}
 {%- assign kind_key = 'kind_' | append: page.element -%}{%- assign kind_label = t[kind_key] -%}
-{%- assign plural_key = page.element | append: 's' -%}{%- assign plural = t[plural_key] -%}
-{%- assign gallery = page.element | append: 's.html' -%}
+{%- assign plural_key = page.tab | append: 's' -%}{%- assign plural = t[plural_key] -%}
+{%- assign gallery = page.tab | append: 's.html' -%}
 {%- if page.element == "app" -%}{%- assign gallery = "extensions.html" -%}{%- endif -%}
 {% include head.html kind="element" %}
 <main id="main" class="doc-main item-page">
@@ -41,7 +41,7 @@ text comes from the catalog: escaped here, never trusted as HTML. {%- endcomment
 {{ content }}
     </section>
     {%- endif %}
-    {%- assign siblings = site.items | where: "element", page.element -%}
+    {%- assign siblings = site.items | where: "tab", page.tab -%}
     {%- if siblings.size > 1 %}
     <h2>More {{ plural | downcase }}</h2>
     <ul class="more">

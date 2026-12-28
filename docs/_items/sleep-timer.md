@@ -3,6 +3,8 @@
 item_id: "sleep-timer"
 title: "Sleep timer"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "1.0.1"
 author: "Shirowwww"
 description: "Pauses the music after a delay set in minutes, counted from when Apple Music opens, and says so at the start."

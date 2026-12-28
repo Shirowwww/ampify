@@ -3,6 +3,8 @@
 item_id: "large-album-artwork"
 title: "Large album artwork"
 element: "snippet"
+tab: "snippet"
+shelf: "artwork"
 version: "1.1.1"
 author: "Shirowwww"
 description: "Makes the cover at the top of album and playlist pages bigger than Apple's, from 120 to 360 pixels, and loads it sharp at that size."

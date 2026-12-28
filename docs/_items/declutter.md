@@ -3,6 +3,8 @@
 item_id: "declutter"
 title: "Declutter"
 element: "snippet"
+tab: "snippet"
+shelf: "window"
 version: "1.3.2"
 author: "Shirowwww"
 description: "Hides what most people never use (reactions, share, AirPlay, info banners) and, as settings, the search bar of albums and playlists, the quality badges, the explicit mark, Apple's suggestions and, one by one, the lyrics, Up Next, volume and download buttons."

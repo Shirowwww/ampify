@@ -3,6 +3,8 @@
 item_id: "palettes"
 title: "Palettes"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "1.4.0"
 author: "Shirowwww"
 description: "One calm layout, one colour scheme per family: Catppuccin (dark and light), Tokyo Night, Rose Pine, Nord, Gruvbox and Rose gold."

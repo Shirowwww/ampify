@@ -3,6 +3,8 @@
 item_id: "cupertino"
 title: "Cupertino"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "1.3.3"
 author: "Shirowwww"
 description: "Apple Music as it looks on a Mac: a floating glass sidebar, the pages straight on the window, and the player as a capsule floating over the bottom of the pages. Light and dark."

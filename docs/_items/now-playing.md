@@ -3,6 +3,8 @@
 item_id: "now-playing"
 title: "Now Playing"
 element: "extension"
+tab: "extension"
+shelf: "player"
 version: "1.0.2"
 author: "Shirowwww"
 description: "A button of the playback bar that opens Apple Music's full-screen player over the window, without its title bar."

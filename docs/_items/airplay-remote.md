@@ -3,6 +3,8 @@
 item_id: "airplay-remote"
 title: "AirPlay remote"
 element: "extension"
+tab: "extension"
+shelf: "sound"
 version: "0.1.0"
 author: "Shirowwww"
 description: "A button of the playback bar that opens a remote for a HomePod or an Apple TV on your network: what it plays, play and pause, previous and next, and its volume. Built from pyatv's protocol, not yet tried on a device."

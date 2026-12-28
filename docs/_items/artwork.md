@@ -3,6 +3,8 @@
 item_id: "artwork"
 title: "Artwork"
 element: "theme"
+tab: "theme"
+shelf: "artwork"
 version: "1.5.1"
 author: "Shirowwww"
 description: "The artwork of the current track fills the window, under dark glass panels that float."

@@ -6,6 +6,13 @@
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
 
+### Marketplace
+
+- Snippets and extensions are grouped by what they do: full screen, playback bar, artwork, lyrics, sound, what plays next...
+  The Installed tab is grouped by kind, and the site by the same groups.
+- The extensions that only change what is shown (Hi-Res Lossless badge, volume percentage, time under the pointer,
+  animated cover) are listed with the snippets. They are still extensions, and still say what they may do.
+
 ### Player
 
 - Apple Music no longer keeps the processor busy once its full-screen player is closed: the moving background behind it

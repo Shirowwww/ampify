@@ -3,6 +3,8 @@
 item_id: "fluent"
 title: "Fluent"
 element: "theme"
+tab: "theme"
+shelf: "other"
 version: "2.2.3"
 author: "Shirowwww"
 description: "Apple Music built like a Windows 11 app: the navigation and the controls on the window's Mica, the pages on one content layer with Windows' corner and hairline edge, Segoe UI Variable, and the accent on what acts. Light and dark."

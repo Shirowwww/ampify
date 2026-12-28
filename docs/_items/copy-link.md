@@ -3,6 +3,8 @@
 item_id: "copy-link"
 title: "Copy link"
 element: "extension"
+tab: "extension"
+shelf: "sharing"
 version: "1.0.2"
 author: "Shirowwww"
 description: "Copies the Apple Music link of a song, an album or a playlist from its menu, and what plays now with Ctrl+Alt+C."
