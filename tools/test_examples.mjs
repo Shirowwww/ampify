@@ -1437,7 +1437,7 @@ function fakeI18n(language) {
       return String(text).replace(/\{(\w+)\}/g, (all, name) => (name in values ? String(values[name]) : all));
     },
     number: (value) => new Intl.NumberFormat(language).format(value),
-    date: (time) => new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(time),
+    date: (time) => new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(time)),
   };
 }
 
@@ -1530,76 +1530,143 @@ test("volume-percentage still loads on an Ampify that wants an onClick", () => {
   assert.equal(buttons[0].label, "100 %");
 });
 
-test("listening-stats counts a play after 30 seconds of listening, once, and the time listened", () => {
+// Runs listening-stats with its storage, a library, Apple's catalog and a page on the period of the world; every call
+// that needs a permission checks it against the manifest.
+function statsAmpify({ stored = new Map(), period = "all", tracks = [], find = () => null, language = "en", clock = Date, effects = false, quota = Infinity } = {}) {
   const { manifest, source } = load("listening-stats");
   const granted = new Set(manifest.permissions ?? []);
   const need = (permission) => {
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
   };
-  const stored = new Map();
-  const intervals = [];
-  const listeners = {};
-  const entries = [];
-  let state = { playing: true, track: { id: "t-1", title: "Lucid Dreams", artist: "Juice WRLD" } };
+  const world = { period, state: null, tracks, find, reads: 0, listeners: {}, entries: [], intervals: [], opened: [], gets: [], logs: [],
+                  found: [], drawn: [], copies: 0, saves: [], surfaces: {}, cached: new Map() };
   const Ampify = {
-    // The page opens on Apple Music's own counts, read once it shows: these counts are checked through "all".
-    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), useState: (v) => [v === "library" ? "all" : v, () => {}], useEffect: () => {} },
-    ReactDOM: { render: () => {} },
-    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-    i18n: fakeI18n("en"),
+    React: {
+      h: (type, props, ...children) => ({ type, props: props ?? {}, children }),
+      Fragment: "fragment",
+      // The page opens on "all"; the tests choose its period, and the shape of the picture to share.
+      useState: (v) => [v === "all" ? world.period : v === "story" ? world.shape ?? v : v === "" ? world.color ?? v : typeof v === "function" ? v() : v, () => {}],
+      useMemo: (make) => make(),
+      useEffect: (run) => void (effects && run()),
+    },
+    ReactDOM: {
+      render: (element, surface) => (need("ui.page"), typeof surface === "string" && need("ui.popup"), world.surfaces[surface.page ?? surface] = element),
+      unmountComponentAtNode: () => {},
+    },
+    components: { Button: "Button", Card: "Card", Tabs: "Tabs", Text: "Text" },
+    i18n: fakeI18n(language),
     storage: {
       get: (key, fallback) => (need("storage"), stored.has(key) ? structuredClone(stored.get(key)) : fallback),
-      set: (key, value) => (need("storage"), stored.set(key, structuredClone(value))),
+      set: (key, value) => {
+        need("storage");
+        const others = [...stored].filter(([name]) => name !== key).map(([, kept]) => JSON.stringify(kept).length);
+        if (others.reduce((sum, size) => sum + size, JSON.stringify(value).length) > quota) {
+          throw Object.assign(new Error("storage full"), { name: "QuotaExceeded" });
+        }
+        stored.set(key, structuredClone(value));
+      },
     },
-    player: { state: () => (need("player.read"), state), on: (name, fn) => (listeners[name] = fn) },
-    ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), entries.push(item)) }, navigate: () => {} },
+    cache: { get: (key, fallback) => world.cached.get(key) ?? fallback, set: (key, value) => world.cached.set(key, structuredClone(value)) },
+    library: { tracks: () => (need("library.read"), world.reads++, Promise.resolve(world.tracks)) },
+    music: { find: async (what) => (world.found.push(what), world.find(what)) },
+    color: { fromArtwork: async () => ({ DARK_VIBRANT: "#C83020" }) },
+    picture: {
+      draw: async (picture) => {
+        world.drawn.push(structuredClone(picture));
+        return { src: "ampify-picture://1", copy: () => (need("clipboard.write"), world.copies++, true), save: (name) => (need("fs.output"), world.saves.push(name), true) };
+      },
+    },
+    http: {
+      open: (url) => world.opened.push(url),
+      get: async (url) => {
+        need("network:" + new URL(url).host);
+        world.gets.push(url);
+        return world.reply(url);
+      },
+    },
+    log: (line) => world.logs.push(line),
+    player: { state: () => (need("player.read"), world.state), on: (name, run) => (world.listeners[name] = run) },
+    ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), world.entries.push(item)) }, navigate: (page) => world.opened.push(page) },
     onStop: () => {},
   };
-  const context = { Ampify, setInterval: (fn, ms) => intervals.push({ fn, ms }) - 1, clearInterval: () => {} };
+  const context = { Ampify, Date: clock, setInterval: (run, ms) => world.intervals.push({ run, ms }), clearInterval: () => {} };
   runIn(source, context);
-  assert.equal(entries[0].label, "Listening stats");
-  assert.equal(typeof context.render, "function", "the page renders through render()");
-  const tick = intervals.find((interval) => interval.ms === 5000).fn;
-  for (let i = 0; i < 5; i++) tick();
-  assert.equal(stored.get("all").songs["t-1"].plays, 0, "25 seconds are not a play yet");
-  for (let i = 0; i < 5; i++) tick();
-  const song = stored.get("all").songs["t-1"];
-  assert.equal(song.plays, 1);
-  assert.equal(song.ms, 50000);
-  state = { playing: false, track: state.track };
-  tick();
-  assert.equal(stored.get("all").songs["t-1"].ms, 50000, "a pause adds nothing");
-  listeners.trackchange();
-  state = { playing: true, track: state.track };
-  for (let i = 0; i < 6; i++) tick();
-  assert.equal(stored.get("all").songs["t-1"].plays, 2, "played again, counted again");
-  // Repeat one: Apple starts the song again without a track change; its position falls back to the start.
-  state = { playing: true, positionMs: 150000, track: state.track };
-  tick();
-  state = { playing: true, positionMs: 2000, track: state.track };
-  for (let i = 0; i < 6; i++) tick();
-  assert.equal(stored.get("all").songs["t-1"].plays, 3, "repeated from its start, counted again");
-
-  // The page with its counts: function components expanded, and the interface's boolean props given booleans.
   const expand = (node) => {
+    if (Array.isArray(node)) return node.map(expand);
     if (!node || typeof node !== "object") return node;
-    if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children }));
+    if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children.length === 1 ? node.children[0] : node.children }));
     return { ...node, children: node.children.flat().map(expand) };
   };
-  const page = expand(context.render());
-  const texts = [];
-  const walk = (node) => {
-    if (!node || typeof node !== "object") return void (typeof node === "string" && texts.push(node));
-    if ("grow" in node.props) assert.equal(typeof node.props.grow, "boolean", "grow takes true or false");
-    node.children.forEach(walk);
+  return {
+    world, stored, context, Ampify,
+    tick: (times = 1) => {
+      for (let i = 0; i < times; i++) world.intervals.find((interval) => interval.ms === 5000).run();
+    },
+    draw: () => expand(context.render()),
+    drawn: (surface) => expand(world.surfaces[surface]),
   };
-  walk(page);
-  assert.ok(texts.includes("Lucid Dreams") && texts.includes("Juice WRLD"), "the top songs list the song");
-  const hours = stored.get("all").hours;
-  assert.equal(hours.length, 24);
-  assert.equal(hours.reduce((sum, ms) => sum + ms, 0), stored.get("all").songs["t-1"].ms, "each 5 s goes to its hour");
-  const count = (node) => (!node || typeof node !== "object" ? 0 : 1 + node.children.reduce((sum, child) => sum + count(child), 0));
-  assert.ok(count(page) < 300, "the interface takes 300 nodes at most");
+}
+
+const statsNodes = (node) => (!node || typeof node !== "object" ? [] : [node, ...node.children.flatMap(statsNodes)]);
+const statsClick = (page, text) => statsNodes(page).find((node) => node.props.onClick && (historyTexts(node).includes(text) || node.props.label === text)).props.onClick();
+
+test("listening-stats counts a play after 30 seconds of listening, once, and the time listened", () => {
+  const { world, stored, tick, draw, context } = statsAmpify();
+  world.state = { playing: true, track: { id: "t-1", title: "Lucid Dreams", artist: "Juice WRLD", album: "Goodbye" } };
+  assert.equal(world.entries[0].label, "Listening stats");
+  assert.equal(typeof context.render, "function", "the page renders through render()");
+  const counted = () => stored.get("all").songs["t-1"];
+  tick(5);
+  assert.equal(counted().plays, 0, "25 seconds are not a play yet");
+  tick(5);
+  assert.equal(counted().plays, 1);
+  assert.equal(counted().ms, 50000);
+  assert.equal(counted().album, "Goodbye");
+  world.state = { ...world.state, playing: false };
+  tick();
+  assert.equal(counted().ms, 50000, "a pause adds nothing");
+  world.listeners.trackchange();
+  world.state = { ...world.state, playing: true };
+  tick(6);
+  assert.equal(counted().plays, 2, "played again, counted again");
+  // Repeat one: Apple starts the song again without a track change; its position falls back to the start.
+  world.state = { ...world.state, positionMs: 150000 };
+  tick();
+  world.state = { ...world.state, positionMs: 2000 };
+  tick(6);
+  assert.equal(counted().plays, 3, "repeated from its start, counted again");
+
+  const year = String(new Date().getFullYear());
+  const sum = (values) => values.reduce((all, ms) => all + ms, 0);
+  assert.deepEqual(counted().years, { [year]: [3, counted().ms] }, "the year keeps its own counts");
+  assert.equal(sum(stored.get("all").hours), counted().ms, "each 5 s goes to its hour");
+  assert.equal(sum(stored.get("years")[year]), counted().ms);
+  assert.equal(sum(Object.values(stored.get("totals"))), counted().ms, "and to its day");
+
+  // The interface's boolean props are given booleans.
+  for (const period of ["week", "month", year]) {
+    world.period = period;
+    const page = draw();
+    assert.ok(historyTexts(page).includes("Lucid Dreams") && historyTexts(page).includes("Juice WRLD"), period);
+    for (const node of statsNodes(page)) if ("grow" in node.props) assert.equal(typeof node.props.grow, "boolean", "grow takes true or false");
+  }
+});
+
+test("listening-stats takes the counts kept before the years, once", () => {
+  const at = (year) => new Date(year, 5, 1).getTime();
+  const songs = { a: { title: "Old", artist: "A", album: "One", plays: 4, ms: 240000, first: at(2025), last: at(2026) },
+                  b: { title: "New", artist: "B", album: "Two", plays: 2, ms: 120000, first: at(2026), last: at(2026) } };
+  const hours = Array.from({ length: 24 }, (_, hour) => hour);
+  const stored = new Map([["all", { songs, hours }], ["days", { "2026-06-01": { songs: { b: songs.b }, hours } }]]);
+  statsAmpify({ stored });
+  assert.deepEqual(stored.get("all").songs.a.years, { 2025: [4, 240000] }, "the year it was first heard in");
+  assert.deepEqual(stored.get("all").songs.b.years, { 2026: [2, 120000] });
+  assert.deepEqual(stored.get("all").hours, hours, "what was counted stays");
+  assert.deepEqual(stored.get("years"), { 2025: hours });
+  assert.deepEqual(stored.get("totals"), { "2026-06-01": 120000 });
+  const before = JSON.stringify([...stored]);
+  statsAmpify({ stored });
+  assert.equal(JSON.stringify([...stored]), before, "the next start changes nothing");
 });
 
 test("playback-speed puts the last speed back without opening its popup", () => {
@@ -1625,157 +1692,133 @@ test("playback-speed puts the last speed back without opening its popup", () => 
 });
 
 test("listening-stats makes room when its storage is full, keeping the song playing", () => {
-  const { source } = load("listening-stats");
   const songs = Object.fromEntries(Array.from({ length: 3000 }, (_, i) => ["old-" + i,
-    { title: "Song " + i, artist: "Artist", album: "Album", plays: 1 + (i % 7), ms: 1000, first: 1, last: 1 + i }]));
-  const stored = new Map([["all", { songs }]]);
-  const full = JSON.stringify({ songs }).length;
-  let tick = null;
-  const Ampify = {
-    React: { h: () => null, useState: (v) => [v, () => {}], useEffect: () => {} },
-    ReactDOM: { render: () => {} },
-    components: {},
-    i18n: fakeI18n("en"),
-    storage: {
-      get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback),
-      set: (key, value) => {
-        const others = [...stored].filter(([name]) => name !== key).map(([, kept]) => JSON.stringify(kept).length);
-        if (others.reduce((sum, size) => sum + size, JSON.stringify(value).length) > full) {
-          throw Object.assign(new Error("storage full"), { name: "QuotaExceeded" });
-        }
-        stored.set(key, structuredClone(value));
-      },
-    },
-    player: { state: () => ({ playing: true, track: { id: "now", title: "Now", artist: "Artist" } }), on: () => {} },
-    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-    onStop: () => {},
-  };
-  runIn(source, { Ampify, setInterval: (fn) => { tick = tick ?? fn; return 1; }, clearInterval: () => {} });
-  for (let i = 0; i < 6; i++) tick();
+    { title: "Song " + i, artist: "Artist", album: "Album", plays: 1 + (i % 7), ms: 1000, first: 1, last: 1 + i, years: { 1970: [1, 1000] } }]));
+  const stored = new Map([["all", { songs }], ["totals", {}]]);
+  const { world, tick } = statsAmpify({ stored, quota: JSON.stringify({ songs }).length });
+  world.state = { playing: true, track: { id: "now", title: "Now", artist: "Artist" } };
+  tick(6);
   assert.equal(stored.get("all").songs.now.plays, 1);
   assert.ok(Object.keys(stored.get("all").songs).length > 2000, "only what it takes goes");
   assert.equal(stored.get("all").songs["old-0"], undefined, "the least played and oldest first");
 });
 
-test("listening-stats keeps the album, and stays under 300 nodes with a full month", () => {
-  const { source } = load("listening-stats");
-  const stored = new Map();
+// Four weeks and a year of listening: 40 songs of 40 albums by 12 artists.
+function fullStats() {
+  const now = new Date();
   const day = (offset) => {
-    const date = new Date(Date.now() - offset * 86400000);
+    const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() - offset);
     const two = (n) => String(n).padStart(2, "0");
     return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
   };
-  const songs = {};
-  for (let i = 0; i < 40; i++) songs["t-" + i] = { title: "Song " + i, artist: "Artist " + (i % 12), album: "Album " + (i % 9), plays: i + 1, ms: 60000 * (i + 1) };
-  const days = {};
-  for (let offset = 0; offset < 28; offset++) days[day(offset)] = { songs, hours: Array.from({ length: 24 }, () => 60000) };
-  stored.set("days", days);
-  stored.set("all", { songs, hours: Array.from({ length: 24 }, () => 60000) });
-  let state = { playing: true, track: { id: "t-x", title: "New", artist: "Someone", album: "Debut" } };
-  const intervals = [];
-  const Ampify = {
-    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), useState: (v) => [v, () => {}], useEffect: () => {} },
-    ReactDOM: { render: () => {} },
-    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-    i18n: fakeI18n("en"),
-    storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback), set: (key, value) => stored.set(key, structuredClone(value)) },
-    player: { state: () => state, on: () => {} },
-    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-    onStop: () => {},
-  };
-  const context = { Ampify, setInterval: (fn, ms) => intervals.push({ fn, ms }) - 1, clearInterval: () => {} };
-  runIn(source, context);
-  intervals.find((interval) => interval.ms === 5000).fn();
-  assert.equal(stored.get("all").songs["t-x"].album, "Debut");
-  const expand = (node) => {
-    if (!node || typeof node !== "object") return node;
-    if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children }));
-    return { ...node, children: node.children.flat().map(expand) };
-  };
-  const count = (node) => (!node || typeof node !== "object" ? 0 : 1 + node.children.reduce((sum, child) => sum + count(child), 0));
-  // useState gives "week": the month and all-time views are counted through a page whose state starts there.
-  for (const period of ["week", "month", "all"]) {
-    Ampify.React.useState = (v) => [typeof v === "string" ? period : v, () => {}];
-    assert.ok(count(expand(context.render())) < 300, period + ": the interface takes 300 nodes at most");
+  const year = String(now.getFullYear());
+  const hours = Array.from({ length: 24 }, (_, hour) => 60000 * (1 + hour));
+  const songs = Object.fromEntries(Array.from({ length: 40 }, (_, i) => ["t-" + i, {
+    title: "Song " + i, artist: "Artist " + (i % 12), album: "Album " + i, plays: i + 1, ms: 60000 * (i + 1), first: 1, last: 2, years: { [year]: [i + 1, 60000 * (i + 1)] } }]));
+  return { year, stored: new Map([
+    ["days", Object.fromEntries(Array.from({ length: 28 }, (_, offset) => [day(offset), { songs, hours }]))],
+    ["all", { songs, hours }], ["years", { [year]: hours, [year - 1]: hours }],
+    ["totals", Object.fromEntries(Array.from({ length: 380 }, (_, offset) => [day(offset), 60000 * (1 + (offset * 7) % 60)]))]]) };
+}
+
+test("listening-stats stays under 300 nodes and 8 levels, whatever the period", async () => {
+  const { stored, year } = fullStats();
+  const fake = statsAmpify({ stored, find: ({ name }) => ({ id: name, name, artwork: "https://is1-ssl.mzstatic.com/a/600x600bb.jpg", url: "", color: "#C8A060" }), effects: true });
+  const depth = (node) => (!node || typeof node !== "object" ? 0 : (node.type === "fragment" ? 0 : 1) + Math.max(0, ...node.children.map(depth)));
+  fake.draw();
+  await settle();  // the library is read
+  fake.draw();
+  for (let i = 0; i < 80; i++) await settle();
+  assert.equal(fake.world.cached.size, 1, "the artworks are kept for the next time");
+  const asked = fake.world.found.length;
+  for (const period of ["week", "month", year, String(year - 1), "all"]) {
+    fake.world.period = period;
+    const page = fake.draw();
+    const nodes = statsNodes(page);
+    assert.ok(nodes.length < 300, `${period}: ${nodes.length} nodes, 300 at most`);
+    assert.ok(depth(page) <= 8, `${period}: ${depth(page)} levels, 8 at most`);
+    for (const icon of nodes.filter((node) => node.type === "icon")) {
+      assert.ok(icon.props.icon.length <= 8000, "an icon holds 8,000 characters: " + icon.props.icon.length);
+      for (const [, path] of icon.props.icon.matchAll(/ d="([^"]*)"/g)) assert.ok(path.length <= 4000, "a path of " + path.length);
+    }
+    if (period !== String(year - 1)) assert.ok(nodes.filter((node) => node.type === "image").length > 20, period + ": the covers show");
   }
-  state = null;
+  await settle();
+  assert.equal(fake.world.found.length, asked, "an artwork found is not asked again");
 });
 
-test("listening-stats says when Apple Music's library cannot be read, and reads it once while pages open", async () => {
-  const { source } = load("listening-stats");
+test("listening-stats puts an album with guests together, under its own cover", async () => {
+  const track = (title, artist, playCount) => ({ title, artist, album: "Utopia", albumArtist: "Travis Scott", playCount, durationMs: 60000 });
+  const fake = statsAmpify({ tracks: [track("Hyaena", "Travis Scott", 3), track("K-Pop", "Travis Scott, Bad Bunny & The Weeknd", 2)], effects: true });
+  fake.draw();
+  for (let i = 0; i < 6; i++) await settle();
+  const page = fake.draw();
+  assert.equal(statsNodes(page).filter((node) => node.props.ratio === 1).length, 1, "one album");
+  assert.deepEqual(fake.world.found.filter(({ kind }) => kind === "album").map(({ name, artist }) => [name, artist]).slice(0, 1), [["Utopia", "Travis Scott"]]);
+});
+
+test("listening-stats draws the picture to share with its covers, its total and its artists", async () => {
+  const { stored, year } = fullStats();
+  const fake = statsAmpify({ stored, period: year, effects: true,
+                             find: ({ name }) => ({ id: name, name, artwork: "https://is1-ssl.mzstatic.com/" + encodeURIComponent(name) + "/600x600bb.jpg", url: "", color: "#C8A060" }) });
+  fake.draw();
+  for (let i = 0; i < 80; i++) await settle();
+  assert.equal(await fake.context.coverColor([{ kind: "album", name: "Album 39", artist: "Artist 3" }]), "#781D13", "the cover's colour, dark enough for white text");
+  assert.equal(await fake.context.coverColor([]), null);
+  fake.world.color = "#781D13";
+  statsClick(fake.draw(), "Share");
+  fake.drawn("popup:share");
+  await settle();
+  const story = fake.world.drawn.at(-1);
+  assert.deepEqual([story.width, story.height], [1080, 1920]);
+  assert.equal(story.items.filter((item) => item.image).length, 6);
+  const written = story.items.filter((item) => item.text).map((item) => item.text);
+  assert.equal(written.length, 8, "the total, 5 artists, the year and Ampify");
+  assert.ok(written[6].includes(year));
+  assert.ok(story.items.every((item) => (item.y ?? 0) + (item.height ?? 0) <= story.height && (item.x ?? 0) + item.width <= story.width), "inside the picture");
+  assert.equal(story.background, "#781D13");
+
+  assert.equal(fake.context.poster({ albums: [{ kind: "album", name: "None", artist: "" }], artists: [], listened: 1, period: "all" }, "square", "#000000")
+    .items.filter((item) => "image" in item).length, 0, "an album without artwork is left out");
+  fake.world.shape = "square";
+  fake.drawn("popup:share");
+  await settle();
+  const square = fake.world.drawn.at(-1);
+  assert.deepEqual([square.width, square.height, square.items.filter((item) => item.image).length], [1080, 1080, 3]);
+});
+
+test("listening-stats reads Apple Music's library again after a failure, once while pages open", async () => {
+  const fake = statsAmpify({ effects: true });
   let reads = 0;
-  const Ampify = {
-    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), useState: (v) => [v, () => {}], useEffect: (fn) => void fn() },
-    ReactDOM: { render: () => {} },
-    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-    i18n: fakeI18n("en"),
-    storage: { get: (key, fallback) => fallback, set: () => {} },
-    library: { tracks: () => (reads++, Promise.reject(new Error("no library"))) },
-    log: () => {},
-    player: { state: () => null, on: () => {} },
-    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-    onStop: () => {},
-  };
-  const context = { Ampify, setInterval: () => 0, clearInterval: () => {} };
-  runIn(source, context);
-  const expand = (node) => {
-    if (!node || typeof node !== "object") return node;
-    if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children }));
-    return { ...node, children: node.children.flat().map(expand) };
-  };
-  const texts = (node, out = []) => {
-    if (!node || typeof node !== "object") return (typeof node === "string" && out.push(node), out);
-    node.children.forEach((child) => texts(child, out));
-    return out;
-  };
-  expand(context.render());
-  expand(context.render());
+  fake.Ampify.library.tracks = () => (reads++, Promise.reject(new Error("no library")));
+  fake.draw();
+  fake.draw();
   assert.equal(reads, 1, "a page opened again while the library is read does not read it again");
-  await new Promise((resolve) => setImmediate(resolve));
-  const shown = texts(expand(context.render()));
-  assert.ok(shown.includes("Apple Music's library could not be read. The other periods show what plays on this device."));
-  assert.ok(!shown.includes("Nothing yet: songs count after 30 seconds of listening."), "not the empty page of a new install");
+  await settle();
+  const shown = historyTexts(fake.draw());
+  assert.ok(shown.some((text) => text.startsWith("Apple Music's library could not be read")), shown.join(" | "));
+  assert.ok(!shown.some((text) => text.startsWith("Nothing yet")), "not the empty page of a new install");
 
   // Apple Music was still writing its library, or had none yet: the page opened later reads it.
-  Ampify.library.tracks = () => Promise.resolve([{ title: "Found", artist: "Artist", album: "Album", playCount: 4, durationMs: 60000 }]);
-  await new Promise((resolve) => setImmediate(resolve));
-  expand(context.render());
-  await new Promise((resolve) => setImmediate(resolve));
-  assert.ok(texts(expand(context.render())).includes("Found"));
+  fake.Ampify.library.tracks = async () => [{ title: "Found", artist: "Artist", album: "Album", playCount: 4, durationMs: 60000 }];
+  await settle();
+  fake.draw();
+  await settle();
+  assert.ok(historyTexts(fake.draw()).includes("Found"));
 });
 
 test("listening-stats opens the page of the very song, never another one of the same name", async () => {
-  const { manifest, source } = load("listening-stats");
-  const granted = new Set(manifest.permissions ?? []);
-  const asked = [];
   const hit = (artistName, id) => ({
     trackName: "Capuche", artistName, collectionName: "Album " + id,
     artworkUrl100: `https://is1-ssl.mzstatic.com/image/thumb/${id}/100x100bb.jpg`,
     trackViewUrl: `https://music.apple.com/fr/album/a/${id}?i=1`, collectionViewUrl: `https://music.apple.com/fr/album/a/${id}`,
     artistViewUrl: `https://music.apple.com/fr/artist/b/${id}`,
   });
-  const Ampify = {
-    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), useState: (v) => [v, () => {}], useEffect: () => {} },
-    ReactDOM: { render: () => {} },
-    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-    i18n: fakeI18n("fr"),
-    storage: { get: (key, fallback) => fallback, set: () => {} },
-    http: {
-      get: (url) => {
-        if (!granted.has("network:" + new URL(url).host)) throw new Error("PermissionDenied");
-        asked.push(url);
-        return Promise.resolve({ status: 200, text: JSON.stringify({ results: [hit("Someone Else", 7), hit("Zola & Ninho", 8)] }) });
-      },
-    },
-    player: { state: () => null, on: () => {} },
-    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-    onStop: () => {},
-  };
-  const context = { Ampify, setInterval: () => 0, clearInterval: () => {} };
-  runIn(source, context);
+  const { world, context } = statsAmpify({ language: "fr", find: ({ name }) => (name === "Ninho" ? { artwork: "https://is1-ssl.mzstatic.com/n/600x600bb.jpg", url: "https://music.apple.com/fr/artist/ninho/1" } : null) });
+  world.reply = () => ({ status: 200, text: JSON.stringify({ results: [hit("Someone Else", 7), hit("Zola & Ninho", 8)] }) });
 
   const found = await context.findOnAppleMusic({ kind: "song", name: "Capuche", artist: "Ninho" });
-  assert.match(asked[0], /limit=25/);
+  assert.match(world.gets[0], /limit=25/);
   const plainCopy = (value) => JSON.parse(JSON.stringify(value));  // the script's objects come from another realm
   assert.deepEqual(plainCopy(found), {
     cover: "https://is1-ssl.mzstatic.com/image/thumb/8/600x600bb.jpg",
@@ -1785,6 +1828,9 @@ test("listening-stats opens the page of the very song, never another one of the 
   }, "the song by its artist, credited with another, and a sharp cover");
   assert.equal(await context.findOnAppleMusic({ kind: "song", name: "Capuche", artist: "Nobody" }), null,
     "no hit by that artist: no cover rather than another song's");
+  assert.deepEqual(plainCopy(await context.findOnAppleMusic({ kind: "artist", name: "Ninho" })),
+    { cover: "https://is1-ssl.mzstatic.com/n/600x600bb.jpg", song: "", album: "", artist: "https://music.apple.com/fr/artist/ninho/1" });
+  assert.equal(await context.findOnAppleMusic({ kind: "artist", name: "Nobody" }), null);
   const songs = [{ title: "Perfect", artist: "Ed Sheeran", album: "÷" }, { title: "Shape", artist: "Ed Sheeran", album: "+" }];
   assert.equal(context.songsOf({ kind: "album", name: "÷" }, songs).length, 1,
     "an album named with a sign only keeps its songs, and only its own");
@@ -1900,31 +1946,44 @@ function inParisAt(iso, body) {
 test("listening-stats counts each day once on the evening the clocks go back", () => {
   inParisAt("2026-10-25T22:30:00Z", (clock) => {
     assert.equal(new Date(clock.now()).getHours(), 23, "the time zone is taken");
-    const { source } = load("listening-stats");
     const heard = { title: "Song", artist: "Artist", album: "Album", plays: 3, ms: 3 * 60000 };
     const stored = new Map([["days", { "2026-10-25": { songs: { a: heard } }, "2026-10-19": { songs: { b: { ...heard, title: "Older" } } } }]]);
-    const Ampify = {
-      React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }), Fragment: "fragment",
-               useState: (v) => [v === "library" ? "week" : v, () => {}], useEffect: () => {} },
-      ReactDOM: { render: () => {} },
-      components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-      i18n: fakeI18n("en"),
-      storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback), set: () => {} },
-      player: { state: () => null, on: () => {} },
-      ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-      onStop: () => {},
-    };
-    const context = { Ampify, Date: clock, setInterval: () => 1, clearInterval: () => {} };
-    runIn(source, context);
-    const expand = (node) => {
-      if (!node || typeof node !== "object") return node;
-      if (typeof node.type === "function") return expand(node.type({ ...node.props, children: node.children }));
-      return { ...node, children: node.children.flat().map(expand) };
-    };
-    const texts = historyTexts(expand(context.render()));
+    const texts = historyTexts(statsAmpify({ stored, clock, period: "week" }).draw());
     assert.ok(texts.includes("6 min"), "3 minutes today and 3 a week ago: " + texts.slice(0, 8).join(" | "));
     assert.ok(texts.includes("Older"), "the seventh day is in the week");
   });
+});
+
+test("listening-stats keeps the calendar of a year within it, and leaves it out when no day of it is known", () => {
+  inParisAt("2027-01-05T12:00:00Z", (clock) => {
+    const hours = Array.from({ length: 24 }, () => 60000);
+    const song = { title: "Song", artist: "Artist", album: "Album", plays: 3, ms: 180000, first: 1, last: 2, years: { 2025: [1, 60000], 2026: [1, 60000], 2027: [1, 60000] } };
+    const stored = new Map([["days", {}], ["all", { songs: { a: song }, hours }], ["years", { 2025: hours, 2026: hours, 2027: hours }],
+                            ["totals", { "2026-01-02": 60000, "2026-12-30": 9000000, "2027-01-04": 120000 }]]);
+    const fake = statsAmpify({ stored, clock, period: "2027" });
+    const weeks = fake.context.calendarWeeks("2027");
+    const days = weeks.flat().filter(Boolean);
+    assert.deepEqual([weeks.length, days[0], weeks[0].indexOf("2027-01-01")], [26, "2027-01-01", 4], "a Friday, in the fifth row");
+    assert.ok(days.every((day) => day.startsWith("2027")));
+    const record = historyTexts(fake.draw()).find((text) => text.startsWith("Record"));
+    assert.ok(record.includes("2 min"), "a day of this year, not the longer one before it: " + record);
+    const past = fake.context.calendarWeeks("2026").flat().filter(Boolean);
+    assert.deepEqual([past[0], past.at(-1)], ["2026-01-01", "2026-12-31"]);
+    const drawings = (period) => statsNodes(statsAmpify({ stored, clock, period }).draw()).filter((node) => node.type === "icon" && node.props.icon.includes("<path")).length;
+    assert.ok(drawings("2026") > drawings("2025"), "no calendar without a day");
+  });
+});
+
+test("listening-stats counts as met only the artists heard, not those added to the library", async () => {
+  const day = 86400000;
+  const song = (artist, first) => ({ title: artist, artist, album: artist, plays: 1, ms: 60000, first, last: Date.now(), years: {} });
+  const stored = new Map([["days", {}], ["totals", {}], ["years", {}],
+                          ["all", { songs: { a: song("Old", Date.now() - 90 * day), b: song("New", Date.now() - 2 * day), c: song("Owned", Date.now() - day) } }]]);
+  const track = (artist, added) => ({ title: artist, artist, album: artist, albumArtist: artist, playCount: 0, durationMs: 60000, addedAt: added, dateAdded: added });
+  const fake = statsAmpify({ stored, period: "month", effects: true, tracks: [track("Never played", Date.now() - day), track("Owned", Date.now() - 200 * day)] });
+  fake.draw();
+  for (let i = 0; i < 6; i++) await settle();
+  assert.equal(fake.context.discoveries(), 1, "New alone");
 });
 
 test("play-history names yesterday right after the short day of the clock change", () => {
