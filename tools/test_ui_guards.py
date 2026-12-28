@@ -159,6 +159,12 @@ class AnAppPageStaysOverApples(unittest.TestCase):
         again = body_at(text, text.index("{", text.index("if (frame == context.coveredFrame) {")) + 1)
         self.assertIn("ClearSidebarSelection(owner, context.coveredSidebar);", again)
 
+    def test_an_entry_lit_under_ampifys_page_goes_out_at_once(self):
+        # Left to the next pass, it stayed lit 0.4 to 0.9 s at each of those songs.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_page_cover.cpp"]
+        watch = body_at(text, text.index("{", text.index("void WatchCoveredEntry(")) + 1)
+        self.assertLess(watch.index("!= live->coveredEntry) return;"), watch.index("ClearSidebarSelection("))
+
 
 class AMovedSidebarKeepsItsPageAndItsEntries(unittest.TestCase):
     """WinUI follows the selected entry by its position, and empties the groups inside a moved one."""

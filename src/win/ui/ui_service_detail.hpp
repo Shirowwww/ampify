@@ -384,6 +384,8 @@ struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext
     controls::NavigationView coveredSidebar{nullptr};  // its item already selected does not navigate: watched too
     winrt::event_token coveredInvoked{};
     IInspectable coveredSelection{nullptr};  // Apple's sidebar item lit before the app page showed
+    std::string coveredEntry;                // its name, and the watch that puts it out again (WatchCoveredEntry)
+    winrt::event_token coveredSelected{};
     // The sidebar's selection bars Ampify put out under an app page, with their opacity, until Apple's selection
     // changes again (WatchSelectionBars); strong, released on the interface thread (ForgetSelectionBars).
     std::vector<std::pair<xaml::FrameworkElement, double>> hiddenBars;

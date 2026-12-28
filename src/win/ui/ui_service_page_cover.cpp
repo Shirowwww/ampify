@@ -41,6 +41,7 @@ void UncoverApplePage(WindowContext& context, Selection selection) noexcept {
         if (auto tint = std::exchange(context.coveredTint, nullptr)) tint.Visibility(xaml::Visibility::Visible);
         if (auto sidebar = std::exchange(context.coveredSidebar, nullptr)) {
             sidebar.ItemInvoked(context.coveredInvoked);
+            sidebar.SelectionChanged(context.coveredSelected);
             if (selection == Selection::GiveBack && context.coveredSelection && !sidebar.SelectedItem()) {
                 SelectWithoutNavigating(sidebar, context.coveredSelection);
             }
@@ -114,12 +115,36 @@ void WatchSelectionBars(const std::shared_ptr<WindowContext>& owner, const contr
 void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const controls::NavigationView& sidebar) {
     if (auto selected = sidebar.SelectedItem()) {
         owner->coveredSelection = selected;
+        owner->coveredEntry = EntryKey(ShownEntry(sidebar, selected));
         sidebar.SelectedItem(nullptr);
     }
     if (auto pane = FindDepthFirstNamed(sidebar, apple_ui::wide::kSidebarColumn, kPaneDepth)) {
         HideSelectionBars(*owner, pane, kSelectionBarDepth);
         WatchSelectionBars(owner, sidebar);
     }
+}
+
+// Apple Music builds its sidebar again after a song that changed the library, and lights its page's entry: it stayed lit
+// beside Ampify's until the next pass, for most of a second. Another entry is Apple Music on its way to that page, which
+// closes the app page and keeps its own selection.
+void WatchCoveredEntry(const std::shared_ptr<WindowContext>& owner, const controls::NavigationView& sidebar) {
+    WeakContext weakContext = owner;
+    using ChangedArgs = controls::NavigationViewSelectionChangedEventArgs;
+    owner->coveredSelected = sidebar.SelectionChanged(
+        [weakContext](controls::NavigationView const& sender, ChangedArgs const&) noexcept {
+            try {
+                if (!sender.SelectedItem()) return;
+                TryEnqueueUi(sender.DispatcherQueue(), [weakContext] {
+                    auto live = weakContext.lock();
+                    if (!live || !live->coveredSidebar || live->coveredEntry.empty()) return;
+                    auto selected = live->coveredSidebar.SelectedItem();
+                    if (!selected || EntryKey(ShownEntry(live->coveredSidebar, selected)) != live->coveredEntry) return;
+                    ClearSidebarSelection(live, live->coveredSidebar);
+                });
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        });
 }
 
 // The Ampify page comes in over Apple Music's page, which no Frame of Ampify's holds, as WinUI's navigation would bring
@@ -357,6 +382,7 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
                     // A handler runs inside Apple Music's XAML frame: nothing may escape it.
                 }
             });
+            WatchCoveredEntry(owner, sidebar);
             context.coveredSidebar = sidebar;
         }
     }
