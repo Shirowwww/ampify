@@ -266,7 +266,7 @@ struct WindowContent {
     controls::Border pageSlot{nullptr};
     controls::ScrollViewer pageScroll{nullptr};
     media::Brush pageBackground{nullptr};  // the host's own, when Apple Music's page cannot be hidden
-    controls::StackPanel ampifyPage{nullptr};  // strong, like the hosts; built again each time it is opened
+    controls::Grid ampifyPage{nullptr};  // strong, like the hosts; built again each time it is opened
     // The pages the host's arrow goes back to, oldest first, within one visit: Apple Music's navigation ends it.
     std::vector<PageRoute> routeHistory;
     // The fullscreen view: a Popup of the window over all of its content, strong like the other hosts.
@@ -496,6 +496,8 @@ struct SettingsFold {
 // The tabs and the search of the Ampify page: each tab shows one pane, a pane holds groups (a heading and a card), a
 // group holds rows. The search looks through every pane at once and shows what matches under each pane's name. Built
 // with the page and owned by UiService::Shared::settingsNav; the controls reach it through a std::weak_ptr.
+class LookTab;  // look_tab.hpp
+
 struct SettingsNav {
     struct Row {
         xaml::FrameworkElement unit{nullptr};     // the row with the line above it
@@ -510,12 +512,15 @@ struct SettingsNav {
     };
     struct Pane {
         controls::StackPanel panel{nullptr};
+        controls::StackPanel groups{nullptr};     // where its groups go when something stands beside them
+        xaml::FrameworkElement aside{nullptr};    // what does, hidden while searching
         xaml::FrameworkElement heading{nullptr};  // shown while searching only: the tab says it otherwise
         controls::NavigationViewItem tab{nullptr};
     };
     std::vector<Row> rows;
     std::vector<Group> groups;
     std::vector<Pane> panes;
+    std::shared_ptr<LookTab> look;                // the Look tab's scene and choices
     std::map<std::string, std::size_t> rowOfKey;  // the row of each of Ampify's own settings, by settings.txt key
     controls::AutoSuggestBox search{nullptr};
     controls::NavigationView tabs{nullptr};
@@ -607,7 +612,7 @@ void QueueRefresh(const WeakShared& weakShared, const std::shared_ptr<WindowCont
 void Wake(const WeakShared& weakShared, const WeakContext& weakContext, std::uint64_t revision, bool discover) noexcept;
 
 // ui_service_settings.cpp
-controls::StackPanel BuildAmpifyPage(UiService::Shared& shared);
+controls::Grid BuildAmpifyPage(UiService::Shared& shared);
 void WatchSettingsPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context);
 void WatchSettingsEntry(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context);
 
@@ -651,13 +656,26 @@ controls::StackPanel AddSettingsGroup(UiService::Shared& shared, SettingsNav& na
 std::size_t AddSettingsRow(SettingsNav& nav, const controls::StackPanel& rows, const xaml::FrameworkElement& row,
                            settings_panel::SettingText text);
 controls::Expander AddSettingsFold(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, std::size_t row,
-                                   const uirender::ModEntry& mod, bool named);
+                                   const uirender::ModEntry& mod, bool named, const std::string& title = {});
 xaml::FrameworkElement SettingsNavBar(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav);
 xaml::FrameworkElement SettingsPanes(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav);
 
 // ui_service_settings.cpp: a row of the Ampify page, label and help on the left, the control on the right.
 controls::Grid SettingsLabelledRow(UiService::Shared& shared, const std::string& label, const std::string& help,
                                    const xaml::FrameworkElement& control);
+// One of Ampify's own choices as a row with a menu, found by its key.
+void AddTweakRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows,
+                 const uirender::TweakChoice& choice);
+// The "New" mark of a setting that came after the release run before the update (core/kit/whats_new.hpp), or null, and
+// what takes it away once the setting was looked at.
+controls::Border NewMark(UiService::Shared& shared, const std::string& key);
+std::function<void()> SeenOnce(UiService::Shared& shared, const controls::Border& mark, const std::string& key);
+void OpenMarketplace(UiService::Shared& shared);
+
+// ui_service_settings_look.cpp: the Look tab, and the button without a look of its own that its choices are.
+void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav);
+controls::Button PlainButton();
+
 // The caption under a row's help that says why it has no effect now; collapsed until then.
 controls::TextBlock ReachLine(UiService::Shared& shared);
 // ui_service_order.cpp: the order of the sidebar's entries and of the playback bar's right buttons (user_order.cpp).

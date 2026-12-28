@@ -53,7 +53,8 @@ std::string CountText(std::size_t count) {
 
 // The fold's header: the element's name and kind, its number of settings on the right; or only that number when the
 // row above already names the element (an extension).
-xaml::FrameworkElement FoldHeader(UiService::Shared& shared, const uirender::ModEntry& mod, bool named) {
+// `title` in the place of the name says what the fold holds, with no kind under it.
+xaml::FrameworkElement FoldHeader(UiService::Shared& shared, const uirender::ModEntry& mod, bool named, const std::string& title) {
     controls::Grid header;
     header.ColumnSpacing(16);
     controls::ColumnDefinition text;
@@ -66,10 +67,13 @@ xaml::FrameworkElement FoldHeader(UiService::Shared& shared, const uirender::Mod
     titles.VerticalAlignment(xaml::VerticalAlignment::Center);
     titles.Padding(xaml::Thickness{0, 8, 0, 8});
     if (named) {
-        titles.Children().Append(MakeText(Wide(mod.NameIn(i18n::Language())).c_str(), "body", false, &shared.probe));
-        titles.Children().Append(MakeText(
-            Wide(i18n::Text(mod.kind == ElementKind::Snippet ? "mods.kindSnippet" : "mods.kindTheme")).c_str(), "caption",
-            true, &shared.probe));
+        const std::string shown = title.empty() ? mod.NameIn(i18n::Language()) : title;
+        titles.Children().Append(MakeText(Wide(shown).c_str(), "body", false, &shared.probe));
+        if (title.empty()) {
+            titles.Children().Append(MakeText(
+                Wide(i18n::Text(mod.kind == ElementKind::Snippet ? "mods.kindSnippet" : "mods.kindTheme")).c_str(), "caption",
+                true, &shared.probe));
+        }
         controls::TextBlock number = MakeText(Wide(CountText(mod.settings.size())).c_str(), "caption", true, &shared.probe);
         number.VerticalAlignment(xaml::VerticalAlignment::Center);
         controls::Grid::SetColumn(number, 1);
@@ -235,7 +239,8 @@ controls::StackPanel AddSettingsGroup(UiService::Shared& shared, SettingsNav& na
     rows.Spacing(12);
     card.Child(rows);
     whole.Children().Append(card);
-    nav.panes.back().panel.Children().Append(whole);
+    const SettingsNav::Pane& pane = nav.panes.back();
+    (pane.groups ? pane.groups : pane.panel).Children().Append(whole);
     nav.groups.push_back({whole, nav.panes.size() - 1, {}});
     return rows;
 }
@@ -257,14 +262,14 @@ std::size_t AddSettingsRow(SettingsNav& nav, const controls::StackPanel& rows, c
 }
 
 controls::Expander AddSettingsFold(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, std::size_t row,
-                                   const uirender::ModEntry& mod, bool named) {
+                                   const uirender::ModEntry& mod, bool named, const std::string& title) {
     controls::Expander fold;
     FlattenFold(fold);
     fold.HorizontalAlignment(xaml::HorizontalAlignment::Stretch);
     fold.HorizontalContentAlignment(xaml::HorizontalAlignment::Stretch);
     std::string key = std::string(ToString(mod.kind)) + ":" + mod.id;
     Name(fold, "AMPIFY_SettingsFold_" + mod.id, mod.NameIn(i18n::Language()));
-    fold.Header(FoldHeader(shared, mod, named));
+    fold.Header(FoldHeader(shared, mod, named, title));
     fold.Content(ModSettings(shared, mod));
     fold.IsExpanded(shared.openFolds.contains(key));
     UiService::Shared* owner = &shared;
@@ -377,6 +382,7 @@ void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate
         bool shown = searching ? paneShown[index] : index == shared.settingsTab;
         pane.panel.Visibility(Show(shown));
         pane.heading.Visibility(Show(searching));
+        if (pane.aside) pane.aside.Visibility(Show(!searching));
         anything = anything || shown;
     }
     if (nav.none) nav.none.Visibility(Show(searching && !anything));

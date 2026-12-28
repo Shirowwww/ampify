@@ -362,6 +362,8 @@ private:
     std::optional<winrt::Windows::Foundation::IInspectable> KeyOriginal(
         void* holder, const std::wstring& key, const Property& except) const;
     void MarkResourcesDirty(std::string why);
+    void NoteOwnMode(const winrt::Microsoft::UI::Xaml::DependencyObject& object);
+    void ReadOwnModesAgain();
     // The window's caption buttons in the mode of the theme; nullopt gives them back the app's own colours.
     void SetCaptionMode(std::optional<bool> dark);
     struct CaptionColours;
@@ -453,6 +455,7 @@ private:
     winrt::Microsoft::UI::Xaml::ResourceDictionary m_merged{nullptr};
     std::shared_ptr<bool> m_closed = std::make_shared<bool>(false);  // set by Window.Closed, on the interface thread
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> m_modeRoot;  // the element whose mode was changed
+    std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement>> m_ownModes;  // given one by a theme
     std::optional<winrt::Microsoft::UI::Xaml::ElementTheme> m_modeOriginal;    // its value before the theme
     struct CaptionColours {
         winrt::Windows::Foundation::IReference<winrt::Windows::UI::Color> foreground, hoverForeground, hoverBackground,

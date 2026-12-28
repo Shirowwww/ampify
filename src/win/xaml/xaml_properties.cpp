@@ -716,6 +716,7 @@ bool XamlTreeBackend::WriteRaw(theme::NodeId id, std::string_view property, cons
     }
 
     if (property == th::kCheckedForegroundProperty) return WriteCheckedForeground(id, object, value);
+    if (property == "RequestedTheme") NoteOwnMode(object);
 
     if (value == theme::kNoOwnValue) return ClearOwnValue(id, object, property);
 

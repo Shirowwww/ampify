@@ -3,6 +3,7 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include "look_tab.hpp"
 #include "ui_service_detail.hpp"
 #include "../xaml/xaml_ending.hpp"
 
@@ -59,7 +60,7 @@ void SetEnabled(const xaml::DependencyObject& element, bool enabled) {
 
 void ShowReach(const ReachParts& parts, const std::optional<std::string>& reason) {
     const bool idle = reason.has_value();
-    if (parts.texts) parts.texts.Opacity(idle ? kIdleOpacity : 1.0);
+    if (parts.texts) motion::FadeTo(parts.texts, idle ? kIdleOpacity : 1.0, motion::kSwitch);
     if (parts.control) SetEnabled(parts.control, !idle);
     if (parts.reason) {
         parts.reason.Text(Wide(idle ? *reason : std::string()));
@@ -133,6 +134,7 @@ void RefreshReach(UiService::Shared& shared) {
             ShowReach(row->second, idle ? std::optional(ReasonText(*idle, nullptr)) : std::nullopt);
         }
     }
+    if (shared.settingsNav && shared.settingsNav->look) shared.settingsNav->look->Refresh();
 }
 
 // The tab that holds the row of `key` comes up, the search emptied, then the page scrolls to the row and lights it.

@@ -240,6 +240,26 @@ bool XamlTreeBackend::WriteResource(std::string_view key, const theme::Value& va
     return true;
 }
 
+// An element a theme gave a mode of its own (`color-scheme`) does not follow the window's: the change that makes the
+// window read its {ThemeResource} again stopped there. With Cupertino, whose whole page has one, what was on screen
+// when the theme came kept Windows' blue.
+void XamlTreeBackend::NoteOwnMode(const xaml::DependencyObject& object) {
+    auto element = object.try_as<xaml::FrameworkElement>();
+    if (!element) return;
+    std::erase_if(m_ownModes, [&](const auto& held) {
+        auto live = held.get();
+        return !live || live == element;
+    });
+    m_ownModes.push_back(winrt::make_weak(element));
+}
+
+void XamlTreeBackend::ReadOwnModesAgain() {
+    for (const auto& held : m_ownModes) {
+        auto element = held.get();
+        if (element && element.RequestedTheme() != xaml::ElementTheme::Default) ReadThemeAgain(element);
+    }
+}
+
 void XamlTreeBackend::MarkResourcesDirty(std::string why) {
     if (!m_resourcesDirty) {
         m_dirtyReason = std::move(why);

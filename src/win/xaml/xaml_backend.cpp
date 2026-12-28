@@ -214,7 +214,10 @@ bool XamlTreeBackend::SetAppMode(std::optional<bool> dark) {
         root.RequestedTheme(shownDark ? xaml::ElementTheme::Light : xaml::ElementTheme::Dark);
     }
     if (refresh || root.RequestedTheme() != wanted) root.RequestedTheme(wanted);
-    if (refresh) ReadPopupsAgain(root.XamlRoot());
+    if (refresh) {
+        ReadOwnModesAgain();
+        ReadPopupsAgain(root.XamlRoot());
+    }
     SetCaptionMode(dark);
     return refresh;
 }

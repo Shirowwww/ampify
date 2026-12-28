@@ -73,13 +73,14 @@ Open Apple Music's **Settings > Ampify**. A change applies at once, and the sear
 
 | Tab | What you find there |
 |---|---|
-| Look | The theme and its settings, accent color, playback bar, sidebar, snippets |
+| Look | The theme and its variants, accent color, playback bar, sidebar, corners, snippets |
 | Behaviour | What Apple Music does when you close it or click an album |
 | Full screen | The full-screen player and its lyrics |
 | Sound and extensions | A switch per extension, with its settings |
 | Advanced | Network, reliability, updates and help |
 
-The playback bar can sit at the top or at the bottom under any theme: **Look > Playback bar**.
+In **Look**, a small window shows what each choice does as the pointer passes over it. Click to keep it, and **Undo** gives
+the last one back.
 
 ## Choose the language
 

@@ -18,6 +18,7 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/ini.cpp
     src/core/theme/inspector.cpp
     src/core/theme/library.cpp
+    src/core/theme/look.cpp
     src/core/theme/properties.cpp
     src/core/theme/properties_effects.cpp
     src/core/theme/properties_paint.cpp
@@ -45,5 +46,5 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/spicetify.cpp
     src/core/theme/worker.cpp)
 
-list(APPEND AMPIFY_TESTS_SOURCES tests/theme/animation_tests.cpp tests/theme/artwork_motion_tests.cpp tests/theme/glyph_rows_tests.cpp tests/theme/blur_band_tests.cpp tests/theme/fluid_tests.cpp)
+list(APPEND AMPIFY_TESTS_SOURCES tests/theme/animation_tests.cpp tests/theme/artwork_motion_tests.cpp tests/theme/glyph_rows_tests.cpp tests/theme/blur_band_tests.cpp tests/theme/fluid_tests.cpp tests/theme/look_tests.cpp)
 
