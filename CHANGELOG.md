@@ -2,15 +2,53 @@
 
 ## Unreleased
 
+Over a hundred fixes, and themes that keep up with scrolling.
+
+### Themes
+
+- Scrolling with a theme on is smoother: a theme now reads the new rows alone, 20 times faster than the whole page.
+- Apple Music no longer closes as a page opens with a theme on, and an album whose colours cannot be read opens.
+- A theme with a broken `resources.xaml` applies without it, and a stray bracket in `user.css` loses one declaration
+  instead of all those after it. Files saved as UTF-16 by Notepad or PowerShell are read.
+
+### Interface
+
+- Sidebar in your own order: the page you are on stays lit, and Playlists and the pinned items no longer come up closed
+  or empty.
+- The Marketplace no longer opens blank at the first click, does one thing at a time, and can empty a text setting.
+- Settings: Reset keeps the value it gives, and no longer loses what you changed on another slider just before.
+- Mini player: its buttons stay in place, a failing star no longer closes Apple Music, and the player opens again right
+  after a close.
+- Covers and animated covers missed while offline, or after a graphics driver restart, are asked for again.
+
+### Sound
+
+- AutoMix 1.6.3 keeps two songs at one tempo in time, still mixes a song you moved forward, and waits for the end of a mix
+  before Dolby Atmos comes back.
+- Sing 1.2.1 uses Light where Studio cannot run, where it stayed silent. A model whose download was cut is downloaded
+  again, and Studio comes back after the graphics card restarts.
+- Playback speed and the equalizer keep working after several changes of audio output, and a bad sample no longer stays
+  in the sound.
+
 ### Extensions
 
+- Last.fm scrobbler 1.0.8 no longer stops after a play Last.fm refuses, and keeps a play until Last.fm has taken it.
+- Discord shows the song again after Discord restarts, and a frozen Discord no longer holds the rest up.
+- Listening stats 1.1.3 counts each day once when the clocks change, and shows very long titles.
+- Song panel 1.5.1 reads the year from the album playing. Copy link 1.0.2 and Keyboard skip 1.0.2 still work when another
+  program holds their shortcut.
+- New releases, Play history, Skip list, Playback guard, Queue flow and Animated cover: smaller fixes.
 - Discord presence 1.2.4 shows animated covers in full colour and as smooth as in Apple Music, for the whole loop.
   They were GIFs, at 15 frames a second at most and cut at 20 seconds (#47).
 - `Ampify.http.webpFromVideo` makes an animated WebP of a short video, as `gifFromVideo` makes a GIF.
 - An extension stopped while it makes an animated cover stops at once, and no longer holds the others up.
 
-### Other
+### Updates and data
 
+- Updates are looked for again when the network was not there at sign-in, or while Apple Music stays open, and no longer
+  stop at GitHub's hourly limit. An extension whose update fails keeps the version it had.
+- Settings, extension data and AirPlay pairings survive a power cut, a full disk or a file another program holds.
+- `ampify report` takes 0.3 seconds instead of 4, and `ampify doctor` 0.2 instead of 1.2.
 - Ampify no longer takes its settings for empty when it reads them while they are being saved. Windows can then say for
   a moment that the file does not exist: a backup or an export made just then had no settings in it.
 
