@@ -225,7 +225,7 @@
 
   function shot(item, eager) {
     if (!isImage(item.preview)) {
-      return el("div", { class: "shot glyph", "aria-hidden": "true" }, [el("span", { text: item.name.slice(0, 1) })]);
+      return el("div", { class: "shot glyph", "aria-hidden": "true" }, [el("span", { text: Array.from(item.name)[0] })]);
     }
     const img = el("img", { src: item.preview, alt: "", loading: eager ? "eager" : "lazy", decoding: "async", width: "1280", height: "720" });
     const frame = el("div", { class: "shot" }, [img]);

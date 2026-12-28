@@ -7,6 +7,7 @@
 const CHECK_EVERY_MS = 1000;
 const FROZEN_AFTER_MS = 3000;      // a playing song whose position has not moved for this long
 const RESTART_WAIT_MS = 6000;      // time the restart gets before the song is reloaded instead
+const RESTARTS_IN_PLACE_MS = 3000; // past this, "previous" restarts the song rather than go back one
 const BACK_TRIES = 2;              // "previous" again when Apple ignored the first one
 const BACK_AGAIN_AFTER_MS = 1000;  // time Apple gets to come back before "previous" is sent again
 const REPAIRS_PER_SONG = 2;        // a song that freezes again after that is left alone, rather than loop
@@ -68,6 +69,9 @@ function followRepair(state, song) {
   if (song === repair.song && state.playing && state.positionMs > 0 && state.positionMs < repair.frozenMs) {
     const done = Ampify.player.seek(repair.frozenMs);
     Ampify.log(`"${repair.title}" plays again: back to ${Math.round(repair.frozenMs / 1000)} s (${done ? "sent" : "refused"})`);
+    repair = null;
+  } else if (!repair.reloading && song !== repair.song && repair.frozenMs >= RESTARTS_IN_PLACE_MS) {
+    Ampify.log(`"${repair.title}" gave way to another song: left there`);
     repair = null;
   } else if (!repair.reloading) {
     if (repair.sinceMs >= RESTART_WAIT_MS) reload();

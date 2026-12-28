@@ -286,13 +286,14 @@ function dayNames(period) {
 }
 
 // Apple Music's own counts, from its library: every play it knows of, on every device that syncs it. Read once a
-// page opens, then kept; null until read, [] when the library cannot be read. Pages opened during the read share it.
+// page opens, then kept; null until read, [] when the library cannot be read, which the next page tries again. Pages
+// opened during the read share it.
 let library = null;
 let libraryFailed = false;
 let libraryRead = null;
 
 function readLibrary(done) {
-  if (library !== null) return done();
+  if (library !== null && !libraryFailed) return done();
   libraryRead = libraryRead || Ampify.library.tracks().then(
     (tracks) => {
       // Every track, played or not, for the details of a song counted on this device; the tops keep the played ones.
@@ -302,11 +303,13 @@ function readLibrary(done) {
         plays: track.playCount || 0, ms: (track.playCount || 0) * (track.durationMs || 0),
         last: track.lastPlayed || 0, added: track.dateAdded || 0,
       }));
+      libraryFailed = false;
     },
     (error) => {
       Ampify.log("library not read: " + error);
       library = [];
       libraryFailed = true;
+      libraryRead = null;
     });
   libraryRead.then(done);
 }

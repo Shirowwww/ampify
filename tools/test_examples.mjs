@@ -1693,6 +1693,13 @@ test("listening-stats says when Apple Music's library cannot be read, and reads 
   const shown = texts(expand(context.render()));
   assert.ok(shown.includes("Apple Music's library could not be read. The other periods show what plays on this device."));
   assert.ok(!shown.includes("Nothing yet: songs count after 30 seconds of listening."), "not the empty page of a new install");
+
+  // Apple Music was still writing its library, or had none yet: the page opened later reads it.
+  Ampify.library.tracks = () => Promise.resolve([{ title: "Found", artist: "Artist", album: "Album", playCount: 4, durationMs: 60000 }]);
+  await new Promise((resolve) => setImmediate(resolve));
+  expand(context.render());
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.ok(texts(expand(context.render())).includes("Found"));
 });
 
 test("listening-stats opens the page of the very song, never another one of the same name", async () => {
@@ -2101,8 +2108,15 @@ test("play-history shows a page of 30 lines under their day, under 300 nodes, an
 
 // ---- Sleep timer and keyboard shortcuts ---------------------------------------------------------------------------
 
+// Ampify.keyboard.bind, which throws for a shortcut that another program holds (`taken`).
+const bindIn = (world, taken, need) => (keys, fn) => {
+  need("ui.keyboard");
+  if (taken.includes(keys)) throw new Error("shortcut not available: " + keys);
+  world.bindings.set(keys, fn);
+};
+
 // Runs an example with a player that records its commands, the timers it sets and its notifications.
-function commandAmpify(name, { config = {}, language = "en" } = {}) {
+function commandAmpify(name, { config = {}, language = "en", taken = [] } = {}) {
   const { manifest, source } = load(name);
   const granted = new Set(manifest.permissions ?? []);
   const need = (permission) => {
@@ -2117,7 +2131,7 @@ function commandAmpify(name, { config = {}, language = "en" } = {}) {
       world.commands.push(command);
     }])),
     notify: (note) => (need("notifications"), world.notes.push({ ...note })),
-    keyboard: { bind: (keys, fn) => (need("ui.keyboard"), world.bindings.set(keys, fn)) },
+    keyboard: { bind: bindIn(world, taken, need) },
     i18n: fakeI18n(language),
   };
   runIn(source, { Ampify, setTimeout: (fn, ms) => world.timers.push({ fn, ms }) });
@@ -2157,7 +2171,7 @@ test("keyboard-skip changes track with its two shortcuts", () => {
 });
 
 // copy-link: a context entry kept to songs, albums and playlists, and a shortcut, both copying to the clipboard.
-function copyLinkAmpify({ state = { track: null, positionMs: 0 }, language = "en" } = {}) {
+function copyLinkAmpify({ state = { track: null, positionMs: 0 }, language = "en", taken = [] } = {}) {
   const { manifest, source } = load("copy-link");
   const granted = new Set(manifest.permissions ?? []);
   const need = (permission) => {
@@ -2167,7 +2181,8 @@ function copyLinkAmpify({ state = { track: null, positionMs: 0 }, language = "en
   const Ampify = {
     i18n: fakeI18n(language),
     ui: { menu: { addItem: (where, entry) => (need("ui.menu"), world.entries.push({ where, ...entry })) } },
-    keyboard: { bind: (keys, fn) => (need("ui.keyboard"), world.bindings.set(keys, fn)) },
+    log: () => {},
+    keyboard: { bind: bindIn(world, taken, need) },
     clipboard: { copy: (text) => (need("clipboard.write"), world.copied.push(text), true) },
     uri: { build: (kind, id) => `https://music.apple.com/us/${kind}/_/${id}` },
     player: {
@@ -2192,10 +2207,23 @@ test("copy-link copies an item's link from its menu, or its name without a catal
   assert.deepEqual(world.copied, ["https://music.apple.com/us/album/_/123", "My song", "Untold"]);
 });
 
+// Ampify stops an element whose script throws while it starts: a shortcut another program holds must not do that.
+test("copy-link keeps its menu entry when another program holds its shortcut", () => {
+  const world = copyLinkAmpify({ taken: ["Ctrl+Alt+C"] });
+  assert.equal(world.entries.length, 1);
+});
+
+test("keyboard-skip keeps one shortcut when another program holds the other", () => {
+  assert.deepEqual([...commandAmpify("keyboard-skip", { taken: ["Ctrl+Alt+Right"] }).bindings.keys()], ["Ctrl+Alt+Left"]);
+});
+
 test("copy-link copies what plays now with its time, and nothing without a track", () => {
   const playing = copyLinkAmpify({ state: { track: { title: "Song", artist: "Artist" }, positionMs: 83_000 } });
   playing.bindings.get("Ctrl+Alt+C")();
   assert.deepEqual(playing.copied, ["Song - Artist (1:23)"]);
+  const untagged = copyLinkAmpify({ state: { track: { title: "Demo", artist: "" }, positionMs: 0 } });
+  untagged.bindings.get("Ctrl+Alt+C")();
+  assert.deepEqual(untagged.copied, ["Demo (0:00)"], "a file without an artist leaves no dangling dash");
   const idle = copyLinkAmpify();
   idle.bindings.get("Ctrl+Alt+C")();
   assert.deepEqual(idle.copied, []);
@@ -3251,6 +3279,17 @@ test("playback-guard leaves a paused song, a loading song and a song it already 
   world.state = rollout(14_000);
   run(120, { frozen: true });
   assert.equal(world.commands.filter((name) => name === "next").length, 2, "two repairs, then the song is left alone");
+});
+
+test("playback-guard leaves alone a song picked while it was restarting a frozen one", () => {
+  const { world, run } = fakeGuard();
+  world.state = rollout(14_000);
+  run(4, { frozen: true });
+  assert.deepEqual(world.commands, ["previous"]);
+
+  world.state = other();  // the user clicks another song before the restart time is up
+  run(30);
+  assert.deepEqual(world.commands, ["previous"], "no reload: it would skip the song just picked");
 });
 
 // One stand-in for the player, the playback bar, menus, the sidebar, the panel, http and timers. `used` collects each
@@ -4353,6 +4392,20 @@ test("queue-flow sorts the songs to come by tempo and key, then puts the queue b
   assert.equal(fake.world.notes.at(-1), "restored");
   assert.equal(fake.world.active.at(-1), false);
   assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
+});
+
+test("queue-flow sorts what is still to come when a song starts during the analysis", async () => {
+  const items = ["current", "next", "next", "next", "next"].map((section, i) => ({ id: String(i + 1), section, catalogId: String(i + 1) }));
+  const analyses = { 1: analysed(120, "C", "major", 0.5), 2: analysed(122, "G", "major", 0.55),
+                     3: analysed(90, "F#", "major", 0.9), 4: analysed(124, "D", "major", 0.6), 5: analysed(126, "A", "major", 0.6) };
+  const fake = fakeQueueFlow({ items, analyses, state: { track: { catalogId: "1" }, durationMs: 200000 } });
+  fake.world.click();
+  fake.world.items.shift();  // the song ends while Apple answers: the next one plays
+  fake.world.items[0].section = "current";
+  await settle();
+  await settle();
+  assert.ok(fake.world.moves.every(([id, before]) => id !== "2" && before !== "2"), "the song playing is not moved");
+  assert.equal(fake.world.notes.at(-1), "sorted:3");
 });
 
 test("queue-flow can put back a sort Apple stopped halfway", async () => {
