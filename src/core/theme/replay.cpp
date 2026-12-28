@@ -679,7 +679,7 @@ DecorChange ReplayBackend::SetDecor(NodeId id, PseudoElement slot, const Decor* 
     if (!decor) return m_decors.erase(key) ? DecorChange::Applied : DecorChange::Unchanged;
     if (index < 0 || !m_nodes[index].reachable || !m_nodes[index].panel) return DecorChange::Refused;
     if (!decor->image.starts_with(kBarsContent) && !decor->image.starts_with(kArtworkImage) &&
-        !decor->image.starts_with(kImmersionContent)) {
+        !decor->image.starts_with(kImmersionContent) && !decor->image.starts_with(kFluidContent)) {
         std::string path = decor->image.substr(0, decor->image.find('|'));
         std::error_code error;
         if (!std::filesystem::is_regular_file(std::filesystem::path(std::u8string(path.begin(), path.end())), error)) return DecorChange::Refused;

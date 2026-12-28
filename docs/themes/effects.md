@@ -23,6 +23,7 @@ The effects behind themes such as Glass and Artwork, each in a few lines.
 | `background: artwork` | The song's cover, followed at each new song |
 | `content: artwork cover` | The same as a layer that can move, with a cross-fade between songs |
 | `content: immersion` | A moving wash of its colors, as behind Apple's full-screen player |
+| `content: fluid` | Folds of its own colors, as light as the cover, that bend and curl with the bass and the mids: text over it needs a shade; `fluid(30)` blurs them, from 0 to 100 (an experiment, tried in the full-screen player only) |
 
 `cover`, `contain` and `fill` set the fit.
 

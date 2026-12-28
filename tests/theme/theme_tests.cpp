@@ -1266,6 +1266,13 @@ TEST_CASE(Properties_ContentCanBeTheSongsArtwork) {
     CHECK(Converted("content", "artwork contain", palette, files) == std::string(th::kArtworkImage) + "|Uniform");
     CHECK(Converted("content", "artwork tiled", palette, files).find("cover, contain or fill") != std::string::npos);
     CHECK(Converted("content", "artworks", palette, files).find("text is not supported") != std::string::npos);
+    CHECK(Converted("content", "fluid", palette, files) == "fluid:0");
+    CHECK(Converted("content", "fluid( 30 )", palette, files) == "fluid:30");
+    CHECK(Converted("content", "fluid(101)", palette, files).find("a blur from 0 to 100") != std::string::npos);
+    CHECK(Converted("content", "fluid()", palette, files).find("a blur from 0 to 100") != std::string::npos);
+    CHECK(th::ReadFluidBlur("fluid:30") == 30);
+    CHECK(th::ReadFluidBlur("fluid:") == 0);
+    CHECK(Converted("content", "fluids", palette, files).find("text is not supported") != std::string::npos);
 }
 
 TEST_CASE(Properties_ConvertLengthsAndThickness) {

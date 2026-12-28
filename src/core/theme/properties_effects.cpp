@@ -265,19 +265,31 @@ Conversion ConvertTransition(std::string_view raw) {
 
 // `content` of ::before or ::after: an image of the theme folder, as for a background, or none. Text, counters and
 // remote addresses are not offered: the decor is an Image element.
+// `fluid`, or `fluid(n)` with the blur over the folds.
+Conversion ConvertFluid(std::string_view lowered, std::string_view text) {
+    if (lowered == "fluid") return Ok(ValueKind::Image, std::string(kFluidContent) + "0");
+    const std::optional<double> blur = ParseNumber(TrimSpace(lowered.substr(6, lowered.size() - 7)));
+    if (!blur || *blur < 0 || *blur > kMaxFluidBlur) {
+        return Fail("fluid() takes a blur from 0 to " + std::to_string(kMaxFluidBlur) + ", like fluid(30) (\"" +
+                    std::string(text) + "\")");
+    }
+    return Ok(ValueKind::Image, std::string(kFluidContent) + std::to_string(std::lround(*blur)));
+}
+
 Conversion ConvertContent(std::string_view raw, const ValueContext& context) {
     std::string_view text = TrimSpace(raw);
     std::string lowered = ToLowerAscii(text);
     if (lowered == "none" || lowered == "normal") return Ok(ValueKind::Image, "");
     if (lowered.starts_with("bars(") && lowered.back() == ')') return ConvertBars(lowered, text);
     if (lowered.starts_with("artwork") && (lowered.size() == 7 || lowered[7] == ' ')) return ConvertArtwork(text, context);
-    if (lowered == "immersion") {
+    const bool fluid = lowered == "fluid" || (lowered.starts_with("fluid(") && lowered.back() == ')');
+    if (lowered == "immersion" || fluid) {
         // The song's artwork, as `artwork` is: off with the theme's assets.
         if (!context.allowImages) return Fail("images are turned off (assets part of the theme)");
-        return Ok(ValueKind::Image, std::string(kImmersionContent));
+        return fluid ? ConvertFluid(lowered, text) : Ok(ValueKind::Image, std::string(kImmersionContent));
     }
     if (!lowered.starts_with("url(")) {
-        return Fail("content takes url(image), artwork, immersion, bars(n) or none: text is not supported (\"" +
+        return Fail("content takes url(image), artwork, immersion, fluid, bars(n) or none: text is not supported (\"" +
                     std::string(text) + "\")");
     }
     Conversion image = ConvertImage(text, context);
@@ -309,6 +321,14 @@ std::string WriteBarsContent(const BarsContent& bars) {
     if (bars.shape == BarShape::Bars && bars.reach == 100 && !bars.thick) return text;
     auto named = std::find_if(kBarShapes.begin(), kBarShapes.end(), [&](const auto& s) { return s.second == bars.shape; });
     return text + ":" + std::string(named->first) + ":" + std::to_string(bars.reach) + (bars.thick ? ":thick" : "");
+}
+
+int ReadFluidBlur(std::string_view image) {
+    if (!image.starts_with(kFluidContent)) return 0;
+    const std::string_view digits = image.substr(kFluidContent.size());
+    int blur = 0;
+    std::from_chars(digits.data(), digits.data() + digits.size(), blur);
+    return std::clamp(blur, 0, kMaxFluidBlur);
 }
 
 std::optional<BarsContent> ReadBarsContent(std::string_view image) {

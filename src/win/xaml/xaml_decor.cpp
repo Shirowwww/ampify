@@ -169,6 +169,7 @@ theme::DecorChange XamlTreeBackend::PlaceDecor(theme::NodeId id, theme::PseudoEl
         children.Append(held.image);
     }
     m_bars.Drop(old.picture);
+    m_fluid.Drop(old.picture);
     // In the tree first: the compositor animates an element that has its visual.
     for (const auto& [property, value] : decor.properties) {
         if (property == "Animation") WriteRaw(held.imageId, property, value);
@@ -192,6 +193,12 @@ std::optional<XamlTreeBackend::DecorImage> XamlTreeBackend::MakeDecor(const cont
         made.picture = ArtworkDecor(decor.image, name);
     } else if (decor.image.starts_with(theme::kImmersionContent)) {
         made.picture = m_immersion.Make(name);
+        if (!made.picture) return std::nullopt;
+    } else if (decor.image.starts_with(theme::kFluidContent)) {
+        made.picture = m_fluid.Make(name, theme::ReadFluidBlur(decor.image), [artwork = m_artworkColours] {
+            std::lock_guard<std::mutex> guard(artwork->lock);
+            return artwork->fluid;
+        });
         if (!made.picture) return std::nullopt;
     } else {
         made.picture = DecorImageFrom(decor.image, slot);
@@ -290,6 +297,7 @@ bool XamlTreeBackend::IsDecorId(theme::NodeId id) const {
 // Out of its panel, or gone with it.
 void XamlTreeBackend::LetGoOfDecor(const DecorImage& held) {
     m_bars.Drop(held.picture);
+    m_fluid.Drop(held.picture);
     ForgetDecor(held.imageId);
 }
 

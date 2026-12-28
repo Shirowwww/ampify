@@ -45,6 +45,7 @@
 #include "../../core/theme/tree_part.hpp"
 #include "../artwork/artwork_fade.hpp"
 #include "../artwork/artwork_large.hpp"
+#include "../artwork/fluid_background.hpp"
 #include "../artwork/moving_artwork.hpp"
 #include "../theme/audio_bars.hpp"
 #include "../theme/artwork_mover.hpp"
@@ -66,6 +67,7 @@ struct ArtworkColours {
     std::mutex lock;
     std::condition_variable changed;  // notified when `variables` change, so the service reloads at once
     std::map<std::string, std::string> variables;
+    theme::FluidPalette fluid;  // the song playing's artwork, for content: fluid
     std::map<std::string, std::string> keys;  // by prefix ("" or "page-"): the image its colours come from
     std::set<std::string> busy;               // the prefixes whose reading is under way
 };
@@ -486,6 +488,7 @@ private:
     std::vector<ArtworkLayer> m_artworkLayers;
     LargeArtwork m_largeArtwork;  // what those brushes paint: the cover decoded large, not Apple's thumbnail
     MovingArtworks m_immersion;  // the decors of content: immersion, the song's artwork as a moving wash
+    FluidBackgrounds m_fluid;    // the decors of content: fluid, folds bent by the music
     std::shared_ptr<ArtworkColours> m_artworkColours = std::make_shared<ArtworkColours>();
     // That image is followed between passes: a new song's artwork is read as soon as it opens, not at the next tick. A
     // reading asked while another runs is tried again shortly (m_artworkRetry).

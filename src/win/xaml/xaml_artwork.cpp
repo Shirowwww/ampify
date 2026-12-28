@@ -117,13 +117,24 @@ namespace {
 
 constexpr int kSampleSize = 48;
 
-using ArtworkRead = std::function<void(std::optional<std::map<std::string, std::string>>, const std::string&)>;
+struct ArtworkReading {
+    std::map<std::string, std::string> variables;
+    theme::FluidPalette fluid;
+};
+using ArtworkRead = std::function<void(std::optional<ArtworkReading>, const std::string&)>;
+
+// Nothing for a blank image.
+std::optional<ArtworkReading> ReadPixels(const std::uint8_t* bgra, size_t size, size_t width, size_t height) {
+    const std::optional<ExtractedColors> colors = ExtractColorsFromBgra(bgra, size, width, height);
+    if (!colors) return std::nullopt;
+    return ArtworkReading{ArtworkVariables(*colors), theme::FluidPaletteOf(bgra, size, width, height)};
+}
 
 // The colours of an image that is not drawn, from its address: Apple hides the still artwork under a moving one, and
 // the page kept the colours of the one before. An address that does not read gives none, once, rather than wrong ones.
 winrt::fire_and_forget SampleAddress(winrt::Windows::Foundation::Uri address, std::string key, ArtworkRead done) {
     namespace imaging = winrt::Windows::Graphics::Imaging;
-    std::map<std::string, std::string> variables;
+    ArtworkReading reading;
     try {
         co_await winrt::resume_background();
         auto stream = co_await winrt::Windows::Storage::Streams::RandomAccessStreamReference::CreateFromUri(address)
@@ -136,13 +147,11 @@ winrt::fire_and_forget SampleAddress(winrt::Windows::Foundation::Uri address, st
             imaging::BitmapPixelFormat::Bgra8, imaging::BitmapAlphaMode::Premultiplied, scaled,
             imaging::ExifOrientationMode::IgnoreExifOrientation, imaging::ColorManagementMode::DoNotColorManage);
         winrt::com_array<std::uint8_t> bytes = pixels.DetachPixelData();
-        if (auto colors = ExtractColorsFromBgra(bytes.data(), bytes.size(), kSampleSize, kSampleSize)) {
-            variables = ArtworkVariables(*colors);
-        }
+        if (auto read = ReadPixels(bytes.data(), bytes.size(), kSampleSize, kSampleSize)) reading = std::move(*read);
     } catch (...) {
         // Offline, or an address only Apple's player reads.
     }
-    done(std::move(variables), key);
+    done(std::move(reading), key);
 }
 
 }  // namespace
@@ -189,14 +198,15 @@ void XamlTreeBackend::SampleArtwork(const controls::Image& image, const std::str
         }
         return;
     }
-    auto done = [shared, prefix](std::optional<std::map<std::string, std::string>> variables, const std::string& from) {
+    auto done = [shared, prefix](std::optional<ArtworkReading> reading, const std::string& from) {
         {
             std::lock_guard<std::mutex> guard(shared->lock);
             shared->busy.erase(prefix);
-            if (!variables) return;
+            if (!reading) return;
             const std::string own = prefix + "art-";
             std::erase_if(shared->variables, [&](const auto& entry) { return entry.first.starts_with(own); });
-            for (auto& [name, value] : *variables) shared->variables[prefix + name] = std::move(value);
+            for (auto& [name, value] : reading->variables) shared->variables[prefix + name] = std::move(value);
+            if (prefix.empty()) shared->fluid = reading->fluid;
             shared->keys[prefix] = from;
         }
         shared->changed.notify_all();
@@ -218,10 +228,7 @@ void XamlTreeBackend::SampleArtwork(const controls::Image& image, const std::str
                             auto buffer = operation.GetResults();
                             const size_t width = static_cast<size_t>(target.PixelWidth());
                             const size_t height = static_cast<size_t>(target.PixelHeight());
-                            std::optional<ExtractedColors> colors =
-                                ExtractColorsFromBgra(buffer.data(), buffer.Length(), width, height);
-                            if (!colors) return done(std::nullopt, key);
-                            done(ArtworkVariables(*colors), key);
+                            done(ReadPixels(buffer.data(), buffer.Length(), width, height), key);
                         } catch (...) {
                             done(std::nullopt, key);
                         }
