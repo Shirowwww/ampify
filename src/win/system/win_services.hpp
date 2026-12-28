@@ -135,6 +135,7 @@ private:
     std::map<unsigned, std::pair<std::string, int>> m_trayTargets;         // command -> (element id, item id)
 
     std::unique_ptr<RemoteServer> m_remote;
+    bool m_remoteWaits = false;  // it could not start yet
     std::map<std::string, std::string> m_remoteStates;  // element id -> JSON object
     double m_remoteGainDb = 0;
     int m_ticks = 0;

@@ -26,6 +26,7 @@ namespace ampify::win {
 namespace {
 
 constexpr auto kRemoteAnswerTimeout = std::chrono::seconds(2);
+constexpr int kTicksPerRemoteTry = static_cast<int>(std::chrono::seconds(5) / kServiceTick);
 
 // No default case: an action not mapped here sends no command, never another one.
 std::optional<PlayerCommand> CommandOf(remote::Action action) {
@@ -236,9 +237,11 @@ void Services::StartRemote() {
     auto server = std::make_unique<RemoteServer>();
     std::string error;
     if (!server->Start(config, *this, &error)) {
-        m_journal.Write(i18n::Text("remote.failed", {{"error", error}}));
+        if (!m_remoteWaits) m_journal.Write(i18n::Text("remote.failed", {{"error", error}}));
+        m_remoteWaits = true;
         return;
     }
+    m_remoteWaits = false;
     m_journal.Write(i18n::Text("remote.started", {{"port", std::to_string(server->port())}}));
     m_remote = std::move(server);
 }
@@ -369,8 +372,11 @@ void Services::Service() {
         }
     }
 
+    m_ticks++;
     // The status of GET /status follows the player at the pace the kernel reads it.
-    if (m_remote && ++m_ticks % kTicksPerPlayerRead == 0) RefreshStatus();
+    if (m_remote && m_ticks % kTicksPerPlayerRead == 0) RefreshStatus();
+    // The port was taken, by an Apple Music still closing for one: tried again until it is free.
+    if (m_remoteWaits && m_ticks % kTicksPerRemoteTry == 0) StartRemote();
 }
 
 }  // namespace ampify::win
