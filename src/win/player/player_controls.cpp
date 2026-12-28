@@ -98,7 +98,11 @@ struct Follow {
     double rowSeen = -1;  // the row's width when its sides were last measured
     int rowTicks = 0;
     std::vector<Widened> widened;
+    // The columns around the transport that MakeRoom let grow, and Apple's own width for them.
+    std::vector<std::pair<controls::ColumnDefinition, xaml::GridLength>> columns;
     double added = 0;  // the width of the two buttons
+    winrt::weak_ref<xaml::UIElement> player;  // the player's content
+    bool takenAway = false;  // by the setting: put back when it is on again
 };
 
 std::atomic<bool> g_shown{true};  // apple.playerControls, written by the settings worker
@@ -353,6 +357,7 @@ controls::Button MakeCopy(const xaml::FrameworkElement& model, const xaml::Frame
 std::string MakeRoom(const xaml::FrameworkElement& stack, double added) {
     Follow& state = State();
     state.widened.clear();
+    state.columns.clear();
     state.added = added;
     std::string widened;
     xaml::FrameworkElement child = stack;
@@ -374,6 +379,7 @@ std::string MakeRoom(const xaml::FrameworkElement& stack, double added) {
             auto columns = grid.ColumnDefinitions();
             auto column = static_cast<uint32_t>(controls::Grid::GetColumn(child));
             if (column < columns.Size() && columns.GetAt(column).Width().GridUnitType == xaml::GridUnitType::Pixel) {
+                state.columns.emplace_back(columns.GetAt(column), columns.GetAt(column).Width());
                 columns.GetAt(column).Width(xaml::GridLengthHelper::Auto());
                 widened += " " + winrt::to_string(grid.Name()) + " column";
             }
@@ -458,6 +464,7 @@ void SizeCopies() {
 // apple.playerControls turned off while the player is open: the two buttons go, and Apple's widths come back.
 void RemoveCopies() {
     Follow& state = State();
+    if (state.shuffle || state.repeat) state.takenAway = true;
     auto stack = state.stack.get();
     for (const auto& copy : {state.shuffle, state.repeat}) {
         uint32_t index = 0;
@@ -470,6 +477,9 @@ void RemoveCopies() {
         else element.Width(entry.apple);
     }
     state.widened.clear();
+    for (const auto& [column, width] : state.columns) column.Width(width);
+    state.columns.clear();
+    state.added = 0;  // no room to keep any more: FitTransportRow leaves Apple's row alone
     if (auto row = state.row.get(); row && state.rowFitted) {
         row.ColumnDefinitions().GetAt(1).Width(state.rowMiddle);
         xaml::Thickness margin = row.Margin();
@@ -489,6 +499,9 @@ void StartFollowing(const xaml::UIElement& playerRoot) {
     OnUiTick(state.timer, [](auto const&, auto const&) noexcept {
         try {
             if (!g_shown) return RemoveCopies();
+            if (std::exchange(State().takenAway, false) && g_journal) {
+                AddPlayerControls(State().player.get(), State().main.get(), *g_journal);
+            }
             SizeCopies();
             KeepRoom();
             FitTransportRow();
@@ -523,6 +536,7 @@ void AddPlayerControls(const xaml::UIElement& playerRoot, const xaml::UIElement&
         }
         Follow& state = State();
         state.main = winrt::make_weak(mainRoot);
+        state.player = winrt::make_weak(playerRoot);
         state.shuffleSource = winrt::make_weak(shuffleSource);
         state.repeatSource = winrt::make_weak(repeatSource);
         auto shuffle = MakeCopy(model, shuffleSource, kShuffle);
@@ -539,6 +553,7 @@ void AddPlayerControls(const xaml::UIElement& playerRoot, const xaml::UIElement&
         state.rowFitted = false;
         state.rowSeen = -1;
         state.added = 0;
+        state.takenAway = false;
         double width = ModelWidth(model);
         std::string room = width > 0 ? MakeRoom(stack, 2 * width) : " once the player has laid out its buttons";
         StartFollowing(playerRoot);

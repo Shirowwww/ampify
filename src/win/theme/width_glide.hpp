@@ -10,12 +10,14 @@
 #include <chrono>
 #include <cstdint>
 #include <map>
+#include <optional>
 
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 
 #include "../player/presence_watch.hpp"
 #include "../../core/theme/tree.hpp"
+#include "../../core/theme/width_ease.hpp"
 
 namespace ampify::win {
 
@@ -39,20 +41,13 @@ private:
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> element;
         int64_t token = 0;      // the Width callback
         double capMs = 0;       // the transition's duration
-        double target = 0;      // the last width Apple wrote
-        double from = 0;        // where the glide started
-        double shown = 0;       // what Ampify last wrote
-        double durationMs = 0;  // of the glide on its way
+        theme::WidthEase ease;
         double step = 0.5;      // the least change worth a write: half a pixel of the screen, in XAML units
-        Clock::time_point start{};
-        Clock::time_point lastWrite{};  // Apple's last write
-        bool known = false;     // a first width was seen
-        bool moving = false;
     };
 
     void OnWidth(theme::NodeId id) noexcept;
     void Step() noexcept;
-    void Show(Glide& glide, double width) noexcept;
+    void Show(Glide& glide, std::optional<double> width) noexcept;
     void Release(Glide& glide) noexcept;
     void Listen() noexcept;
     void Settle() noexcept;

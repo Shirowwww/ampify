@@ -842,6 +842,28 @@ TEST_CASE(PlayerBridge_FallsBackToSmtcThenTheMediaKeysWhenApplesPlayerIsMissing)
     CHECK(keys.size() == 1);
 }
 
+TEST_CASE(PlayerBridge_FindsApplesPlayerThatComesAfterTheLastQuickAttempt) {
+    Reset();
+    ampify::Settings settings;
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    std::vector<unsigned short> keys;
+    auto options = TestOptions(&keys);
+    options.slowRetryMs = 0;
+    ampify::win::PlayerBridge bridge("ui", settings, journal, options);
+    {
+        Hook missing(NoActivation);
+        for (int i = 0; i < 4; i++) CHECK(bridge.Snapshot().source.empty());
+    }
+    const std::string said = log.str();
+    const size_t first = said.find("not activated");
+    CHECK(first != std::string::npos && said.find("not activated", first + 1) == std::string::npos);
+
+    Hook there(FakeActivation);
+    CHECK(!bridge.Snapshot().source.empty());
+    CHECK(log.str().find("AMP.Services.Player activated (test") != std::string::npos);
+}
+
 TEST_CASE(PlayerBridge_ReadsApplesPlayerAndUsesItsCommandsOnlyWhenAllowed) {
     Reset();
     Hook hook(FakeActivation);

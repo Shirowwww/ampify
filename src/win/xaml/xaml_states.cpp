@@ -917,7 +917,7 @@ void XamlTreeBackend::OnHeldVisibility(theme::NodeId id) noexcept {
         if (!element || element.Visibility() == xaml::Visibility::Visible) return;
         if (std::chrono::steady_clock::now() - known->second.begun < kHoldRetry) return;
         std::weak_ptr<bool> alive = m_alive;
-        TryEnqueueUi(element.DispatcherQueue(), [this, alive, id]() noexcept {
+        TryEnqueueUi(element.DispatcherQueue(), [this, alive, id]() {
             if (alive.expired() || *m_closed) return;
             auto again = m_visibleHolds.find(id);
             xaml::UIElement held = again == m_visibleHolds.end() ? nullptr : again->second.element.get();

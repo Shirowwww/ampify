@@ -30,6 +30,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/ui/song_room_tests.cpp
     tests/player/presence_tests.cpp
     tests/theme/tick_pace_tests.cpp
+    tests/theme/width_ease_tests.cpp
     tests/ui/playbar_place_tests.cpp
     tests/theme/rule_index_tests.cpp
     tests/theme/tree_part_tests.cpp

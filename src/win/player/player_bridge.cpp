@@ -93,7 +93,7 @@ void PlayerBridge::TryApple() {
         SayOnce("apple-off", "Player: AMP.Services.Player turned off by the player.apple setting; SMTC instead");
         return;
     }
-    if (m_apple->Active() || m_appleGivenUp) return;
+    if (m_apple->Active()) return;
     unsigned long long now = GetTickCount64();
     if (now < m_appleNextTry) return;
     if (m_options.waitForWindow && !ProcessShowsAWindow()) return;
@@ -105,16 +105,17 @@ void PlayerBridge::TryApple() {
     ++m_appleAttempts;
     std::string failure;
     if (!m_apple->Activate(failure)) {
-        m_appleNextTry = now + m_options.retryMs;
+        // Never for good: at a first start, a window asking to sign in may stand for minutes before the player exists.
+        const bool quick = m_appleAttempts < m_options.maxAttempts;
+        m_appleNextTry = now + (quick ? m_options.retryMs : m_options.slowRetryMs);
         if (m_appleAttempts == 1) {
             m_journal.Write("Player: AMP.Services.Player not reachable yet (" + failure +
                             "), trying again every " + std::to_string(m_options.retryMs / 1000) + " s");
         }
-        if (m_appleAttempts >= m_options.maxAttempts) {
-            m_appleGivenUp = true;
+        if (m_appleAttempts == m_options.maxAttempts) {
             m_journal.Write("Player: AMP.Services.Player not activated (" + failure +
                             "); falling back to Windows media controls (SMTC), then to the media "
-                            "keys");
+                            "keys, and trying again every " + std::to_string(m_options.slowRetryMs / 1000) + " s");
         }
         return;
     }

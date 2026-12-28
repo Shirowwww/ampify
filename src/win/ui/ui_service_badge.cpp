@@ -329,8 +329,9 @@ void Apply(const std::shared_ptr<AudioBadgeState>& state) noexcept {
             return;
         }
         WatchFlyout(state, button);
-        if (!PatchOf(*state, button, Patch::Kind::Name)) state->appleWord = automation::AutomationProperties::GetName(button);
         PatchWords(state, button, Patch::Kind::Name);
+        // Apple may show its Lossless mark before it writes the word: until then the button still says Dolby Atmos.
+        if (Patch* name = PatchOf(*state, button, Patch::Kind::Name)) state->appleWord = name->apple;
         Walk(control, kBadgeLimit, [&](const xaml::DependencyObject& node) {
             auto text = node.try_as<controls::TextBlock>();
             if (text && text.Name() == kLabelName) PatchWords(state, text, Patch::Kind::Text);

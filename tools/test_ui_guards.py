@@ -40,6 +40,25 @@ class InterfaceWorkStopsWhenXamlEnds(unittest.TestCase):
     def test_timer_ticks_go_through_on_ui_tick(self):
         self.assertEqual(offences(RAW_TICK), [])
 
+    def test_no_task_ends_apple_music_before_its_guard_catches(self):
+        # OnUiTick and TryEnqueueUi catch what their work throws, but a lambda marked noexcept ends the process first:
+        # such a lambda has its own try, or calls only what cannot throw.
+        texts = [text for _, text in sources()]
+        calm = {"if", "for", "while", "switch", "lock", "expired", "now", "find", "end", "get", "reset"}
+        for text in texts:
+            calm.update(re.findall(r"\b(\w+)\([^;{}]*?\)\s*(?:const\s*)?noexcept", text))
+        found = []
+        for path, text in sources():
+            for guard in re.finditer(r"(?:OnUiTick|TryEnqueueUi)\(", text):
+                opening = re.compile(r"\)\s*(?:mutable\s*)?(noexcept\s*)?\{").search(text, guard.end())
+                if not opening or not opening.group(1):
+                    continue
+                body = body_at(text, opening.end())
+                calls = set(re.findall(r"\b(\w+)\(", body)) - calm
+                if calls and "try {" not in body:
+                    found.append(f"{path}:{line_of(text, guard.start())}: {', '.join(sorted(calls))}")
+        self.assertEqual(found, [])
+
     def test_the_guards_are_used(self):
         uses = sum(text.count("TryEnqueueUi(") + text.count("OnUiTick(") for _, text in sources())
         self.assertGreater(uses, 40)
@@ -185,6 +204,15 @@ class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
         self.assertIn("ForgetDecor(entry.second.imageId);", sweep)
         decor = texts["xaml_decor.cpp"]
         self.assertIn("ForgetElement(imageId);", body_at(decor, decor.index("void XamlTreeBackend::ForgetDecor(")))
+
+
+class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
+    """Inside Apple Music, a weak reference to a XAML object Ampify made never resolves."""
+
+    def test_the_row_of_the_players_buttons(self):
+        # In the mini player that row is Ampify's own panel.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_detail.hpp"]
+        self.assertRegex(text, r"HeldElement<controls::StackPanel> playerRow;")
 
 
 if __name__ == "__main__":

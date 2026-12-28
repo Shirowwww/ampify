@@ -77,6 +77,7 @@ struct Placement {
     uirender::PlayerMode mode = uirender::PlayerMode::Window;
     bool laid = false;           // Ampify placed the player: the timer now follows it until it closes
     bool everLaid = false;       // Ampify placed it once: Apple then shows it again with Ampify's presenter
+    bool followFailed = false;   // a tick that followed it failed: logged once
     bool reportPending = false;  // the log says where the window is a second after it was placed
     std::chrono::steady_clock::time_point reportAt;
     bool mainWasZoomed = false;  // the main window the player replaced was maximized
@@ -777,24 +778,40 @@ void Step(Placement& state) {
     state.timer.Interval(kWatchStep);
 }
 
+// Laid out, the player is followed whatever one tick meets (an element leaving the tree): only its close brings back
+// the main window it replaced.
+void OnTickFailed(Placement& state, const std::string& why) {
+    if (!state.laid) {
+        state.timer.Stop();
+        state.journal->Write("Apple player: its window could not be made a window" + why);
+    } else if (!std::exchange(state.followFailed, true)) {
+        state.journal->Write("Apple player: a look at its window failed, still followed" + why);
+    }
+}
+
 void OnTick() noexcept {
     Placement& state = State();
     try {
         Step(state);
     } catch (const winrt::hresult_error& error) {
-        state.timer.Stop();
-        state.journal->Write("Apple player: its window could not be made a window (" + HresultText(error.code().value) + ")");
+        OnTickFailed(state, " (" + HresultText(error.code().value) + ")");
     } catch (...) {
-        state.timer.Stop();
-        state.journal->Write("Apple player: its window could not be made a window");
+        OnTickFailed(state, "");
     }
+}
+
+// Whether the player is waited for or followed. The timer also runs for a second after a close, while the main window
+// settles: a player opened then is laid out as any other.
+bool Following() {
+    const Placement& state = State();
+    return state.timer && state.timer.IsRunning() && state.settleTicks == 0;
 }
 
 // Starts waiting for the player's window on the main window's thread, unless a wait or a watch already runs.
 void Watch(const xaml::Window& mainWindow, Journal& journal, uirender::PlayerMode mode) {
     Placement& state = State();
     state.mode = mode;
-    if (state.timer && state.timer.IsRunning() && state.settleTicks == 0) return;
+    if (Following()) return;
     state.settleTicks = 0;  // opened again while the main window settled: the player comes first
     state.main = WindowHandle(mainWindow);
     state.mainRoot = winrt::make_weak(mainWindow.Content());
@@ -802,6 +819,7 @@ void Watch(const xaml::Window& mainWindow, Journal& journal, uirender::PlayerMod
     state.ticks = 0;
     state.overlappedTicks = 0;
     state.laid = false;
+    state.followFailed = false;
     state.reportPending = false;
     if (!state.timer) {
         state.timer = mainWindow.DispatcherQueue().CreateTimer();
@@ -822,8 +840,7 @@ void OpenApplePlayer(const xaml::Window& mainWindow, Journal& journal, uirender:
             journal.Write("Apple player: the main window is not available");
             return;
         }
-        Placement& state = State();
-        if (state.timer && state.timer.IsRunning()) {
+        if (Following()) {
             journal.Write("Apple player: already open or being opened, request ignored");
             return;
         }
@@ -844,7 +861,7 @@ void OpenApplePlayer(const xaml::Window& mainWindow, Journal& journal, uirender:
 void FollowApplePlayer(const xaml::Window& mainWindow, Journal& journal, uirender::PlayerMode mode) noexcept {
     try {
         State().mode = mode;
-        if (!mainWindow || (State().timer && State().timer.IsRunning())) return;
+        if (!mainWindow || Following()) return;
         if (mode == uirender::PlayerMode::Screen && !State().everLaid) return;  // Apple's own way, nothing to undo
         xaml::Window player = AppWindowOf(WindowRole::Player);
         windowing::AppWindow window = player ? player.AppWindow() : nullptr;

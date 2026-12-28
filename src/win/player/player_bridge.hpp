@@ -41,7 +41,8 @@ struct PlayerBridgeOptions {
     // early. The tests, which have no window, turn it off.
     bool waitForWindow = true;
     unsigned retryMs = 5000;  // between two activation attempts
-    int maxAttempts = 24;     // 2 minutes, then SMTC for good (until the player answers again)
+    int maxAttempts = 24;     // 2 minutes, then SMTC, and an attempt every slowRetryMs
+    unsigned slowRetryMs = 30'000;
     // Runs work on Apple Music's interface thread and waits for it, at most `timeoutMs`. Empty:
     // RunOnUiThreadAndWait (src/win/xaml/ui_thread.hpp). The tests run it in place.
     std::function<bool(std::function<void()> work, unsigned timeoutMs)> onInterfaceThread;
@@ -107,7 +108,6 @@ private:
 
     int64_t m_commandId = 0;  // of the last command sent to Apple's engine
     int m_appleAttempts = 0;
-    bool m_appleGivenUp = false;
     unsigned long long m_appleNextTry = 0;
     unsigned long long m_smtcNextTry = 0;
     std::string m_lastSource = "?";

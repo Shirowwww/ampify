@@ -218,7 +218,7 @@ void FollowPlayerRow(UiService::Shared& shared, const std::shared_ptr<WindowCont
     context->playerTries = 0;
     if (context->playerRow.get() != target) {
         RemoveCopies(*context);  // a new player page: the copies of the old one go with it
-        context->playerRow = winrt::make_weak(target);
+        context->playerRow = HeldElement<controls::StackPanel>(target);
     }
     for (const Surface* surface : wanted) {
         const UiControl& control = surface->control;

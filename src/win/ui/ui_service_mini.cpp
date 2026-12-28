@@ -57,7 +57,7 @@ void WatchStar(UiService::Shared& shared, const std::shared_ptr<WindowContext>& 
     context->miniStarCheck.IsRepeating(true);
     WeakShared weakShared = shared.weak_from_this();
     WeakContext weakContext = context;
-    OnUiTick(context->miniStarCheck, [weakShared, weakContext](auto const&, auto const&) noexcept {
+    OnUiTick(context->miniStarCheck, [weakShared, weakContext](auto const&, auto const&) {
         auto live = weakContext.lock();
         if (!live || !live->miniStar || std::chrono::steady_clock::now() < live->miniStarHeld) return;
         std::optional<bool> favorite = PlayingFavorite();

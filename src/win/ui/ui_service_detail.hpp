@@ -74,6 +74,7 @@
 #include "../apple/mini_player_window.hpp"
 #include "../theme/selection_pill.hpp"
 #include "ui_motion.hpp"
+#include "../xaml/xaml_chrome.hpp"
 #include "../xaml/xaml_host.hpp"
 
 namespace ampify::win {
@@ -415,7 +416,7 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     // The play bar buttons Apple's full-screen player shows too, by surface key, the panel of its row they stand in
     // (the lyrics button's), and the timer that looks again while the player's row is not laid out yet.
     std::map<std::string, PlayerCopy> playerCopies;
-    winrt::weak_ref<controls::StackPanel> playerRow;
+    HeldElement<controls::StackPanel> playerRow;  // the mini player's is Ampify's own
     dispatching::DispatcherQueueTimer playerRetry{nullptr};
     int playerTries = 0;
 
