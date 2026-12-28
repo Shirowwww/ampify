@@ -36,6 +36,7 @@
 #include "../audio/automix.hpp"
 #include "clipboard.hpp"
 #include "kit_command.hpp"
+#include "picture_service.hpp"
 #include "../player/beat_source.hpp"
 #include "../player/player_bridge.hpp"
 #include "../player/player_buttons.hpp"
@@ -248,7 +249,8 @@ WinHost::WinHost(std::string process, std::filesystem::path kitDirectory, Settin
     : m_process(std::move(process)), m_kit(std::move(kitDirectory)), m_settings(settings), m_journal(journal),
       m_player(std::make_unique<win::PlayerBridge>(m_process, m_settings, m_journal)),
       m_services(std::make_unique<win::Services>(*this, m_process, m_kit, m_journal)),
-      m_kitCommands(std::make_unique<win::KitCommandRunner>(m_journal)) {}
+      m_kitCommands(std::make_unique<win::KitCommandRunner>(m_journal)),
+      m_pictures(std::make_unique<win::PictureService>(m_kit, [this] { return MessageWindow(); })) {}
 
 void WinHost::SetEventSink(EventSink sink) { m_services->SetEventSink(std::move(sink)); }
 
@@ -262,6 +264,7 @@ void* WinHost::QueryCapability(std::string_view name) {
     if (void* found = Offer<ClipboardHost>(name, this)) return found;
     if (void* found = Offer<AppInfoHost>(name, this)) return found;
     if (void* found = Offer<CacheHost>(name, this)) return found;
+    if (name == PictureHost::kCapabilityName) return static_cast<PictureHost*>(m_pictures.get());
     // Ampify.player.queue, in both processes: what each one knows of the queue (src/win/player/player_bridge.*).
     if (name == QueueHost::kCapabilityName) return static_cast<QueueHost*>(m_player.get());
     // Ampify.player.lyrics: Apple's lyrics, read in the process that has Apple's player.

@@ -182,6 +182,17 @@ storefront is `Ampify.storefront`, then the US one.
 
 A song without analysis is absent from the answer. The promise rejects when Apple cannot be reached.
 
+## A page and an artwork by name
+
+```js
+await Ampify.music.find({ kind: "artist", name: "Billie Eilish" })   // or "album", "song" with { name, artist } (since 2.0)
+// { id, name, artist, url, artwork, color }, or null
+```
+
+For names that come without an ID, such as those of a play history. `url` opens the page with `Ampify.ui.goTo`, `artwork`
+goes in an `image`, `color` is the artwork's own. `{ size }` sets the artwork's side in pixels, 600 by default. `null`
+when Apple has nothing by that name; the promise rejects when Apple cannot be reached.
+
 ## The other version
 
 ```js

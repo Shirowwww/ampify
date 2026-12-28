@@ -72,7 +72,7 @@ Declare them in the manifest; the user sees them before switching the element on
 `PermissionDenied` and does nothing.
 
 No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `i18n`, `icons`, `crypto`, `color`
-(except `color.playing`), `fonts`, `link` and `remote`, nor for a theme's own `artwork`.
+(except `color.playing`), `fonts`, `picture.draw`, `link` and `remote`, nor for a theme's own `artwork`.
 
 | Permission | What it gives | Status |
 |---|---|---|
@@ -92,12 +92,12 @@ No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `
 | `ui.panel`, `ui.window` | A side panel, a secondary window | Preview |
 | `ui.keyboard` | Shortcuts | Preview |
 | `ui.tray` | Entries in the notification-area icon's menu (setting `tray.enabled`) | Preview |
-| `clipboard.write`, `clipboard.read` | Copy and paste text | Preview |
+| `clipboard.write`, `clipboard.read` | Copy text and pictures, paste text | Preview |
 | `network:<host>` | `Ampify.http` to that host, over https | Stable |
 | `ipc.discord` | Discord presence (setting `discord.enabled`) | Preview |
 | `midi.input` | A MIDI controller (setting `midi.enabled`) | Preview |
 | `airplay.control` | `Ampify.airplay`: HomePods and Apple TVs | Preview |
-| `fs.output` | Text files in `output\<id>\` | Preview |
+| `fs.output` | Text files and pictures in `output\<id>\` | Preview |
 | `library.write`, `services.read` | Reserved: accepted, but nothing uses them | Reserved |
 | `kit.manage` | Runs `ampify.exe`. Marketplace only | Internal |
 

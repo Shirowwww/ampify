@@ -38,6 +38,7 @@ extern const char kTray[];
 extern const char kMidi[];
 extern const char kRemote[];
 extern const char kFs[];
+extern const char kPicture[];
 }  // namespace prelude
 
 namespace natives {
@@ -74,6 +75,7 @@ void StopMidi(ScriptExtension& extension);
 void DefineRemote(api::NativeScope& scope);
 void StopRemote(ScriptExtension& extension);
 void DefineFs(api::NativeScope& scope);
+void DefinePicture(api::NativeScope& scope);
 }  // namespace natives
 
 namespace prelude { extern const char kLink[]; }
@@ -128,6 +130,7 @@ const ApiModule kModules[] = {
     {"midi", prelude::kMidi, natives::DefineMidi, nullptr, natives::StopMidi},
     {"remote", prelude::kRemote, natives::DefineRemote, nullptr, natives::StopRemote},
     {"fs", prelude::kFs, natives::DefineFs, nullptr, nullptr},
+    {"picture", prelude::kPicture, natives::DefinePicture, nullptr, nullptr},
     {"library", prelude::kLibrary, natives::DefineLibrary, nullptr, nullptr},
     {"clipboard", prelude::kClipboard, natives::DefineClipboard, nullptr, nullptr},
     {"kit", prelude::kKit, natives::DefineKit, nullptr, natives::StopKit},

@@ -32,6 +32,7 @@ namespace win {
 class PlayerBridge;
 class Services;
 class KitCommandRunner;
+class PictureService;
 
 // One HTTPS request through WinHTTP, from any thread. WinHost's requests go through it, and so does what the kernel
 // asks on its own where no element does (Sing's voice gate, src/win/audio/sing.cpp).
@@ -154,6 +155,7 @@ private:
     std::unique_ptr<win::PlayerBridge> m_player;  // Ampify.player and the queue capability, see src/win/player/player_bridge.*
     std::unique_ptr<win::Services> m_services;
     std::unique_ptr<win::KitCommandRunner> m_kitCommands;  // Ampify.kit.run, in AppleMusic.exe only
+    std::unique_ptr<win::PictureService> m_pictures;       // Ampify.picture
 };
 
 // Opens a music: link (music://music.apple.com/...) in Apple Music, through the ProgId its package gives the scheme.

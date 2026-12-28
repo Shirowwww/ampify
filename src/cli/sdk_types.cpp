@@ -22,6 +22,8 @@ type PlaceProps = {
   align?: "start" | "center" | "end" | "stretch";
   valign?: "start" | "center" | "end" | "stretch";
   grow?: boolean;       // takes the remaining space of a row or stack
+  enter?: string;       // since 2.0.0: "rise 300ms 60ms", "fade", "grow-up", "grow-right": move, duration, delay
+  span?: number;        // since 2.0.0, in a grid: 1 to 12 columns and rows
   inert?: boolean;      // with everything under it: no clicks, no hover, no keyboard focus (still drawn)
 };
 // stack, row, layer and card (image: cornerRadius, width, height).
@@ -33,11 +35,14 @@ type BoxProps = {
   height?: number;
   minWidth?: number;
   maxWidth?: number;
+  ratio?: number;       // since 2.0.0: width over height, kept at any width
 };
 type TextStyleProps = { size?: number; weight?: number; color?: UiColor; wrap?: boolean; maxLines?: number };
 type UiNode = TooltipProps & Omit<PlaceProps, "align"> & BoxProps & Omit<TextStyleProps, "size"> & {
   type: "stack" | "row" | "list" | "layer" | "card" | "text" | "button" | "toggle" | "slider" | "textfield" | "image" | "icon" | "dropdown" | "option" | "lyrics" | "grid" | "tabs" | "tab" | "menu" | "item" | "progress" | "checkbox" | "divider" | "spinner";
   columns?: number;                       // grid: 1 to 12
+  minColumn?: number;                     // grid, since 2.0.0: fewer columns in a width that makes one narrower
+  maxRows?: number;                       // grid, since 2.0.0: what goes past them is not shown
   selected?: boolean;                     // tab: the one that is on
   align?: "start" | "center" | "end" | "stretch" | "left" | "right";
   size?: number;                          // text: 8 to 120 px; icon: its size
@@ -82,6 +87,10 @@ type PlayerState = {
   interfaceStalledMs: number;  // how long Apple Music's window has not answered, 0 when it answers (position stands still)
 };
 type PlayerEvent = "trackchange" | "statechange" | "lyricschange" | "progress" | "songchange" | "onplaypause" | "onprogress";
+type PictureItem = { x?: number; y?: number; width: number } & (
+  | { box: string; height: number; cornerRadius?: number }
+  | { image: string; height: number; cornerRadius?: number }
+  | { text: string; size?: number; weight?: number; spacing?: number; color?: string; align?: "left" | "center" | "right"; maxLines?: number });
 type LyricWord = { start: number; end: number; text: string };
 type LyricLine = { start?: number; end?: number; text: string; words: LyricWord[] };  // no start/end unless synced
 type Lyrics = {
@@ -272,7 +281,7 @@ type ToggleProps = TooltipProps & { label?: string; value?: boolean; checked?: b
 type SliderProps = TooltipProps & { label?: string; min?: number; max?: number; step?: number; value?: number; unit?: string; disabled?: boolean; onChange?: (value: number, event: ChangeEvent) => void };
 type TextFieldProps = TooltipProps & { label?: string; value?: string; placeholder?: string; disabled?: boolean; onChange?: (text: string, event: ChangeEvent) => void };
 type DropdownProps = TooltipProps & { label?: string; value?: string; options?: (string | { value: string; label?: string })[]; disabled?: boolean; onChange?: (value: string, event: ChangeEvent) => void };
-type GridProps = TooltipProps & { columns?: number; gap?: number };
+type GridProps = TooltipProps & { columns?: number; gap?: number; minColumn?: number; maxRows?: number };
 type TabsProps = TooltipProps & { value?: string; options?: (string | { value: string; label?: string })[]; onChange?: (value: string, event: ChangeEvent) => void };
 type MenuProps = TooltipProps & { label?: string; disabled?: boolean; items?: { label: string; disabled?: boolean; onClick?: (event: ClickEvent) => void }[] };
 // Spicetify's ConfirmDialog, rendered into a popup; the defaults are Ampify's "Confirm" and "Cancel"
@@ -466,6 +475,12 @@ declare const Ampify: {
   // 5.6 Services [provisional]
   notify(options: { title: string; text: string }): void;
   keyboard: { bind(shortcut: string, fn: () => void): string; unbind(shortcut: string): boolean };
+  // Since 2.0.0: an image drawn from a description, in pixels. copy: permission clipboard.write; save: permission
+  // fs.output, a .png in your output folder, shown in Explorer. An image is an artwork address of Apple Music.
+  picture: {
+    draw(description: { width: number; height: number; background: string; items: PictureItem[] }):
+      Promise<{ src: string; copy(): boolean; save(name: string): boolean }>;
+  };
   // copy: permission clipboard.write; paste: permission clipboard.read, null when the clipboard holds no text
   clipboard: { copy(text: string): boolean; paste(): string | null };
   http: {
@@ -543,6 +558,9 @@ declare const Ampify: {
     analysis(catalogIds: string | string[], options?: { storefront?: string }): Promise<Record<string, SongAnalysis>>;
     // The same song in Apple's other version, null when there is none. Since 1.8.8
     twin(catalogId: string, rating?: "explicit" | "clean", options?: { storefront?: string }): Promise<SongTwin | null>;
+    // Since 2.0.0: the page and the artwork of a name, null when Apple has nothing called that
+    find(wanted: { kind: "artist" | "album" | "song"; name: string; artist?: string }, options?: { size?: number; storefront?: string }):
+      Promise<{ id: string; name: string; artist: string; url: string; artwork: string; color: string } | null>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
     // Since 1.8.8; with audio.analyze it also listens to the sound. source: that reading alone, "none" without it
     beat(options?: { source?: "song" | "sound" }): SongBeat;

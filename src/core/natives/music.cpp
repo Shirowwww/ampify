@@ -12,12 +12,15 @@
 #include "../api/module.hpp"
 #include "../player/apple_web.hpp"
 #include "../player/beat_reading.hpp"
+#include "../player/catalog_find.hpp"
 #include "../player/song_twin.hpp"
 #include "http.hpp"
 
 namespace ampify::natives {
 
 namespace {
+
+constexpr std::size_t kMaxSearchBytes = 500;  // no name is this long: a longer one is a damaged tag
 
 std::vector<std::string> SplitIds(const std::string& text) {
     std::vector<std::string> ids;
@@ -77,6 +80,24 @@ struct MusicNatives : ScriptBridge {
         return RequestStarted(ctx, id);
     }
 
+    // native.musicFind(kind, name, artist, storefront): a request whose answer is {"found":{...}} or {"found":null}.
+    AMPIFY_NATIVE(MusicFind) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        const appleweb::Wanted wanted{String(ctx, argc, argv, 0).value_or(""), String(ctx, argc, argv, 1).value_or(""),
+                                      String(ctx, argc, argv, 2).value_or("")};
+        if (wanted.kind != "artist" && wanted.kind != "album" && wanted.kind != "song") {
+            return Throw(ctx, "TypeError", "music.find: kind expects artist, album or song");
+        }
+        const std::string storefront = appleweb::Storefront(String(ctx, argc, argv, 3).value_or(""));
+        uint32_t id = SubmitToApple(ext, HostOf(ext), [=](const appleweb::Fetch& fetch) -> HttpResponse {
+            if (wanted.name.empty() || wanted.name.size() + wanted.artist.size() > kMaxSearchBytes) return {200, "{\"found\":null}"};
+            return appleweb::Find(fetch, storefront, wanted);
+        });
+        return RequestStarted(ctx, id);
+    }
+
     // native.musicBeat(source): the BeatReading as JSON text; "none" in a process that does not follow the player.
     AMPIFY_NATIVE(MusicBeat) {
         ScriptExtension* ext = Owner(ctx);
@@ -94,6 +115,7 @@ struct MusicNatives : ScriptBridge {
 void DefineMusic(api::NativeScope& scope) {
     scope.Function("musicAnalysis", MusicNatives::MusicAnalysis, 2);
     scope.Function("musicTwin", MusicNatives::MusicTwin, 3);
+    scope.Function("musicFind", MusicNatives::MusicFind, 4);
     scope.Function("musicBeat", MusicNatives::MusicBeat, 1);
 }
 

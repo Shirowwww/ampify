@@ -27,6 +27,11 @@ namespace ampify {
 
 static constexpr std::string_view kHttps = "https://";
 
+bool IsArtworkAddress(const std::string& url) {
+    const std::string host = HttpsHost(url);
+    return host == "mzstatic.com" || host.ends_with(".mzstatic.com");
+}
+
 std::string HttpsHost(const std::string& url) {
     if (url.compare(0, kHttps.size(), kHttps) != 0) return {};
     size_t end = url.find_first_of("/?#", kHttps.size());

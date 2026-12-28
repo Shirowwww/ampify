@@ -1,6 +1,6 @@
 // Module music: Ampify.music, what Apple knows about catalog songs. analysis gives Apple's own audio analysis (tempo,
-// key, beat and bar grid, loudness, vocal activity, energy, valence...), mood reads a mood from it, beat says
-// where the song is between two beats.
+// key, beat and bar grid, loudness, vocal activity, energy, valence...), mood reads a mood from it, find gives the
+// page and the artwork of a name, beat says where the song is between two beats.
 // Natives: src/core/natives/music.cpp. Permission player.read.
 
 namespace ampify::prelude {
@@ -50,6 +50,19 @@ const char kMusic[] = R"AMPIFYJS(
         if (answer.status !== 200) throw new Error("music.twin: " + answer.text);
         return JSON.parse(answer.text).twin;
       });
+    },
+    // The artist, album or song of that name in Apple's catalog: { id, name, artist, url, artwork, color }, or null.
+    // wanted: { kind: "artist" | "album" | "song", name, artist }. options.size: the artwork's side in pixels, 600 by
+    // default. Rejects when Apple cannot be reached.
+    find(wanted, options = {}) {
+      const { kind, name, artist } = wanted || {};
+      const side = Math.min(3000, Math.max(50, Math.round(Number(options.size)) || 600));
+      return dispatch.request(() => native.musicFind(text(kind), text(name), text(artist ?? ""), storefrontOf(options)))
+        .then((answer) => {
+          if (answer.status !== 200) throw new Error("music.find: " + answer.text);
+          const found = JSON.parse(answer.text).found;
+          return found && { ...found, artwork: found.artwork.replace("{w}", side).replace("{h}", side) };
+        });
     },
     // "happy", "calm", "sad" or "tense", or null without valence and energy; part: "beginning", "main", "ending".
     mood: (analysis, part) => moodOf(analysis, part),

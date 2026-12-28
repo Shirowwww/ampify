@@ -18,11 +18,6 @@ namespace {
 // The side an artwork is decoded to at most: enough for the palette, cheap to count.
 constexpr uint32_t kArtworkSide = 128;
 
-// Apple's image server (https://is1-ssl.mzstatic.com/image/thumb/...).
-bool IsArtworkHost(const std::string& host) {
-    return host == "mzstatic.com" || host.ends_with(".mzstatic.com");
-}
-
 // The keys of Spicetify's colorExtractor, then the palette.
 std::string ColorsJson(const ExtractedColors& colors) {
     auto key = [](const char* name, const Rgb& color) {
@@ -101,7 +96,7 @@ struct ColorNatives : ScriptBridge {
     // like a request of Ampify.http, and counts towards the same cap.
     AMPIFY_NATIVE(FromArtwork) {
         std::string url = String(ctx, argc, argv, 0).value_or("");
-        if (!IsArtworkHost(HttpsHost(url))) {
+        if (!IsArtworkAddress(url)) {
             return Throw(ctx, "TypeError",
                          "color.fromArtwork takes an artwork address of Apple Music (https://*.mzstatic.com), such as "
                          "track.artwork");

@@ -1,10 +1,11 @@
 #include "song_twin.hpp"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <tuple>
 #include <utility>
+
+#include "catalog_reading.hpp"
 
 namespace ampify::appleweb {
 
@@ -13,55 +14,6 @@ namespace {
 constexpr double kSameLengthMs = 6000;  // a clean version cuts or fades a little
 constexpr std::size_t kMostAlbums = 5;
 constexpr int kHttpOk = 200;
-constexpr int kHttpNotFound = 404;
-
-std::string TextOf(const Json* object, std::string_view name) {
-    const Json* value = object ? object->Find(name) : nullptr;
-    const std::string* text = value ? value->AsString() : nullptr;
-    return text ? *text : std::string();
-}
-
-double NumberOf(const Json* object, std::string_view name) {
-    const Json* value = object ? object->Find(name) : nullptr;
-    const double* number = value ? value->AsNumber() : nullptr;
-    return number ? *number : 0;
-}
-
-// object.a.b.c, null as soon as one is missing.
-const Json* Path(const Json* object, std::initializer_list<std::string_view> names) {
-    for (std::string_view name : names) object = object ? object->Find(name) : nullptr;
-    return object;
-}
-
-const Json::Array& ListOf(const Json* value) {
-    static const Json::Array kNone;
-    const Json::Array* items = value ? value->AsArray() : nullptr;
-    return items ? *items : kNone;
-}
-
-// Letters and digits only: Apple writes "Don't" with either apostrophe, and "HUMBLE." with or without its stop.
-std::string Plain(std::string_view text) {
-    constexpr std::string_view kGeneralPunctuation = "\xE2\x80";  // U+2000 to U+203F, three bytes each
-    std::string plain;
-    for (std::size_t i = 0; i < text.size(); i++) {
-        const auto c = static_cast<unsigned char>(text[i]);
-        if (text.substr(i).starts_with(kGeneralPunctuation)) i += 2;
-        else if (c >= 0x80 || std::isalnum(c)) plain += static_cast<char>(std::tolower(c));
-    }
-    return plain;
-}
-
-// A search term in an address.
-std::string Escaped(std::string_view text) {
-    constexpr char kHex[] = "0123456789ABCDEF";
-    std::string escaped;
-    for (const char character : text) {
-        const auto c = static_cast<unsigned char>(character);
-        if (c < 0x80 && std::isalnum(c)) escaped += character;
-        else escaped += {'%', kHex[c >> 4], kHex[c & 15]};
-    }
-    return escaped;
-}
 
 std::string Joined(const std::vector<std::string>& ids) {
     std::string text;
@@ -82,29 +34,6 @@ std::vector<CatalogSong> SongsOf(const Json* data) {
     }
     return songs;
 }
-
-// One conversation with Apple: the first failure ends it.
-class Asked {
-public:
-    Asked(const Fetch& fetch, const std::string& storefront) : m_fetch(fetch), m_storefront(storefront) {}
-
-    // Null when Apple knows no such thing, and after a failure.
-    Json Get(const std::string& path) {
-        if (!m_failure.empty()) return Json();
-        const HttpResponse answer = CatalogGet(m_fetch, m_storefront + path);
-        if (answer.status == kHttpNotFound) return Json();
-        std::optional<Json> json = answer.status == kHttpOk ? Json::Parse(answer.text) : std::nullopt;
-        if (json) return *std::move(json);
-        m_failure = answer.status == 0 ? answer.text : "Apple's catalog answered " + std::to_string(answer.status);
-        return Json();
-    }
-    const std::string& failure() const { return m_failure; }
-
-private:
-    const Fetch& m_fetch;
-    const std::string& m_storefront;
-    std::string m_failure;
-};
 
 std::optional<CatalogSong> OnTwinAlbum(Asked& apple, const std::string& albumId, const CatalogSong& song,
                                        std::string_view rating) {

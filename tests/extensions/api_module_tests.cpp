@@ -100,7 +100,7 @@ const Expected kMembers[] = {
     {"uri", "object!{parse:f1=parse,build:f3=build,isSong:f1=isSong,isAlbum:f1=isAlbum,isPlaylist:f1=isPlaylist,"
             "isArtist:f1=isArtist,isStation:f1=isStation}"},  // the predicates added in kitApi 1.x
     {"color", "object!{extract:f3=extract,fromArtwork:f1=fromArtwork,playing:f0=playing}"},
-    {"music", "object!{analysis:f1=analysis,twin:f1=twin,mood:f2=mood,beat:f1=beat}"},
+    {"music", "object!{analysis:f1=analysis,twin:f1=twin,find:f1=find,mood:f2=mood,beat:f1=beat}"},
     {"artwork", "object!{play:f1=play,rest:f0=rest}"},
     {"fonts", "object!{roles:f0=roles,style:f1=style}"},
     // setLabel, setActive, setDisabled, playbar.mark, readout and onHover, panel.onClose, the removes, popup.show and
@@ -113,6 +113,7 @@ const Expected kMembers[] = {
            "panel:object!{register:f2=register,remove:f1=remove,onClose:f2=onClose},"
            "page:object!{register:f2=register},title:object!{set:f1=set,get:f0=get,reset:f0=reset},"
            "setLabel:f2=setLabel,setActive:f2=setActive,setDisabled:f2=setDisabled,navigate:f1=navigate,goTo:f1=goTo}"},
+    {"picture", "object!{draw:f1=draw}"},
     // added in kitApi 1.x, preferStereo after Ampify 1.5.1
     {"automix", "object!{state:f0=state,schedule:f1=schedule,cancel:f1=cancel,preferStereo:f1=preferStereo}"},
     // added in kitApi 1.x

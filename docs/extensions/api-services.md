@@ -151,6 +151,27 @@ Ampify.fs.writeText("now-playing.txt", text)   // goes to output\<id>\
 
 `.txt`, `.json`, `.csv`, `.html` or `.xml`; 16 files of 256 KB at most. You cannot read or delete them.
 
+## Pictures
+
+An image to share, drawn from a description in pixels (since 2.0).
+
+```js
+const picture = await Ampify.picture.draw({
+  width: 1080, height: 1080, background: "linear-gradient(#5B2A86, #1B1B2F)",
+  items: [
+    { image: artwork, x: 90, y: 90, width: 420, height: 420, cornerRadius: 24 },
+    { text: "My week", x: 90, y: 560, width: 900, size: 96, weight: 800 },
+  ],
+});
+picture.src            // for an image node
+picture.copy()         // permission clipboard.write
+picture.save("week.png")  // permission fs.output: in output\<id>\, shown in Explorer
+```
+
+An item is a `box` (a colour or a gradient), an `image` (an artwork address of Apple Music) or a `text` (`size`, `weight`,
+`spacing`, `color`, `align`, `maxLines`), the last one on top. 64 items, 2160 pixels a side. The promise rejects with the
+reason when the description cannot be drawn.
+
 ## AirPlay
 
 Permission `airplay.control`, no setting. A remote for a HomePod or Apple TV on your network: what it plays, transport
