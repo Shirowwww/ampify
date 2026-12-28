@@ -798,8 +798,8 @@ function inAtmos(song, atmosPlays) {
 }
 
 // The mix from song `a` into song `b`, Apple's own where one suits them, else a crossfade; or why there is none. A song:
-// { duration, analysis, structure, attributes }, where all but the duration may be missing. options: { style, maxSeconds,
-// albums, earliest (A's earliest start), can }, the last being what the kernel plays beyond volumes, lows and speed
+// { duration, analysis, structure, attributes, unknown }, where all but the duration may be missing; `unknown` for a
+// catalog song whose entry could not be read, which may follow the other on an album. options: { style, maxSeconds, albums, earliest (A's earliest start), can }, the last being what the kernel plays beyond volumes, lows and speed
 // (Ampify.automix.state().features).
 function planMix(a, b, given) {
   const can = given.can ?? new Set();
@@ -810,6 +810,9 @@ function planMix(a, b, given) {
     if (inAtmos(b, options.atmosPlays)) return { kind: "none", why: "it plays in Dolby Atmos" };
   }
   if (options.albums && sameAlbumInOrder(a, b)) return { kind: "none", why: "the next song of the same album" };
+  if (options.albums && (a.unknown || b.unknown)) {
+    return { kind: "none", why: "Apple's catalog could not say whether they follow each other on an album" };
+  }
   if (noMixGenre(a) || noMixGenre(b)) return { kind: "none", why: "classical music or speech" };
   const onlyFades = options.style === "Crossfade only";
   const mix = onlyFades ? null : appleMix(a, b, options);
@@ -1041,7 +1044,8 @@ async function decide(state, key) {
     return;
   }
   const song = (played, info) => ({ id: played.id || played.name, duration: played.duration, analysis: info?.analysis,
-                                    structure: info?.structure, attributes: info?.attributes, atmos: played.atmos });
+                                    structure: info?.structure, attributes: info?.attributes, atmos: played.atmos,
+                                    unknown: !info && played.id !== "0" });
   const a = song(now.current, infoA);
   const b = song(now.next, infoB);
   if (atmosVersions.size > 8) atmosVersions.clear();

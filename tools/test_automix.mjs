@@ -204,13 +204,14 @@ test("a mix that would start before the song can prepare it is not planned", () 
   assert.equal(result.kind, "none");
 });
 
-// ---- the loop that follows the queue (check()), with a made-up Ampify: songs A and B, no analysis unless given
+// ---- the loop that follows the queue (check()), with a made-up Ampify: songs A and B, no analysis unless given. Albums
+// are mixed too, or the songs of a catalog that says nothing would not be.
 
 const flush = () => new Promise((resolve) => setImmediate(resolve));
 
 function follower({ state, schedule, http, clock, stored = {}, cached, config = {}, preferStereo, logs = [] }) {
   const kept = { token: { value: "token", at: clock?.() ?? Date.now() }, ...stored };
-  const settings = { style: "Auto", longest: 12, albums: true, stereo: false, ...config };
+  const settings = { style: "Auto", longest: 12, albums: false, stereo: false, ...config };
   const context = {
     Ampify: {
       process: "test", locale: "en-US", log: (text) => logs.push(text),
@@ -420,6 +421,15 @@ test("a catalog that fails is asked again later, then the songs mix without its 
     await looks(context, 2);
   }
   assert.equal(sent.length, 1, "planned without the analysis after the last try");
+});
+
+test("songs the catalog says nothing of are not mixed while albums are kept unmixed", async () => {
+  const sent = [];
+  const logs = [];
+  const run = (state) => looks(follower({ state, schedule: (plan) => (sent.push(plan), { ok: true }), logs, config: { albums: true } }), 4);
+  await run(() => queue(160));
+  assert.equal(sent.length, 0, "they may follow each other on an album");
+  assert.ok(logs.some((line) => line.includes("on an album")), logs.join("\n"));
 });
 
 test("a next song from the user's own files is neither looked up nor sent, and said once", async () => {
