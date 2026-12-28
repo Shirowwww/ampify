@@ -3,10 +3,10 @@
 item_id: "keyboard-skip"
 title: "Skip tracks from the keyboard"
 element: "extension"
-version: "1.0.1"
+version: "1.0.2"
 author: "Shirowwww"
 description: "Global shortcuts: Ctrl+Alt+Right for the next track, Ctrl+Alt+Left for the previous one."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/keyboard-skip-1.0.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/keyboard-skip-1.0.2.jpg"
 tags: ["keyboard", "shortcuts"]
 permissions: ["player.control", "ui.keyboard"]
 min_ampify: "1.3.0"

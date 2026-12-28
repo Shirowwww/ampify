@@ -3,10 +3,10 @@
 item_id: "copy-link"
 title: "Copy link"
 element: "extension"
-version: "1.0.1"
+version: "1.0.2"
 author: "Shirowwww"
 description: "Copies the Apple Music link of a song, an album or a playlist from its menu, and what plays now with Ctrl+Alt+C."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/copy-link-1.0.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/copy-link-1.0.2.jpg"
 tags: ["clipboard", "menu", "keyboard"]
 permissions: ["clipboard.write", "player.read", "ui.keyboard", "ui.menu"]
 min_ampify: "1.3.0"

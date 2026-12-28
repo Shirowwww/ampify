@@ -3,10 +3,10 @@
 item_id: "bookmarks"
 title: "Bookmarks"
 element: "extension"
-version: "1.0.2"
+version: "1.0.3"
 author: "Shirowwww"
 description: "Save songs, albums, artists and playlists from the context menu, or the exact moment of the song playing from the playback bar, like Spicetify's bookmark.js. Come back to them from the main menu."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/bookmarks-1.0.2.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/bookmarks-1.0.3.jpg"
 tags: ["bookmark", "library"]
 permissions: ["player.read", "player.control", "storage", "ui.menu", "ui.playbar", "ui.popup", "network:music.apple.com"]
 min_ampify: "1.3.0"
