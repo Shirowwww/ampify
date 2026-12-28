@@ -1127,7 +1127,8 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
                                     "apple.lyricsAfter", "apple.lyricsFill", "apple.lyricsEmphasis",
                                     "apple.artwork"}));
     CHECK((keysOf(TweakGroup::Reliability) ==
-           std::vector<std::string>{"apple.network", "apple.proxy", "apple.orphanAgent", "apple.watchdog"}));
+           std::vector<std::string>{"apple.network", "apple.proxy", "apple.orphanAgent", "apple.licenceFile",
+                                    "apple.watchdog"}));
     auto allChoices = [&kit] {
         std::vector<TweakChoice> all;
         for (TweakGroup group : {TweakGroup::Window, TweakGroup::Player, TweakGroup::Reliability}) {
@@ -1143,6 +1144,7 @@ TEST_CASE(UiRender_AppleTweaksAreWrittenOnlyWithAKnownValue) {
     };
     CHECK(card("apple.proxy").value == "system" && card("apple.proxy").options.size() == 2);  // off by default
     CHECK(card("apple.orphanAgent").value == "on");
+    CHECK(card("apple.licenceFile").value == "on");
     CHECK(card("apple.watchdog").value == "on" && card("apple.watchdog").options.size() == 2);
     CHECK(card("apple.fullscreen").value == "screen" && card("apple.fullscreen").options.size() == 3);
     CHECK(card("apple.playerControls").value == "shown");

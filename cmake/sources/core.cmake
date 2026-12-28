@@ -37,5 +37,6 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/kit/address_order.cpp
     src/core/ui/ui_watchdog.cpp
     src/core/player/presence.cpp
+    src/core/kit/licence_file.cpp
     src/core/kit/orphan_agent.cpp
     src/core/kit/reliability.cpp)

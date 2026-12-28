@@ -73,6 +73,7 @@ These apply at the next start of Apple Music.
 | `apple.proxy` | **`system`**, or `no-autodetect` to skip Windows' slow proxy detection. A company network may need it |
 | `apple.watchdog` | **`on`** logs each freeze of Apple Music and slow network call; `off` |
 | `apple.orphanAgent` | **`on`** ends a library agent left by a crash; `off` |
+| `apple.licenceFile` | **`on`** starts a new [licence file](troubleshooting.md#the-first-song-goes-silent-for-a-few-seconds) once it passes 10 MB; `off` |
 
 ## Extensions and sound
 

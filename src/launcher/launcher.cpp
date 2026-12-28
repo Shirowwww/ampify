@@ -15,7 +15,9 @@
 
 #include <windows.h>
 #include <objbase.h>
+#include <netlistmgr.h>
 #include <shellapi.h>
+#include <shlobj.h>
 
 #include <algorithm>
 #include <cctype>
@@ -36,6 +38,7 @@
 #include "../core/base/journal.hpp"
 #include "../core/kit/kit_layout.hpp"
 #include "../core/kit/launch_flags.hpp"
+#include "../core/kit/licence_file.hpp"
 #include "../core/kit/off_notice.hpp"
 #include "../core/kit/orphan_agent.hpp"
 #include "../core/kit/package_watch.hpp"
@@ -71,6 +74,7 @@ constexpr DWORD kBackgroundRetryMs = 5000;
 
 // The stuck-agent look reads the process list, so it runs every 2 s, not at each 250 ms poll; the 10 s grace still holds.
 constexpr ULONGLONG kOrphanLookMs = 2000;
+constexpr ULONGLONG kLicenceRetryMs = 30000;  // at sign-in the network is often not up yet
 
 // The first process is held still while the kernel loads, so this wait must stay short: the app would freeze for it.
 // A load takes about 60 ms; a first one scanned by an antivirus took 3 s, and finishes after the resume instead.
@@ -274,6 +278,53 @@ void ClearOrphanAgent(ampify::Journal& journal, const std::filesystem::path& pac
         if (watch.Step(journal, packageDirectory, appRunning) != ampify::OrphanAction::WaitForExit) return;
         Sleep(kPollIntervalMs);
     }
+}
+
+// A share that does not answer holds each file call for many seconds, and Apple Music with it.
+bool OnThisPc(const std::filesystem::path& folder) {
+    return folder.has_root_name() && GetDriveTypeW(folder.root_path().c_str()) == DRIVE_FIXED;
+}
+
+bool Online() {
+    INetworkListManager* networks = nullptr;
+    if (FAILED(CoCreateInstance(CLSID_NetworkListManager, nullptr, CLSCTX_ALL, IID_PPV_ARGS(&networks)))) return false;
+    VARIANT_BOOL connected = VARIANT_FALSE;
+    HRESULT hr = networks->get_IsConnectedToInternet(&connected);
+    networks->Release();
+    return SUCCEEDED(hr) && connected == VARIANT_TRUE;
+}
+
+// Renames a licence store grown so large that the first song goes silent (core/kit/licence_file.hpp). Called while no
+// code of Apple Music runs. Most PCs stop at the first line: the file is small. False when a later look may do better.
+bool RenewLicenceFile(ampify::Journal& journal, const std::filesystem::path& kit,
+                      const std::filesystem::path& packageDirectory) {
+    std::filesystem::path folder = ampify::win::KnownFolder(FOLDERID_LocalAppData) / L"Packages" /
+                                   ToWide(ampify::kPackageFamilyName) / L"LocalState" / L"Apple" / L"CS" / L"AppleMusic";
+    std::optional<std::filesystem::path> file = ampify::LargeLicenceFile(folder);
+    if (!file) return true;
+    ampify::Settings settings;
+    settings.Load(kit / ampify::kSettingsFile);
+    const bool enabled = ampify::ChoiceOf(settings, ampify::kLicenceFileKey) == "on";
+    const bool agentRunning =
+        !ampify::launcher::FindPackageProcesses(ampify::kLibraryAgentImageW, packageDirectory).empty();
+    const bool online = enabled && Online();
+    ampify::Downloads downloads = ampify::Downloads::Unknown;  // searched last: it can take kDownloadSearchBudget
+    const std::filesystem::path music = ampify::win::KnownFolder(FOLDERID_Music);
+    if (online && !agentRunning && OnThisPc(music)) {
+        downloads = ampify::FindDownloads(music, ampify::kDownloadSearchBudget);
+    }
+    ampify::LicenceVerdict verdict = ampify::DecideLicenceFile(enabled, agentRunning, online, downloads);
+    std::string outcome = ampify::DescribeLicenceVerdict(verdict);
+    if (verdict == ampify::LicenceVerdict::Rename) {
+        if (std::error_code error = ampify::SetLicenceFileAside(*file)) {
+            outcome = "could not be renamed (Windows error " + std::to_string(error.value()) + ")";
+        }
+    }
+    const bool offline = verdict == ampify::LicenceVerdict::Offline;
+    static bool offlineWritten = false;  // looked at again every kLicenceRetryMs: said once
+    if (!offline || !offlineWritten) journal.Write("Apple Music's licence file is large: " + outcome);
+    offlineWritten = offline;
+    return !offline;
 }
 
 // Follows the package until Apple Music has been gone for a while, or until `stop` is set. Each process it sees gets
@@ -578,6 +629,8 @@ int RunBackground(ampify::Journal& journal, const std::filesystem::path& kit, HA
     // The setting is read at each session, so it applies the next time Apple Music starts.
     OrphanAgentWatch orphanAgent(OrphanAgentSettingOn(kit));
     ULONGLONG lastOrphanLook = 0;
+    bool licenceLook = true;  // once before each start, when the library agent has left
+    ULONGLONG nextLicenceLook = 0;
     DWORD wait = 0;
     while (!WaitOrStop(stop, wait)) {
         wait = kBackgroundPollMs;
@@ -588,6 +641,11 @@ int RunBackground(ampify::Journal& journal, const std::filesystem::path& kit, HA
             if (session && now - lastOrphanLook >= kOrphanLookMs) {
                 lastOrphanLook = now;
                 orphanAgent.Step(journal, session->package.directory, false);
+                if (licenceLook && now >= nextLicenceLook && session->Decide(false).allowed &&
+                    ampify::launcher::FindPackageProcesses(ampify::kLibraryAgentImageW, session->package.directory).empty()) {
+                    licenceLook = !RenewLicenceFile(journal, kit, session->package.directory);
+                    nextLicenceLook = GetTickCount64() + kLicenceRetryMs;
+                }
             }
             updater.Step(journal);
             continue;
@@ -615,6 +673,7 @@ int RunBackground(ampify::Journal& journal, const std::filesystem::path& kit, HA
         journal.Write("Waiting for Apple Music to start again");
         session = OpenSession(journal, kit);
         orphanAgent.SetEnabled(OrphanAgentSettingOn(kit));
+        licenceLook = true;
     }
     journal.Write("Background launcher stopped");
     return 0;
@@ -692,6 +751,7 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
         if (counted) safeMode.MarkHealthy();
         return 1;
     }
+    if (counted) RenewLicenceFile(journal, kit, session->package.directory);
     // The library agent runs first and gets the kernel a few seconds later: loaded while the agent opens the library
     // (before it ran, or right after), the kernel left the library closed and nothing played, 13 starts out of 14 on
     // 05/11/2026; none out of 5 with the wait. The app itself gets the kernel before it runs, for its first frame.

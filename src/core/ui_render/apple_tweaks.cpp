@@ -21,7 +21,7 @@ constexpr const char* kWindowKeys[] = {kTopbarKey, kEntryKey,         kMarqueeKe
                                        kAlbumClickKey, kLibraryStatusKey};
 constexpr const char* kPlayerKeys[] = {kPlayerModeKey,  kPlayerControlsKey, kLyricsBeforeKey, kLyricsAfterKey,
                                        kLyricsFillKey, kLyricsEmphasisKey, kArtworkKey};
-constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kFreezeLogKey};
+constexpr const char* kReliabilityKeys[] = {kNetworkKey, kProxyKey, kOrphanAgentKey, kLicenceFileKey, kFreezeLogKey};
 
 std::span<const char* const> KeysOf(TweakGroup group) {
     switch (group) {

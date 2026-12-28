@@ -31,6 +31,9 @@
 
 - Apple Music no longer keeps the processor busy once its full-screen player is closed: the moving background behind it
   now stops while it is not seen (about 70 % of a core before, 2 % now, music paused).
+- The first song no longer goes silent after about 15 seconds when Apple Music's licence file has grown large (#54).
+  Past 10 MB, Ampify renames it before Apple Music opens, and Apple Music starts a new one. It leaves the file alone when
+  you have songs downloaded or no internet. Settings > Ampify > Advanced can turn it off.
 
 ## 1.9.8 (2026-12-28)
 

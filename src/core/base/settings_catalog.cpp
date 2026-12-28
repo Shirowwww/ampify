@@ -108,6 +108,8 @@ const std::vector<KitSetting>& Fixed() {
         Choice(kFreezeLogKey, "tweaks.watchdog", "tweaks.watchdogHelp", {{"on", "ui.on"}, {"off", "ui.off"}}),
         Choice(kOrphanAgentKey, "tweaks.orphan", "tweaks.orphanHelp",
                     {{"on", "tweaks.orphan.on"}, {"off", "ui.off"}}),
+        Choice(kLicenceFileKey, "tweaks.licence", "tweaks.licenceHelp",
+                    {{"on", "tweaks.licence.on"}, {"off", "ui.off"}}),
         Choice(kSongRoomKey, "tweaks.songRoom", "tweaks.songRoomHelp",
                     {{"theme", "tweaks.songRoom.theme"},
                      {"wider", "tweaks.songRoom.wider"},

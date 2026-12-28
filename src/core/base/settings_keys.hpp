@@ -43,6 +43,7 @@ inline constexpr char kSidebarSelectionKey[] = "apple.sidebarSelection";
 inline constexpr char kSidebarWidthKey[] = "apple.sidebarWidth";
 inline constexpr char kFreezeLogKey[] = "apple.watchdog";
 inline constexpr char kOrphanAgentKey[] = "apple.orphanAgent";
+inline constexpr char kLicenceFileKey[] = "apple.licenceFile";
 inline constexpr char kTopbarKey[] = "apple.topbar";
 inline constexpr char kPlaybarKey[] = "apple.playbar";
 // The song's room on the playback bar, for every theme: theme (as it plans), wider or widest (theme.cpp, song-scale).
