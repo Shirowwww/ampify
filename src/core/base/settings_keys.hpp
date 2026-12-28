@@ -72,6 +72,10 @@ inline constexpr char kAlbumClickKey[] = "apple.albumClick";
 // The add, download and downloaded marks of a song's row: under the pointer, as Apple shows them (hover), or on every
 // row, to see at a glance which songs of an artist or a list are in the library (always) (win/player/library_status.cpp).
 inline constexpr char kLibraryStatusKey[] = "apple.libraryStatus";
+// One key per audio output, named by audio::OutputKey: Dolby Atmos songs as Apple Music plays them (apple) or in stereo
+// (stereo) on that output (core/audio/stereo_outputs.hpp, issue #52).
+inline constexpr char kAtmosOutputFamily[] = "apple.atmos.";
+inline constexpr char kAtmosOutputStereo[] = "stereo";
 inline constexpr char kKitUpdateKey[] = "kit_update";
 inline constexpr char kEntryKey[] = "ampify.entry";
 inline constexpr char kCatalogUrlKey[] = "catalog.url";

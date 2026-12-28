@@ -13,6 +13,7 @@
 #include "nvidia_card.hpp"
 #include "../system/win_common.hpp"
 #include "audio_hooks.hpp"
+#include "output_stereo.hpp"
 
 namespace ampify::win {
 
@@ -82,6 +83,7 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
         block->pitchMode.store(0);
         while (true) {
             int64_t now = SharedAudioNowMs();
+            const bool stereoOutput = audio_hooks::FollowOutput();  // Apple's player is only known through the hooks
             if (audio::SharedUsable(*block)) {
                 {
                     std::lock_guard<std::mutex> writing(g_writeLock);
@@ -89,7 +91,8 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                 }
                 bool wanted = audio::SharedWanted(*block, now);
                 if (startSound && !*soundStarted && now >= startAgainAt &&
-                    (audio::SoundWanted(*block, now) || EngineUsesSound(engine) || audio_hooks::WaitingToStart())) {
+                    (audio::SoundWanted(*block, now) || EngineUsesSound(engine) || stereoOutput ||
+                     audio_hooks::WaitingToStart())) {
                     *soundStarted = true;
                     startAgainAt = now + kStartAgainMs;
                     std::thread([startSound, soundStarted] {  // may wait for Apple's audio modules: not on this loop

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../src/core/audio/audio_engine.hpp"
+#include "../../src/core/audio/stereo_outputs.hpp"
 #include "../../src/core/extensions/manifest.hpp"
 #include "../../src/core/extensions/script_extension.hpp"
 #include "../../src/core/kit/sing_pack.hpp"
@@ -614,4 +615,18 @@ TEST_CASE(AutoMixModule_PreferStereoNeedsItsPermissionAndAnAudioProcess) {
     CHECK(f.Logged("[elsewhere] asked false"));
     denied->Stop();
     elsewhere->Stop();
+}
+
+TEST_CASE(StereoOutputs_AreThoseSetToStereo) {
+    CHECK(ampify::audio::OutputKey("{0.0.0.00000000}.{A1B2C3D4-0000-1111-2222-333344445555}") ==
+          "a1b2c3d4-0000-1111-2222-333344445555");
+    CHECK(ampify::audio::OutputKey("").empty());
+    CHECK(ampify::audio::OutputKey("Speakers").empty());
+
+    ampify::Settings settings;
+    settings.Set("apple.atmos.a1b2", "stereo");
+    settings.Set("apple.atmos.c3d4", "apple");
+    settings.Set("apple.atmos.e5f6", "loud");  // written by hand: the default
+    settings.Set("apple.atmos.", "stereo");
+    CHECK(ampify::audio::StereoOutputs(settings) == (std::set<std::string>{"a1b2"}));
 }

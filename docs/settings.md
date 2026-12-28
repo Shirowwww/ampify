@@ -81,6 +81,7 @@ These apply at the next start of Apple Music.
 | `extensions.<id>.enabled`, `apps.<id>.enabled`, `snippets.<id>.enabled` | `1` or **`0`** |
 | `extensions.<id>.<key>`, `themes.<id>.<key>`, `snippets.<id>.<key>` | The settings an element declares |
 | `expose_api` | **`1`**; `0` starts no extension at all |
+| `apple.atmos.<output>` | **`apple`** or `stereo`: Dolby Atmos songs on that audio output, one line per output |
 | `audio.maxGainDb` | 0 to 12, **`6`**: the most gain an extension may add |
 | `player.apple` | **`1`**; `0` reads the song from Windows' media controls only |
 | `player.appleCommands` | `1` sends play and next to Apple's player first; **`0`** |

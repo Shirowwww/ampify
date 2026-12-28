@@ -122,6 +122,9 @@ TweakChoice SongRoomChoice(const std::filesystem::path& kit);
 TweakChoice PanelGapChoice(const std::filesystem::path& kit);
 TweakChoice PanelCornersChoice(const std::filesystem::path& kit);
 
+// How Dolby Atmos songs play on one audio output (apple.atmos.<output>); `name` is what Windows calls it.
+TweakChoice AtmosOutputChoice(const std::filesystem::path& kit, const std::string& output, const std::string& name);
+
 // Whether the sidebar stays open or opens under the pointer (apple.sidebar), for every theme.
 TweakChoice SidebarChoice(const std::filesystem::path& kit);
 

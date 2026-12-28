@@ -68,6 +68,9 @@ La **Garde de lecture**, qui relance un morceau resté bloqué, est fournie avec
 **Égaliser le volume des titres Dolby Atmos**, désactivée au départ, remonte les morceaux Atmos trop faibles au niveau
 des autres.
 
+Sous **Dolby Atmos selon la sortie audio**, choisissez la stéréo pour les sorties où le Dolby Atmos ne vous convient pas,
+vos enceintes par exemple, et gardez-le au casque.
+
 ## Changer les réglages
 
 Ouvrez les **Paramètres** d'Apple Music, puis **Ampify**. Chaque changement s'applique tout de suite, et la recherche

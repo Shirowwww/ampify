@@ -11,6 +11,7 @@
 #include "release_facts.hpp"
 #include "release_notes.hpp"
 #include "ui_motion.hpp"
+#include "../audio/output_stereo.hpp"
 
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
 
@@ -573,6 +574,16 @@ void AddSoundRows(UiService::Shared& shared, SettingsNav& nav, const controls::S
     AddSettingsRow(nav, rows, ModRow(shared, leveler), {leveler.name, leveler.description});
 }
 
+// One row per audio output, by the name Windows gives it: Dolby Atmos on the headphones, stereo on the speakers.
+void AddOutputRows(UiService::Shared& shared, SettingsNav& nav) {
+    const std::vector<audio_hooks::AudioOutput> outputs = audio_hooks::AudioOutputs();
+    if (outputs.empty()) return;
+    controls::StackPanel rows = AddSettingsGroup(shared, nav, "Outputs", "sound.outputs", "sound.outputsHelp");
+    for (const audio_hooks::AudioOutput& output : outputs) {
+        AddTweakRow(shared, nav, rows, uirender::AtmosOutputChoice(shared.kit, output.key, output.name));
+    }
+}
+
 // The look, in the order people set it: the theme and its own settings right under it; what changes the look every
 // theme draws (the bar, the sidebar, the accent, the glass); the settings of the snippets switched on; the order last.
 // Before, the theme's settings sat folded under Order, and nobody found them.
@@ -704,6 +715,7 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     AddAppleTweakRows(shared, *nav, AddSettingsGroup(shared, *nav, "Player", "", ""), uirender::TweakGroup::Player);
     AddSettingsPane(shared, *nav, "section.soundExtensions");
     AddSoundRows(shared, *nav, AddSettingsGroup(shared, *nav, "Sound", "sound.title", ""));
+    AddOutputRows(shared, *nav);
     AddExtensionRows(shared, nav, AddSettingsGroup(shared, *nav, "Extensions", "mods.extensions", "mods.extensionsHelp"));
     AddSettingsPane(shared, *nav, "section.advanced");
     AddAppleTweakRows(shared, *nav,

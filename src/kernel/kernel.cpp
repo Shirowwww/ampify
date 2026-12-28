@@ -24,6 +24,7 @@
 #include "../core/base/journal.hpp"
 #include "../core/kit/reload.hpp"
 #include "../core/kit/safe_mode.hpp"
+#include "../core/audio/stereo_outputs.hpp"
 #include "../core/base/settings.hpp"
 #include "../core/base/shared_file.hpp"
 #include "../core/base/text_util.hpp"
@@ -33,6 +34,7 @@
 #include "../core/kit/version_list.hpp"
 #include "../win/audio/audio_hooks.hpp"
 #include "../win/audio/audio_sharing.hpp"
+#include "../win/audio/output_stereo.hpp"
 #include "../win/system/kit_watch.hpp"
 #include "../win/system/network_fix.hpp"
 #include "../win/player/player_buttons.hpp"
@@ -76,6 +78,7 @@ bool ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
     if (!text && !ampify::IsMissing(file)) return false;  // taken for empty, its requests would all run again
     ampify::Settings now;
     if (!now.Load(kit / ampify::kSettingsFile)) return false;
+    ampify::win::audio_hooks::SetStereoOutputs(ampify::audio::StereoOutputs(now));
 
     std::vector<ampify::ReloadRequest> requests = watcher.Requests(text.value_or(""));
     loader.FollowTheme(settings, now);
@@ -223,6 +226,7 @@ DWORD WINAPI KernelMain(LPVOID) {
     if (role == ampify::ProcessRole::LibraryAgent) {
         ampify::win::InstallPlayerVolume(&ampify::win::audio_hooks::SetPlayerVolume);  // Ampify.player.setVolume
         host.Add(atmos::hooks::MakeAtmosLevelerExtension(journal, settings));
+        ampify::win::audio_hooks::SetStereoOutputs(ampify::audio::StereoOutputs(settings));
         ampify::win::StartAudioSharing(ampify::audio::ProcessAudio(), journal,  // the sound, for the interface
                                        [] { return ampify::win::audio_hooks::StartSoundHooks(journal); });
     }

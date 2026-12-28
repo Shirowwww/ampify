@@ -15,6 +15,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/audio/gain_ramp.cpp
     src/core/audio/k_weighting.cpp
     src/core/audio/live_loudness.cpp
+    src/core/audio/stereo_outputs.cpp
     src/core/audio/object_pass.cpp
     src/core/audio/sample_path.cpp
     src/core/audio/stream_speed.cpp

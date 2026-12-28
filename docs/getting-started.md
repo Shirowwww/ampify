@@ -64,6 +64,9 @@ Install them from the Marketplace. An extension that needs a permission shows it
 Playback guard, which restarts a song Apple Music leaves stuck, comes with Ampify and is already on. So does the
 **Level Dolby Atmos songs** switch, off by default: it brings quiet Dolby Atmos songs to the loudness of the others.
 
+Under **Dolby Atmos on each output**, pick stereo for the outputs where Dolby Atmos does not suit you, your speakers for
+instance, and keep it on your headphones.
+
 ## Change the settings
 
 Open Apple Music's **Settings > Ampify**. A change applies at once, and the search box looks through every tab.

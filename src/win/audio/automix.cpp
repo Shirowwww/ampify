@@ -243,6 +243,7 @@ void* OptionsLikeApples() {
 std::atomic<bool> g_singWantsStereo{false};
 std::atomic<bool> g_mixWantsStereo{false};
 std::atomic<bool> g_speedWantsStereo{false};  // a speed other than normal: Ampify plays only the stereo stream at it
+std::atomic<bool> g_outputWantsStereo{false};  // Windows' output is one set to stereo in the settings
 std::atomic<bool> g_stereoWanted{false};      // any
 void HoldStereo();
 bool StrategyUsable();
@@ -1269,7 +1270,8 @@ bool ApplyStereo(bool hold) {
     if (!apply) return false;
     std::string who;
     for (const auto& [wants, name] : {std::pair{g_singWantsStereo.load(), "Sing"}, std::pair{g_mixWantsStereo.load(), "AutoMix"},
-                                      std::pair{g_speedWantsStereo.load(), "The speed"}}) {
+                                      std::pair{g_speedWantsStereo.load(), "The speed"},
+                                      std::pair{g_outputWantsStereo.load(), "The output"}}) {
         if (wants) who += (who.empty() ? "" : " and ") + std::string(name);
     }
     if (who.empty()) who = "Ampify";
@@ -1311,7 +1313,8 @@ constexpr auto kQueueLookEvery = std::chrono::seconds(1);  // WaitsInAtmos, whil
 
 void HoldStereo() {
     std::lock_guard wish(g_wishLock);
-    const bool want = g_singWantsStereo.load() || g_mixWantsStereo.load() || g_speedWantsStereo.load();
+    const bool want = g_singWantsStereo.load() || g_mixWantsStereo.load() || g_speedWantsStereo.load() ||
+                      g_outputWantsStereo.load();
     g_stereoWanted = want;
     if (!want) ForgetAtmos();  // nobody asks: the song is not kept alive for it
     {
@@ -1752,6 +1755,11 @@ void WantStereo(bool want) {
 
 void SpeedWantsStereo(bool want) {
     if (g_speedWantsStereo.exchange(want) != want) HoldStereo();
+}
+
+void OutputWantsStereo(bool want) {
+    if (g_outputWantsStereo.exchange(want) != want) HoldStereo();
+    else if (want) KeepStereoWish();
 }
 
 void KeepStereoWish() {

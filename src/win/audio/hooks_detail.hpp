@@ -184,6 +184,8 @@ bool SongPlayingNow(SongNow& out, bool identify);
 void WantStereo(bool want);
 // A speed other than normal asks for the songs' stereo versions too: Ampify plays the stereo stream at that speed.
 void SpeedWantsStereo(bool want);
+// An output set to stereo in the settings asks for them too (output_stereo.cpp). Called again while it holds.
+void OutputWantsStereo(bool want);
 // Stereo asked for before Apple's player was known, or during a Dolby Atmos song, goes to it once that is safe
 // (HoldStereo). For whoever asks once and not again.
 void KeepStereoWish();

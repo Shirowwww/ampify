@@ -23,6 +23,9 @@ Over a hundred fixes, and themes that keep up with scrolling.
 
 ### Sound
 
+- Dolby Atmos on each output: pick stereo for your speakers and keep Dolby Atmos on your headphones, in **Settings >
+  Ampify**, without restarting Apple Music (#52).
+- AutoMix no longer mixes two songs when it cannot tell, offline for instance, whether they follow each other on an album.
 - AutoMix 1.6.3 keeps two songs at one tempo in time, still mixes a song you moved forward, and waits for the end of a mix
   before Dolby Atmos comes back.
 - Sing 1.2.1 uses Light where Studio cannot run, where it stayed silent. A model whose download was cut is downloaded
@@ -44,6 +47,7 @@ Over a hundred fixes, and themes that keep up with scrolling.
   English, everyone was sent to the US one (#47). Extensions read it in `Ampify.storefront`.
 - Discord presence no longer shows another song's cover and links for a file of your own (#47).
 - `Ampify.http.webpFromVideo` makes an animated WebP of a short video, as `gifFromVideo` makes a GIF.
+- The log names an attribute that no part of an interface reads, a misspelt `onclick` for instance.
 - An extension stopped while it makes an animated cover stops at once, and no longer holds the others up.
 
 ### Updates and data

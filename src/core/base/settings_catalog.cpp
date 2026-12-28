@@ -165,6 +165,8 @@ const std::vector<KitSetting>& Families() {
         Text("apps.", "off, or the app's own default", F::Any),
         Text("snippets.", "off", F::Any),
         Text("themes.", "the theme's own default", F::Any),
+        // Its label is the output's name, which only Windows knows (win/audio/output_stereo.hpp).
+        Choice(kAtmosOutputFamily, "", "", {{"apple", "sound.outputs.apple"}, {kAtmosOutputStereo, "sound.outputs.stereo"}}),
     };
     return rows;
 }

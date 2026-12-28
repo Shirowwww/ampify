@@ -110,6 +110,12 @@ TweakChoice PanelGapChoice(const fs::path& kit) { return ChoiceIn(kit, kPanelGap
 
 TweakChoice PanelCornersChoice(const fs::path& kit) { return ChoiceIn(kit, kPanelCornersKey); }
 
+TweakChoice AtmosOutputChoice(const fs::path& kit, const std::string& output, const std::string& name) {
+    TweakChoice choice = ChoiceIn(kit, kAtmosOutputFamily + output);
+    choice.labelKey = name;  // no key of the texts: i18n::Text gives it back as it is
+    return choice;
+}
+
 TweakChoice SidebarChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarKey); }
 
 TweakChoice SidebarSelectionChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarSelectionKey); }
