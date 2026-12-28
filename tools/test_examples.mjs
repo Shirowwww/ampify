@@ -2510,8 +2510,13 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
 
 const allNodes = (node) => (typeof node === "object" ? [node, ...node.children.flatMap(allNodes)] : []);
 const textsOf = (node) => allNodes(node).filter((child) => child.type === "text").map((child) => child.text);
+// A card, or an element of the Marketplace's lists: its picture, its name and its action, what it does.
+const isTile = (node) => node.type === "stack" && node.children.length === 3 && node.children[1].type === "row"
+  && ["image", "card", "layer"].includes(node.children[0].type);
 const cardOf = (page, name) =>
-  allNodes(page.tree).find((node) => node.type === "card" && textsOf(node).includes(name));
+  allNodes(page.tree).find((node) => (node.type === "card" || isTile(node)) && textsOf(node).includes(name));
+// A click on the picture of an element opens its page.
+const openCard = (page, name) => allNodes(cardOf(page, name)).find((node) => node.onClick).onClick();
 const cardTitled = (page, title) => allNodes(page.tree).find((node) => node.type === "card" && node.title === title);
 const abilitiesOf = (page) => textsOf(cardTitled(page, "What it can do"));
 // By its label, or by its tooltip for a button that only shows an icon (a card's Details).
@@ -2532,9 +2537,9 @@ test("the Marketplace shows the French name and description on a French Windows,
   buttonIn(page.tree, "Extensions").onClick();
   const card = cardOf(page, "Démo");
   assert.ok(card, "the card carries the French name");
-  assert.ok(textsOf(card).includes("Un test en français."));
+  assert.ok(textsOf(card).includes("Un test en français"));
   assert.ok(!textsOf(card).includes("Demo"), "the English name is not shown");
-  buttonIn(card, "Détails").onClick();
+  openCard(page, "Démo");
   assert.ok(textsOf(page.tree).includes("Démo"));
   assert.ok(textsOf(page.tree).includes("Un test en français."));
 });
@@ -2546,7 +2551,7 @@ test("the Marketplace marks an element new in the catalog until its page is open
   buttonIn(page.tree, "Extensions").onClick();
   assert.ok(textsOf(cardOf(page, "Fresh")).includes("New"), "the new element carries the mark");
   assert.ok(!textsOf(cardOf(page, "Known")).includes("New"), "an element seen before does not");
-  buttonIn(cardOf(page, "Fresh"), "Details").onClick();
+  openCard(page, "Fresh");
   await settle();
   assert.ok(world.commands.includes("market seen fresh"), "opening it tells ampify");
   back();
@@ -2564,7 +2569,7 @@ test("the Marketplace labels a number setting on its slider, like the menu of a 
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "theme")], installed });
   await settle();
   buttonIn(page.tree, "Themes").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   const panel = cardTitled(page, "Settings");
   const slider = allNodes(panel).find((node) => node.type === "slider");
   assert.equal(slider.label, "Panel corners", "the slider's own header carries the label");
@@ -2583,7 +2588,7 @@ test("the Marketplace keeps the English text when the element has no translation
   await settle();
   buttonIn(bare.page.tree, "Extensions").onClick();
   assert.ok(cardOf(bare.page, "Demo"), "no translation: the English name");
-  assert.ok(textsOf(cardOf(bare.page, "Demo")).includes("Test demo."));
+  assert.ok(textsOf(cardOf(bare.page, "Demo")).includes("Test demo"));
 });
 
 test("the Marketplace takes the installed copy's translation when the catalog has none", async () => {
@@ -2593,7 +2598,7 @@ test("the Marketplace takes the installed copy's translation when the catalog ha
   buttonIn(page.tree, "Extensions").onClick();
   const card = cardOf(page, "Démo");
   assert.ok(card, "the card carries the installed copy's French name");
-  assert.ok(textsOf(card).includes("Un test en français."));
+  assert.ok(textsOf(card).includes("Un test en français"));
 });
 
 test("Install on a card of an element with permissions opens its detail view, whose Install also turns it on", async () => {
@@ -2616,7 +2621,7 @@ test("Install on a card opens the detail view even after that element's page was
   const { world, page, back } = fakeMarketplace({ catalog: [marketEntry("demo", "extension", ["storage"])] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   back();
   await settle();
   buttonIn(cardOf(page, "Demo"), "Install…").onClick();
@@ -2631,7 +2636,7 @@ test("the Marketplace installs and uses a theme without permissions in one click
   await settle();
   assert.deepEqual(world.commands, ["install night --yes", "theme set night"]);
   assert.ok(textsOf(page.tree).includes("Night installed and in use"));
-  buttonIn(cardOf(page, "Night"), "Turn off");
+  assert.ok(textsOf(cardOf(page, "Night")).includes("In use"));
 });
 
 test("Install puts a theme with permissions in use and turns an app on, from the detail view", async () => {
@@ -2697,28 +2702,28 @@ test("snippets and extensions are listed in groups, and an extension that only c
   buttonIn(page.tree, "Snippets").onClick();
   assert.deepEqual(titles(), ["Playback bar", "Lyrics"]);
   assert.ok(cardOf(page, "Hi-res-badge"));
-  const depth = (node) => (typeof node === "object" ? 1 + Math.max(0, ...node.children.map(depth)) : 0);
-  assert.ok(depth(page.tree) <= 8, `${depth(page.tree)} levels, the kernel draws 8 at most`);
+  assertDrawable(page);
 
   buttonIn(page.tree, "Extensions").onClick();
   assert.deepEqual(titles(), ["Sound and playback", "What plays next", "Other"]);
   assert.ok(!cardOf(page, "Hi-res-badge"));
 
   buttonIn(page.tree, "Installed").onClick();
-  assert.deepEqual(titles(), ["Extensions", "Snippets"]);
+  assert.deepEqual(titles(), ["Snippets", "Extensions"]);
 });
 
 test("a group of the Marketplace that does not fit starts on the next page instead of being cut", async () => {
   const many = (count, shelf) => Array.from({ length: count }, (_, i) => ({ ...marketEntry(shelf + i, "extension"), tags: [shelf] }));
-  const { page } = fakeMarketplace({ catalog: [...many(5, "lyrics"), ...many(9, "sound"), ...many(14, "queue")] });
+  const { page } = fakeMarketplace({ catalog: [...many(9, "lyrics"), ...many(18, "sound"), ...many(27, "queue")] });
   const cards = (name) => allNodes(page.tree).filter((node) => node.type === "text" && new RegExp(`^${name}\\d+$`).test(node.text)).length;
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  assert.deepEqual([cards("Lyrics"), cards("Sound")], [5, 0]);
+  assert.deepEqual([cards("Lyrics"), cards("Sound")], [9, 0]);
   buttonIn(page.tree, "Next").onClick();
-  assert.deepEqual([cards("Lyrics"), cards("Sound"), cards("Queue")], [0, 9, 3], "too long for any page, it fills this one");
+  assert.deepEqual([cards("Lyrics"), cards("Sound"), cards("Queue")], [0, 18, 6], "too long for any page, it fills this one");
+  assertDrawable(page);
   buttonIn(page.tree, "Next").onClick();
-  assert.equal(cards("Queue"), 11);
+  assert.equal(cards("Queue"), 21);
 });
 
 test("the Developers tab says so when the catalog has no example", async () => {
@@ -2772,7 +2777,7 @@ test("a failed uninstall keeps the detail view open with ampify's error", async 
   });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   buttonIn(page.tree, "Uninstall").onClick();
   buttonIn(page.tree, "Confirm uninstall").onClick();
   await settle();
@@ -2781,20 +2786,29 @@ test("a failed uninstall keeps the detail view open with ampify's error", async 
   assert.equal(world.route, "/marketplace/item", "the detail page stays open");
 });
 
-test("each catalog tab says in one line what its kind is, and Installed does not", async () => {
+test("each tab says in one line what it lists", async () => {
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")] });
   await settle();
+  assert.ok(textsOf(page.tree).some((text) => text.startsWith("Everything is free")), "it opens on Discover");
+  buttonIn(page.tree, "Themes").onClick();
   assert.ok(textsOf(page.tree).some((text) => text.startsWith("A theme changes how Apple Music looks")));
   buttonIn(page.tree, "Snippets").onClick();
   assert.ok(textsOf(page.tree).some((text) => text.startsWith("A snippet is a small tweak")));
   assert.ok(!textsOf(page.tree).some((text) => text.includes("ampify new")), "no command for someone without a terminal");
   buttonIn(page.tree, "Installed").onClick();
-  assert.ok(!textsOf(page.tree).some((text) => text.startsWith("A snippet is")));
+  assert.ok(textsOf(page.tree).some((text) => text.startsWith("What you have installed")));
 });
 
 // Where a card sits on the page: which child of the page it is in, so a line added above it shows.
 const placeOf = (page, name) => page.tree.children.findIndex((child) => allNodes(child).some(
-  (node) => node.type === "card" && textsOf(node).includes(name)));
+  (node) => (node.type === "card" || isTile(node)) && textsOf(node).includes(name)));
+const depthOf = (node) => (typeof node === "object" ? 1 + Math.max(0, ...node.children.map(depthOf)) : 0);
+function assertDrawable(page) {
+  assert.ok(depthOf(page.tree) <= 8, `${depthOf(page.tree)} levels, the kernel draws 8 at most`);
+  assert.ok(allNodes(page.tree).length <= 300, `${allNodes(page.tree).length} elements, the kernel draws 300 at most`);
+}
+// The switch of an element that is installed, on its card.
+const flip = (page, name, on) => allNodes(cardOf(page, name)).find((node) => node.type === "toggle").onChange(on);
 
 test("turning a snippet on or off says so without moving the cards under the pointer", async () => {
   const { world, page } = fakeMarketplace({ catalog: [marketEntry("compact", "snippet")],
@@ -2802,12 +2816,12 @@ test("turning a snippet on or off says so without moving the cards under the poi
   await settle();
   buttonIn(page.tree, "Snippets").onClick();
   const before = placeOf(page, "Compact");
-  buttonIn(cardOf(page, "Compact"), "Activer").onClick();
+  flip(page, "Compact", true);
   await settle();
   assert.deepEqual(world.commands, ["snippet enable compact"]);
   assert.ok(textsOf(page.tree).includes("Activé : Compact"), "a sentence right for a name of any gender");
   assert.equal(placeOf(page, "Compact"), before, "the card has not moved");
-  buttonIn(cardOf(page, "Compact"), "Désactiver").onClick();
+  flip(page, "Compact", false);
   await settle();
   assert.ok(textsOf(page.tree).includes("Désactivé : Compact"));
   assert.equal(placeOf(page, "Compact"), before);
@@ -2823,7 +2837,7 @@ test("the catalog's warning after a first snippet turned on takes the status lin
   // The reading after the action finds no catalog: only the installed copy is left to show.
   Object.assign(world.state, { catalogOk: false, catalog: [] });
   world.state.installed[0].description = "Test compact.";
-  buttonIn(cardOf(page, "Compact"), "Turn on").onClick();
+  flip(page, "Compact", true);
   await settle();
   assert.deepEqual(world.commands, ["snippet enable compact"]);
   assert.equal(placeOf(page, "Compact"), before, "the card has not moved");
@@ -2840,7 +2854,7 @@ test("an action on a detail page leaves its buttons where they were", async () =
                                      installed: [marketCopy("demo", "extension")] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   const before = placeOf(page, "Demo");
   buttonIn(page.tree, "Turn on").onClick();
   await settle();
@@ -2854,7 +2868,7 @@ test("an element that cannot load says why on its detail page, not to run ampify
   await settle();
   buttonIn(page.tree, "Installed").onClick();
   assert.ok(textsOf(page.tree).includes("Cannot load: open Details to see why"));
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   assert.ok(textsOf(page.tree).includes("• main.js is missing"));
   assert.ok(!textsOf(page.tree).some((text) => text.includes("doctor")));
 });
@@ -2863,7 +2877,7 @@ test("an uninstall goes back to the list, which says the element is gone", async
   const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension")] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   buttonIn(page.tree, "Uninstall").onClick();
   buttonIn(page.tree, "Confirm uninstall").onClick();
   await settle();
@@ -2879,7 +2893,7 @@ test("the arrow of a detail page goes back to the list as it was left: tab and s
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
   allNodes(page.tree).find((node) => node.type === "textfield").onChange({ value: "beta" });
-  buttonIn(cardOf(page, "Beta"), "Details").onClick();
+  openCard(page, "Beta");
   assert.equal(world.route, "/marketplace/item");
   assert.ok(textsOf(page.tree).includes("Test beta."));
 
@@ -2896,7 +2910,7 @@ test("a detail page without picture nor description still shows what the element
   const { world, page } = fakeMarketplace({ catalog: [bare], installed: [marketCopy("plain", "extension", [], bare)] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Plain"), "Details").onClick();
+  openCard(page, "Plain");
   assert.ok(allNodes(page.tree).some((node) => node.type === "icon"), "a tile with the icon of its kind stands in for the picture");
   assert.ok(textsOf(page.tree).includes("No description yet."));
   assert.deepEqual(abilitiesOf(page), ["Asks for no permission."]);
@@ -2915,7 +2929,7 @@ test("the detail page shows the element's README below the facts, read once", as
   const { world, page, back } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   assert.ok(textsOf(page.tree).includes("Reading its description…"), "a line says it is being read");
   await settle();
   const shown = textsOf(cardOf(page, "How to use it"));
@@ -2925,7 +2939,7 @@ test("the detail page shows the element's README below the facts, read once", as
 
   back();
   await settle();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   assert.ok(cardOf(page, "How to use it"), "shown at once the second time");
   assert.deepEqual(world.reads, ["market readme demo"]);
 });
@@ -2935,14 +2949,14 @@ test("a README that could not be read is read again the next time its page opens
   world.offline = true;
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   assert.ok(!textsOf(page.tree).includes("Usage"));
 
   world.offline = false;
   back();
   await settle();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   assert.ok(textsOf(page.tree).includes("Usage"), "shown once the catalog can be reached");
 });
@@ -2952,7 +2966,7 @@ test("a long README stays within the kernel's 300 elements, so the detail page a
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   assert.ok(textsOf(page.tree).includes("• line 0"));
   assert.ok(allNodes(page.tree).length <= 300, `${allNodes(page.tree).length} elements`);
@@ -2967,7 +2981,7 @@ test("no text of a detail page goes over the kernel's 500 bytes, and none of its
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
   assert.ok(textsOf(page.tree).every((text) => Buffer.byteLength(text) <= 500), "the cards fit");
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   const texts = textsOf(page.tree);
   const long = texts.filter((text) => Buffer.byteLength(text) > 500);
@@ -2983,7 +2997,7 @@ test("a README of long paragraphs also stays within the kernel's 300 elements", 
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   assert.ok(textsOf(page.tree).some((text) => text.startsWith("w0 w1")));
   assert.ok(allNodes(page.tree).length <= 300, `${allNodes(page.tree).length} elements`);
@@ -2994,7 +3008,7 @@ test("a word cut at its only space still leaves every piece within 500 bytes", a
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   const pieces = textsOf(page.tree).filter((text) => text.startsWith("b") || text.endsWith("c"));
   assert.ok(pieces.length > 0);
@@ -3005,17 +3019,146 @@ test("a detail page without README shows no README card", async () => {
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   await settle();
   const cards = allNodes(page.tree).filter((node) => node.type === "card");
   assert.deepEqual(cards.map((card) => card.title), [undefined, "What it can do", "About"]);
 });
 
-test("a card shows the whole preview, never cut", async () => {
+test("a card fills its frame with the preview, at the proportions of the catalog's", async () => {
   const { page } = fakeMarketplace({ catalog: [{ ...marketEntry("night", "theme"), preview: "https://example.com/n.jpg" }] });
   await settle();
   const image = allNodes(cardOf(page, "Night")).find((node) => node.type === "image");
-  assert.equal(image.fit, "contain");
+  assert.equal(image.fit, "cover");
+  assert.equal(image.ratio, 16 / 9);
+});
+
+test("a card says one thing under the name, cut where it reads as a whole", async () => {
+  const described = (id, description) => ({ ...marketEntry(id, "snippet"), description });
+  const { page } = fakeMarketplace({ catalog: [
+    described("colon", "Mixes each song into the next like a DJ: Apple's analysis picks the bar where the next one enters, and the volume follows."),
+    described("comma", "Loops a passage of the song playing, like Spicetify's Loopy Loop, and the song goes back to the start each time it ends."),
+    described("short", "Hides the buttons nobody uses. Pick them one by one.")] });
+  await settle();
+  buttonIn(page.tree, "Snippets").onClick();
+  assert.ok(textsOf(cardOf(page, "Colon")).includes("Mixes each song into the next like a DJ"));
+  assert.ok(textsOf(cardOf(page, "Comma")).includes("Loops a passage of the song playing, like Spicetify's Loopy Loop"));
+  assert.ok(textsOf(cardOf(page, "Short")).includes("Hides the buttons nobody uses"));
+});
+
+test("Discover shows three pictures, then one row of each shelf with a way to the rest", async () => {
+  const pictured = (id, kind, tags = []) => ({ ...marketEntry(id, kind), tags, preview: `https://example.com/${id}.jpg` });
+  const covers = Array.from({ length: 6 }, (_, i) => pictured("cover" + i, "snippet", ["artwork"]));
+  const { page } = fakeMarketplace({
+    catalog: [...covers, pictured("fullscreen-background", "snippet"), pictured("artist-backdrop", "snippet"),
+              pictured("automix", "extension"), pictured("sing", "extension"), pictured("night", "theme")],
+    installed: [marketCopy("artist-backdrop", "snippet", [], { enabled: true })], fresh: ["cover1"] });
+  await settle();
+  assertDrawable(page);
+  const top = allNodes(page.tree).filter((node) => node.type === "layer" && node.span).map((node) => textsOf(node)[0]);
+  assert.deepEqual(top, ["Fullscreen-background", "Automix", "Sing"], "what is on already leaves its place");
+  const shelf = allNodes(page.tree).find((node) => node.type === "grid" && textsOf(node).includes("Cover0"));
+  assert.equal(shelf.maxRows, 1);
+  assert.equal(shelf.children.length, 4);
+  assert.ok(!cardOf(page, "Cover5"));
+
+  const heading = allNodes(page.tree).find((node) => node.type === "row" && textsOf(node)[0] === "Artwork and colors");
+  buttonIn(heading, "See all").onClick();
+  assert.ok(cardOf(page, "Cover5"), "the whole shelf");
+  assert.ok(!cardOf(page, "Night"));
+  buttonIn(allNodes(page.tree).find((node) => node.type === "stack"), "Discover").onClick();
+  assert.ok(cardOf(page, "Night"), "and back");
+});
+
+test("a search looks in every kind, whatever the tab", async () => {
+  const { page } = fakeMarketplace({ catalog: [marketEntry("night", "theme"), marketEntry("nightcore", "extension"), marketEntry("day", "app")] });
+  await settle();
+  buttonIn(page.tree, "Apps").onClick();
+  allNodes(page.tree).find((node) => node.type === "textfield").onChange({ value: "night" });
+  assert.ok(cardOf(page, "Night") && cardOf(page, "Nightcore"));
+  assert.ok(!cardOf(page, "Day"));
+});
+
+test("trying an element puts it on, and Undo takes back all of it", async () => {
+  const { world, page, back } = fakeMarketplace({
+    catalog: [marketEntry("night", "theme"), marketEntry("dawn", "theme"), marketEntry("compact", "snippet")],
+    installed: [marketCopy("dawn", "theme"), marketCopy("dusk", "theme")], theme: "dusk" });
+  world.state.scheme = "Warm";
+  await settle();
+  buttonIn(page.tree, "Refresh").onClick();
+  await settle();
+  buttonIn(page.tree, "Themes").onClick();
+  openCard(page, "Night");
+  buttonIn(page.tree, "Try it").onClick();
+  await settle();
+  assert.equal(world.state.theme, "night");
+  assert.ok(textsOf(page.tree).includes("You are trying Night."));
+
+  // A second theme tried after it: Undo goes back to the one there was before both.
+  back();
+  await settle();
+  assert.ok(textsOf(page.tree).includes("You are trying Night."), "the list says so too");
+  openCard(page, "Dawn");
+  buttonIn(page.tree, "Try it").onClick();
+  await settle();
+  world.commands.length = 0;
+  buttonIn(page.tree, "Undo").onClick();
+  await settle();
+  assert.deepEqual(world.commands, ["theme set dusk --scheme Warm", "remove night --yes"]);
+  assert.ok(!textsOf(page.tree).some((text) => text.startsWith("You are trying")));
+
+  back();
+  await settle();
+  buttonIn(page.tree, "Snippets").onClick();
+  openCard(page, "Compact");
+  buttonIn(page.tree, "Try it").onClick();
+  await settle();
+  buttonIn(page.tree, "Keep it").onClick();
+  assert.ok(!textsOf(page.tree).some((text) => text.startsWith("You are trying")));
+  assert.ok(world.state.installed.some((item) => item.id === "compact"), "kept");
+});
+
+test("Undo takes back everything tried and not kept, a snippet with the theme tried after it", async () => {
+  const { world, page, back } = fakeMarketplace({ catalog: [marketEntry("night", "theme"), marketEntry("compact", "snippet")] });
+  const tryIt = async (tab, name) => {
+    buttonIn(page.tree, tab).onClick();
+    openCard(page, name);
+    buttonIn(page.tree, "Try it").onClick();
+    await settle();
+  };
+  await settle();
+  await tryIt("Snippets", "Compact");
+  back();
+  await settle();
+  await tryIt("Themes", "Night");
+  assert.ok(textsOf(page.tree).includes("You are trying Compact, Night."));
+  world.commands.length = 0;
+  buttonIn(page.tree, "Undo").onClick();
+  await settle();
+  assert.deepEqual(world.commands, ["remove compact --yes", "theme clear", "remove night --yes"]);
+  assert.deepEqual([world.state.installed.length, world.state.theme], [0, ""]);
+});
+
+test("Discover shows its large pictures once the catalog is read, after a first reading without it", async () => {
+  const pictured = ["automix", "sing", "mini-player"].map((id) => ({ ...marketEntry(id, "extension"), preview: "https://example.com/" + id + ".jpg" }));
+  const { world, page } = fakeMarketplace({ catalog: [] });
+  await settle();
+  world.state.catalog = pictured;
+  buttonIn(page.tree, "Refresh").onClick();
+  await settle();
+  assert.ok(allNodes(page.tree).some((node) => node.key === "top"));
+});
+
+test("an element turned off is turned back on from its switch, its permissions seen already", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension", ["storage"])],
+                                            installed: [marketCopy("demo", "extension", ["storage"], { enabled: true })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  flip(page, "Demo", false);
+  await settle();
+  flip(page, "Demo", true);
+  await settle();
+  assert.deepEqual(world.commands, ["extension disable demo", "extension enable demo"]);
 });
 
 test("the Marketplace reads its state once at start, for its list and its detail page", async () => {
@@ -3062,7 +3205,7 @@ test("the Marketplace runs an install once when its button is clicked twice", as
 test("the Marketplace waits for an install started on a detail page before another from the list", async () => {
   const { world, page, back } = fakeMarketplace({ catalog: [marketEntry("dawn", "theme"), marketEntry("night", "theme")] });
   await settle();
-  buttonIn(cardOf(page, "Dawn"), "Details").onClick();
+  openCard(page, "Dawn");
   await settle();
   world.held = [];
   buttonIn(page.tree, "Install").onClick();
@@ -3148,7 +3291,7 @@ test("the Marketplace shows the state after an action, not that of a reading sta
 test("the Marketplace's Settings button opens Ampify's settings page", async () => {
   const { world, page } = fakeMarketplace({ catalog: [marketEntry("night", "theme")] });
   await settle();
-  buttonIn(page.tree, "Settings").onClick();
+  buttonIn(page.tree, "Open Ampify's settings").onClick();
   assert.deepEqual(world.routes, ["/ampify/settings"]);
 });
 
@@ -5325,7 +5468,7 @@ test("an uninstall goes back to the list before the catalog is read again, never
   held.shift().end();
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   buttonIn(page.tree, "Uninstall").onClick();
   buttonIn(page.tree, "Confirm uninstall").onClick();
   await settle();
@@ -5348,7 +5491,7 @@ test("Reset in the Marketplace wins over a slider change not written yet", async
   const { world, page } = fakeMarketplace({ installed: [marketCopy("demo", "extension", [], { settings })] });
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
-  buttonIn(cardOf(page, "Demo"), "Details").onClick();
+  openCard(page, "Demo");
   allNodes(page.tree).find((node) => node.type === "slider").onChange(20);
   buttonIn(page.tree, "Reset").onClick();
   await settle();
@@ -5400,40 +5543,24 @@ test("scrobbler keeps a play until Last.fm has taken it, whatever a 200 answer s
 });
 
 test("listening-stats shows a title, an artist and an album of over 500 characters", () => {
-  const { source } = load("listening-stats");
   const long = (word) => word + " 🎵".repeat(300);
-  const song = { title: long("Title"), artist: long("Artist"), album: long("Album"), plays: 2, ms: 120_000 };
-  const stored = new Map([["all", { songs: { "t-1": song } }]]);
-  let detail = null;
-  const clicks = [];
-  const Ampify = {
-    React: { h: (type, props, ...children) => ({ type, props: props ?? {}, children }),
-             useState: (v) => [v === "library" ? "all" : v, () => {}], useEffect: () => {} },
-    ReactDOM: { render: (element) => (detail = element) },
-    components: { Button: "Button", Card: "Card", Dropdown: "Dropdown", Text: "Text" },
-    i18n: fakeI18n("en"),
-    storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback), set: () => {} },
-    player: { state: () => ({ playing: false }), on: () => {} },
-    ui: { sidebar: { addItem: () => {} }, navigate: () => {} },
-    onStop: () => {},
-  };
-  const context = { Ampify, setInterval: () => 0, clearInterval: () => {} };
-  runIn(source, context);
+  const year = String(new Date().getFullYear());
+  const song = { title: long("Title"), artist: long("Artist"), album: long("Album"), plays: 2, ms: 120_000, years: { [year]: [2, 120_000] } };
+  const fake = statsAmpify({ stored: new Map([["all", { songs: { "t-1": song } }], ["totals", {}]]), period: year });
   // The kernel refuses the whole page when one of its texts, keys included, is over 500 characters.
-  const check = (node) => {
-    if (typeof node === "string") return assert.ok([...node].length <= 500, "a text of " + [...node].length);
-    if (!node || typeof node !== "object") return;
-    if (Array.isArray(node)) return node.forEach(check);
-    if (typeof node.type === "function") return check(node.type({ ...node.props, children: node.children }));
-    if (node.props.onClick && node.type === "Card") clicks.push(node.props.onClick);
-    Object.values(node.props).forEach((value) => typeof value === "string" && check(value));
-    node.children.forEach(check);
+  const check = (page) => {
+    for (const node of statsNodes(page)) {
+      for (const text of [...node.children, ...Object.values(node.props)]) {
+        if (typeof text === "string") assert.ok([...text].length <= 500, "a text of " + [...text].length);
+      }
+    }
+    return page;
   };
-  check(context.render());
-  assert.equal(clicks.length, 3, "one line in each of the three tops");
-  for (const click of clicks.slice()) {
-    click();
-    check(detail);
+  const clicks = statsNodes(check(fake.draw())).filter((node) => node.type === "Card" && node.props.onClick);
+  assert.equal(clicks.length, 3, "one tile and one line in each of the two lists");
+  for (const { props } of clicks) {
+    props.onClick();
+    check(fake.drawn("/listening-stats/item"));
   }
 });
 

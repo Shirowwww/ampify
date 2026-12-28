@@ -8,6 +8,9 @@ const { Card, Button, ButtonPrimary, ButtonTertiary, Dropdown, Slider, Text, Tex
 // display language. Apple Music's own words where it has one (Activé, Désactivé, Retour, Einstellungen).
 Ampify.i18n.define({
   en: {
+    "tab.discover": "Discover", "intro.installed": "What you have installed: the switch turns it on or off, the gear opens its settings.", "intro.discover": "Everything is free, and turns off as easily as it turns on. Click a picture to see more.",
+    "action.seeAll": "See all", "action.try": "Try it", "action.keep": "Keep it", "action.undo": "Undo", "trial.on": "You are trying {name}.", "done.undone": "Back to what you had",
+    "search.all": "A theme, an extension…",
     "tab.theme": "Themes", "tab.extension": "Extensions", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Developers", "tab.installed": "Installed",
     "empty.theme": "No theme in the catalog yet.",
     "empty.extension": "No extension in the catalog yet.",
@@ -33,13 +36,11 @@ Ampify.i18n.define({
     "action.confirmUninstall": "Confirm uninstall", "action.refresh": "Refresh", "action.clearSearch": "Clear the search",
     "action.appleLook": "Use Apple Music's look", "action.previous": "Previous", "action.next": "Next",
     "uninstall.themeFirst": "Turn the theme off first",
-    "perm.none": "Asks for no permission.", "perm.can": "It can:", "perm.one": "Asks for 1 permission", "perm.count": "Asks for {count} permissions",
+    "perm.none": "Asks for no permission.",
     "perm.new": "new in version {version}",
     "badge.new": "New",
-    "scheme": "Scheme", "tags": "Tags: {tags}",
+    "scheme": "Scheme",
     "theme.none": "No theme: Apple Music's own look.", "theme.inUse": "Theme in use: {name}",
-    "search.theme": "Search themes", "search.extension": "Search extensions", "search.app": "Search apps",
-    "search.snippet": "Search snippets", "search.developer": "Search examples", "search.installed": "Search what is installed",
     "search.none": "Nothing matches \"{search}\"",
     "search.where": "Search looks in names, authors, descriptions and tags.",
     "catalog.unreadable": "The catalog cannot be read",
@@ -59,6 +60,9 @@ Ampify.i18n.define({
     "action.settings": "Settings", "action.openSettings": "Open Ampify's settings", "detail.can": "What it can do", "detail.about": "About", "detail.kind": "Type", "detail.author": "Made by", "detail.version": "Version", "detail.tags": "Tags", "detail.gone": "This element is no longer in the catalog, nor installed.", "detail.noDescription": "No description yet.",
   },
   fr: {
+    "tab.discover": "Découvrir", "intro.installed": "Ce que vous avez installé : l'interrupteur l'active ou le désactive, la roue ouvre ses réglages.", "intro.discover": "Tout est gratuit et se désactive en un clic. Cliquez sur une image pour en savoir plus.",
+    "action.seeAll": "Tout voir", "action.try": "Essayer", "action.keep": "Garder", "action.undo": "Annuler", "trial.on": "Vous essayez {name}.", "done.undone": "Retour à ce que vous aviez",
+    "search.all": "Un thème, une extension…",
     "tab.theme": "Thèmes", "tab.extension": "Extensions", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Développeurs", "tab.installed": "Installés",
     "empty.theme": "Aucun thème dans le catalogue pour l'instant.",
     "empty.extension": "Aucune extension dans le catalogue pour l'instant.",
@@ -85,13 +89,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Effacer la recherche", "action.appleLook": "Revenir au look d'Apple Music",
     "action.previous": "Précédente", "action.next": "Suivante",
     "uninstall.themeFirst": "Désactivez d'abord le thème",
-    "perm.none": "Ne demande aucune permission.", "perm.can": "Il peut :", "perm.one": "Demande 1 permission", "perm.count": "Demande {count} permissions",
+    "perm.none": "Ne demande aucune permission.",
     "perm.new": "nouveau dans la version {version}",
     "badge.new": "Nouveau",
-    "scheme": "Variante", "tags": "Mots-clés : {tags}",
+    "scheme": "Variante",
     "theme.none": "Aucun thème : le look d'Apple Music.", "theme.inUse": "Thème utilisé : {name}",
-    "search.theme": "Rechercher un thème", "search.extension": "Rechercher une extension", "search.app": "Rechercher une app",
-    "search.snippet": "Rechercher un snippet", "search.developer": "Rechercher un exemple", "search.installed": "Rechercher dans ce qui est installé",
     "search.none": "Rien ne correspond à « {search} »",
     "search.where": "La recherche porte sur les noms, auteurs, descriptions et mots-clés.",
     "catalog.unreadable": "Le catalogue est illisible",
@@ -111,6 +113,9 @@ Ampify.i18n.define({
     "action.settings": "Réglages", "action.openSettings": "Ouvrir les réglages d'Ampify", "detail.can": "Ce qu'il peut faire", "detail.about": "À propos", "detail.kind": "Type", "detail.author": "Créé par", "detail.version": "Version", "detail.tags": "Mots-clés", "detail.gone": "Cet élément n'est plus dans le catalogue ni installé.", "detail.noDescription": "Pas encore de description.",
   },
   de: {
+    "tab.discover": "Entdecken", "intro.installed": "Was Sie installiert haben: Der Schalter schaltet es ein oder aus, das Zahnrad öffnet die Einstellungen.", "intro.discover": "Alles ist kostenlos und lässt sich mit einem Klick wieder ausschalten. Ein Klick auf ein Bild zeigt mehr.",
+    "action.seeAll": "Alle anzeigen", "action.try": "Ausprobieren", "action.keep": "Behalten", "action.undo": "Rückgängig", "trial.on": "Sie probieren {name} aus.", "done.undone": "Alles ist wieder wie vorher",
+    "search.all": "Ein Design, eine Erweiterung …",
     "tab.theme": "Designs", "tab.extension": "Erweiterungen", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Entwickler", "tab.installed": "Installiert",
     "empty.theme": "Noch kein Design im Katalog.",
     "empty.extension": "Noch keine Erweiterung im Katalog.",
@@ -137,13 +142,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Suche löschen", "action.appleLook": "Look von Apple Music verwenden",
     "action.previous": "Zurück", "action.next": "Weiter",
     "uninstall.themeFirst": "Deaktivieren Sie zuerst das Design",
-    "perm.none": "Benötigt keine Berechtigung.", "perm.can": "Es kann:", "perm.one": "Benötigt 1 Berechtigung", "perm.count": "Benötigt {count} Berechtigungen",
+    "perm.none": "Benötigt keine Berechtigung.",
     "perm.new": "neu in Version {version}",
     "badge.new": "Neu",
-    "scheme": "Variante", "tags": "Stichwörter: {tags}",
+    "scheme": "Variante",
     "theme.none": "Kein Design: der eigene Look von Apple Music.", "theme.inUse": "Aktives Design: {name}",
-    "search.theme": "Designs suchen", "search.extension": "Erweiterungen suchen", "search.app": "Apps suchen",
-    "search.snippet": "Snippets suchen", "search.developer": "Beispiele suchen", "search.installed": "In den installierten suchen",
     "search.none": "Nichts passt zu „{search}“",
     "search.where": "Die Suche berücksichtigt Namen, Autoren, Beschreibungen und Stichwörter.",
     "catalog.unreadable": "Der Katalog kann nicht gelesen werden",
@@ -163,6 +166,9 @@ Ampify.i18n.define({
     "action.settings": "Einstellungen", "action.openSettings": "Ampify-Einstellungen öffnen", "detail.can": "Was es kann", "detail.about": "Info", "detail.kind": "Typ", "detail.author": "Erstellt von", "detail.version": "Version", "detail.tags": "Stichwörter", "detail.gone": "Dieses Element ist weder im Katalog noch installiert.", "detail.noDescription": "Noch keine Beschreibung.",
   },
   es: {
+    "tab.discover": "Descubrir", "intro.installed": "Lo que tienes instalado: el interruptor lo activa o desactiva, el engranaje abre sus ajustes.", "intro.discover": "Todo es gratis y se desactiva con un clic. Haz clic en una imagen para saber más.",
+    "action.seeAll": "Ver todo", "action.try": "Probar", "action.keep": "Conservar", "action.undo": "Deshacer", "trial.on": "Estás probando {name}.", "done.undone": "Todo vuelve a estar como antes",
+    "search.all": "Un tema, una extensión…",
     "tab.theme": "Temas", "tab.extension": "Extensiones", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Desarrolladores", "tab.installed": "Instalados",
     "empty.theme": "Todavía no hay ningún tema en el catálogo.",
     "empty.extension": "Todavía no hay ninguna extensión en el catálogo.",
@@ -189,13 +195,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Borrar la búsqueda", "action.appleLook": "Usar el aspecto de Apple Music",
     "action.previous": "Anterior", "action.next": "Siguiente",
     "uninstall.themeFirst": "Desactiva primero el tema",
-    "perm.none": "No pide ningún permiso.", "perm.can": "Puede:", "perm.one": "Pide 1 permiso", "perm.count": "Pide {count} permisos",
+    "perm.none": "No pide ningún permiso.",
     "perm.new": "nuevo en la versión {version}",
     "badge.new": "Nuevo",
-    "scheme": "Variante", "tags": "Etiquetas: {tags}",
+    "scheme": "Variante",
     "theme.none": "Ningún tema: el aspecto propio de Apple Music.", "theme.inUse": "Tema en uso: {name}",
-    "search.theme": "Buscar temas", "search.extension": "Buscar extensiones", "search.app": "Buscar apps",
-    "search.snippet": "Buscar snippets", "search.developer": "Buscar ejemplos", "search.installed": "Buscar entre lo instalado",
     "search.none": "Nada coincide con «{search}»",
     "search.where": "La búsqueda mira los nombres, autores, descripciones y etiquetas.",
     "catalog.unreadable": "No se puede leer el catálogo",
@@ -215,6 +219,9 @@ Ampify.i18n.define({
     "action.settings": "Ajustes", "action.openSettings": "Abrir los ajustes de Ampify", "detail.can": "Lo que puede hacer", "detail.about": "Información", "detail.kind": "Tipo", "detail.author": "Creado por", "detail.version": "Versión", "detail.tags": "Etiquetas", "detail.gone": "Este elemento ya no está en el catálogo ni instalado.", "detail.noDescription": "Todavía no hay descripción.",
   },
   pt: {
+    "tab.discover": "Descobrir", "intro.installed": "O que você instalou: a chave ativa ou desativa, a engrenagem abre as configurações.", "intro.discover": "Tudo é grátis e se desativa com um clique. Clique em uma imagem para saber mais.",
+    "action.seeAll": "Ver tudo", "action.try": "Experimentar", "action.keep": "Manter", "action.undo": "Desfazer", "trial.on": "Você está experimentando {name}.", "done.undone": "Tudo voltou a ser como antes",
+    "search.all": "Um tema, uma extensão…",
     "tab.theme": "Temas", "tab.extension": "Extensões", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Desenvolvedores", "tab.installed": "Instalados",
     "empty.theme": "Ainda não há nenhum tema no catálogo.",
     "empty.extension": "Ainda não há nenhuma extensão no catálogo.",
@@ -241,13 +248,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Limpar a busca", "action.appleLook": "Usar o visual do Apple Music",
     "action.previous": "Anterior", "action.next": "Próxima",
     "uninstall.themeFirst": "Desative o tema primeiro",
-    "perm.none": "Não pede nenhuma permissão.", "perm.can": "Ele pode:", "perm.one": "Pede 1 permissão", "perm.count": "Pede {count} permissões",
+    "perm.none": "Não pede nenhuma permissão.",
     "perm.new": "novo na versão {version}",
     "badge.new": "Novo",
-    "scheme": "Variante", "tags": "Etiquetas: {tags}",
+    "scheme": "Variante",
     "theme.none": "Nenhum tema: o visual próprio do Apple Music.", "theme.inUse": "Tema em uso: {name}",
-    "search.theme": "Buscar temas", "search.extension": "Buscar extensões", "search.app": "Buscar apps",
-    "search.snippet": "Buscar snippets", "search.developer": "Buscar exemplos", "search.installed": "Buscar entre os instalados",
     "search.none": "Nada corresponde a “{search}”",
     "search.where": "A busca olha nomes, autores, descrições e etiquetas.",
     "catalog.unreadable": "Não foi possível ler o catálogo",
@@ -267,6 +272,9 @@ Ampify.i18n.define({
     "action.settings": "Ajustes", "action.openSettings": "Abrir os ajustes do Ampify", "detail.can": "O que ele pode fazer", "detail.about": "Sobre", "detail.kind": "Tipo", "detail.author": "Criado por", "detail.version": "Versão", "detail.tags": "Etiquetas", "detail.gone": "Este elemento não está mais no catálogo nem instalado.", "detail.noDescription": "Ainda não há descrição.",
   },
   ru: {
+    "tab.discover": "Обзор", "intro.installed": "Что установлено: переключатель включает и отключает, шестерёнка открывает настройки.", "intro.discover": "Всё бесплатно и отключается одним щелчком. Щёлкните картинку, чтобы узнать больше.",
+    "action.seeAll": "Показать все", "action.try": "Попробовать", "action.keep": "Оставить", "action.undo": "Отменить", "trial.on": "Вы пробуете {name}.", "done.undone": "Всё снова как было",
+    "search.all": "Тема, расширение…",
     "tab.theme": "Темы", "tab.extension": "Расширения", "tab.app": "Приложения", "tab.snippet": "Сниппеты", "tab.developer": "Разработчикам", "tab.installed": "Установлено",
     "empty.theme": "В каталоге пока нет тем.",
     "empty.extension": "В каталоге пока нет расширений.",
@@ -293,13 +301,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Очистить поиск", "action.appleLook": "Вернуть вид Apple Music",
     "action.previous": "Назад", "action.next": "Вперёд",
     "uninstall.themeFirst": "Сначала выключите тему",
-    "perm.none": "Не запрашивает разрешений.", "perm.can": "Может:", "perm.one": "Запрашивает 1 разрешение", "perm.count": "Запрашивает разрешений: {count}",
+    "perm.none": "Не запрашивает разрешений.",
     "perm.new": "новое в версии {version}",
     "badge.new": "Новое",
-    "scheme": "Вариант", "tags": "Теги: {tags}",
+    "scheme": "Вариант",
     "theme.none": "Без темы: собственный вид Apple Music.", "theme.inUse": "Используемая тема: {name}",
-    "search.theme": "Поиск тем", "search.extension": "Поиск расширений", "search.app": "Поиск приложений",
-    "search.snippet": "Поиск сниппетов", "search.developer": "Поиск примеров", "search.installed": "Поиск среди установленного",
     "search.none": "Ничего не найдено по запросу «{search}»",
     "search.where": "Поиск идёт по названиям, авторам, описаниям и тегам.",
     "catalog.unreadable": "Не удаётся прочитать каталог",
@@ -319,6 +325,9 @@ Ampify.i18n.define({
     "action.settings": "Настройки", "action.openSettings": "Открыть настройки Ampify", "detail.can": "Что оно умеет", "detail.about": "Сведения", "detail.kind": "Тип", "detail.author": "Автор", "detail.version": "Версия", "detail.tags": "Теги", "detail.gone": "Этого элемента больше нет ни в каталоге, ни среди установленных.", "detail.noDescription": "Описания пока нет.",
   },
   ja: {
+    "tab.discover": "見つける", "intro.installed": "インストール済みの項目です。スイッチでオン・オフ、歯車で設定を開きます。", "intro.discover": "すべて無料で、ワンクリックでオフにできます。画像をクリックすると詳しく見られます。",
+    "action.seeAll": "すべて見る", "action.try": "試す", "action.keep": "このまま使う", "action.undo": "元に戻す", "trial.on": "{name} を試しています。", "done.undone": "元の状態に戻しました",
+    "search.all": "テーマ、拡張機能…",
     "tab.theme": "テーマ", "tab.extension": "拡張機能", "tab.app": "アプリ", "tab.snippet": "スニペット", "tab.developer": "開発者向け", "tab.installed": "インストール済み",
     "empty.theme": "カタログにはまだテーマがありません。",
     "empty.extension": "カタログにはまだ拡張機能がありません。",
@@ -345,13 +354,11 @@ Ampify.i18n.define({
     "action.clearSearch": "検索をクリア", "action.appleLook": "Apple Music の見た目に戻す",
     "action.previous": "前へ", "action.next": "次へ",
     "uninstall.themeFirst": "先にテーマをオフにしてください",
-    "perm.none": "権限は必要ありません。", "perm.can": "できること：", "perm.one": "1 件の権限が必要です", "perm.count": "{count} 件の権限が必要です",
+    "perm.none": "権限は必要ありません。",
     "perm.new": "バージョン {version} で追加",
     "badge.new": "新着",
-    "scheme": "バリエーション", "tags": "タグ： {tags}",
+    "scheme": "バリエーション",
     "theme.none": "テーマなし： Apple Music 本来の見た目です。", "theme.inUse": "使用中のテーマ： {name}",
-    "search.theme": "テーマを検索", "search.extension": "拡張機能を検索", "search.app": "アプリを検索",
-    "search.snippet": "スニペットを検索", "search.developer": "サンプルを検索", "search.installed": "インストール済みから検索",
     "search.none": "「{search}」に一致するものはありません",
     "search.where": "検索の対象は、名前、作者、説明、タグです。",
     "catalog.unreadable": "カタログを読み込めません",
@@ -371,6 +378,9 @@ Ampify.i18n.define({
     "action.settings": "設定", "action.openSettings": "Ampify の設定を開く", "detail.can": "できること", "detail.about": "情報", "detail.kind": "種類", "detail.author": "作者", "detail.version": "バージョン", "detail.tags": "タグ", "detail.gone": "この要素はカタログにもインストール済みにもありません。", "detail.noDescription": "説明はまだありません。",
   },
   zh: {
+    "tab.discover": "发现", "intro.installed": "你已安装的内容：开关用于开启或关闭，齿轮打开设置。", "intro.discover": "全部免费，点一下即可关闭。点击图片查看详情。",
+    "action.seeAll": "查看全部", "action.try": "试用", "action.keep": "保留", "action.undo": "撤销", "trial.on": "正在试用 {name}。", "done.undone": "已恢复原来的样子",
+    "search.all": "主题、扩展…",
     "tab.theme": "主题", "tab.extension": "扩展", "tab.app": "应用", "tab.snippet": "代码片段", "tab.developer": "开发者", "tab.installed": "已安装",
     "empty.theme": "目录中暂时没有主题。",
     "empty.extension": "目录中暂时没有扩展。",
@@ -397,13 +407,11 @@ Ampify.i18n.define({
     "action.clearSearch": "清除搜索", "action.appleLook": "恢复 Apple Music 原本的外观",
     "action.previous": "上一页", "action.next": "下一页",
     "uninstall.themeFirst": "请先关闭该主题",
-    "perm.none": "不需要任何权限。", "perm.can": "它可以：", "perm.one": "需要 1 项权限", "perm.count": "需要 {count} 项权限",
+    "perm.none": "不需要任何权限。",
     "perm.new": "版本 {version} 新增",
     "badge.new": "新",
-    "scheme": "配色方案", "tags": "标签：{tags}",
+    "scheme": "配色方案",
     "theme.none": "没有主题：Apple Music 原本的外观。", "theme.inUse": "正在使用的主题：{name}",
-    "search.theme": "搜索主题", "search.extension": "搜索扩展", "search.app": "搜索应用",
-    "search.snippet": "搜索代码片段", "search.developer": "搜索示例", "search.installed": "在已安装的内容中搜索",
     "search.none": "没有与“{search}”匹配的内容",
     "search.where": "搜索范围包括名称、作者、描述和标签。",
     "catalog.unreadable": "无法读取目录",
@@ -423,6 +431,9 @@ Ampify.i18n.define({
     "action.settings": "设置", "action.openSettings": "打开 Ampify 设置", "detail.can": "它可以做什么", "detail.about": "关于", "detail.kind": "类型", "detail.author": "作者", "detail.version": "版本", "detail.tags": "标签", "detail.gone": "该内容已不在目录中，也未安装。", "detail.noDescription": "暂无描述。",
   },
   it: {
+    "tab.discover": "Scopri", "intro.installed": "Ciò che hai installato: l'interruttore lo attiva o disattiva, l'ingranaggio apre le impostazioni.", "intro.discover": "È tutto gratis e si disattiva con un clic. Fai clic su un'immagine per saperne di più.",
+    "action.seeAll": "Vedi tutto", "action.try": "Prova", "action.keep": "Mantieni", "action.undo": "Annulla", "trial.on": "Stai provando {name}.", "done.undone": "È tutto come prima",
+    "search.all": "Un tema, un'estensione…",
     "tab.theme": "Temi", "tab.extension": "Estensioni", "tab.app": "App", "tab.snippet": "Snippet", "tab.developer": "Sviluppatori", "tab.installed": "Installati",
     "empty.theme": "Ancora nessun tema nel catalogo.",
     "empty.extension": "Ancora nessuna estensione nel catalogo.",
@@ -449,13 +460,11 @@ Ampify.i18n.define({
     "action.clearSearch": "Cancella la ricerca", "action.appleLook": "Usa l'aspetto di Apple Music",
     "action.previous": "Precedente", "action.next": "Successiva",
     "uninstall.themeFirst": "Disattiva prima il tema",
-    "perm.none": "Non richiede alcun permesso.", "perm.can": "Può:", "perm.one": "Richiede 1 permesso", "perm.count": "Richiede {count} permessi",
+    "perm.none": "Non richiede alcun permesso.",
     "perm.new": "novità della versione {version}",
     "badge.new": "Nuovo",
-    "scheme": "Variante", "tags": "Tag: {tags}",
+    "scheme": "Variante",
     "theme.none": "Nessun tema: l'aspetto di Apple Music.", "theme.inUse": "Tema in uso: {name}",
-    "search.theme": "Cerca temi", "search.extension": "Cerca estensioni", "search.app": "Cerca app",
-    "search.snippet": "Cerca snippet", "search.developer": "Cerca esempi", "search.installed": "Cerca tra gli installati",
     "search.none": "Nessun risultato per «{search}»",
     "search.where": "La ricerca guarda nomi, autori, descrizioni e tag.",
     "catalog.unreadable": "Impossibile leggere il catalogo",
@@ -475,6 +484,9 @@ Ampify.i18n.define({
     "action.settings": "Impostazioni", "action.openSettings": "Apri le impostazioni di Ampify", "detail.can": "Cosa può fare", "detail.about": "Informazioni", "detail.kind": "Tipo", "detail.author": "Creato da", "detail.version": "Versione", "detail.tags": "Tag", "detail.gone": "Questo elemento non è più nel catalogo né installato.", "detail.noDescription": "Ancora nessuna descrizione.",
   },
   ko: {
+    "tab.discover": "둘러보기", "intro.installed": "설치한 항목입니다. 스위치로 켜고 끄며, 톱니바퀴로 설정을 엽니다.", "intro.discover": "모두 무료이고 클릭 한 번으로 끌 수 있습니다. 그림을 클릭하면 더 볼 수 있습니다.",
+    "action.seeAll": "모두 보기", "action.try": "사용해 보기", "action.keep": "유지", "action.undo": "실행 취소", "trial.on": "{name} 사용해 보는 중입니다.", "done.undone": "이전 상태로 돌아갔습니다",
+    "search.all": "테마, 확장 기능…",
     "tab.theme": "테마", "tab.extension": "확장 기능", "tab.app": "앱", "tab.snippet": "스니펫", "tab.developer": "개발자용", "tab.installed": "설치됨",
     "empty.theme": "카탈로그에 아직 테마가 없습니다.",
     "empty.extension": "카탈로그에 아직 확장 기능이 없습니다.",
@@ -501,13 +513,11 @@ Ampify.i18n.define({
     "action.clearSearch": "검색 지우기", "action.appleLook": "Apple Music 기본 모양 사용",
     "action.previous": "이전", "action.next": "다음",
     "uninstall.themeFirst": "먼저 테마를 끄세요",
-    "perm.none": "권한이 필요하지 않습니다.", "perm.can": "할 수 있는 일:", "perm.one": "권한 1개 필요", "perm.count": "권한 {count}개 필요",
+    "perm.none": "권한이 필요하지 않습니다.",
     "perm.new": "버전 {version}에서 추가됨",
     "badge.new": "신규",
-    "scheme": "변형", "tags": "태그: {tags}",
+    "scheme": "변형",
     "theme.none": "테마 없음: Apple Music 기본 모양.", "theme.inUse": "사용 중인 테마: {name}",
-    "search.theme": "테마 검색", "search.extension": "확장 기능 검색", "search.app": "앱 검색",
-    "search.snippet": "스니펫 검색", "search.developer": "예제 검색", "search.installed": "설치된 항목에서 검색",
     "search.none": "“{search}”와(과) 일치하는 항목이 없습니다",
     "search.where": "이름, 제작자, 설명, 태그에서 검색합니다.",
     "catalog.unreadable": "카탈로그를 읽을 수 없습니다",
@@ -878,21 +888,21 @@ const describePermission = (permission) =>
     ? fill(permissionTexts.network, { host: permission.slice(8) })
     : permissionTexts[permission] || PERMISSIONS.en[permission] || permission;
 
-const TABS = ["theme", "extension", "app", "snippet", "installed", "developer"];
-const KIND_ORDER = ["theme", "extension", "app", "snippet"];
+const TABS = ["discover", "theme", "snippet", "extension", "app", "installed", "developer"];
+const KIND_ORDER = ["theme", "snippet", "extension", "app"];
 // The kit's icon of each kind (Ampify.icons), for an element without a preview picture.
 const KIND_ICONS = { theme: "drop", extension: "puzzle", app: "apps", snippet: "code" };
-const COLUMNS = 3;
-const PAGE_SIZE = 12;  // four rows of cards keep the page far below the kernel's 300 elements
-const PICTURE_HEIGHT = 180;
-const BAND_HEIGHT = 72;  // a row of cards without any picture gets a short band with the kind's icon
-const SHOWCASE_HEIGHT = 360;  // the picture at the top of a detail page
+const PAGE_SIZE = 24;         // the kernel draws 300 elements at most on a page, and a card is ten at most
+const PICTURE_RATIO = 16 / 9;  // as the previews of the catalog
+const SHOWCASE_RATIO = 2.4;   // the picture at the top of a detail page: the actions under it stay in sight
 const TILE_SIZE = 160;        // the icon tile of a detail page without a picture
 const DETAIL_WIDTH = 1000;    // as wide as Apple's settings rows: a wider page leaves the eye far from the buttons
-const SETTINGS_GLYPH = "";  // Settings, in Segoe Fluent Icons
-const DETAILS_GLYPH = "";  // Info, in Segoe Fluent Icons
-
-const STATUS_HEIGHT = 34;     // two caption lines, as a card's description
+const FAINT = "#14808080";    // a grey that reads on a light page and on a dark one
+const CLEAR = "#00000000";
+const SETTINGS_GLYPH = "\uE713";  // Settings, in Segoe Fluent Icons
+const REFRESH_GLYPH = "\uE72C";   // Refresh
+const BACK_GLYPH = "\uE72B";      // Back
+const STATUS_HEIGHT = 34;     // two caption lines
 
 // The last useful line of ampify's output, for the status line.
 const lastLine = (text) => String(text || "").trim().split(/\r?\n/).filter(Boolean).pop() || "";
@@ -956,6 +966,16 @@ const SHELF_NAMES = Object.keys(SHELVES);
 const shelfOf = (item) => SHELF_NAMES.find((name) => SHELVES[name].includes(item.id))
   || item.tags.find((tag) => SHELF_NAMES.includes(tag)) || "other";
 
+// What Discover shows: the shelves, and the elements that come first in them. The three first ones that are not on yet
+// make the pictures at its top.
+const DISCOVER_SHELVES = ["theme", "artwork", "player", "sound", "lyrics", "sharing"];
+const FIRST = ["fullscreen-background", "artist-backdrop", "automix", "song-panel", "sing", "animated-cover", "mini-player",
+               "album-colors", "artwork-filters", "queue-flow", "discord-presence", "artwork-beat", "minimal-fullscreen",
+               "glass", "cinema", "cosy", "greenroom", "palettes", "sleep-timer", "copy-link", "scrobbler"];
+const TOP_PICTURES = 3;
+const rankOf = (item) => (FIRST.includes(item.id) ? FIRST.indexOf(item.id) : FIRST.length);
+const byRank = (items) => items.slice().sort((a, b) => rankOf(a) - rankOf(b));
+
 // The tab an element belongs to, by what it does. Its card and Ampify's commands keep saying its kind.
 const tabOf = (item) =>
   (item.kind === "extension" && (LOOKS.includes(item.id) || item.tags.includes("look")) ? "snippet" : item.kind);
@@ -998,20 +1018,17 @@ function groupsOf(items, tab) {
     .filter((group) => group.items.length);
 }
 
-// The groups page by page. One starts on the next page rather than being cut; one no page can hold is cut after a full
-// row, and starts where there is room.
+// The groups page by page. One starts on the next page rather than being cut, unless no page can hold it.
 function pagesOf(groups) {
   const pages = [];
   let room = 0;
   groups.forEach((group) => {
     for (let rest = group.items; rest.length;) {
-      const fullRows = room - (room % COLUMNS);
-      if (rest.length > room && (group.items.length <= PAGE_SIZE || !fullRows)) {
+      if (!room || (rest.length > room && group.items.length <= PAGE_SIZE)) {
         pages.push([]);
         room = PAGE_SIZE;
-        continue;
       }
-      const items = rest.length <= room ? rest : rest.slice(0, fullRows);
+      const items = rest.slice(0, room);
       pages[pages.length - 1].push({ ...group, items });
       room -= items.length;
       rest = rest.slice(items.length);
@@ -1020,13 +1037,48 @@ function pagesOf(groups) {
   return pages;
 }
 
+// The shelves of Discover: the themes, then what is there of each shelf, the examples for developers left out.
+function discoverShelves(items) {
+  const shown = items.filter((item) => !forDevelopers(item));
+  return DISCOVER_SHELVES.map((name) => ({
+    name, title: t(name === "theme" ? "tab.theme" : "shelf." + name),
+    items: byRank(shown.filter((item) => (item.kind === "theme" ? "theme" : item.kind === "app" ? "" : shelfOf(item)) === name)),
+  })).filter((shelf) => shelf.items.length);
+}
+
+// Chosen once for each start of Apple Music: a picture must not leave when its element is turned on. Chosen again while
+// some are missing, the catalog not being read yet.
+let topKeys = [];
+function topOf(items) {
+  if (topKeys.length < TOP_PICTURES) {
+    const pictured = byRank(items.filter((item) => item.preview && item.kind !== "theme" && FIRST.includes(item.id)));
+    const isOn = (item) => Boolean(item.installed && item.installed.enabled);
+    topKeys = [...pictured.filter((item) => !isOn(item)), ...pictured.filter(isOn)].slice(0, TOP_PICTURES).map((item) => item.key);
+  }
+  return topKeys.map((key) => items.find((item) => item.key === key)).filter(Boolean);
+}
+
 const matches = (item, search) => {
   const wanted = search.trim().toLowerCase();
   return !wanted || [item.name, item.id, item.description, item.author, item.tags.join(" ")]
     .some((field) => String(field).toLowerCase().includes(wanted));
 };
 
-// What a card says about the element next to its button. Empty when it is not installed.
+// What a card says under the name: the start of the description, up to where it reads as a whole.
+const LINE_LENGTH = 78;
+const LINE_LEAST = 22;
+function lineOf(description) {
+  const sentence = description.split(/(?<=[.!?])\s|(?<=[。！？])/)[0].replace(/[.。]$/, "");
+  if (sentence.length <= LINE_LENGTH) return sentence;
+  const cuts = (pattern) => [...sentence.matchAll(pattern)].map((match) => match.index)
+    .filter((index) => index >= LINE_LEAST && index <= LINE_LENGTH);
+  const strong = cuts(/\s?[:;：；]/g);
+  const weak = cuts(/,\s|，|、/g);
+  const end = strong.length ? strong[0] : weak[weak.length - 1];
+  return end ? sentence.slice(0, end) : textPieces(sentence)[0];
+}
+
+// What a detail page says about the element. Empty when it is not installed.
 function stateOf(item, activeTheme) {
   if (!item.installed) return "";
   if (!item.installed.valid) return t("state.broken");
@@ -1048,8 +1100,12 @@ function addedPermissions(item) {
 function permissionsToGrant(item, activeTheme) {
   const on = item.kind === "theme" ? item.id === activeTheme : item.installed.enabled;
   if (item.update) return on ? addedPermissions(item) : [];
-  return on ? [] : item.permissions;
+  return on || granted.has(grantOf(item)) ? [] : item.permissions;
 }
+
+// What has been on since Apple Music started, with its version: turning it back on grants nothing new.
+const granted = new Set();
+const grantOf = (item) => item.kind + ":" + item.id + "@" + item.version;
 
 
 // The scheme a menu shows: the one on screen, which ampify works out as the kernel does ("auto" follows Windows,
@@ -1060,109 +1116,106 @@ function shownScheme(theme, scheme) {
   return schemes.includes(theme.installed.defaultScheme) ? theme.installed.defaultScheme : schemes[0];
 }
 
-// The element's whole picture, never cut, on a faint band when its proportions differ from the card's; without one, a
-// band with the icon of its kind.
-function Preview({ item, height, onClick }) {
-  if (item.preview) {
-    return h("stack", { height, cornerRadius: 6, background: "#14808080", align: "stretch" },
-      h("image", { src: item.preview, label: t("preview", { name: item.name }), fit: "contain", grow: true,
-                   align: "stretch", onClick }));
-  }
-  // A faint grey that reads on light and dark cards alike.
-  return h("stack", { height, cornerRadius: 6, background: "#14808080", align: "stretch" },
-    h("icon", { icon: Ampify.icons.get(KIND_ICONS[item.kind]), size: height > BAND_HEIGHT ? 32 : 24, label: kindLabel(item),
-                align: "center", valign: "center", grow: true }));
+// The element's picture, or without one a tile with the icon of its kind. Either opens its page.
+function Picture({ item, onClick }) {
+  const label = t("preview", { name: item.name });
+  if (item.preview) return h("image", { src: item.preview, label, fit: "cover", ratio: PICTURE_RATIO, cornerRadius: 8, onClick });
+  return h(Card, { ratio: PICTURE_RATIO, cornerRadius: 8, padding: 0, background: FAINT, tooltip: item.name, onClick },
+    h("icon", { icon: Ampify.icons.get(KIND_ICONS[item.kind]), size: 40, align: "center", valign: "center" }));
 }
 
 // The main action of an element, from its state: install (which also puts it on), update, use a theme, or turn it on
-// and off. On a card, an action that grants permissions opens the detail view instead, where they are all written; its
-// label ends with an ellipsis, as a Windows button that asks more before acting.
+// and off. On a card (`open`), an action that grants permissions opens the detail view instead, where they are all
+// written; its label ends with an ellipsis, as a Windows button that asks more before acting. A card shows what is on
+// as a switch, and keeps the colour of the accent for an update.
 function MainAction({ item, activeTheme, busy, act, open }) {
-  const granted = item.installed ? permissionsToGrant(item, activeTheme) : item.permissions;
-  const ask = Boolean(open) && granted.length > 0;
-  const primary = (label, onClick) =>
-    h(ButtonPrimary, { label: ask ? label + "…" : label, disabled: busy, onClick: ask ? open : onClick });
-  if (!item.installed) return primary(t("action.install"), () => act.install(item));
-  if (item.update) return primary(t("action.update"), () => act.update(item));
-  if (!item.installed.valid) return null;
+  const toGrant = item.installed ? permissionsToGrant(item, activeTheme) : item.permissions;
+  const ask = Boolean(open) && toGrant.length > 0;
+  const action = (label, onClick, strong = !open) =>
+    h(strong ? ButtonPrimary : Button, { label: ask ? label + "…" : label, disabled: busy, onClick: ask ? open : onClick });
+  if (!item.installed) return action(t("action.install"), () => act.install(item));
+  if (item.update) return action(t("action.update"), () => act.update(item), true);
+  if (!item.installed.valid) return open ? h(Button, { label: t("action.details"), onClick: open }) : null;
   if (item.kind === "theme") {
-    return item.id === activeTheme
-      ? h(Button, { label: t("action.turnOff"), disabled: busy, onClick: act.clearTheme })
-      : primary(t("action.use"), () => act.use(item));
+    if (item.id !== activeTheme) return action(t("action.use"), () => act.use(item));
+    return open ? h(Text, { weight: 600, color: "accent", wrap: false }, t("state.inUse"))
+      : h(Button, { label: t("action.turnOff"), disabled: busy, onClick: act.clearTheme });
   }
-  return item.installed.enabled
-    ? h(Button, { label: t("action.turnOff"), disabled: busy, onClick: () => act.toggle(item, false) })
-    : primary(t("action.turnOn"), () => act.toggle(item, true));
+  const on = item.installed.enabled;
+  if (open && !ask) {
+    return h(Toggle, { tooltip: item.name, checked: on, disabled: busy, onChange: (next) => act.toggle(item, next) });
+  }
+  return on ? h(Button, { label: t("action.turnOff"), disabled: busy, onClick: () => act.toggle(item, false) })
+    : action(t("action.turnOn"), () => act.toggle(item, true));
 }
 
-// The mark of an element new in the catalog, until its page is opened. A faint grey pill that reads on light and dark
-// cards alike, as the preview's band.
+// The mark of an element new in the catalog, on its picture until its page is opened.
 function NewMark() {
-  return h("stack", { background: "#33808080", cornerRadius: 4, padding: "1,6,1,6", valign: "center" },
-    h(Text, { variant: "caption", weight: 600, wrap: false }, t("badge.new")));
+  return h("stack", { inert: true, align: "start", valign: "start", padding: 8 },
+    h("stack", { background: "#C7000000", cornerRadius: 5, padding: "2,7,3,7" },
+      h(Text, { size: 11, weight: 600, color: "#FFFFFF" }, t("badge.new"))));
 }
 
-// A card: picture, name, who made it, two lines of description; then the action, the state and Details. The
-// permissions are listed in the detail view; the card only counts them, and says nothing when there are none.
-function ItemCard({ item, activeTheme, busy, act, open, previewHeight }) {
-  const meta = [kindLabel(item), item.author && t("by", { author: item.author }), item.version && "v" + item.version]
-    .filter(Boolean).join(" · ");
-  // The button already says whether an element is on: the card writes its state only when it tells more (a theme, an
-  // update, a broken copy). "Activé" beside "Désactiver" pushed Details out of the card in French.
-  const toggles = item.kind !== "theme" && item.installed && item.installed.valid && !item.update;
-  const state = toggles ? "" : stateOf(item, activeTheme);
-  const count = item.permissions.length;
-  // Every line keeps its height, so the buttons of a row of cards line up.
-  // The whole card opens the element's page, and lights up under the pointer; its buttons keep their own clicks.
-  return h(Card, { grow: true, valign: "stretch", padding: 14, onClick: open },
-    h(Preview, { item, height: previewHeight, onClick: open }),
-    h("row", { gap: 8 }, h(Text, { weight: 600, wrap: false }, item.name), item.fresh ? h(NewMark) : null),
-    h(Text, { variant: "caption", wrap: false }, meta),
-    h("stack", { height: 34 }, h(Text, { variant: "caption", maxLines: 2 }, textPieces(item.description)[0])),
-    h(Text, { variant: "caption", wrap: false }, count ? t(count === 1 ? "perm.one" : "perm.count", { count }) : " "),
-    h("row", { gap: 10 },
-      h(MainAction, { item, activeTheme, busy, act, open }),
-      state ? h(Text, { variant: "caption", valign: "center", wrap: false }, state) : null,
-      h("stack", { grow: true }),
-      item.installed && (item.installed.settings || []).length
-        ? h(ButtonTertiary, { icon: SETTINGS_GLYPH, tooltip: t("action.settingsOf", { name: item.name }),
-                              onClick: () => openItem(item, "", true) })
+// A card: picture, name, one thing it does, and its action. The rest is on its page, a click away. What is installed
+// also has the gear of its settings on the Installed tab (`gear`).
+function ItemCard({ item, activeTheme, busy, act, open, gear }) {
+  const line = item.installed && !item.installed.valid ? t("state.broken") : lineOf(item.description);
+  return h("stack", { gap: 6, valign: "start" },
+    item.fresh ? h("layer", null, h(Picture, { item, onClick: open }), h(NewMark)) : h(Picture, { item, onClick: open }),
+    h("row", { gap: 8, height: 34 },
+      h(Text, { weight: 600, maxLines: 1, grow: true, valign: "center", onClick: open }, item.name),
+      gear && (item.installed.settings || []).length
+        ? h(ButtonTertiary, { icon: SETTINGS_GLYPH, tooltip: t("action.settingsOf", { name: item.name }), onClick: () => openItem(item, "", true) })
         : null,
-      // An icon, as the settings one: in French "Désactiver", a gear and "Détails" did not fit a card of three.
-      h(ButtonTertiary, { icon: DETAILS_GLYPH, tooltip: t("action.details"), onClick: open })));
+      h(MainAction, { item, activeTheme, busy, act, open })),
+    h(Text, { variant: "caption", maxLines: 2 }, line));
+}
+
+// One of the pictures at the top of Discover, its name written on it.
+function TopPicture({ item, large, open }) {
+  return h("layer", { span: large ? 2 : 1, background: FAINT, cornerRadius: 10 },
+    h("image", { src: item.preview, label: t("preview", { name: item.name }), fit: "cover", cornerRadius: 10,
+                 ratio: large ? undefined : PICTURE_RATIO, onClick: open }),
+    h("stack", { inert: true, valign: "end", gap: 0, cornerRadius: 10, padding: large ? "90,22,18,22" : "50,16,13,16",
+                 background: "linear-gradient(#00000000, #D9000000)" },
+      h(Text, { size: large ? 28 : 17, weight: 700, color: "#FFFFFF", maxLines: 1 }, item.name),
+      h(Text, { size: large ? 14 : 12, color: "#D9FFFFFF", maxLines: large ? 2 : 1 }, lineOf(item.description))));
 }
 
 // The status line keeps its height, written or not, and never grows past two lines: a line that came and went would
-// move what is under the pointer, and a second click at the same place would miss.
-function StatusLine({ text }) {
-  return h("stack", { height: STATUS_HEIGHT }, h(Text, { variant: "caption", maxLines: 2 }, text || " "));
+// move what is under the pointer, and a second click at the same place would miss. While something is being tried, it
+// says so, with what ends it.
+function StatusLine({ text, trial, busy, act }) {
+  return h("row", { height: STATUS_HEIGHT, gap: 8 },
+    h(Text, { variant: "caption", maxLines: 2, grow: true }, text || (trial ? t("trial.on", { name: triedNames(trial) }) : " ")),
+    trial ? h(TrialActions, { busy, act }) : null);
 }
 
-// Titles and rows of cards side by side in one stack: a stack for each group would pass the kernel's 8 levels.
-function Grid({ groups, renderCard }) {
+const TrialActions = ({ busy, act }) => h("row", { gap: 8 },
+  h(Button, { label: t("action.undo"), disabled: busy, onClick: act.undo }),
+  h(ButtonPrimary, { label: t("action.keep"), disabled: busy, onClick: act.keep }));
+
+// Titles and grids of cards in one stack: a stack for each group would pass the kernel's 8 levels. `rows` keeps the
+// first rows only, with a way to the rest (`seeAll`).
+function Shelves({ groups, rows, seeAll, renderCard }) {
   const lines = groups.flatMap(({ name, title, items }, index) => {
-    const rows = title
-      ? [h("stack", { key: "title-" + name, padding: index ? "20,0,0,0" : 0 }, h(Text, { variant: "subtitle" }, title))]
-      : [];
-    for (let start = 0; start < items.length; start += COLUMNS) {
-      const row = items.slice(start, start + COLUMNS);
-      const previewHeight = row.some((item) => item.preview) ? PICTURE_HEIGHT : BAND_HEIGHT;
-      const cells = row.map((item) => renderCard(item, previewHeight));
-      while (cells.length < COLUMNS) cells.push(h("stack", { key: "filler" + cells.length, grow: true }));
-      rows.push(h("row", { key: "row" + name + start, gap: 16 }, cells));
-    }
-    return rows;
+    const wide = name === "theme" || items.every((item) => item.kind === "theme");
+    const heading = title ? h("row", { key: "title-" + name, gap: 12, padding: index ? "18,0,0,0" : 0 },
+      h(Text, { variant: "subtitle", grow: true }, title),
+      seeAll ? h(ButtonTertiary, { label: t("action.seeAll"), onClick: () => seeAll(name) }) : null) : null;
+    return [heading, h("grid", { key: "grid-" + name, columns: wide ? 3 : 4, minColumn: wide ? 280 : 220, gap: 16, maxRows: rows },
+      (rows ? items.slice(0, rows * (wide ? 3 : 4)) : items).map(renderCard))];
   });
-  return h("stack", { gap: 16 }, lines);
+  return h("stack", { gap: 12 }, lines.filter(Boolean));
 }
 
 // The element's picture at full width, or without one a square tile with the icon of its kind.
 function Showcase({ item }) {
   if (item.preview) {
-    return h("image", { src: item.preview, label: t("preview", { name: item.name }), fit: "contain", height: SHOWCASE_HEIGHT,
-                        cornerRadius: 8, align: "stretch" });
+    return h("image", { src: item.preview, label: t("preview", { name: item.name }), fit: "cover", ratio: SHOWCASE_RATIO,
+                        cornerRadius: 10 });
   }
-  return h("stack", { width: TILE_SIZE, height: TILE_SIZE, cornerRadius: 12, background: "#14808080", valign: "start" },
+  return h("stack", { width: TILE_SIZE, height: TILE_SIZE, cornerRadius: 12, background: FAINT, valign: "start" },
     h("icon", { icon: Ampify.icons.get(KIND_ICONS[item.kind]), size: 64, label: kindLabel(item), align: "center",
                 valign: "center", grow: true }));
 }
@@ -1307,7 +1360,7 @@ function nodesOf(block) {
 function ReadmeBlock({ block }) {
   const text = shownText(block);
   if (block.kind === "code") {
-    return h("stack", { background: "#14808080", cornerRadius: 6, padding: 12 }, h(LongText, { text }));
+    return h("stack", { background: FAINT, cornerRadius: 6, padding: 12 }, h(LongText, { text }));
   }
   if (!text) return null;
   if (block.kind === "heading") {
@@ -1443,7 +1496,7 @@ function SettingsPanel({ item, act, named }) {
 
 // The detail page of an element: its name, what it does and its actions first, then what it may do and where it
 // comes from, so a page without a picture or a long description still reads as one, then its README.
-function Details({ item, activeTheme, scheme, busy, act, message }) {
+function Details({ item, activeTheme, scheme, busy, act, message, trial }) {
   const [confirm, setConfirm] = useState(false);
   const schemes = (item.installed && item.installed.schemes) || [];
   const active = item.kind === "theme" && item.id === activeTheme;
@@ -1451,29 +1504,30 @@ function Details({ item, activeTheme, scheme, busy, act, message }) {
   const state = stateOf(item, activeTheme);
   const added = new Set(addedPermissions(item));
 
-  const actions = h("row", { gap: 8 },
-    h(MainAction, { item, activeTheme, busy, act }),
+  const trying = Boolean(trial) && trial.some((step) => step.key === item.key);
+  // Trying is for what can be taken back whole: something not installed yet, or a theme in place of the one in use.
+  const canTry = item.installed ? item.installed.valid && item.kind === "theme" && !active && !item.update : true;
+  const actions = trying ? h(TrialActions, { busy, act }) : h("row", { gap: 8 },
     !item.installed ? null
       : confirm
         ? h(Button, { label: t("action.confirmUninstall"), disabled: busy,
                       onClick: () => act.remove(item) })
         : h(ButtonTertiary, { label: t("action.uninstall"), disabled: busy || !removable,
                               tooltip: removable ? "" : t("uninstall.themeFirst"), onClick: () => setConfirm(true) }),
-    // The spacer keeps the buttons on the left: a row of two children spreads them apart.
-    h("stack", { grow: true }));
-  const heading = h("stack", { gap: 8, grow: true, valign: "center" },
+    canTry ? h(Button, { label: t("action.try"), disabled: busy, onClick: () => act.try(item) }) : null,
+    h(MainAction, { item, activeTheme, busy, act }));
+  const heading = h("stack", { gap: 6, grow: true, valign: "center" },
     h(Text, { variant: "title" }, item.name),
     h(Text, { variant: "caption" },
-      [kindLabel(item), item.author && t("by", { author: item.author }), item.version && t("version", { version: item.version })]
+      [kindLabel(item), item.author && t("by", { author: item.author }), item.version && t("version", { version: item.version }), state]
         .filter(Boolean).join(" · ")),
-    state ? h(Text, { weight: 600 }, state) : null,
-    h(LongText, { text: item.description || t("detail.noDescription") }),
+    h(LongText, { text: item.description || t("detail.noDescription") }));
+  const under = h("stack", { gap: 8 },
     item.installed && schemes.length > 1
-      ? h(Dropdown, { label: t("scheme"), value: shownScheme(item, active ? scheme : ""), options: schemes, disabled: busy,
-                      onChange: (value) => act.use(item, value) })
+      ? h("row", null, h(Dropdown, { label: t("scheme"), value: shownScheme(item, active ? scheme : ""), options: schemes, disabled: busy,
+                                     onChange: (value) => act.use(item, value) }), h("stack", { grow: true }))
       : null,
-    actions,
-    h(StatusLine, { text: message }));
+    h(StatusLine, { text: message || (trying ? t("trial.on", { name: triedNames(trial) }) : "") }));
 
   const reasons = (item.installed && !item.installed.valid && item.installed.errors) || [];
   const broken = reasons.length
@@ -1500,8 +1554,10 @@ function Details({ item, activeTheme, scheme, busy, act, message }) {
   return h("stack", { gap: 20, maxWidth: DETAIL_WIDTH },
     view.settingsFirst ? h(SettingsPanel, { key: "settings", item, act, named: true }) : null,
     item.preview
-      ? h("stack", { key: "hero", gap: 20 }, h(Showcase, { item }), heading)
-      : h(Card, { key: "hero", padding: 24 }, h("row", { gap: 24 }, h(Showcase, { item }), heading)),
+      ? h("stack", { key: "hero", gap: 20 }, h(Showcase, { item }),
+          h("row", { gap: 24 }, heading, h("stack", { valign: "start" }, actions)))
+      : h(Card, { key: "hero", padding: 24 }, h("row", { gap: 24 }, h(Showcase, { item }), heading, h("stack", { valign: "start" }, actions))),
+    under,
     broken,
     view.settingsFirst ? null : h(SettingsPanel, { key: "settings", item, act }),
     h("row", { key: "facts", gap: 16 }, abilities, about),
@@ -1544,13 +1600,25 @@ const ITEM_PAGE = "/marketplace/item";
 const SETTINGS_PAGE = "/ampify/settings";  // Ampify's own settings page, drawn by the kernel
 let lastState = null;
 // Where the person was, the element shown in detail, and what an action said before it opened another page.
-const view = { tab: "theme", search: "", page: 0, item: "", note: "", settingsFirst: false };
+const view = { tab: "discover", shelf: "", search: "", page: 0, item: "", note: "", settingsFirst: false };
 const readers = new Set();  // each mounted page hears a new reading: the list is up to date when the arrow comes back
 
 const tell = (change) => readers.forEach((read) => read(change));
 
+// What is being tried, in order: each one's key, kind and name, and the ampify commands that take it back (`undo`).
+// Null for nothing.
+let trial = null;
+function setTrial(next) {
+  trial = next && next.length ? next : null;
+  tell({ trial });
+}
+const triedNames = (steps) => steps.filter((step, index) => step.kind !== "theme" || !steps.slice(index + 1).some((later) => later.kind === "theme"))
+  .map((step) => step.name).join(", ");
+
 function publish(state) {
   lastState = state;
+  state.installed.filter((item) => item.enabled || (item.kind === "theme" && item.id === state.theme))
+    .forEach((item) => granted.add(grantOf(item)));
   tell({ state });
 }
 
@@ -1632,7 +1700,7 @@ const openSettings = () => goTo(SETTINGS_PAGE);
 function useMarket(onItemPage) {
   const [note] = useState(takeNote);  // what the action that opened this page said, kept over the first reading
   const [shown, setShown] = useState(() => ({
-    state: lastState, busy: waiting > 0,
+    state: lastState, busy: waiting > 0, trial,
     message: note || (waiting > 0 ? t("status.working") : lastState ? "" : t("status.reading")),
   }));
   const { state, message, busy } = shown;
@@ -1677,20 +1745,54 @@ function useMarket(onItemPage) {
   // A button's action, dropped while ampify works: a second click can come before the buttons grey.
   const runOnce = (commands, success, done) => (waiting > 0 ? Promise.resolve(false) : run(commands, success, done));
 
+  // As a button's action, on an element: one being tried is no longer once something else is decided about it, or
+  // about the theme in use.
+  const decide = (item, commands, success, done) => runOnce(commands, success, () => {
+    if (trial) setTrial(trial.filter((step) => step.key !== item.key && (step.kind !== "theme" || item.kind !== "theme")));
+    if (done) done();
+  });
+  // Shows the change while ampify writes it: a switch that goes back until the state is read again looks broken. A
+  // failure shows at that reading.
+  const ahead = (change) => {
+    if (waiting === 0) publish({ ...lastState, ...change });
+  };
+  const installing = (item) => [["install", item.id, "--yes"],
+                                item.kind === "theme" ? ["theme", "set", item.id] : [item.kind, "enable", item.id]];
+
   // Installing puts the element on: a theme in use, anything else turned on. One with permissions is installed from
   // its detail page, which lists what it may do (the card's button opens it).
   const act = {
-    install: (item) => {
-      const theme = item.kind === "theme";
-      const turnOn = theme ? ["theme", "set", item.id] : [item.kind, "enable", item.id];
-      return runOnce([["install", item.id, "--yes"], turnOn],
-                     t(theme ? "done.installedInUse" : "done.installedOn", { name: item.name }));
+    install: (item) => decide(item, installing(item),
+                              t(item.kind === "theme" ? "done.installedInUse" : "done.installedOn", { name: item.name })),
+    // Puts it on, and keeps how to take it back with what was tried before it. Another theme tried after a first one
+    // goes back to what was there before both.
+    try: (item) => {
+      const { theme, scheme } = lastState;
+      const before = theme && theme !== "none"
+        ? ["theme", "set", theme].concat(scheme ? ["--scheme", scheme] : []) : ["theme", "clear"];
+      const steps = trial || [];
+      const back = item.kind !== "theme" ? (item.installed ? [[item.kind, "disable", item.id]] : [])
+        : steps.some((step) => step.kind === "theme") ? [] : [before];
+      const undo = [...back, ...(item.installed ? [] : [["remove", item.id, "--yes"]])];
+      return runOnce(item.installed ? installing(item).slice(1) : installing(item), "",
+                     () => setTrial([...steps, { key: item.key, kind: item.kind, name: item.name, undo }]));
     },
+    keep: () => {
+      setTrial(null);
+      setMessage("");
+    },
+    undo: () => trial && runOnce(trial.flatMap((step) => step.undo), t("done.undone"), () => setTrial(null)),
     update: (item) => runOnce([["update", item.id, "--yes"]], t("done.updated", { name: item.name, version: item.entry.version })),
-    use: (item, scheme) => runOnce([["theme", "set", item.id].concat(scheme ? ["--scheme", scheme] : [])],
-                                   scheme ? t("done.inUseScheme", { name: item.name, scheme }) : t("done.inUse", { name: item.name })),
-    clearTheme: () => runOnce([["theme", "clear"]], t("done.appleLook")),
-    toggle: (item, on) => runOnce([[item.kind, on ? "enable" : "disable", item.id]], t(on ? "done.on" : "done.off", { name: item.name })),
+    use: (item, scheme) => {
+      ahead({ theme: item.id, scheme: scheme || "", schemeInUse: scheme || "" });
+      return decide(item, [["theme", "set", item.id].concat(scheme ? ["--scheme", scheme] : [])],
+                    scheme ? t("done.inUseScheme", { name: item.name, scheme }) : t("done.inUse", { name: item.name }));
+    },
+    clearTheme: () => decide({ kind: "theme" }, [["theme", "clear"]], t("done.appleLook")),
+    toggle: (item, on) => {
+      ahead({ installed: lastState.installed.map((copy) => (copy.kind === item.kind && copy.id === item.id ? { ...copy, enabled: on } : copy)) });
+      return decide(item, [[item.kind, on ? "enable" : "disable", item.id]], t(on ? "done.on" : "done.off", { name: item.name }));
+    },
     setting: (item, setting, label, value) => run([["settings", item.kind, item.id, setting.key, value]],
                                                   t("done.setting", { name: item.name, setting: label })),
     // Removed, the element has no detail page left: the list says so.
@@ -1698,7 +1800,7 @@ function useMarket(onItemPage) {
       const note = t("done.removed", { name: item.name });
       // Back as soon as ampify has removed it: the reading that follows asks the catalog, which can take long enough
       // for the person to open another page, and going back then would pull them out of it.
-      return runOnce([["remove", item.id, "--yes"]], note, () => {
+      return decide(item, [["remove", item.id, "--yes"]], note, () => {
         const installed = lastState.installed.filter((copy) => copy.kind !== item.kind || copy.id !== item.id);
         publish({ ...lastState, installed });
         goTo(LIST_PAGE, note);
@@ -1713,38 +1815,26 @@ function useMarket(onItemPage) {
 
   // settings.txt may say "none" for no theme, as the kernel reads it.
   const activeTheme = state && state.theme && state.theme !== "none" ? state.theme : "";
-  return { state, message, busy, act, reread, activeTheme, clearMessage: () => setMessage("") };
+  return { state, message, busy, act, reread, activeTheme, trial: shown.trial, clearMessage: () => setMessage("") };
 }
 
 function MarketItem() {
-  const { state, message, busy, act, activeTheme } = useMarket(true);
+  const { state, message, busy, act, activeTheme, trial: tried } = useMarket(true);
   if (!state) return h(Text, null, message);
   const item = itemsOf(state).find((candidate) => candidate.key === view.item);
   if (!item) return h(Empty, { title: t("empty.title"), text: t("detail.gone") });
-  return h(Details, { item, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act, message });
+  return h(Details, { item, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act, message, trial: tried });
 }
 
 function Marketplace() {
-  const { state, message, busy, act, reread, activeTheme, clearMessage } = useMarket(false);
-  const [tab, setTabState] = useState(view.tab);
-  const [search, setSearchState] = useState(view.search);
-  const [page, setPageState] = useState(view.page);
+  const { state, message, busy, act, reread, activeTheme, trial: tried, clearMessage } = useMarket(false);
+  const [place, setPlace] = useState(() => ({ tab: view.tab, shelf: view.shelf, search: view.search, page: view.page }));
 
-  const setPage = (value) => {
-    view.page = value;
-    setPageState(value);
-  };
   // Another tab shows its own introduction on the status line, not what was done on the last one.
-  const setTab = (value) => {
-    if (value !== tab) clearMessage();
-    view.tab = value;
-    setTabState(value);
-    setPage(0);
-  };
-  const setSearch = (value) => {
-    view.search = value;
-    setSearchState(value);
-    setPage(0);
+  const go = (next) => {
+    if (next.tab && next.tab !== place.tab) clearMessage();
+    Object.assign(view, { page: 0 }, next);
+    setPlace({ tab: view.tab, shelf: view.shelf, search: view.search, page: view.page });
   };
 
   // Still being read, or the first reading failed: Refresh asks again.
@@ -1755,45 +1845,60 @@ function Marketplace() {
   }
 
   const items = itemsOf(state);
-  const current = TABS.includes(tab) ? tab : TABS[0];
-  const shown = itemsInTab(items, current).filter((item) => matches(item, search));
-  const paged = pagesOf(groupsOf(shown, current));
+  const search = place.search.trim();
+  const current = TABS.includes(place.tab) ? place.tab : TABS[0];
+  const shelves = discoverShelves(items);
+  const shelf = current === "discover" && shelves.find((each) => each.name === place.shelf);
+  // A search looks everywhere, whatever the tab: what it finds is listed by kind.
+  const groups = search ? groupsOf(items.filter((item) => matches(item, search)), "installed")
+    : shelf ? [shelf] : current === "discover" ? shelves : groupsOf(itemsInTab(items, current), current);
+  const front = current === "discover" && !search && !shelf;  // the first page of Discover, not one of its shelves
+  const paged = front ? [groups] : pagesOf(groups);
   const pages = Math.max(1, paged.length);
-  const shownPage = Math.min(page, pages - 1);
+  const shownPage = Math.min(place.page, pages - 1);
   const visible = paged[shownPage] || [];
   const catalogTab = current !== "installed";
   const offline = catalogTab && !state.catalogOk && visible.length > 0;
+  const intro = offline ? t("catalog.offline") : search || shelf ? "" : t("intro." + current);
 
-  const empty = search.trim()
-    ? h(Empty, { key: "empty", title: t("search.none", { search: search.trim() }), text: t("search.where"),
-                 action: h(Button, { label: t("action.clearSearch"), align: "center", onClick: () => setSearch("") }) })
+  const empty = search
+    ? h(Empty, { key: "empty", title: t("search.none", { search }), text: t("search.where"),
+                 action: h(Button, { label: t("action.clearSearch"), align: "center", onClick: () => go({ search: "" }) }) })
     : catalogTab && !state.catalogOk
       ? h(Empty, { key: "empty", title: t("catalog.unreadable"), text: t("catalog.unreadableText"),
                    action: h(Button, { label: t("action.refresh"), align: "center", disabled: busy, onClick: reread }) })
-      : h(Empty, { key: "empty", title: t("empty.title"), text: t("empty." + current) });
+      : h(Empty, { key: "empty", title: t("empty.title"), text: current === "discover" ? "" : t("empty." + current) });
+  const top = front ? topOf(items) : [];
 
   // Keyed sections: the status line changing does not make the kernel rebuild the cards under it.
   return h("stack", { gap: 16 },
     h("row", { key: "bar", gap: 8 },
-      TABS.map((kind) => h(Button, { key: kind, label: t("tab." + kind), variant: kind === current ? "secondary" : "tertiary",
-                                     onClick: () => setTab(kind) })),
-      h("textfield", { key: "search", placeholder: t("search." + current), value: search, grow: true,
-                       onChange: (event) => setSearch(event.value) }),
-      h(Button, { key: "refresh", label: t("action.refresh"), disabled: busy, onClick: reread }),
-      h(Button, { key: "settings", label: t("action.settings"), icon: SETTINGS_GLYPH, tooltip: t("action.openSettings"),
-                  onClick: openSettings })),
+      TABS.map((kind) => h(Button, { key: kind, label: t("tab." + kind), variant: kind === current && !search ? "secondary" : "tertiary",
+                                     onClick: () => go({ tab: kind, shelf: "", search: "" }) })),
+      h("textfield", { key: "search", placeholder: t("search.all"), value: place.search, grow: true,
+                       onChange: (event) => go({ search: event.value }) }),
+      h(ButtonTertiary, { key: "refresh", icon: REFRESH_GLYPH, tooltip: t("action.refresh"), disabled: busy, onClick: reread }),
+      h(ButtonTertiary, { key: "settings", icon: SETTINGS_GLYPH, tooltip: t("action.openSettings"), onClick: openSettings })),
     // What an action said, or the catalog's warning, stands in for the tab's introduction on the same reserved lines:
     // a line of its own above the grid moved every card when it came, under the pointer that had just clicked.
-    h(StatusLine, { key: "status", text: message || (offline ? t("catalog.offline") : catalogTab ? t("intro." + current) : "") }),
-    current === "theme" || current === "installed"
+    h(StatusLine, { key: "status", text: message || (tried ? "" : intro), trial: tried, busy, act }),
+    (current === "theme" || current === "installed") && !search
       ? h(ThemeBar, { key: "theme", items, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act })
       : null,
+    top.length === TOP_PICTURES
+      ? h("grid", { key: "top", columns: 3, minColumn: 220, gap: 12 },
+          top.map((item, index) => h(TopPicture, { key: item.key, item, large: index === 0, open: () => openItem(item) })))
+      : null,
+    shelf && !search
+      ? h("row", { key: "back", gap: 4 },
+          h(ButtonTertiary, { icon: BACK_GLYPH, label: t("tab.discover"), onClick: () => go({ shelf: "" }) }), h("stack", { grow: true }))
+      : null,
     visible.length
-      ? h(Grid, { key: "grid", groups: visible,
-                  renderCard: (item, previewHeight) => h(ItemCard, { key: item.key, item, activeTheme, busy, act, previewHeight,
-                                                                     open: () => openItem(item) }) })
+      ? h(Shelves, { key: "grid", groups: visible, rows: front ? 1 : undefined, seeAll: front ? (name) => go(name === "theme" ? { tab: name } : { shelf: name }) : null,
+                     renderCard: (item) => h(ItemCard, { key: item.key, item, activeTheme, busy, act, gear: current === "installed" && !search,
+                                                         open: () => openItem(item) }) })
       : empty,
-    h(Pager, { key: "pager", page: shownPage, pages, setPage }));
+    h(Pager, { key: "pager", page: shownPage, pages, setPage: (page) => go({ page }) }));
 }
 
 // The app's "/marketplace" page (Ampify.ready renders it), its detail page, and the "Ampify" entry of the sidebar that
