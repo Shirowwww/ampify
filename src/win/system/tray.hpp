@@ -1,11 +1,11 @@
 #pragma once
 
-// Ampify's notification area icon, with its menu. It lives on its own thread, with a message-only window that
+// Ampify's notification area icon, with its menu. It lives on its own thread, with a hidden window that
 // receives the icon's messages, so the menu stays responsive whatever the JavaScript thread does. A choice in the
 // menu, or a left click on the icon (command 0), is handed to the callback on that thread: the callback only queues.
 //
-// Known limit: a message-only window does not receive TaskbarCreated, so the icon does not come back by itself after
-// Explorer restarts. Apple Music has to be restarted then.
+// The window is a top-level one, never shown: a message-only window does not receive TaskbarCreated, by which Explorer
+// asks for the icons again after it restarts.
 
 #include <windows.h>
 
@@ -50,9 +50,12 @@ public:
     HWND window() const { return m_window; }
 
     static constexpr UINT kCallbackMessage = WM_APP + 1;
+    static constexpr UINT kStopMessage = WM_APP + 2;
+    static constexpr UINT kIconId = 1;
 
 private:
     static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wParam, LPARAM lParam);
+    bool AddIcon(HWND window) const;
     void ShowMenu();
 
     OnCommand m_onCommand;

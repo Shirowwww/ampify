@@ -90,6 +90,13 @@ bool FindAppleMusicSession(const rt::Ref& manager, rt::Ref& found, std::string& 
     return false;
 }
 
+// Whether both are the same object: Windows gives one per session, and a new one to a session that came back.
+bool Same(const rt::Ref& one, const rt::Ref& other) {
+    rt::Ref first, second;
+    return rt::Query(one, __uuidof(IUnknown), first) && rt::Query(other, __uuidof(IUnknown), second) &&
+           first.Get() == second.Get();
+}
+
 // Starts the asynchronous call at `slot` of `object`, waits for it and gives its result.
 bool AwaitResult(const rt::Ref& object, int slot, DWORD timeoutMs, rt::Ref& result) {
     rt::Ref operation;
@@ -241,7 +248,21 @@ bool SmtcSession::Start(std::string& failure) {
 
 void SmtcSession::FindSession() {
     m_searchedAt = GetTickCount64();
-    if (!FindAppleMusicSession(m_manager, m_session, m_appId)) return;
+    rt::Ref found;
+    std::string appId;
+    const bool there = FindAppleMusicSession(m_manager, found, appId);
+    if (there && m_session && Same(found, m_session)) return;
+    // A session that is gone keeps its last state for ever, and raises no event any more.
+    m_watch.reset();
+    m_session.Reset();
+    m_properties.Reset();
+    m_propertiesAt = 0;
+    m_title.clear();
+    m_artist.clear();
+    m_album.clear();
+    if (!there) return;
+    m_session = found;
+    m_appId = appId;
     m_watch = std::make_unique<SmtcWatch>(m_session);
     if (m_watch->Follows()) return;
     m_watch.reset();
@@ -261,7 +282,7 @@ std::optional<SmtcReading> SmtcSession::Read() {
         m_request.Reset();
     }
     unsigned long long now = GetTickCount64();
-    if (!m_session && now - m_searchedAt >= kSearchEveryMs) FindSession();
+    if (now - m_searchedAt >= kSearchEveryMs) FindSession();
     if (!m_session) return std::nullopt;
 
     SmtcReading reading = m_watch->Get();

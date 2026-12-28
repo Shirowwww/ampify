@@ -672,20 +672,15 @@ HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::st
         response.status = static_cast<int>(status);
         redirect = RedirectOf(request, status);
 
-        // The receive timeout counts per read: a host that sends a byte every few seconds would keep the request, and
-        // the element's restart that waits for it, going for minutes. The whole answer gets a deadline instead.
-        auto deadline = std::chrono::steady_clock::now() + kAnswerDeadline;
-        std::vector<char> chunk(16 * 1024);
-        DWORD read = 0;
-        while (response.text.size() < kMaxResponseBytes &&
-               WinHttpReadData(request, chunk.data(), static_cast<DWORD>(chunk.size()), &read) && read > 0) {
-            response.text.append(chunk.data(), read);
-            if (std::chrono::steady_clock::now() > deadline) {
-                response = {0, "network: the answer took longer than 15 s"};
-                redirect.clear();  // a failure, not an answer to follow
-                break;
-            }
-        }
+        DWORD length = 0;
+        size = sizeof length;
+        const bool announced = WinHttpQueryHeaders(request, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER,
+                                                   WINHTTP_HEADER_NAME_BY_INDEX, &length, &size, WINHTTP_NO_HEADER_INDEX) != FALSE;
+        response = win::ReadAnswer(response.status, announced ? std::optional<size_t>(length) : std::nullopt,
+                                   [request](char* buffer, unsigned long room, unsigned long& read) {
+                                       return WinHttpReadData(request, buffer, room, &read) != FALSE;
+                                   });
+        if (response.status == 0) redirect.clear();  // a failure, not an answer to follow
     } else {
         response.text = "network: the request failed (code " + std::to_string(GetLastError()) + ")";
     }
@@ -697,6 +692,29 @@ HttpResponse SendOnce(const wchar_t* verb, const std::string& url, const std::st
 }
 
 }  // namespace
+
+HttpResponse win::ReadAnswer(int status, std::optional<size_t> announced, const ReadPiece& read) {
+    HttpResponse response{status, {}};
+    // The receive timeout counts per read: a host that sends a byte every few seconds would keep the request, and
+    // the element's restart that waits for it, going for minutes. The whole answer gets a deadline instead.
+    const auto deadline = std::chrono::steady_clock::now() + kAnswerDeadline;
+    std::vector<char> chunk(16 * 1024);
+    while (response.text.size() < kMaxResponseBytes) {
+        unsigned long count = 0;
+        if (!read(chunk.data(), static_cast<unsigned long>(chunk.size()), count)) {
+            return {0, "network: the answer was cut (code " + std::to_string(GetLastError()) + ")"};
+        }
+        if (count == 0) {
+            // Windows gives a connection closed early for the end of the answer. A 304 announces the length of the
+            // page it does not send.
+            const bool whole = status == HTTP_STATUS_NOT_MODIFIED || !announced || response.text.size() >= *announced;
+            return whole ? response : HttpResponse{0, "network: the answer was cut before its end"};
+        }
+        response.text.append(chunk.data(), count);
+        if (std::chrono::steady_clock::now() > deadline) return {0, "network: the answer took longer than 15 s"};
+    }
+    return response;
+}
 
 HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const std::string& body,
                             const HttpHeaders& headers) {

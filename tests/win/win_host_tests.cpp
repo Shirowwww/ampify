@@ -9,6 +9,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 
 #include "../../src/core/base/settings.hpp"
 #include "../../src/win/artwork/video_loop.hpp"
@@ -335,6 +336,26 @@ TEST_CASE(WinHost_HttpFailureComesBackAsAnErrorValue) {
     ampify::HttpResponse response = host.HttpGet("https://nonexistent.invalid/x");
     CHECK(response.status == 0);
     CHECK(!response.text.empty());
+}
+
+TEST_CASE(WinHost_AnAnswerCutOnTheWayIsAnError) {
+    // Gives "0123", then ends as `ending` says: true for a plain end, false for a connection lost.
+    auto answer = [](bool ending, std::optional<size_t> announced, int status = 200) {
+        int calls = 0;
+        return ampify::win::ReadAnswer(status, announced, [&calls, ending](char* buffer, unsigned long, unsigned long& read) {
+            read = 0;
+            if (calls++ > 0) return ending;
+            std::string_view("0123").copy(buffer, 4);
+            read = 4;
+            return true;
+        });
+    };
+    CHECK(answer(true, 4).status == 200);
+    CHECK(answer(true, std::nullopt).text == "0123");  // a server that announces no length ends by closing
+    CHECK(answer(true, 10, 304).status == 304);  // its length is the one of the page it does not send
+    CHECK(answer(false, 4).status == 0);
+    CHECK(answer(true, 10).status == 0);  // closed early: Windows calls it the end
+    CHECK(answer(true, 10).text.find("0123") == std::string::npos);
 }
 
 TEST_CASE(WinHost_NotifyWritesTheJournalLine) {

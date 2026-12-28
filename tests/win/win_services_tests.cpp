@@ -4,11 +4,13 @@
 #include <winsock2.h>
 #include <ws2tcpip.h>
 #include <windows.h>
+#include <shellapi.h>
 
 #include <atomic>
 #include <chrono>
 #include <filesystem>
 #include <iostream>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -356,6 +358,75 @@ TEST_CASE(WinServices_RemoteControlRunsCommandsOnTheJavaScriptThread) {
     CHECK(!ui.PublishRemoteState("x", "{}"));
 }
 
+TEST_CASE(WinDiscord_TheActivityIsShownAgainAfterDiscordRestarts) {
+    std::vector<std::string> shown;
+    std::thread fake([&] {
+        for (int run = 0; run < 2; run++) {
+            HANDLE server = CreateNamedPipeW(L"\\\\.\\pipe\\ampify-test-discord-restart-0", PIPE_ACCESS_DUPLEX,
+                                             PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 4096, 4096, 0, nullptr);
+            if (server == INVALID_HANDLE_VALUE) return;
+            ampify::discord::FrameReader reader;
+            if ((ConnectNamedPipe(server, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) && ReadFrame(server, reader)) {
+                WriteFrame(server, ampify::discord::Opcode::Frame, R"({"cmd":"DISPATCH","evt":"READY","data":{"v":1}})");
+                if (auto frame = ReadFrame(server, reader)) shown.push_back(frame->json);
+            }
+            CloseHandle(server);  // Discord quits
+        }
+    });
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    ampify::win::DiscordIpc ipc(journal, L"\\\\.\\pipe\\ampify-test-discord-restart-", 0ms, 50ms);
+    ampify::discord::Activity activity;
+    activity.details = "Same song";
+    ipc.Set("123456789012345678", activity);
+    const auto deadline = std::chrono::steady_clock::now() + 5s;
+    DWORD ended = WAIT_TIMEOUT;
+    while (ended == WAIT_TIMEOUT && std::chrono::steady_clock::now() < deadline) {
+        ended = WaitForSingleObject(fake.native_handle(), 20);
+    }
+    CHECK(ended == WAIT_OBJECT_0);
+    if (ended == WAIT_TIMEOUT) ipc.Set("123456789012345678", activity);  // lets the second run end
+    fake.join();
+    CHECK(shown.size() == 2);
+    if (shown.size() == 2) CHECK(shown[1].find("Same song") != std::string::npos);
+}
+
+TEST_CASE(WinDiscord_ADiscordThatStopsReadingHoldsNothingUp) {
+    // Room for the handshake, not for an activity: the rest of it waits until Discord reads.
+    HANDLE server = CreateNamedPipeW(L"\\\\.\\pipe\\ampify-test-discord-hung-0",
+                                     PIPE_ACCESS_DUPLEX | FILE_FLAG_FIRST_PIPE_INSTANCE,
+                                     PIPE_TYPE_BYTE | PIPE_READMODE_BYTE | PIPE_WAIT, 1, 64, 64, 0, nullptr);
+    REQUIRE(server != INVALID_HANDLE_VALUE);
+    HANDLE letGo = CreateEventW(nullptr, TRUE, FALSE, nullptr);
+    std::atomic<bool> hung{false};
+    std::thread fake([&] {
+        ampify::discord::FrameReader reader;
+        if ((ConnectNamedPipe(server, nullptr) || GetLastError() == ERROR_PIPE_CONNECTED) && ReadFrame(server, reader)) {
+            WriteFrame(server, ampify::discord::Opcode::Frame, R"({"cmd":"DISPATCH","evt":"READY","data":{"v":1}})");
+            DWORD waiting = 0;
+            while (waiting == 0 && PeekNamedPipe(server, nullptr, 0, nullptr, &waiting, nullptr)) Sleep(5);
+            hung = true;
+            WaitForSingleObject(letGo, 30000);  // it holds the pipe and reads no more
+        }
+        CloseHandle(server);
+    });
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("t"); });
+    auto ipc = std::make_unique<ampify::win::DiscordIpc>(journal, L"\\\\.\\pipe\\ampify-test-discord-hung-", 0ms, 50ms);
+    ampify::discord::Activity activity;
+    activity.details = std::string(100, 'x');
+    activity.state = std::string(100, 'y');
+    ipc->Set("123456789012345678", activity);
+    CHECK(WaitFor([&] { return hung.load(); }, [] {}));
+
+    std::thread closing([&] { ipc.reset(); });
+    CHECK(WaitForSingleObject(closing.native_handle(), 10000) == WAIT_OBJECT_0);
+    SetEvent(letGo);
+    closing.join();
+    fake.join();
+    CloseHandle(letGo);
+}
+
 TEST_CASE(WinServices_MidiMappingWithoutADevice) {
     std::vector<std::string> devices = ampify::win::MidiInput::Devices();
     ampify::win::MidiInput input;
@@ -445,6 +516,39 @@ TEST_CASE(WinTray_MenuChoicePostedToTheIconWindow) {
     CHECK(WaitFor([&] { return chosen == 0; }, [] {}));
     tray.Stop();
     CHECK(!tray.running());
+}
+
+TEST_CASE(WinTray_TheIconComesBackWhenExplorerRestarts) {
+    ampify::win::TrayIcon tray;
+    std::string error;
+    if (!tray.Start(L"Test", [](UINT) {}, &error)) SKIP("icon refused: " + error);
+    const auto shown = [&] {
+        NOTIFYICONIDENTIFIER icon{sizeof(NOTIFYICONIDENTIFIER), tray.window(), ampify::win::TrayIcon::kIconId, {}};
+        RECT place{};
+        return SUCCEEDED(Shell_NotifyIconGetRect(&icon, &place));
+    };
+    if (!shown()) SKIP("Windows does not say where the icon is");
+
+    // Explorer tells the top-level windows that its new taskbar is there, and those only.
+    struct Search {
+        HWND window;
+        bool found;
+    } search{tray.window(), false};
+    EnumWindows([](HWND window, LPARAM param) -> BOOL {
+        auto* wanted = reinterpret_cast<Search*>(param);
+        wanted->found = wanted->found || window == wanted->window;
+        return TRUE;
+    }, reinterpret_cast<LPARAM>(&search));
+    CHECK(search.found);
+
+    NOTIFYICONDATAW gone{};
+    gone.cbSize = sizeof gone;
+    gone.hWnd = tray.window();
+    gone.uID = ampify::win::TrayIcon::kIconId;
+    CHECK(Shell_NotifyIconW(NIM_DELETE, &gone));  // what the icon is to a new Explorer
+    CHECK(!shown());
+    SendMessageW(tray.window(), RegisterWindowMessageW(L"TaskbarCreated"), 0, 0);
+    CHECK(shown());
 }
 
 TEST_CASE(WinHost_OffersTheKitServicesAndPost) {

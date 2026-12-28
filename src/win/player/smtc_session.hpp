@@ -35,11 +35,12 @@ public:
     // Starts the request for the session manager. False when the API is missing (Windows before 10 1809).
     bool Start(std::string& failure);
     bool Started() const { return m_started; }
-    // True once the Apple Music session was found.
+    // True while the Apple Music session is there.
     bool Found() const { return static_cast<bool>(m_session); }
     const std::string& AppId() const { return m_appId; }
 
-    // Advances the pending operations, finds the session again every 2 s while it is missing, and reads the state.
+    // Advances the pending operations, looks every 2 s for a session that came, went or was replaced, and reads the
+    // state.
     // nullopt while there is no Apple Music session.
     std::optional<SmtcReading> Read();
 

@@ -36,6 +36,13 @@ class KitCommandRunner;
 // One HTTPS request through WinHTTP, from any thread. WinHost's requests go through it, and so does what the kernel
 // asks on its own where no element does (Sing's voice gate, src/win/audio/sing.cpp).
 HttpResponse SendHttps(const wchar_t* verb, const std::string& url, const std::string& body, const HttpHeaders& headers);
+
+// The next bytes of an answer, up to `size`, into `buffer`; `read` is 0 at its end. False when the connection failed.
+using ReadPiece = std::function<bool(char* buffer, unsigned long size, unsigned long& read)>;
+
+// The answer `read` gives, 8 MB at most. One that stops before the length its server announced (`announced`), or that
+// takes too long, has status 0: half a file never passes for a whole one.
+HttpResponse ReadAnswer(int status, std::optional<size_t> announced, const ReadPiece& read);
 }
 
 class WinHost : public Host, public HttpPostHost, public BrowserHost, public ImageHost, public ArtworkHost,

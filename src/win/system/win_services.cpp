@@ -283,6 +283,12 @@ std::optional<double> Services::Queue(std::optional<remote::Action> action, doub
         m_remoteQueue.push_back(task);
     }
     // The JavaScript thread runs the command; it may be busy (a network call), so the client does not wait forever.
+    if (answer.wait_for(kRemoteAnswerTimeout) != std::future_status::ready) {
+        // The client hears that nothing was done, and may ask again: the command must not run later on top of it.
+        std::lock_guard<std::mutex> guard(m_queueMutex);
+        if (std::erase(m_remoteQueue, task) > 0) return std::nullopt;
+    }
+    // Answered, or being run right now.
     if (answer.wait_for(kRemoteAnswerTimeout) != std::future_status::ready) return std::nullopt;
     return answer.get();
 }

@@ -8,13 +8,37 @@ namespace ampify::win {
 
 namespace {
 
-constexpr auto kRetryEvery = std::chrono::seconds(15);
 constexpr DWORD kAnswerTimeoutMs = 3000;
+
+// One read or write on the pipe. A Discord that hangs reads nothing: once the pipe is full, a plain WriteFile would
+// wait as long as it lives, and so would whoever waits for the worker.
+class PipeCall {
+public:
+    PipeCall() { m_overlapped.hEvent = CreateEventW(nullptr, TRUE, FALSE, nullptr); }
+    ~PipeCall() {
+        if (m_overlapped.hEvent) CloseHandle(m_overlapped.hEvent);
+    }
+    PipeCall(const PipeCall&) = delete;
+    PipeCall& operator=(const PipeCall&) = delete;
+
+    OVERLAPPED* Get() { return &m_overlapped; }
+
+    // Whether what `started` tells of ended well within kAnswerTimeoutMs, with the bytes moved.
+    bool End(HANDLE pipe, BOOL started, DWORD& moved) {
+        if (!started && GetLastError() != ERROR_IO_PENDING) return false;
+        if (WaitForSingleObject(m_overlapped.hEvent, kAnswerTimeoutMs) != WAIT_OBJECT_0) CancelIoEx(pipe, &m_overlapped);
+        return GetOverlappedResult(pipe, &m_overlapped, &moved, TRUE) != 0;  // a cancelled call has to end too
+    }
+
+private:
+    OVERLAPPED m_overlapped{};
+};
 
 }  // namespace
 
-DiscordIpc::DiscordIpc(Journal& journal, std::wstring pipeBase, std::chrono::milliseconds minGap)
-    : m_journal(journal), m_pipeBase(std::move(pipeBase)), m_minGap(minGap) {
+DiscordIpc::DiscordIpc(Journal& journal, std::wstring pipeBase, std::chrono::milliseconds minGap,
+                       std::chrono::milliseconds lookEvery)
+    : m_journal(journal), m_pipeBase(std::move(pipeBase)), m_minGap(minGap), m_lookEvery(lookEvery) {
     m_thread = std::thread([this] { Run(); });
 }
 
@@ -51,7 +75,15 @@ void DiscordIpc::Run() {
             std::unique_lock<std::mutex> lock(m_mutex);
             auto ready = [this] { return m_stop || m_dirty; };
             if (retry) {
-                m_wake.wait_for(lock, kRetryEvery, ready);
+                m_wake.wait_for(lock, m_lookEvery, ready);
+            } else if (m_pipe != INVALID_HANDLE_VALUE && m_activity) {
+                // A Discord that restarts knows nothing of the song: shown again without waiting for the next one.
+                if (!m_wake.wait_for(lock, m_lookEvery, ready)) {
+                    lock.unlock();
+                    if (StillThere()) continue;
+                    Disconnect();
+                    lock.lock();
+                }
             } else {
                 m_wake.wait(lock, ready);
             }
@@ -113,7 +145,8 @@ void DiscordIpc::Run() {
 bool DiscordIpc::Connect(const std::string& clientId) {
     for (int index = 0; index < 10; index++) {
         std::wstring name = m_pipeBase + std::to_wstring(index);
-        HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING, 0, nullptr);
+        HANDLE pipe = CreateFileW(name.c_str(), GENERIC_READ | GENERIC_WRITE, 0, nullptr, OPEN_EXISTING,
+                                  FILE_FLAG_OVERLAPPED, nullptr);
         if (pipe == INVALID_HANDLE_VALUE) continue;
         m_pipe = pipe;
         m_reader = discord::FrameReader();
@@ -140,14 +173,21 @@ void DiscordIpc::Disconnect() {
     m_connectedClient.clear();
 }
 
+bool DiscordIpc::StillThere() {
+    while (Read(0)) {
+    }
+    return PeekNamedPipe(m_pipe, nullptr, 0, nullptr, nullptr, nullptr) != 0;
+}
+
 bool DiscordIpc::Write(discord::Opcode opcode, const std::string& json) {
     std::string bytes = discord::EncodeFrame(opcode, json);
     size_t sent = 0;
     while (sent < bytes.size()) {
         DWORD written = 0;
-        if (!WriteFile(m_pipe, bytes.data() + sent, static_cast<DWORD>(bytes.size() - sent), &written, nullptr)) {
-            return false;
-        }
+        PipeCall call;
+        const BOOL started =
+            WriteFile(m_pipe, bytes.data() + sent, static_cast<DWORD>(bytes.size() - sent), nullptr, call.Get());
+        if (!call.End(m_pipe, started, written)) return false;
         sent += written;
     }
     return true;
@@ -175,7 +215,9 @@ std::optional<discord::Frame> DiscordIpc::Read(DWORD timeoutMs) {
         }
         DWORD read = 0;
         DWORD want = std::min<DWORD>(available, static_cast<DWORD>(chunk.size()));
-        if (!ReadFile(m_pipe, chunk.data(), want, &read, nullptr) || read == 0) return std::nullopt;
+        PipeCall call;
+        const BOOL started = ReadFile(m_pipe, chunk.data(), want, nullptr, call.Get());
+        if (!call.End(m_pipe, started, read) || read == 0) return std::nullopt;
         m_reader.Feed(std::string_view(chunk.data(), read));
     }
 }

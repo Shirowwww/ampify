@@ -24,9 +24,11 @@ namespace ampify::win {
 class DiscordIpc {
 public:
     // `pipeBase` is followed by 0 to 9. The tests take a name of their own: Discord holds the default one. Discord
-    // accepts 5 updates in 20 s: changes closer than `minGap` wait, and only the latest one is sent.
+    // accepts 5 updates in 20 s: changes closer than `minGap` wait, and only the latest one is sent. Discord closed or
+    // not there yet is looked for every `lookEvery`.
     DiscordIpc(Journal& journal, std::wstring pipeBase = L"\\\\.\\pipe\\discord-ipc-",
-               std::chrono::milliseconds minGap = std::chrono::milliseconds(4000));
+               std::chrono::milliseconds minGap = std::chrono::milliseconds(4000),
+               std::chrono::milliseconds lookEvery = std::chrono::seconds(15));
     ~DiscordIpc();
 
     DiscordIpc(const DiscordIpc&) = delete;
@@ -42,6 +44,9 @@ private:
     void Run();
     bool Connect(const std::string& clientId);
     void Disconnect();
+    // Whether Discord still holds its end of the pipe. What it sent meanwhile is read first: a closed pipe tells
+    // only once it is empty.
+    bool StillThere();
     bool Write(discord::Opcode opcode, const std::string& json);
     // The next frame from Discord, answering pings on the way. nullopt after `timeoutMs` or on a broken pipe.
     std::optional<discord::Frame> Read(DWORD timeoutMs);
@@ -49,6 +54,7 @@ private:
     Journal& m_journal;
     std::wstring m_pipeBase;
     std::chrono::milliseconds m_minGap;
+    std::chrono::milliseconds m_lookEvery;
 
     mutable std::mutex m_mutex;
     std::condition_variable m_wake;

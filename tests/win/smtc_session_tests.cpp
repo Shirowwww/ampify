@@ -1,8 +1,10 @@
 // Windows only: how Ampify follows Apple Music's session of the Windows media controls, against a fake of the API.
 #include <windows.h>
 
+#include <chrono>
 #include <cstring>
 #include <string>
+#include <thread>
 
 #include "../../src/win/player/smtc_session.hpp"
 #include "../test.hpp"
@@ -24,6 +26,8 @@ struct World {
     IUnknown* playbackHandler = nullptr;
     IUnknown* timelineHandler = nullptr;
     int64_t seekTo = -1;
+    uint32_t sessions = 1;
+    Object* session = nullptr;  // the one Windows lists
 } g;
 
 template <class F>
@@ -53,7 +57,8 @@ struct Vtable {
 
 Vtable staticsVt, requestVt, managerVt, listVt, sessionVt, infoVt, timelineVt, acceptedVt;
 Object statics{staticsVt.slots}, request{requestVt.slots}, manager{managerVt.slots}, list{listVt.slots},
-    session{sessionVt.slots}, info{infoVt.slots}, timeline{timelineVt.slots}, accepted{acceptedVt.slots};
+    session{sessionVt.slots}, laterSession{sessionVt.slots}, info{infoVt.slots}, timeline{timelineVt.slots},
+    accepted{acceptedVt.slots};
 
 template <Object* target>
 HRESULT STDMETHODCALLTYPE Give(Object*, void** out) {
@@ -69,11 +74,11 @@ HRESULT STDMETHODCALLTYPE Accepted(Object*, unsigned char* out) {
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE SessionAt(Object*, uint32_t, void** out) {
-    *out = &session;
+    *out = g.session;
     return S_OK;
 }
-HRESULT STDMETHODCALLTYPE OneSession(Object*, uint32_t* count) {
-    *count = 1;
+HRESULT STDMETHODCALLTYPE SessionCount(Object*, uint32_t* count) {
+    *count = g.sessions;
     return S_OK;
 }
 HRESULT STDMETHODCALLTYPE AppId(Object*, HSTRING* out) {
@@ -133,13 +138,14 @@ HRESULT FakeControls(std::wstring_view name, const GUID&, void** out) {
 struct FakeWindows {
     FakeWindows() {
         g = World{};
+        g.session = &session;
         staticsVt.slots[6] = Fn(&Give<&request>);
         requestVt.slots[7] = acceptedVt.slots[7] = Fn(&Completed);
         requestVt.slots[8] = Fn(&Give<&manager>);
         acceptedVt.slots[8] = Fn(&Accepted);
         managerVt.slots[7] = Fn(&Give<&list>);
         listVt.slots[6] = Fn(&SessionAt);
-        listVt.slots[7] = Fn(&OneSession);
+        listVt.slots[7] = Fn(&SessionCount);
         sessionVt.slots[6] = Fn(&AppId);
         sessionVt.slots[8] = Fn(&Timeline);
         sessionVt.slots[9] = Fn(&PlaybackInfo);
@@ -185,6 +191,37 @@ TEST_CASE(SmtcSession_ReadsTheStateOnlyWhenWindowsAnnouncesAChange) {
         CHECK(g.timelineReads == 2);
     }
     CHECK(!g.playbackHandler && !g.timelineHandler);  // both handlers removed
+}
+
+// Apple Music closed and opened again, while Ampify runs in the process that stays.
+TEST_CASE(SmtcSession_FollowsTheSessionThatComesBackAfterOneThatWent) {
+    FakeWindows windows;
+    std::string failure;
+    ampify::win::SmtcSession smtc;
+    CHECK(smtc.Start(failure));
+    CHECK(smtc.Read() && smtc.Found());
+    auto readUntil = [&](auto done) {
+        for (int i = 0; i < 100; ++i) {
+            if (done(smtc.Read())) return true;
+            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+        }
+        return false;
+    };
+
+    g.sessions = 0;
+    CHECK(readUntil([](const auto& reading) { return !reading; }));
+    CHECK(!smtc.Found());
+    CHECK(!g.playbackHandler && !g.timelineHandler);
+
+    g.sessions = 1;
+    g.session = &laterSession;
+    g.status = 5;
+    CHECK(readUntil([](const auto& reading) { return reading && reading->status == 5; }));
+
+    // Gone and back between two looks: it is another session all the same.
+    g.session = &session;
+    g.status = 4;
+    CHECK(readUntil([](const auto& reading) { return reading && reading->status == 4; }));
 }
 
 TEST_CASE(SmtcSession_IsNotFoundWhenWindowsRefusesItsEvents) {
