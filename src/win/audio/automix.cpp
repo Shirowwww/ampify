@@ -1320,8 +1320,10 @@ void HoldStereo() {
     void* queue = g_queue.load();
     if (!queue || !A().ready) return;  // StereoForNewQueue
     // Apple's own choice back at once: a song going from stereo to Dolby Atmos under way does it well (17/11/2026).
+    // Not during a mix: the stream it then opens would be taken for the second player's, and silenced. Sing's thread
+    // asks again all the time, so it is given back once the mix is over.
     if (!want) {
-        ApplyStereo(false);
+        if (!g_deckOpen.load()) ApplyStereo(false);
         return;
     }
     // Asked for at once only while the song there is known to be in stereo, or there is none, and no song waiting is

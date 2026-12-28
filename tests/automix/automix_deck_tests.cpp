@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -897,6 +898,26 @@ TEST_CASE(AutoMixDeck_AnEchoRepeatsWhatWasThrownEachRepeatQuieter) {
     rig.deck.SetGains({0, 0, 1, 1, 0, 0, 0, 0}, 1);  // the echo's return closed: silence, though it still rings
     rig.Run(0.25);
     CHECK(Rms(rig.out, rig.at - kRate / 8, rig.at) == 0);
+}
+
+// A buffer that Apple's player never filled is one bad moment: the filters and the echo, which feed on what they gave
+// before, must not repeat it until the end of the mix.
+TEST_CASE(AutoMixDeck_ASampleThatIsNoSoundDoesNotStay) {
+    for (const float bad : {std::numeric_limits<float>::quiet_NaN(), std::numeric_limits<float>::infinity(), 1e34f}) {
+        Rig rig(Song(12, 3), Song(12, 4));
+        rig.Run(3.0);
+        REQUIRE(rig.Align().has_value());
+        rig.deck.SetEcho(0.25, 0.5);
+        rig.onB = true;
+        rig.deck.SetGains({0.7, 0.7, 0.5, 0.5, 0.2, 0.2, 0.5, 0.5}, rig.volume);
+        rig.Run(0.5);
+        rig.b[(rig.bAt + 100) * 2] = bad;
+        rig.a[(rig.tailSong + 100) * 2] = bad;
+        rig.Run(3.0);
+        const size_t from = rig.at - kRate / 2;
+        const double level = Rms(rig.out, from, rig.at);
+        CHECK(level > 0.01 && level < 1);
+    }
 }
 
 // A plan may bring its echo back louder, to be heard over the next song's drop: the repeats follow its level.

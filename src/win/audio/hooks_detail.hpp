@@ -173,7 +173,8 @@ struct SongNow {
 };
 bool SongPlayingNow(SongNow& out, bool identify);
 // Sing on: Apple's player is to prefer the songs' stereo versions. Asked at once while the song there is known to be in
-// stereo or there is none, otherwise once one is or when Apple makes its next queue; Apple's choice comes back at once.
+// stereo or there is none, otherwise once one is or when Apple makes its next queue; Apple's choice comes back at once,
+// or once the mix under way is over.
 void WantStereo(bool want);
 // A speed other than normal asks for the songs' stereo versions too: Ampify plays the stereo stream at that speed.
 void SpeedWantsStereo(bool want);

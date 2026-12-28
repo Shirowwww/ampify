@@ -952,15 +952,16 @@ function keyOf(state) {
   return `${state.current.name}\n${state.next.name}\n${nextAtmos.atmos}`;
 }
 
-// A song taken back is decided anew: there may be room again for a mix it was too late for. So is the next round of one
-// that repeats, its own next song, whose key stays the same.
-const WENT_BACK_S = 5;
+// A song moved is decided anew: taken back, there may be room again for a mix it was too late for; moved forward past
+// its mix, there may be room for another one before its end. So is the next round of one that repeats, its own next song,
+// whose key stays the same.
+const MOVED_S = 5;
 let lastTime = 0;
-function wentBack(state) {
+function wasMoved(state) {
   if (!(state.current.time > 0)) return false;  // also what the kernel gives while Apple's player has no clock
-  const back = state.current.time < lastTime - WENT_BACK_S;
+  const moved = Math.abs(state.current.time - lastTime) > MOVED_S;
   lastTime = state.current.time;
-  return back;
+  return moved;
 }
 
 function minutes(time) {
@@ -1066,7 +1067,7 @@ function check() {
   askStereo();
   const state = Ampify.automix.state();
   if (!state.available || !state.current || !state.next || !state.playing) return;
-  if (wentBack(state)) decidedFor = "";
+  if (wasMoved(state)) decidedFor = "";
   if (learnAtmos(state.current)) decidedFor = "";  // what was decided for the next song may no longer hold
   if (ACTIVE.includes(state.mix.phase)) return;
   const key = keyOf(state);

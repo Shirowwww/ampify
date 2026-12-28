@@ -1,10 +1,16 @@
 #include "mix_deck.hpp"
 
 #include <algorithm>
+#include <bit>
+#include <complex>
+#include <memory>
 #include <numbers>
 #include <numeric>
+#include <ranges>
 
 #include "../audio/equalizer.hpp"
+#include "../audio/k_weighting.hpp"
+#include "../sing/real_fft.hpp"
 #include "tempo_stretch.hpp"
 
 namespace ampify::automix {
@@ -66,6 +72,11 @@ constexpr size_t kCurvePoints = 512;
 // A stream's first blocks are written before Windows takes anything: they say nothing of how it is taken.
 constexpr std::uint64_t kPreRollBlocks = 8;
 
+// The error of a match read off the FFT, against the whole of what is searched: some fifty times what was seen. A
+// window under that share of the whole's power is too quiet for the FFT to tell anything of it.
+constexpr double kFftError = 1e-4;
+constexpr double kLeastPower = 1e-12;
+
 struct Match {
     size_t offset = 0;  // where in the area the reference starts
     double match = 0;
@@ -88,12 +99,13 @@ std::vector<float> Thinned(const std::vector<float>& samples, size_t by) {
     return out;
 }
 
-// The offset in [from, to] where `ref` lies best in `area`, by normalised correlation.
-Match BestOffset(const std::vector<float>& ref, const std::vector<float>& area, size_t from, size_t to) {
+// The offset among `offsets`, in rising order, where `ref` lies best in `area`, by normalised correlation.
+template <typename Offsets>
+Match BestOffset(const std::vector<float>& ref, const std::vector<float>& area, const Offsets& offsets) {
     Match best;
     best.match = -1;
     const double refPower = Dot(ref.data(), ref.data(), ref.size());
-    for (size_t offset = from; offset <= to; offset++) {
+    for (const size_t offset : offsets) {
         const float* at = area.data() + offset;
         const double power = Dot(at, at, ref.size());
         if (power <= 0 || refPower <= 0) continue;
@@ -102,6 +114,48 @@ Match BestOffset(const std::vector<float>& ref, const std::vector<float>& area, 
         if (match > best.match) best = {offset, match, dot / power};
     }
     return best;
+}
+
+// `ref` against every offset of `area` at once, times the FFT's size.
+std::vector<float> Correlation(const std::vector<float>& ref, const std::vector<float>& area) {
+    const size_t size = std::bit_ceil(std::max<size_t>(area.size(), 16));
+    const std::unique_ptr<sing::RealFft> fft = sing::RealFft::Make(size);
+    std::vector<float> time(size, 0.0f);
+    std::vector<std::complex<float>> refBins(size / 2), bins(size / 2);
+    std::copy(ref.begin(), ref.end(), time.begin());
+    fft->Forward(time.data(), refBins.data());
+    std::fill(time.begin(), time.end(), 0.0f);
+    std::copy(area.begin(), area.end(), time.begin());
+    fft->Forward(time.data(), bins.data());
+    bins[0] = {bins[0].real() * refBins[0].real(), bins[0].imag() * refBins[0].imag()};  // the DC and the Nyquist
+    for (size_t k = 1; k < bins.size(); k++) bins[k] *= std::conj(refBins[k]);
+    fft->Inverse(bins.data(), time.data());
+    return time;
+}
+
+// The offsets of `area` that can be the best one for `ref`: the FFT gives each match within an error that grows as the
+// sound there is quieter than the whole, and only those that may reach the best are left for BestOffset to weigh.
+std::vector<size_t> LikelyOffsets(const std::vector<float>& ref, const std::vector<float>& area) {
+    const std::vector<float> dots = Correlation(ref, area);
+    const double size = static_cast<double>(dots.size());
+    std::vector<double> energy(area.size() + 1, 0.0);
+    for (size_t i = 0; i < area.size(); i++) energy[i + 1] = energy[i] + static_cast<double>(area[i]) * area[i];
+    const double refPower = Dot(ref.data(), ref.data(), ref.size());
+    const size_t count = area.size() - ref.size() + 1;
+    std::vector<double> highest(count);
+    double sure = -1;
+    for (size_t offset = 0; offset < count; offset++) {
+        const double power = std::max(energy[offset + ref.size()] - energy[offset], energy.back() * kLeastPower);
+        const double match = dots[offset] / size / std::sqrt(refPower * power);
+        const double error = kFftError * std::sqrt(energy.back() / power);
+        highest[offset] = match + error;
+        sure = std::max(sure, match - error);
+    }
+    std::vector<size_t> likely;
+    for (size_t offset = 0; offset < count; offset++) {
+        if (!(highest[offset] < sure)) likely.push_back(offset);
+    }
+    return likely;
 }
 
 // `area` from `offset` on, read `shift` frames later (at most half a frame either way): the sound between its frames,
@@ -154,12 +208,13 @@ std::optional<Match> Find(const std::vector<float>& ref, const std::vector<float
     const std::vector<float> thinRef = Thinned(ref, by);
     const std::vector<float> thinArea = Thinned(area, by);
     if (thinRef.empty() || thinArea.size() < thinRef.size()) return std::nullopt;
-    const Match coarse = BestOffset(thinRef, thinArea, 0, thinArea.size() - thinRef.size());
+    const Match coarse = BestOffset(thinRef, thinArea, LikelyOffsets(thinRef, thinArea));
     if (coarse.match < 0) return std::nullopt;
     const size_t last = area.size() - ref.size();
     const size_t centre = coarse.offset * by;
-    const Match fine = Between(
-        ref, area, BestOffset(ref, area, centre > 2 * by ? centre - 2 * by : 0, std::min(last, centre + 2 * by)));
+    const size_t from = centre > 2 * by ? centre - 2 * by : 0;
+    const Match fine =
+        Between(ref, area, BestOffset(ref, area, std::views::iota(from, std::min(last, centre + 2 * by) + 1)));
     if (fine.match < kMinMatch) return std::nullopt;
     return fine;
 }
@@ -208,6 +263,12 @@ double Settled(double value) { return std::abs(value) < kDust ? 0 : value; }
 
 double Cutoff(double amount, double open, double shut, int sampleRate) {
     return std::min(open * std::pow(shut / open, std::clamp(amount, 0.0, 1.0)), 0.45 * sampleRate);
+}
+
+// Silence instead of what is no sound: the filters, the echo and the stretch feed on what they gave before, and would
+// keep a NaN of Apple's until the end of the mix.
+void SilenceNoSound(float* samples, size_t count) {
+    for (size_t i = 0; i < count; i++) samples[i] = static_cast<float>(audio::MeasuredSample(samples[i]));
 }
 
 }  // namespace
@@ -1146,6 +1207,7 @@ void MixDeck::ProcessMain(float* samples, size_t frames, int sampleRate, const D
     std::lock_guard<std::mutex> guard(m_lock);
     if (!m_open || frames == 0 || sampleRate <= 0 || channels < 1 || channels > kMaxChannels) return;
     if (!TakeMainBlock(block, sampleRate, channels)) return;
+    SilenceNoSound(samples, frames * static_cast<size_t>(channels));
     // Then exactly, once Windows has taken enough of the new stream to tell (a period or so off until then).
     if (m_aligned && !m_apartKnown && m_otherRate == 0) {
         if (const std::optional<std::int64_t> apart = Apart()) {
@@ -1248,6 +1310,7 @@ bool MixDeck::ProcessTail(float* samples, size_t frames, int sampleRate, bool si
     if (m_tailFeed.Note(block, m_tailSent, m_rate) || !samples) m_aligned = false;
     const std::uint64_t first = m_tailSent;
     m_tailSent += frames;
+    if (samples && !silent) SilenceNoSound(samples, frames * width);
     // A block the second player has nothing for is not sound of the song: what waits here covers for it, and the
     // deck stays in step for as long as some is left.
     for (size_t done = 0; samples && !silent && done < frames;) {

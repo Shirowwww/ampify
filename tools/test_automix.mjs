@@ -295,6 +295,52 @@ test("a song taken back after it was too late for a mix gets one after all", asy
   assert.equal(sent.length, 1);
 });
 
+// Two dance songs, their mix on the beat planned from the start of the first, well before its end.
+const danceQueue = (time, phase = "idle") => {
+  const [a, b] = [paced(2, [0, 40, 80]), paced(1.8, [0, 8, 16, 24], { level: (t) => (t < 28.8 ? -16 : -8) })];
+  const entry = ({ attributes, analysis, structure }, id) => ({ attributes, relationships: {
+    genres: { data: attributes.genres.map(([genre, parentId]) => ({ id: genre, attributes: { parentId } })) },
+    "audio-analysis": { data: [{ attributes: { ...analysis, id } }] }, "flexml-analysis": { data: [{ attributes: structure }] } } });
+  const byId = { 1: entry(a, "1"), 2: entry({ ...b, attributes: { ...b.attributes, albumName: "Other" } }, "2") };
+  return {
+    state: () => ({ ...queue(time.now, 200, time.phase ?? phase), features: [...GLIDE.can] }),
+    http: async (url) => ({ status: 200, text: JSON.stringify({ data: [byId[/songs\/(\d)/.exec(url)[1]]] }) }),
+  };
+};
+
+test("a song moved forward past its mix gets the one there is still room for", async () => {
+  const time = { now: 5 };
+  const sent = [];
+  const context = follower({ ...danceQueue(time), schedule: (plan) => (sent.push(plan), { ok: true }) });
+  await looks(context, 3);
+  assert.equal(sent.length, 0, "too early");
+  const planned = vm.runInContext("decision.plan.keys[0][0]", context);
+  assert.ok(planned < 185, `on the beat, at ${planned}`);
+  time.now = planned - 5;  // dragged there: too late for that mix
+  await looks(context, 4);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0].keys[0][0] > time.now + 14, `at ${sent[0].keys[0][0]}`);
+  await looks(context, 4);
+  assert.equal(sent.length, 1, "and only that one");
+});
+
+test("a song moved forward over a mix already handed over gets another", async () => {
+  const time = { now: 5 };
+  const sent = [];
+  const context = follower({ ...danceQueue(time), schedule: (plan) => (sent.push(plan), { ok: true }) });
+  await looks(context, 2);
+  time.now = vm.runInContext("decision.plan.keys[0][0]", context) - 20;
+  await looks(context, 3);
+  assert.equal(sent.length, 1);
+  time.now += 15;
+  time.phase = "failed";  // the kernel calls a mix off when the song is moved
+  await looks(context, 2);
+  time.phase = "idle";
+  await looks(context, 4);
+  assert.equal(sent.length, 2);
+  assert.ok(sent[1].keys[0][0] > sent[0].keys[0][0]);
+});
+
 test("a clock Apple's player loses for a moment is not a song taken back", async () => {
   let looked = 0;
   let phase = "idle";

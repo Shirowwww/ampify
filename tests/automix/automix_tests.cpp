@@ -1778,6 +1778,21 @@ TEST_CASE(AutoMix_AGlideLastsAsLongAsApplesAndKeepsTheSongsTogether) {
     CHECK_NEAR(TimeAfter(plan, 116, SecondsBetween(plan, 116, 124)), 124, 1e-9);
 }
 
+// Two songs at one tempo, a rounding apart in their times: half way, A's time jumped to the end of the glide, and the
+// volumes with it.
+TEST_CASE(AutoMix_AGlideBetweenTwoSongsAtOneTempoKeepsItsTime) {
+    for (const double apart : {2.3e-16, -1.2e-16, 1e-15, -1e-15, 1e-12, 1e-6}) {
+        MixPlan plan = GlidePlan();
+        plan.rate = 1 + apart;
+        REQUIRE(Glides(plan));
+        for (double a = 100; a < 110; a += 0.7) {
+            CHECK_NEAR(SecondsBetween(plan, a, 110), 110 - a, 1e-4);
+            CHECK_NEAR(TimeAfter(plan, a, 0), a, 1e-6);
+            CHECK_NEAR(TimeAfter(plan, a, 0.2), a + 0.2, 1e-6);
+        }
+    }
+}
+
 // A cut opens no deck: the speed of the glide before it, kept by the platform, played the next song a third too fast.
 TEST_CASE(AutoMix_ACutAfterAGlideBringsTheNextSongInAtItsOwnSpeed) {
     FakeDecks decks;

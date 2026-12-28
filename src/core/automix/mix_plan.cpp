@@ -80,7 +80,8 @@ double SecondsBetween(const MixPlan& plan, double from, double to) {
     if (!Glides(plan) || plan.keys.empty()) return (to - from) / plan.rate;
     const double turn = std::clamp(plan.glideTo, from, to);
     const double bend = (plan.rate - 1) / (plan.glideTo - plan.keys.front().at);
-    return std::log(SpeedAt(plan, turn) / SpeedAt(plan, from)) / bend + (to - turn) / plan.rate;
+    // log1p of what the speed gains, not the log of a ratio: at almost one tempo that ratio rounds to 1.
+    return std::log1p(bend * (turn - from) / SpeedAt(plan, from)) / bend + (to - turn) / plan.rate;
 }
 
 double TimeAfter(const MixPlan& plan, double aTime, double seconds) {
