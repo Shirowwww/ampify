@@ -57,6 +57,7 @@ struct WhatsNew {
     std::vector<Track> tracks;
     std::size_t open = 0;
     bool showsAll = false;
+    bool pointerInside = false, keyboardInside = false;  // someone reads: the open track stays
     controls::Grid root{nullptr}, cover{nullptr}, picture{nullptr};
     controls::Border shade{nullptr};
     controls::TextBlock version{nullptr};
@@ -307,6 +308,11 @@ void ShowPicture(const State& state, const ReleaseScene& scene) {
 
 void OpenTrack(const State& state, std::size_t index);
 
+void HoldOrRun(const WhatsNew& state) {
+    if (!state.run) return;
+    state.showsAll || state.pointerInside || state.keyboardInside ? state.run.Pause() : state.run.Resume();
+}
+
 // The line under the open track fills while it stays, then opens the next one. Without animations nothing moves on by
 // itself.
 void RunTrack(const State& state, const Track& track) {
@@ -328,6 +334,7 @@ void RunTrack(const State& state, const Track& track) {
     });
     state->run = run;
     run.Begin();
+    HoldOrRun(*state);
 }
 
 void OpenTrack(const State& state, std::size_t index) {
@@ -500,7 +507,7 @@ void ShowAll(const State& state, bool all) {
     state->allButton.Content(winrt::box_value(Wide(label)));
     automation::AutomationProperties::SetName(state->allButton, Wide(label));
     motion::Enter(all ? state->all : state->list);
-    if (state->run) all ? state->run.Pause() : state->run.Resume();
+    HoldOrRun(*state);
 }
 
 // --- the panel ---
@@ -571,7 +578,7 @@ controls::Grid BuildFoot(const State& state, const controls::ContentDialog& dial
     return foot;
 }
 
-// The right side. The open track waits under the pointer.
+// The right side. The open track waits under the pointer, and while the keyboard moves in the panel.
 controls::Grid BuildSide(UiService::Shared& shared, const State& state, const controls::ContentDialog& dialog,
                          const std::string& heading) {
     controls::Grid side;
@@ -602,12 +609,27 @@ controls::Grid BuildSide(UiService::Shared& shared, const State& state, const co
     side.Children().Append(BuildFoot(state, dialog));
     side.PointerEntered([weak = std::weak_ptr(state)](auto&&, auto&&) noexcept {
         Guarded([&] {
-            if (auto live = weak.lock(); live && live->run) live->run.Pause();
+            if (auto live = weak.lock()) {
+                live->pointerInside = true;
+                HoldOrRun(*live);
+            }
         });
     });
     side.PointerExited([weak = std::weak_ptr(state)](auto&&, auto&&) noexcept {
         Guarded([&] {
-            if (auto live = weak.lock(); live && live->run && !live->showsAll) live->run.Resume();
+            if (auto live = weak.lock()) {
+                live->pointerInside = false;
+                HoldOrRun(*live);
+            }
+        });
+    });
+    side.GotFocus([weak = std::weak_ptr(state)](auto&&, xaml::RoutedEventArgs const& args) noexcept {
+        Guarded([&] {
+            auto live = weak.lock();
+            auto focused = args.OriginalSource().try_as<xaml::UIElement>();
+            if (!live || !focused) return;
+            live->keyboardInside = focused.FocusState() == xaml::FocusState::Keyboard;
+            HoldOrRun(*live);
         });
     });
     return side;
