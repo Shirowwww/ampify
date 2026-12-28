@@ -11,6 +11,7 @@
 
 #include "../../core/base/journal.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Foundation.h>
@@ -40,7 +41,6 @@ using winrt::Windows::ApplicationModel::DataTransfer::DataPackageOperation;
 using winrt::Windows::Foundation::IInspectable;
 using winrt::Windows::Foundation::Numerics::float2;
 
-constexpr wchar_t kPlaylistsId[] = L"Sidebar_Header_Playlists";
 constexpr wchar_t kPillName[] = L"LayoutRoot";  // the rounded shape of an entry, in its presenter
 constexpr int kSearchDepth = 40;
 constexpr int kPillDepth = 4;
@@ -78,7 +78,7 @@ controls::Grid RowUnder(const controls::NavigationViewItem& entry, const xaml::D
 
 controls::NavigationViewItem FindPlaylists(const xaml::DependencyObject& root) {
     return FindDepthFirst<controls::NavigationViewItem>(root, kSearchDepth, [](const auto& entry) {
-        return xaml::Automation::AutomationProperties::GetAutomationId(entry) == kPlaylistsId;
+        return xaml::Automation::AutomationProperties::GetAutomationId(entry) == apple_ui::wide::kPlaylistsGroupId;
     });
 }
 

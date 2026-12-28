@@ -13,6 +13,7 @@
 #include "inspector.hpp"
 #include "properties.hpp"
 #include "selector.hpp"
+#include "../ui/apple_names.hpp"
 
 namespace ampify::theme {
 
@@ -146,7 +147,7 @@ std::optional<Value> Derived(const ReplayBackend::Node& node, std::string_view p
     } else if (property == "CompactPaneLength") {
         if (node.type == "NavigationView") return Value{ValueKind::Length, "48"};
     } else if (IsScrubberProperty(property)) {
-        if (node.type == "ScrubberControl") return none;  // Apple's own values, which no dump has recorded yet
+        if (node.type == apple_ui::kScrubber) return none;  // Apple's own values, which no dump has recorded yet
     } else if (property == "RequestedTheme") {
         if (framework) return Value{ValueKind::Keyword, "Default"};
     } else if (property == "Grid.RowSpan" || property == "Grid.ColumnSpan") {
@@ -398,7 +399,7 @@ std::unique_ptr<ReplayBackend> ReplayBackend::Load(std::string_view text, std::s
         }
         if (node.parent >= 0) backend->m_nodes[node.parent].children.push_back(index);
         else backend->m_roots.push_back(index);
-        if (node.name == "NowPlayingIndicator") {
+        if (node.name == apple_ui::kPlayingIndicator) {
             auto shown = node.properties.find("Visibility");
             if (shown != node.properties.end() && shown->second.text == "Visible") bars.push_back(index);
         }

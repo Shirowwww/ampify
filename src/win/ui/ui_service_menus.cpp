@@ -206,7 +206,7 @@ bool AddMenuEntries(UiService::Shared& shared, WindowContext& context) {
     xaml::UIElement input = context.menuInput.get();
     xaml::XamlRoot root = input ? input.XamlRoot() : nullptr;
     if (!root) return true;
-    bool app = InsideNamed(context.menuSource.get(), L"PaneHeaderGrid");
+    bool app = InsideNamed(context.menuSource.get(), apple_ui::wide::kSidebarHeader);
     const std::vector<UiControl>& entries = app ? context.appEntries : context.contextEntries;
     if (entries.empty()) return true;
     for (const primitives::Popup& popup : media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {

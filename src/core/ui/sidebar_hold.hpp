@@ -48,6 +48,9 @@ inline PinFace PinButtonFace(bool pinned) {
     return {L"\xE718", "sidebar.pin"};
 }
 
+inline constexpr double kSidebarMoreWidth = 32;     // Apple's "···" before its first layout
+inline constexpr double kSidebarHeaderSpacing = 2;  // between "···", the pin and Ampify's entry
+
 // The right margin that puts a button of the sidebar's header just left of "···" (whose own right margin and width
 // are given), `spacing` apart, plus the room of the buttons already standing there.
 inline double LeftOfMoreMargin(double moreRight, double moreWidth, double spacing, double taken = 0) {

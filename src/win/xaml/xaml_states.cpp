@@ -42,6 +42,7 @@
 #include "../theme/gradient_brush.hpp"
 #include "xaml_host.hpp"
 #include "xaml_backend_detail.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -338,7 +339,7 @@ void XamlTreeBackend::FollowPointer(theme::NodeId id, const xaml::UIElement& ele
     }
     // The play bar's artwork: its hover's end went unseen under a filter, and these lines say which event came.
     auto named = element.try_as<xaml::FrameworkElement>();
-    const bool traced = named && named.Name() == L"ThumbnailHoverGrid";
+    const bool traced = named && named.Name() == apple_ui::wide::kSongDisplayArtwork;
     if (traced) NoteArtworkFilter("hover followed on " + std::to_string(id % 100000));
     auto leave = [this, alive, id, weak, traced](bool exited) {
         return [this, alive, id, weak, exited, traced](IInspectable const&,
@@ -428,7 +429,7 @@ void XamlTreeBackend::OnState(theme::NodeId id, theme::Trigger trigger, bool on)
             auto handlers = m_hoverHandlers.find(id);
             xaml::FrameworkElement element{nullptr};
             if (handlers != m_hoverHandlers.end()) element = handlers->second.element.get().try_as<xaml::FrameworkElement>();
-            if (element && element.Name() == L"ThumbnailHoverGrid") {
+            if (element && element.Name() == apple_ui::wide::kSongDisplayArtwork) {
                 NoteArtworkFilter("hover " + std::string(on ? "on " : "off ") + std::to_string(id % 100000));
             }
         }
@@ -512,7 +513,7 @@ void AddScrubberKeys(StateKeys& result, std::string_view property, bool thumb) {
 }
 
 bool IsScrubber(const controls::Control& control) {
-    return control && ShortName(Utf8(winrt::get_class_name(control))) == "ScrubberControl";
+    return control && ShortName(Utf8(winrt::get_class_name(control))) == apple_ui::kScrubber;
 }
 
 StateKeys PointerStateKeys(const controls::Control& control, std::string_view property) {

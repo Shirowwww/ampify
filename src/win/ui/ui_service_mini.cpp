@@ -30,7 +30,7 @@ constexpr wchar_t kIconFonts[] = L"Segoe Fluent Icons, Segoe MDL2 Assets";
 
 // The display's grid (Grid#LCD inside MiniNowPlayingControl#LCD).
 controls::Grid FindDisplay(const xaml::UIElement& content) {
-    return FindBreadthFirstNamed<controls::Grid>(content, L"LCD", kDisplaySearchLimit);
+    return FindBreadthFirstNamed<controls::Grid>(content, apple_ui::wide::kSongDisplay, kDisplaySearchLimit);
 }
 
 void ShowStar(const primitives::ToggleButton& star, bool favorite) {

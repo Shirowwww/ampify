@@ -20,6 +20,7 @@
 #include "../../core/player/player_state.hpp"
 #include "../../core/theme/color.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <inspectable.h>
 #include <winrt/Windows.Foundation.h>
@@ -368,7 +369,7 @@ std::string MakeRoom(const xaml::FrameworkElement& stack, double added) {
                 columns.GetAt(column).Width(xaml::GridLengthHelper::Auto());
                 widened += " " + winrt::to_string(grid.Name()) + " column";
             }
-            if (grid.Name() == L"TransportGrid") break;
+            if (grid.Name() == apple_ui::wide::kTransportRow) break;
         }
         child = parent;
     }
@@ -504,7 +505,7 @@ void AddPlayerControls(const xaml::UIElement& playerRoot, const xaml::UIElement&
     try {
         g_journal = &journal;
         if (!playerRoot || !mainRoot || !g_shown) return;
-        auto transport = FindNamed(playerRoot, L"TransportControl");
+        auto transport = FindNamed(playerRoot, apple_ui::wide::kTransport);
         auto stack = transport ? FindFirst<controls::StackPanel>(transport) : nullptr;
         auto model = stack && stack.Children().Size() > 0 ? stack.Children().GetAt(0).try_as<xaml::FrameworkElement>()
                                                          : nullptr;
@@ -534,7 +535,8 @@ void AddPlayerControls(const xaml::UIElement& playerRoot, const xaml::UIElement&
         state.model = winrt::make_weak(model);
         state.transport = winrt::make_weak(transport);
         auto row = xaml::Media::VisualTreeHelper::GetParent(transport).try_as<controls::Grid>();
-        state.row = row && row.Name() == L"TransportGrid" ? winrt::make_weak(row) : winrt::weak_ref<controls::Grid>{};
+        const bool transportRow = row && row.Name() == apple_ui::wide::kTransportRow;
+        state.row = transportRow ? winrt::make_weak(row) : winrt::weak_ref<controls::Grid>{};
         state.rowFitted = false;
         state.rowSeen = -1;
         state.added = 0;
@@ -659,7 +661,7 @@ xaml::FrameworkElement MainLyricsView(LyricsViewSeen& seen) {
     xaml::Window window = AppWindowOf(WindowRole::Main);
     auto content = window ? window.Content() : nullptr;
     if (!content) return nullptr;
-    const winrt::hstring wanted = winrt::to_hstring(amp::kClassKaraokeLyricsView);
+    const winrt::hstring wanted = winrt::to_hstring(apple_ui::kLyricsViewClass);
     ampify::ActivityScope activity("player buttons tree search");
     auto found = FindBreadthFirst(content, kSearchLimit, [&](const xaml::FrameworkElement& element) {
         return winrt::get_class_name(element) == wanted;
@@ -827,7 +829,7 @@ bool SetPlayingFavorite(bool favorite) noexcept {
 
 bool SetMainPlayerVolume(double gain) noexcept {
     try {
-        auto control = MainWindowButton(L"VolumeControl");
+        auto control = MainWindowButton(apple_ui::wide::kVolume);
         if (!control) {
             NoteVolumeProblem("no VolumeControl in the main window");
             return false;

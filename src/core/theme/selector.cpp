@@ -1,4 +1,5 @@
 #include "selector.hpp"
+#include "../ui/apple_names.hpp"
 
 #include <string>
 #include <string_view>
@@ -142,7 +143,8 @@ Specificity SpecificityOf(const Selector& selector) {
 // The types that root Apple's player windows: a selector must name one of them to reach an element there.
 bool NamesAPlayer(const Selector& selector) {
     for (const Compound& compound : selector.parts) {
-        for (std::string_view root : {"FullScreenPlayerPage", "FullScreenPlayerView", "MiniPlayerPage", "MiniPlayerView"}) {
+        for (std::string_view root :
+             {"FullScreenPlayerPage", apple_ui::kFullScreenView, "MiniPlayerPage", "MiniPlayerView"}) {
             if (compound.type == root || compound.type.ends_with("." + std::string(root))) return true;
         }
     }

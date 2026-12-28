@@ -306,7 +306,7 @@ void Discover(UiService::Shared& shared, const std::shared_ptr<WindowContext>& c
 
             auto element = node.try_as<xaml::FrameworkElement>();
             bool isPage = probe.Is(uirender::kProbePage);
-            bool isSettings = isPage && probe.className.find("PlaybackSettingsPage") != std::string::npos;
+            bool isSettings = isPage && probe.className.find(apple_ui::kPlaybackSettingsPage) != std::string::npos;
             if (isPage) pages++;
             if (isSettings) settings = element;
             if (isPage && probe.className.find("MainSettingsPage") != std::string::npos) mainSettings = element;

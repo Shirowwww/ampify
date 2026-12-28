@@ -728,7 +728,7 @@ namespace {
 // laid out, a few layout passes after Loaded.
 bool CaptureSettingsStyle(UiService::Shared& shared, const xaml::FrameworkElement& page) {
     StyleProbe probe;
-    CaptureStyleProbe(page, probe, "PlaybackSettingsPage");
+    CaptureStyleProbe(page, probe, apple_ui::kPlaybackSettingsPage);
     if (probe.Found() == 0) return false;
     shared.probe = probe;
     shared.Once("settings-style", "Settings: the look of Apple's settings copied from the Playback page (" +

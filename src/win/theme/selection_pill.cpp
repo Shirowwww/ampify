@@ -18,6 +18,7 @@
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/xaml_ending.hpp"
 #include "../xaml/xaml_host.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -36,7 +37,6 @@ namespace controls = xaml::Controls;
 namespace media = xaml::Media;
 using winrt::Windows::Foundation::Numerics::float3;
 
-constexpr std::wstring_view kPillName = L"SelectionIndicator";
 constexpr int kSearchDepth = 40;
 constexpr int kPillDepth = 26;  // the pills sit 14 to 20 levels under the pane's grid (1.1792, nested groups)
 constexpr int kRootReach = 8;   // from a pill's holder up to its entry: 4 levels in the sidebar, 3 in a row of tabs
@@ -49,7 +49,7 @@ void Pills(const xaml::DependencyObject& parent, int depth, std::vector<xaml::Fr
     VisitDepthFirst(parent, depth, [&](const xaml::DependencyObject& child) {
         auto element = child.try_as<xaml::FrameworkElement>();
         if (element && element.Visibility() != xaml::Visibility::Visible) return TreeStep::Past;
-        if (element && element.Name() == kPillName) {
+        if (element && element.Name() == apple_ui::wide::kSelectionBar) {
             shown.push_back(element);
             if (element.Opacity() != 0) lit.push_back(element);
             return TreeStep::Past;
@@ -168,7 +168,7 @@ void SelectionPill::Leave() noexcept {
 // Windows' animation effects off it starts none, and only the new one does.
 void SelectionPill::Changed(const controls::NavigationView& navigation) {
     const bool top = navigation.PaneDisplayMode() == controls::NavigationViewPaneDisplayMode::Top;
-    const wchar_t* entriesName = top ? L"TopNavGrid" : L"PaneContentGrid";
+    const wchar_t* entriesName = top ? L"TopNavGrid" : apple_ui::wide::kSidebarColumn;
     auto entries = FindDepthFirstNamed<controls::Grid>(navigation, entriesName, kSearchDepth);
     std::vector<xaml::FrameworkElement> shown;
     std::vector<xaml::FrameworkElement> lit;

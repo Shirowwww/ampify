@@ -66,7 +66,7 @@ xaml::FrameworkElement DialogPart(const xaml::DependencyObject& node, const wcha
 // the content is then measured at the viewport's height and clipped, never scrolled. Auto measures it at its full
 // height and scrolls what passes the frame's MaxHeight.
 void LetDialogContentScroll(const controls::ContentDialog& dialog) {
-    if (auto scroller = DialogPart(dialog, L"ContentScrollViewer").try_as<controls::ScrollViewer>()) {
+    if (auto scroller = DialogPart(dialog, apple_ui::wide::kDialogScroller).try_as<controls::ScrollViewer>()) {
         scroller.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
     }
 }

@@ -17,6 +17,7 @@
 #include "../../core/base/i18n.hpp"
 #include "../ui/ui_renderer.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -27,7 +28,6 @@ namespace controls = xaml::Controls;
 namespace media = xaml::Media;
 
 constexpr wchar_t kName[] = L"AmpifyFillButton";
-constexpr wchar_t kShrinkName[] = L"ExitFullScreenButton";  // Apple's, beside its close button
 constexpr wchar_t kFillGlyph[] = L"";                 // Segoe Fluent Icons: FullScreen
 constexpr wchar_t kWindowGlyph[] = L"";               // BackToWindow
 constexpr wchar_t kIconFont[] = L"Segoe Fluent Icons,Segoe MDL2 Assets";
@@ -92,7 +92,7 @@ void ShowFillButton(const xaml::UIElement& root, bool filled, std::function<void
         Press() = std::move(press);
         auto button = FindBreadthFirstNamed(root, kName, kSearchLimit).try_as<controls::Button>();
         if (!button) {
-            xaml::FrameworkElement shrink = FindBreadthFirstNamed(root, kShrinkName, kSearchLimit);
+            xaml::FrameworkElement shrink = FindBreadthFirstNamed(root, apple_ui::wide::kExitFullScreen, kSearchLimit);
             auto panel = shrink ? media::VisualTreeHelper::GetParent(shrink).try_as<controls::Panel>() : nullptr;
             uint32_t index = 0;
             if (!panel || !panel.Children().IndexOf(shrink, index)) return;

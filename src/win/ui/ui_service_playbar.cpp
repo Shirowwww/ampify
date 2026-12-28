@@ -606,8 +606,8 @@ void QueueSongRoom(const UiEventSink& sink, const std::shared_ptr<WindowContext>
 
 void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context) {
     const std::vector<ProbeNode>& nodes = context->probe;
-    std::optional<int> display = uirender::FindByName(nodes, "LCD");
-    std::optional<int> toggles = uirender::FindByName(nodes, "NowPlayingToggleButtons");
+    std::optional<int> display = uirender::FindByName(nodes, apple_ui::kSongDisplay);
+    std::optional<int> toggles = uirender::FindByName(nodes, apple_ui::kToggleButtons);
     if (!display || !toggles) return;
     auto displayElement = context->probeObjects[*display].get().try_as<xaml::FrameworkElement>();
     auto togglesElement = context->probeObjects[*toggles].get().try_as<xaml::FrameworkElement>();
@@ -622,7 +622,7 @@ void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowConte
     context->songFitting = false;
     context->songMaxWidth.reset();
     WeakContext weakContext = context;
-    std::optional<int> transport = uirender::FindByName(nodes, "TransportControl");
+    std::optional<int> transport = uirender::FindByName(nodes, apple_ui::kTransport);
     context->songDisplay = winrt::make_weak(displayElement);
     if (transport) {
         if (auto element = context->probeObjects[*transport].get().try_as<xaml::FrameworkElement>()) {

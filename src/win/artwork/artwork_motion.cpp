@@ -29,6 +29,7 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -129,15 +130,18 @@ controls::Panel FindArtworkFrame(const xaml::DependencyObject& root, MotionPlace
     xaml::DependencyObject scope = root;
     int limit = kMiniSearchLimit;
     if (place == MotionPlace::Playbar) {
-        scope = FindBreadthFirst(root, kWindowSearchLimit, [](const auto& element) { return Named(element, L"ThumbnailHoverGrid"); });
+        scope = FindBreadthFirst(root, kWindowSearchLimit, [](const auto& element) {
+            return Named(element, apple_ui::wide::kSongDisplayArtwork);
+        });
     } else if (place == MotionPlace::FullScreen) {
         scope = FindBreadthFirst(root, kWindowSearchLimit, [](const auto& element) {
-            return std::wstring_view(winrt::get_class_name(element)).ends_with(L"FullScreenPlayerView");
+            return std::wstring_view(winrt::get_class_name(element)).ends_with(apple_ui::wide::kFullScreenView);
         });
         limit = kWindowSearchLimit;
     }
     if (!scope) return nullptr;
-    auto artwork = FindBreadthFirst(scope, limit, [](const auto& element) { return Named(element, L"ActualArtwork"); });
+    auto artwork = FindBreadthFirst(
+        scope, limit, [](const auto& element) { return Named(element, apple_ui::wide::kArtwork); });
     if (!artwork) return nullptr;
     int count = xaml::Media::VisualTreeHelper::GetChildrenCount(artwork);
     for (int child = 0; child < count; child++) {

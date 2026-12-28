@@ -36,6 +36,7 @@
 #include "../xaml/tree_search.hpp"
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <windows.h>  // last: its macros would rename members of the projection headers above
 
@@ -66,9 +67,7 @@ constexpr int64_t kSharpMs = 1000;              // the words of a host far from 
 constexpr int kHotBefore = 4;                   // hosts read at every tick around the last bound one (main and
 constexpr int kHotAfter = 8;                    // background hosts alternate: about two lines before, four after)
 constexpr int kLineSearchDepth = 12;            // parents walked up from a host to its line
-constexpr wchar_t kLineClass[] = L"AMP.UI.Views.KaraokeLyricsLine";
 constexpr double kAfterLineMs = 30000;          // the edge's animation outlasts its line: it never ends while shown
-constexpr wchar_t kViewClass[] = L"AMP.UI.Views.KaraokeLyricsView";
 constexpr wchar_t kMainHost[] = L"WordByWordHost";
 constexpr wchar_t kBackgroundHost[] = L"BackgroundWordByWordHost";
 constexpr wchar_t kEdge[] = L"Edge";
@@ -445,7 +444,7 @@ std::optional<size_t> WordCount(const std::vector<FoundRow>& found, bool spoken 
 xaml::DependencyObject LineOf(const xaml::DependencyObject& host) {
     xaml::DependencyObject at = host;
     for (int depth = 0; at && depth < kLineSearchDepth; ++depth) {
-        if (winrt::get_class_name(at) == kLineClass) return at;
+        if (winrt::get_class_name(at) == apple_ui::wide::kLyricsLineClass) return at;
         at = media::VisualTreeHelper::GetParent(at);
     }
     return nullptr;
@@ -733,7 +732,8 @@ void FindViews(Follower& follower) {
             if (object.try_as<controls::ListViewBase>() || object.try_as<controls::ItemsRepeater>()) {
                 return TreeStep::Past;
             }
-            if (!object.try_as<controls::UserControl>() || winrt::get_class_name(object) != kViewClass) {
+            if (!object.try_as<controls::UserControl>() ||
+                winrt::get_class_name(object) != apple_ui::wide::kLyricsViewClass) {
                 return TreeStep::Into;
             }
             auto element = object.try_as<xaml::FrameworkElement>();

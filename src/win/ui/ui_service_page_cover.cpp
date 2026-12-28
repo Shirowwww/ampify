@@ -76,12 +76,6 @@ constexpr int kSelectionBarDepth = 26;  // and the bars 14 to 20 levels under th
 void HideSelectionBars(WindowContext& context, const xaml::DependencyObject& parent, int depth) {
     VisitDepthFirst(parent, depth, [&](const xaml::DependencyObject& child) {
         auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == L"SelectionIndicator") {
-            if (element.Opacity() != 0) {
-                context.hiddenBars.emplace_back(element, element.Opacity());
-                element.Opacity(0);
-            }
-            continue;
         if (!element || element.Name() != apple_ui::wide::kSelectionBar) return TreeStep::Into;
         if (element.Opacity() != 0) {
             context.hiddenBars.emplace_back(element, element.Opacity());
@@ -122,7 +116,7 @@ void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const co
         owner->coveredSelection = selected;
         sidebar.SelectedItem(nullptr);
     }
-    if (auto pane = FindDepthFirstNamed(sidebar, L"PaneContentGrid", kPaneDepth)) {
+    if (auto pane = FindDepthFirstNamed(sidebar, apple_ui::wide::kSidebarColumn, kPaneDepth)) {
         HideSelectionBars(*owner, pane, kSelectionBarDepth);
         WatchSelectionBars(owner, sidebar);
     }
@@ -347,7 +341,7 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
     };
     context.coveredNavigated = frame.Navigated(
         [leave](IInspectable const&, xaml::Navigation::NavigationEventArgs const&) noexcept { leave(); });
-    if (std::optional<int> nav = uirender::FindByName(context.probe, "NavView");
+    if (std::optional<int> nav = uirender::FindByName(context.probe, apple_ui::kNavigation);
         nav && *nav < static_cast<int>(context.probeObjects.size())) {
         if (auto sidebar = context.probeObjects[*nav].get().try_as<controls::NavigationView>()) {
             // Cleared before Ampify listens: after a click on the item already selected, WinUI holds back an ItemInvoked

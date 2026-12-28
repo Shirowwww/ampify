@@ -14,6 +14,7 @@
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../../core/ui/user_order.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -36,7 +37,6 @@ namespace media = winrt::Microsoft::UI::Xaml::Media;
 using winrt::Windows::Foundation::IInspectable;
 using Items = winrt::Windows::Foundation::Collections::IVector<IInspectable>;
 
-constexpr wchar_t kPlaylistsId[] = L"Sidebar_Header_Playlists";
 constexpr std::size_t kSearchLimit = 4000;
 constexpr unsigned kEmptyPassesBeforeSearch = 3;
 
@@ -95,7 +95,7 @@ controls::NavigationViewItem FindGroup() {
     xaml::Window window = AppWindowOf(WindowRole::Main);
     if (!window || !window.Content()) return nullptr;
     return FindBreadthFirst<controls::NavigationViewItem>(window.Content(), kSearchLimit, [](const auto& item) {
-        return xaml::Automation::AutomationProperties::GetAutomationId(item) == kPlaylistsId;
+        return xaml::Automation::AutomationProperties::GetAutomationId(item) == apple_ui::wide::kPlaylistsGroupId;
     });
 }
 

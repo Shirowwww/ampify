@@ -73,6 +73,8 @@
 #include "../artwork/artwork_motion.hpp"
 #include "../apple/mini_player_window.hpp"
 #include "../theme/selection_pill.hpp"
+#include "../../core/ui/apple_names.hpp"
+#include "../../core/ui/own_names.hpp"
 #include "ui_motion.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/xaml_host.hpp"

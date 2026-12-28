@@ -21,6 +21,7 @@
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -115,7 +116,7 @@ constexpr double kSoftPicture = 0.9;
 // The picture of an artwork: its Image#StaticArtwork, a few levels down.
 xaml::Controls::Image PictureOf(const xaml::FrameworkElement& artwork) {
     constexpr size_t kLevels = 64;  // ArtworkImage > AspectRatioGrid > Image: a handful of elements
-    return FindBreadthFirstNamed<xaml::Controls::Image>(artwork, L"StaticArtwork", kLevels);
+    return FindBreadthFirstNamed<xaml::Controls::Image>(artwork, apple_ui::wide::kArtworkPicture, kLevels);
 }
 
 // Apple asks its catalog picture at its cap's width and the artwork's height: an editorial playlist's cover lifted to

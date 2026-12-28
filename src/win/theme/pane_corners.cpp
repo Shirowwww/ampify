@@ -13,6 +13,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 #include "../../core/theme/pane.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -24,11 +25,9 @@ using winrt::Windows::Foundation::Numerics::float2;
 
 namespace {
 
-constexpr wchar_t kPaneName[] = L"PaneRoot";
-
 // The SplitView whose template holds `pane` as its pane: the pane is a child of the template's root grid.
 controls::SplitView OwnerOf(const controls::Grid& pane) {
-    if (pane.Name() != kPaneName) return nullptr;
+    if (pane.Name() != apple_ui::wide::kSidebarPane) return nullptr;
     xaml::DependencyObject root = media::VisualTreeHelper::GetParent(pane);
     return root ? media::VisualTreeHelper::GetParent(root).try_as<controls::SplitView>() : nullptr;
 }

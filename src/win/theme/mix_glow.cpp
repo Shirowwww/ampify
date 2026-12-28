@@ -17,6 +17,7 @@
 #include "../../core/audio/audio_share.hpp"
 #include "../../core/base/i18n.hpp"
 #include "../../core/base/journal.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -57,16 +58,11 @@ using winrt::Windows::Foundation::Numerics::float2;
 using winrt::Windows::Foundation::Numerics::float3;
 using Clock = std::chrono::steady_clock;
 
-constexpr wchar_t kScrubberClass[] = L"AMP.UI.Controls.ScrubberControl";
 constexpr wchar_t kTimeName[] = L"CurrentTime";
-constexpr wchar_t kPlayedName[] = L"HorizontalDecreaseRect";  // the line's part played, in Apple's template
 constexpr int kSearchLimit = 6000;   // elements walked in a window to find the line
 constexpr int kPartLimit = 80;       // the line's template holds a few dozen
 constexpr int kDisplayLimit = 400;   // the song's display, the line's template included, holds a few hundred
 constexpr int kMaxSeenLevels = 40;   // from the line up to the window's root
-constexpr wchar_t kArtistName[] = L"ArtistTitleTickerTape";  // the display's "Artist — Album" line
-constexpr wchar_t kArtistTextName[] = L"ScrollingText";        // its text, in the ticker's template
-constexpr wchar_t kBarName[] = L"TransportBar";  // Apple's play bar, whose edge a theme may draw (Fluent)
 constexpr int kSpanAll = 64;         // rows and columns the layer spans: all of the grid's
 constexpr float kLabelGap = 2;       // between the line and the label under it
 constexpr int kBelowLevels = 3;      // parents of the line's grid looked through for what lies under the line
@@ -150,7 +146,7 @@ xaml::FrameworkElement BarOf(const xaml::FrameworkElement& scrubber) {
     xaml::DependencyObject at = scrubber;
     for (int level = 0; at && level < kMaxSeenLevels; level++) {
         auto element = at.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == kBarName) return element;
+        if (element && element.Name() == apple_ui::wide::kPlayBar) return element;
         at = media::VisualTreeHelper::GetParent(at);
     }
     return nullptr;
@@ -162,15 +158,15 @@ Line FindLine(const xaml::DependencyObject& root) {
     Line line;
     VisitBreadthFirst(root, kSearchLimit, [&](const xaml::DependencyObject& node) {
         auto scrubber = node.try_as<xaml::FrameworkElement>();
-        if (!scrubber || winrt::get_class_name(scrubber) != kScrubberClass) return TreeStep::Into;
+        if (!scrubber || winrt::get_class_name(scrubber) != apple_ui::wide::kScrubberClass) return TreeStep::Into;
         auto grid = media::VisualTreeHelper::GetParent(scrubber).try_as<controls::Grid>();
         if (!grid) return TreeStep::Into;
         auto time = FindBreadthFirstNamed(grid, kTimeName, kDisplayLimit).try_as<controls::TextBlock>();
-        auto played = time ? FindBreadthFirstNamed(scrubber, kPlayedName, kPartLimit) : nullptr;
+        auto played = time ? FindBreadthFirstNamed(scrubber, apple_ui::wide::kScrubberPlayed, kPartLimit) : nullptr;
         if (!played) return TreeStep::Into;
         xaml::FrameworkElement bar = BarOf(scrubber);
-        xaml::FrameworkElement artist = FindBreadthFirstNamed(grid, kArtistName, kDisplayLimit);
-        if (!artist && bar) artist = FindBreadthFirstNamed(bar, kArtistName, kDisplayLimit);
+        xaml::FrameworkElement artist = FindBreadthFirstNamed(grid, apple_ui::wide::kArtistTicker, kDisplayLimit);
+        if (!artist && bar) artist = FindBreadthFirstNamed(bar, apple_ui::wide::kArtistTicker, kDisplayLimit);
         line = Line{grid, scrubber, played, time, artist, bar};
         return TreeStep::Stop;
     });
@@ -270,7 +266,8 @@ comp::SpriteVisual MakeSheen(const comp::Compositor& compositor, comp::Compositi
 void TakeArtist(Spot& spot, const xaml::FrameworkElement& artist) {
     spot.artist = winrt::make_weak(artist);
     spot.artistText = {};
-    if (auto text = FindBreadthFirstNamed(artist, kArtistTextName, kPartLimit).try_as<controls::TextBlock>()) {
+    auto ticker = FindBreadthFirstNamed(artist, apple_ui::wide::kTickerText, kPartLimit);
+    if (auto text = ticker.try_as<controls::TextBlock>()) {
         spot.artistText = winrt::make_weak(text);
     }
 }
@@ -281,8 +278,9 @@ void FindArtistAgain(Spot& spot) {
     auto bar = spot.bar.get();
     if (!bar || spot.artist.get()) return;
     auto grid = spot.grid.get();
-    xaml::FrameworkElement artist = grid ? FindBreadthFirstNamed(grid, kArtistName, kDisplayLimit) : nullptr;
-    if (!artist) artist = FindBreadthFirstNamed(bar, kArtistName, kDisplayLimit);
+    xaml::FrameworkElement artist{nullptr};
+    if (grid) artist = FindBreadthFirstNamed(grid, apple_ui::wide::kArtistTicker, kDisplayLimit);
+    if (!artist) artist = FindBreadthFirstNamed(bar, apple_ui::wide::kArtistTicker, kDisplayLimit);
     if (!artist) return;
     spot.artistHidden.PutBackAll();  // the one gone, if it was standing aside
     TakeArtist(spot, artist);

@@ -13,6 +13,7 @@
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -34,7 +35,6 @@ namespace xaml = winrt::Microsoft::UI::Xaml;
 namespace controls = winrt::Microsoft::UI::Xaml::Controls;
 using winrt::Windows::Foundation::IInspectable;
 
-constexpr wchar_t kContentFrame[] = L"ContentFrame";
 constexpr int kWalkLimit = 8000;       // elements walked under the page to find its lists
 constexpr std::uint32_t kRowLimit = 20000;  // items read in one list: a library of that size is rare
 constexpr double kMiddle = 0.5;        // the row is brought to the middle of the page, clear of the playback bar
@@ -107,7 +107,7 @@ bool RevealIn(const controls::ItemsRepeater& repeater) {
 }
 
 xaml::DependencyObject PageRoot(const xaml::DependencyObject& content) {
-    return FindBreadthFirstNamed<controls::Frame>(content, kContentFrame, kWalkLimit);
+    return FindBreadthFirstNamed<controls::Frame>(content, apple_ui::wide::kPagesFrame, kWalkLimit);
 }
 
 }  // namespace

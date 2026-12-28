@@ -8,6 +8,7 @@
 #include "../xaml/xaml_chrome.hpp"
 
 #include "../../core/base/journal.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -105,7 +106,7 @@ Marquee& State() {
 
 bool Scrollable(const controls::TextBlock& text) {
     if (!text.IsTextTrimmed() || text.TextWrapping() != xaml::TextWrapping::NoWrap) return false;
-    if (text.Name() == L"ScrollingText") return false;  // Apple's ticker tape scrolls on its own
+    if (text.Name() == apple_ui::wide::kTickerText) return false;  // Apple's ticker tape scrolls on its own
     auto alignment = text.HorizontalAlignment();
     bool leftEdge = alignment == xaml::HorizontalAlignment::Left || alignment == xaml::HorizontalAlignment::Stretch;
     return leftEdge && text.FlowDirection() == xaml::FlowDirection::LeftToRight && text.ActualWidth() > 8;

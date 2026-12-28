@@ -16,6 +16,7 @@
 #include "../../core/player/amp_abi.hpp"
 #include "../../core/theme/properties.hpp"
 #include "../xaml/winrt_abi.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -36,11 +37,11 @@ struct AppleSpec {
 };
 
 constexpr AppleSpec kSpecs[] = {
-    {"TrackHeight", amp::kClassScrubberControl, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
+    {"TrackHeight", apple_ui::kScrubberClass, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
      amp::slot::kScrubberTrackHeightProperty, AppleKind::Length},
-    {"TrackRectRadius", amp::kClassScrubberControl, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
+    {"TrackRectRadius", apple_ui::kScrubberClass, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
      amp::slot::kScrubberTrackRectRadiusProperty, AppleKind::Length},
-    {"ThumbVisibility", amp::kClassScrubberControl, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
+    {"ThumbVisibility", apple_ui::kScrubberClass, amp::kIidScrubberControl, amp::kIidScrubberControlStatics,
      amp::slot::kScrubberThumbVisibilityProperty, AppleKind::Visibility},
 };
 

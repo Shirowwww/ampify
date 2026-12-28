@@ -25,6 +25,7 @@
 #include "../../core/ui/topbar.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -328,7 +329,7 @@ void NoteArtworkFilter(const std::string& line) noexcept {
 void KeepVeilOnArtwork(const xaml::FrameworkElement& artwork) noexcept {
     try {
         if (!artwork) return;
-        xaml::FrameworkElement picture = NamedBelow(artwork, L"ActualArtwork");
+        xaml::FrameworkElement picture = NamedBelow(artwork, apple_ui::wide::kArtwork);
         xaml::FrameworkElement veil = NamedBelow(artwork, L"ArtworkHoverContent");
         if (!picture || !veil) return;
         std::string line = "Bar artwork: slot " + BoxText(artwork) + ", picture " + BoxText(picture) + " " +

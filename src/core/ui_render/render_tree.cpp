@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../ui/own_names.hpp"
+
 namespace ampify::uirender {
 
 namespace {
@@ -142,7 +144,7 @@ RenderNode BuildRenderTree(const Json& tree, const std::string& rootId) {
     return root;
 }
 
-constexpr std::string_view kOwnPrefix = "AMPIFY_";
+constexpr std::string_view kOwnPrefix = own_ui::kPrefix;
 
 std::string ElementName(std::string_view elementId, std::string_view nodeId) {
     return std::string(kOwnPrefix) + Sanitized(elementId, '_', true, false) + "_" + Sanitized(nodeId, '_', true, true);

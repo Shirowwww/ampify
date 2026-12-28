@@ -8,6 +8,7 @@
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -36,7 +37,6 @@ namespace media = xaml::Media;
 namespace imaging = xaml::Media::Imaging;
 using winrt::Windows::Foundation::IInspectable;
 
-constexpr wchar_t kArtworkName[] = L"ActualArtwork";  // Apple's ArtworkImage in the full-screen player
 constexpr int kSearchLimit = 4000;                     // elements walked to find it
 constexpr auto kFade = std::chrono::milliseconds(150);
 constexpr double kResizeRatio = 0.1;  // a cover shown this much larger or smaller is judged again
@@ -89,7 +89,7 @@ T FindUnder(const xaml::DependencyObject& root, Match match) {
 // Apple's ArtworkImage builds its Image only once a song plays: null before.
 controls::Image ArtworkImage(const xaml::UIElement& root) {
     auto artwork = FindUnder<xaml::FrameworkElement>(
-        root, [](const xaml::FrameworkElement& element) { return element.Name() == kArtworkName; });
+        root, [](const xaml::FrameworkElement& element) { return element.Name() == apple_ui::wide::kArtwork; });
     if (!artwork) return nullptr;
     return FindUnder<controls::Image>(artwork, [](const controls::Image& found) { return found != State().overlay; });
 }

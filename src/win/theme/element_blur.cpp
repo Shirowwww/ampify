@@ -32,6 +32,7 @@
 #include "../../core/theme/css_values.hpp"
 #include "../artwork/image_effects.hpp"
 #include "../lyrics/lyrics_overlay.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -51,7 +52,7 @@ constexpr size_t kWithColours = 23;
 
 // Apple's footers under the lines of a scroller (the writers of the lyrics, at the end of their column). A filter on
 // the scroller never blurs them, wherever its edges fall: they are read, not sung, and blurred they cannot be.
-constexpr const wchar_t* kSharpFooters[] = {L"TimeBasedLyricsFooter"};
+constexpr const wchar_t* kSharpFooters[] = {apple_ui::wide::kLyricsFooter};
 constexpr float kNoFooter = 1.0e7f;  // the footer's top while none is laid out: below any content
 // Where the content stops blurring, in the copies' space: at the footer's top as scrolled (and moved by the element's
 // Translation, as the content inside the copies is), never above the element's own sharp middle.

@@ -21,6 +21,7 @@
 #include "../xaml/xaml_ending.hpp"
 #include "../../core/player/player_model.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -56,12 +57,8 @@ namespace controls = winrt::Microsoft::UI::Xaml::Controls;
 using winrt::Windows::Foundation::IInspectable;
 
 constexpr wchar_t kDisplayClass[] = L"AMP.UI.Views.NowPlayingControl";
-constexpr wchar_t kDisplayName[] = L"LCD";
 constexpr wchar_t kTitleName[] = L"TrackTitleTickerTape";
-constexpr wchar_t kArtistName[] = L"ArtistTitleTickerTape";
-constexpr wchar_t kTextName[] = L"ScrollingText";
 // The cover and what Apple lays over it under the pointer (Grid#ArtworkHoverContent): a press lands on that layer.
-constexpr wchar_t kArtworkName[] = L"ThumbnailHoverGrid";
 constexpr wchar_t kSongsFormat[] = L"ContentDescriptorList";  // what Apple's lists put on a dragged or copied song
 constexpr std::wstring_view kArtistAlbumSeparator = L" — ";  // Apple's "Artist — Album"
 constexpr auto kSearchEvery = std::chrono::seconds(5);
@@ -107,12 +104,12 @@ xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstrin
 xaml::FrameworkElement FindDisplay(const xaml::DependencyObject& root) {
     ampify::ActivityScope activity("player display tree search");
     return FindBreadthFirst(root, kSearchLimit, [](const xaml::FrameworkElement& element) {
-        return element.Name() == kDisplayName && winrt::get_class_name(element) == kDisplayClass;
+        return element.Name() == apple_ui::wide::kSongDisplay && winrt::get_class_name(element) == kDisplayClass;
     });
 }
 
 controls::TextBlock TextOf(const xaml::FrameworkElement& ticker) {
-    xaml::FrameworkElement text = ticker ? FindNamed(ticker, kTextName) : nullptr;
+    xaml::FrameworkElement text = ticker ? FindNamed(ticker, apple_ui::wide::kTickerText) : nullptr;
     return text ? text.try_as<controls::TextBlock>() : nullptr;
 }
 
@@ -349,7 +346,7 @@ void FindArtwork(const xaml::FrameworkElement& display, Links& state, Journal& j
     if (now < state.nextArtworkLook) return;
     state.nextArtworkLook = now + state.artworkWait;
     state.artworkWait = std::min<std::chrono::steady_clock::duration>(state.artworkWait * 2, kSearchEveryMax);
-    xaml::FrameworkElement artwork = FindNamed(display, kArtworkName);
+    xaml::FrameworkElement artwork = FindNamed(display, apple_ui::wide::kSongDisplayArtwork);
     if (!artwork || artwork == state.artwork.get()) return;  // the same cover keeps its handler
     MakeDraggable(artwork);
     state.artwork = winrt::make_weak(artwork);
@@ -385,7 +382,7 @@ void KeepDisplayLinks(Journal& journal) noexcept {
         auto content = window ? window.Content() : nullptr;
         xaml::FrameworkElement display = content ? FindDisplay(content) : nullptr;
         xaml::FrameworkElement title = display ? FindNamed(display, kTitleName) : nullptr;
-        xaml::FrameworkElement artist = display ? FindNamed(display, kArtistName) : nullptr;
+        xaml::FrameworkElement artist = display ? FindNamed(display, apple_ui::wide::kArtistTicker) : nullptr;
         if (!title || !artist) return;  // nothing loaded yet: Apple builds the tickers with the first song
         if (title != state.title.get()) {  // a display loaded again keeps its tickers and handlers
             Link(title, true);

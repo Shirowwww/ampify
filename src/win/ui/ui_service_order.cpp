@@ -178,7 +178,7 @@ controls::Button IconButton(UiService::Shared& shared, const wchar_t* glyph, con
 // What the list shows for an entry: an element's button by the element's name (its own text can be a value, such as
 // "55 %"), an unnamed control by its type without "Button" (AirPlayButton reads AirPlay), else what the entry says.
 std::string ShownLabel(const OrderEntry& entry, const std::vector<uirender::ModEntry>& mods) {
-    constexpr std::string_view kElementPrefix = "AMPIFY_";
+    constexpr std::string_view kElementPrefix = own_ui::kPrefix;
     if (entry.key.starts_with(kElementPrefix)) {
         const std::string id = entry.key.substr(kElementPrefix.size());
         for (const uirender::ModEntry& mod : mods) {

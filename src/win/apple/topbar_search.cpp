@@ -30,6 +30,7 @@
 #include "../xaml/xaml_backend_detail.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -209,7 +210,7 @@ void KeepPresenterShown(State& state) {
 
 // Apple's own state again, as the NavigationView works it out (NavigationView::UpdateIsClosedCompact).
 void PutBackPaneState(const controls::NavigationView& navigation) {
-    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
     if (!split) return;
     auto mode = split.DisplayMode();
     bool compact = mode == controls::SplitViewDisplayMode::CompactOverlay || mode == controls::SplitViewDisplayMode::CompactInline;
@@ -322,7 +323,7 @@ void WatchPresenter(State& state) {
 // keeps its place, so the sidebar's header does not move.
 void HideApples(State& state, const controls::NavigationView& navigation) {
     state.saved.Write(state.area, xaml::UIElement::VisibilityProperty(), winrt::box_value(xaml::Visibility::Collapsed));
-    state.appleBack = FindDepthFirstNamed<controls::Button>(navigation, L"NavigationViewBackButton", kSearchDepth);
+    state.appleBack = FindDepthFirstNamed<controls::Button>(navigation, apple_ui::wide::kSidebarBack, kSearchDepth);
     if (state.appleBack) {
         state.saved.Write(state.appleBack, xaml::UIElement::OpacityProperty(), winrt::box_value(0.0));
         state.saved.Write(state.appleBack, xaml::UIElement::IsHitTestVisibleProperty(), winrt::box_value(false));
@@ -370,8 +371,13 @@ void WatchFor(State& state, const xaml::DependencyObject& element, const xaml::D
 }
 
 void TakeHeader(State& state, const controls::NavigationView& navigation) {
-    state.header = FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneHeaderGrid", kSearchDepth);
-    state.title = state.header ? FindDepthFirstNamed<xaml::FrameworkElement>(state.header, L"AppName", kSearchDepth) : nullptr;
+    state.header =
+        FindDepthFirstNamed<xaml::FrameworkElement>(navigation, apple_ui::wide::kSidebarHeader, kSearchDepth);
+    state.title = nullptr;
+    if (state.header) {
+        state.title =
+            FindDepthFirstNamed<xaml::FrameworkElement>(state.header, apple_ui::wide::kSidebarTitle, kSearchDepth);
+    }
     WatchFor(state, state.appleBack, xaml::UIElement::VisibilityProperty());
     WatchFor(state, state.header, xaml::FrameworkElement::MarginProperty());
     WatchFor(state, state.title, xaml::FrameworkElement::MarginProperty());
@@ -529,7 +535,7 @@ std::optional<bool> TransportOnTop(State& state, const xaml::UIElement& content,
     auto bar = state.transport.get();
     if (!bar || !bar.IsLoaded()) {
         if (!search) return std::nullopt;
-        bar = FindDepthFirstNamed<xaml::FrameworkElement>(content, L"TransportBar", kSearchDepth);
+        bar = FindDepthFirstNamed<xaml::FrameworkElement>(content, apple_ui::wide::kPlayBar, kSearchDepth);
         state.transport = bar ? winrt::make_weak(bar) : winrt::weak_ref<xaml::FrameworkElement>{};
     }
     if (!bar) return true;
@@ -571,8 +577,9 @@ double CaptionHeight(const State& state, double scale) {
 double StripHeight(State& state, const xaml::UIElement& content, bool search) {
     auto pages = state.pages.get();
     if ((!pages || !pages.IsLoaded()) && search) {
-        auto split = FindDepthFirstNamed<controls::SplitView>(content, L"ContentSplitView", kSearchDepth);
-        pages = split ? FindDepthFirstNamed<xaml::FrameworkElement>(split, L"ContentRoot", kSearchDepth) : nullptr;
+        auto split = FindDepthFirstNamed<controls::SplitView>(content, apple_ui::wide::kPagesSplit, kSearchDepth);
+        pages = split ? FindDepthFirstNamed<xaml::FrameworkElement>(split, apple_ui::wide::kPagesRoot, kSearchDepth)
+                      : nullptr;
         state.pages = pages ? winrt::make_weak(pages) : winrt::weak_ref<xaml::FrameworkElement>{};
     }
     if (!pages || !pages.IsLoaded()) return kTopbarHeight;

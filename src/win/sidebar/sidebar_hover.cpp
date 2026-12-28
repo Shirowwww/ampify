@@ -14,6 +14,7 @@
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/sidebar_groups.hpp"
 #include "../../core/ui/sidebar_hold.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -346,7 +347,8 @@ void ReopenAfterRefusedClose() {
             if (!navigation.IsPaneOpen()) navigation.IsPaneOpen(true);
             RestoreOpenHeader(live);
             if (!live.pinHeader) return;
-            ShowIfCollapsed(FindDepthFirstNamed<controls::TextBlock>(live.pinHeader, L"AppName", kSearchDepth));
+            ShowIfCollapsed(
+                FindDepthFirstNamed<controls::TextBlock>(live.pinHeader, apple_ui::wide::kSidebarTitle, kSearchDepth));
             ShowIfCollapsed(live.more.get());
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
@@ -854,7 +856,9 @@ void FillApplesOverlay() {
         xaml::Window window = AppWindowOf(WindowRole::Main);
         xaml::UIElement content = window ? window.Content() : nullptr;
         navigation = content ? FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
-        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneRoot", kSearchDepth) : nullptr;
+        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, apple_ui::wide::kSidebarPane,
+                                                                              kSearchDepth)
+                               : nullptr;
         if (!pane) return;
         own.navigation = winrt::make_weak(navigation);
         own.pane = winrt::make_weak(pane);
@@ -903,7 +907,9 @@ void KeepSidebarOnHover(Journal& journal) noexcept {
         xaml::UIElement content = window ? window.Content() : nullptr;
         if (!content) return;
         auto navigation = FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth);
-        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneRoot", kSearchDepth) : nullptr;
+        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, apple_ui::wide::kSidebarPane,
+                                                                              kSearchDepth)
+                               : nullptr;
         if (!pane) return;
         state.window = WindowHandle(window);
         Take(state, navigation, pane);

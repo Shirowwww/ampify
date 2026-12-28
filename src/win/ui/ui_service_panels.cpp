@@ -199,12 +199,12 @@ ContentArea FindContentArea(const WindowContext& context, double windowHeight) {
     ContentArea area;
     auto bounds = [&context](std::string_view name) { return NamedBounds(context, name); };
     try {
-        std::optional<winrt::Windows::Foundation::Rect> bar = bounds("TransportBar");
-        if (auto frame = bounds("ContentFrame")) {
+        std::optional<winrt::Windows::Foundation::Rect> bar = bounds(apple_ui::kPlayBar);
+        if (auto frame = bounds(apple_ui::kPagesFrame)) {
             area = {frame->X, frame->Y, frame->Width, frame->Height};
         } else {
             area.top = 0;
-            if (auto pane = bounds("PaneRoot")) area.left = std::max(0.0f, pane->X + pane->Width);
+            if (auto pane = bounds(apple_ui::kSidebarPane)) area.left = std::max(0.0f, pane->X + pane->Width);
         }
         // Apple Music's pages run under its play bar, which is see-through: the host stops at the bar, above or below.
         if (bar && bar->Y < windowHeight / 2) {
@@ -282,10 +282,11 @@ bool PaintsNothing(const media::Brush& brush) {
 // Apple's own right pane (lyrics, Up Next), there but collapsed while closed: the column's neighbour, dressed by the theme.
 controls::Grid ApplesPane(const WindowContext& context) {
     constexpr int kPaneRootDepth = 3;
-    std::optional<int> index = uirender::FindByName(context.probe, "ContentSplitView");
+    std::optional<int> index = uirender::FindByName(context.probe, apple_ui::kPagesSplit);
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
     auto split = context.probeObjects[*index].get().try_as<xaml::DependencyObject>();
-    return split ? FindDepthFirstNamed(split, L"PaneRoot", kPaneRootDepth).try_as<controls::Grid>() : nullptr;
+    if (!split) return nullptr;
+    return FindDepthFirstNamed(split, apple_ui::wide::kSidebarPane, kPaneRootDepth).try_as<controls::Grid>();
 }
 
 // The column reads as one more panel of the window: the pages' fill or, when the theme leaves them bare on the window,
@@ -314,7 +315,7 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
     controls::Grid pages{nullptr};
     for (const auto& object : context.probeObjects) {
         auto grid = object.get().try_as<controls::Grid>();
-        if (!grid || grid.Name() != L"ContentRoot" || grid.ActualWidth() <= 0) continue;
+        if (!grid || grid.Name() != apple_ui::wide::kPagesRoot || grid.ActualWidth() <= 0) continue;
         if (RoomRight(grid) >= kPanelWidth) {
             pages = grid;
             break;
@@ -333,7 +334,7 @@ bool DockPanelPopup(WindowContext& context, const winrt::Windows::Foundation::Si
     // Without a theme, Apple's pages run under its see-through play bar at the window's top: the column starts below
     // the bar instead of over its buttons, a gap below it in a theme's room.
     const float barGap = ours ? 0.0f : 8.0f;
-    if (auto bar = NamedBounds(context, "TransportBar"); bar && bar->Y < size.Height / 2) {
+    if (auto bar = NamedBounds(context, apple_ui::kPlayBar); bar && bar->Y < size.Height / 2) {
         float top = bar->Y + bar->Height + barGap;
         if (bounds.Y < top) {
             bounds.Height = std::max(0.0f, bounds.Height - (top - bounds.Y) - barGap);
@@ -401,12 +402,12 @@ bool AnyPanelShown(const WindowContext& context) {
 
 // The grid of Apple's pages: the Grid#ContentRoot that holds Frame#ContentFrame (Apple has more than one ContentRoot).
 controls::Grid PagesGrid(const WindowContext& context) {
-    std::optional<int> index = uirender::FindByName(context.probe, "ContentFrame");
+    std::optional<int> index = uirender::FindByName(context.probe, apple_ui::kPagesFrame);
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
     xaml::DependencyObject node = context.probeObjects[*index].get();
     for (int up = 0; node && up < 12; up++) {
         auto grid = node.try_as<controls::Grid>();
-        if (grid && grid.Name() == L"ContentRoot") return grid;
+        if (grid && grid.Name() == apple_ui::wide::kPagesRoot) return grid;
         node = media::VisualTreeHelper::GetParent(node);
     }
     return nullptr;
@@ -423,7 +424,7 @@ double PushedRoom(const controls::Grid& pages) {
 
 // Apple's sidebar: the NavigationView inside Sidebar#MainSidebar.
 controls::NavigationView SidebarNavigation(const WindowContext& context) {
-    std::optional<int> index = uirender::FindByName(context.probe, "NavView");
+    std::optional<int> index = uirender::FindByName(context.probe, apple_ui::kNavigation);
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
     return context.probeObjects[*index].get().try_as<controls::NavigationView>();
 }
@@ -510,7 +511,7 @@ void ReleasePagesNow(WindowContext& context) {
 // Apple's own right pane (lyrics, Up Next) while it stands beside the pages: its width; 0 while it is closed or lies
 // over them (Apple's narrow layout).
 double ApplesPaneBeside(const WindowContext& context) {
-    std::optional<int> index = uirender::FindByName(context.probe, "ContentSplitView");
+    std::optional<int> index = uirender::FindByName(context.probe, apple_ui::kPagesSplit);
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return 0;
     auto split = context.probeObjects[*index].get().try_as<controls::SplitView>();
     if (!split || !split.IsPaneOpen()) return 0;

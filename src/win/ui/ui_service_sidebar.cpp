@@ -164,9 +164,7 @@ controls::Button MakeSidebarButton(bool active) {
     return button;
 }
 
-constexpr double kMoreButtonWidth = 32;  // Apple's "···" before its first layout
 constexpr double kHeaderButtonHeight = 28;  // the height of "···"
-constexpr double kHeaderSpacing = 2;
 
 // The sidebar's header (Apple's logo, its name and "···"), where Ampify's own entry stands with ampify.entry = header.
 // Nothing while the sidebar is folded: Apple hides the header then, and the entry stays in the list.
@@ -181,7 +179,7 @@ controls::Grid EntryHeader(const UiService::Shared& shared, const controls::Navi
 double PinRoom(const controls::Grid& header) {
     for (const xaml::UIElement& child : header.Children()) {
         auto pin = child.try_as<xaml::FrameworkElement>();
-        if (pin && pin.Name() == L"AMPIFY_SidebarPin") return pin.Width() + kHeaderSpacing;
+        if (pin && pin.Name() == own_ui::kSidebarPin) return pin.Width() + kSidebarHeaderSpacing;
     }
     return 0;
 }
@@ -189,13 +187,13 @@ double PinRoom(const controls::Grid& header) {
 // Just left of "···" (and of the hover sidebar's pin) and level with it. Read again on each update: a theme's @media
 // moves "···" as the window changes size, or writes its margin after the entry was placed.
 void KeepBesideMore(const controls::Grid& header, const controls::Button& button) {
-    xaml::Thickness margin{0, 0, kMoreButtonWidth + kHeaderSpacing, 0};
+    xaml::Thickness margin{0, 0, kSidebarMoreWidth + kSidebarHeaderSpacing, 0};
     for (const xaml::UIElement& child : header.Children()) {
         auto more = child.try_as<xaml::FrameworkElement>();
-        if (!more || more.Name() != L"MoreButton") continue;
+        if (!more || more.Name() != apple_ui::wide::kSidebarMore) continue;
         xaml::Thickness moreMargin = more.Margin();
-        double width = more.ActualWidth() > 0 ? more.ActualWidth() : kMoreButtonWidth;
-        double right = ampify::LeftOfMoreMargin(moreMargin.Right, width, kHeaderSpacing, PinRoom(header));
+        double width = more.ActualWidth() > 0 ? more.ActualWidth() : kSidebarMoreWidth;
+        double right = ampify::LeftOfMoreMargin(moreMargin.Right, width, kSidebarHeaderSpacing, PinRoom(header));
         margin = xaml::Thickness{0, moreMargin.Top, right, moreMargin.Bottom};
         controls::Grid::SetColumn(button, controls::Grid::GetColumn(more));
         controls::Grid::SetRow(button, controls::Grid::GetRow(more));
@@ -210,7 +208,7 @@ controls::Button MakeHeaderButton(const controls::Grid& header, const UiControl&
     button.HorizontalAlignment(xaml::HorizontalAlignment::Right);
     button.HorizontalContentAlignment(xaml::HorizontalAlignment::Center);
     button.VerticalAlignment(xaml::VerticalAlignment::Center);
-    button.Width(kMoreButtonWidth);
+    button.Width(kSidebarMoreWidth);
     button.Height(kHeaderButtonHeight);
     button.Padding(xaml::Thickness{});
     KeepBesideMore(header, button);
@@ -294,7 +292,7 @@ xaml::FrameworkElement FindItemIcon(const xaml::DependencyObject& item) {
 // enter), found again only when Apple rebuilt the list.
 xaml::FrameworkElement AppleItemIcon(WindowContext& context) {
     if (auto icon = context.sidebarAppleIcon.get(); icon && icon.IsLoaded() && icon.ActualWidth() > 0) return icon;
-    std::optional<int> list = uirender::FindByName(context.probe, "MenuItemsHost");
+    std::optional<int> list = uirender::FindByName(context.probe, apple_ui::kSidebarList);
     xaml::DependencyObject repeater =
         list && *list >= 0 && *list < static_cast<int>(context.probeObjects.size()) ? context.probeObjects[*list].get()
                                                                                     : nullptr;
@@ -593,9 +591,9 @@ void ShowFoldedLogo(const WindowContext& context) {
 
 void FollowFoldedLogo(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context) {
     const std::vector<ProbeNode>& nodes = context->probe;
-    std::optional<int> back = uirender::FindByName(nodes, "NavigationViewBackButton");
+    std::optional<int> back = uirender::FindByName(nodes, apple_ui::kSidebarBack);
     std::optional<int> header = uirender::FindByName(nodes, "PaneHeaderContentBorder");
-    std::optional<int> pane = uirender::FindByName(nodes, "PaneContentGrid");
+    std::optional<int> pane = uirender::FindByName(nodes, apple_ui::kSidebarColumn);
     if (!back || !header || !pane) return;
     std::optional<int> logo;
     for (int node = *header + 1; node < static_cast<int>(nodes.size()); node++) {

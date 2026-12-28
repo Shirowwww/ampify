@@ -41,6 +41,7 @@
 #include "../artwork/artwork_fade.hpp"
 #include "../player/player_controls.hpp"
 #include "../xaml/xaml_host.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win::playing_views {
 
@@ -61,8 +62,8 @@ controls::Image FindPlayingArtwork(const xaml::XamlRoot& root) {
         pending.pop_back();
         auto element = object.try_as<xaml::FrameworkElement>();
         const winrt::hstring name = element ? element.Name() : winrt::hstring();
-        if (element && name == L"LCD" && object.try_as<controls::Control>()) inDisplay = true;
-        if (inDisplay && name == L"StaticArtwork") {
+        if (element && name == apple_ui::wide::kSongDisplay && object.try_as<controls::Control>()) inDisplay = true;
+        if (inDisplay && name == apple_ui::wide::kArtworkPicture) {
             if (auto image = object.try_as<controls::Image>()) return image;
         }
         int count = media::VisualTreeHelper::GetChildrenCount(object);

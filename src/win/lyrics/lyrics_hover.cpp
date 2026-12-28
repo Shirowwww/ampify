@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -21,7 +22,6 @@ namespace controls = xaml::Controls;
 namespace media = xaml::Media;
 
 constexpr std::size_t kSearchLimit = 4000;  // elements walked in a lyrics view to find its lines
-constexpr wchar_t kLineClass[] = L"AMP.UI.Views.KaraokeLyricsLine";
 constexpr wchar_t kContentName[] = L"ContentGrid";  // the root of a line, which holds its words and translation
 
 // Without a brush, a panel is seen by the pointer only where its children are. A theme's own brush does as well.
@@ -37,7 +37,9 @@ void FillWithNothing(const xaml::DependencyObject& line) {
 std::size_t LetLinesFeelPointer(const xaml::FrameworkElement& view) {
     std::size_t lines = 0;
     VisitWhileQueueUnder(view, kSearchLimit, [&](const xaml::DependencyObject& node) {
-        if (!node.try_as<controls::Control>() || winrt::get_class_name(node) != kLineClass) return TreeStep::Into;
+        const bool line =
+            node.try_as<controls::Control>() && winrt::get_class_name(node) == apple_ui::wide::kLyricsLineClass;
+        if (!line) return TreeStep::Into;
         FillWithNothing(node);
         lines++;
         return TreeStep::Past;

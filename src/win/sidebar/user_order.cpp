@@ -24,6 +24,8 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
+#include "../../core/ui/own_names.hpp"
 
 namespace ampify::win {
 
@@ -38,8 +40,8 @@ using Inspectables = winrt::Windows::Foundation::Collections::IVector<winrt::Win
 // The panels whose children the user orders, by their name in the main window: the playback bar's right panel
 // (names.md) and the one Ampify puts in the sidebar's footer for the entries it adds (ui_service_sidebar.cpp).
 enum Ordered { kPlaybar, kSidebarAdded, kOrderedCount };
-constexpr const wchar_t* kPanelNames[kOrderedCount] = {L"NowPlayingToggleButtons", L"AMPIFY_SidebarHost"};
-constexpr std::string_view kAmpifyPrefix = "AMPIFY_";
+constexpr const wchar_t* kPanelNames[kOrderedCount] = {apple_ui::wide::kToggleButtons, own_ui::kSidebarEntries};
+constexpr std::string_view kAmpifyPrefix = own_ui::kPrefix;
 constexpr std::size_t kSearchLimit = 4000;
 constexpr std::size_t kLabelSearchLimit = 30;
 constexpr int kSearchEvery = 4;  // keep passes between two searches while the panel is missing

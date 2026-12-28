@@ -14,6 +14,7 @@
 #include "../../core/base/settings_catalog.hpp"
 #include "../../core/ui/sidebar_width.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.h>
@@ -38,9 +39,7 @@ namespace controls = winrt::Microsoft::UI::Xaml::Controls;
 namespace media = winrt::Microsoft::UI::Xaml::Media;
 using winrt::Windows::Foundation::IInspectable;
 
-constexpr wchar_t kPaneName[] = L"PaneRoot";
 constexpr wchar_t kGripName[] = L"AMPIFY_SidebarGrip";
-constexpr wchar_t kPagesName[] = L"ContentSplitView";  // the pages and the right pane (lyrics, Up Next, panels)
 constexpr double kGripWidth = 6;      // the band at the pane's right edge that takes the drag
 constexpr int kGripAbove = 100;       // over Apple's rows of the pane
 constexpr int kAllRows = 100;         // the band spans every row of Apple's grid
@@ -93,7 +92,7 @@ void Store(int width) {
 // the pointer: while the edge is dragged, the page area keeps its width and only moves, and it takes the new width
 // once, when the edge is let go. The player bar is not in it, and follows the edge.
 void HoldPages(State& state, const controls::NavigationView& navigation) {
-    auto pages = FindDepthFirstNamed<controls::SplitView>(navigation, kPagesName, kSearchDepth);
+    auto pages = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kPagesSplit, kSearchDepth);
     if (!pages || pages.ActualWidth() <= 0) return;
     state.pages = winrt::make_weak(pages);
     state.pagesWidth = pages.ReadLocalValue(xaml::FrameworkElement::WidthProperty());
@@ -139,7 +138,7 @@ void EndDrag(const controls::Border& grip, const xaml::Input::PointerRoutedEvent
 // cut the column of icons (21 off its 48, a window opened narrow). Its state is entered again, without a transition.
 // False while the fold still runs: the next pass tries again.
 bool FoldAgain(const controls::NavigationView& navigation) {
-    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
     if (!split || media::VisualTreeHelper::GetChildrenCount(split) == 0) return false;
     if (split.IsPaneOpen()) return true;  // the next fold reads the new width
     auto root = media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>();
@@ -263,7 +262,7 @@ void KeepGrip(State& state, const controls::NavigationView& navigation) {
                              winrt::get_abi(pane.as<winrt::Windows::Foundation::IUnknown>());
     if (!inPlace) {
         // Searched again only when Apple built a new pane: the walk goes through the whole window.
-        pane = FindDepthFirstNamed<controls::Grid>(navigation, kPaneName, kSearchDepth);
+        pane = FindDepthFirstNamed<controls::Grid>(navigation, apple_ui::wide::kSidebarPane, kSearchDepth);
         if (!pane) return;
         state.pane = winrt::make_weak(pane);
         if (parent) {

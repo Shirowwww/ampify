@@ -3,6 +3,7 @@
 #include <utility>
 
 #include "render_tree.hpp"
+#include "../ui/apple_names.hpp"
 
 namespace ampify::uirender {
 
@@ -170,7 +171,7 @@ std::optional<int> FirstNativeOf(const std::vector<ProbeNode>& nodes, int root, 
 // Apple Music 1.1792: the buttons at the right of the play bar (volume, AirPlay, lyrics, queue), after which an Ampify
 // button goes.
 std::optional<Insertion> AfterToggleButtons(const std::vector<ProbeNode>& nodes) {
-    std::optional<int> toggles = FindByName(nodes, "NowPlayingToggleButtons");
+    std::optional<int> toggles = FindByName(nodes, apple_ui::kToggleButtons);
     if (!toggles || !nodes[*toggles].Is(kProbeStackPanel) || InsideModElement(nodes, *toggles)) return std::nullopt;
     Insertion insertion;
     insertion.parent = *toggles;
@@ -183,7 +184,7 @@ namespace {
 
 // The play bar buttons a control can stand beside, and the element of Apple's toggles each one is.
 constexpr std::pair<std::string_view, std::string_view> kPlaybarNeighbours[] = {
-    {"volume", "VolumeControl"},
+    {"volume", apple_ui::kVolume},
 };
 
 std::string_view NeighbourName(std::string_view beside) {

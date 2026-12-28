@@ -44,6 +44,7 @@
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <windows.h>  // GetKeyState; after the WinRT headers
 
@@ -64,12 +65,10 @@ constexpr wchar_t kPageGrid[] = L"FixedGridPageContent";
 constexpr wchar_t kGroupedPageGrid[] = L"FixedGroupedGridSectionContent";
 constexpr int kTilesLookedAt = 8;  // a grid is the library's if one of its first tiles is a library album
 constexpr wchar_t kScrollerName[] = L"ScrollViewer";
-constexpr wchar_t kArtworkName[] = L"StaticArtwork";
 constexpr wchar_t kSubtitleName[] = L"SubtitleTextBlock";
 constexpr char kAlbumKind[] = "eAlbum";
 constexpr auto kSearchEvery = std::chrono::seconds(2);
 constexpr size_t kSearchLimit = 12000;
-constexpr wchar_t kPagesFrame[] = L"ContentFrame";
 constexpr auto kPageLookEvery = std::chrono::milliseconds(100);  // a page just opened, until its albums are in
 constexpr int kPageLooks = 20;
 constexpr size_t kPageSearchLimit = 3000;
@@ -526,7 +525,8 @@ void Expand(const controls::GridViewItem& item, int index) {
     if (rt::Query(model, rt::GuidOf(amp::kIidTitledComponent), titled)) {
         open.model.title = Wide(rt::ReadString(titled, amp::slot::kTitledTitle));
     }
-    controls::Image cover = FindBreadthFirstNamed<controls::Image>(item, kArtworkName, kItemSearchLimit);
+    controls::Image cover =
+        FindBreadthFirstNamed<controls::Image>(item, apple_ui::wide::kArtworkPicture, kItemSearchLimit);
     if (cover) open.model.artwork = cover.Source();
     if (auto subtitle = FindBreadthFirstNamed<controls::TextBlock>(item, kSubtitleName, kItemSearchLimit)) {
         open.tileArtist = subtitle.Text().c_str();
@@ -800,7 +800,7 @@ void LookAtPage() {
 void FollowPages(const xaml::Window& window) {
     State& state = TheState();
     if (state.pages.get()) return;
-    auto frame = FindBreadthFirstNamed<controls::Frame>(window.Content(), kPagesFrame, kSearchLimit);
+    auto frame = FindBreadthFirstNamed<controls::Frame>(window.Content(), apple_ui::wide::kPagesFrame, kSearchLimit);
     if (!frame) return;
     if (!state.pageTimer) {
         state.pageTimer = window.DispatcherQueue().CreateTimer();

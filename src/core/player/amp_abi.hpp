@@ -73,7 +73,6 @@ inline constexpr char kIidLyricsInfo[] = "8DC3CA60-B650-5649-B901-D152B6C110F4";
 // model's CurrentLine is the line Apple lights up. The view (found by class name) holds its model through x:Bind, no
 // DataContext, and gives it with get_ViewModel; a line's StartTime is a TimeSpan (100 ns ticks). GuidAttribute values
 // and method order read from AMP.UI.Views.winmd and AMP.Services.winmd 1.1792.
-inline constexpr char kClassKaraokeLyricsView[] = "AMP.UI.Views.KaraokeLyricsView";
 // 1.1795 added IsBlurEnabled before get_ViewModel. Newest first, as the player layouts above.
 struct KaraokeLyricsViewLayout {
     const char* iid;
@@ -208,7 +207,6 @@ inline constexpr char kIidPropertyChangedHandler[] = "E3DE52F6-1E32-5DA6-BB2D-B5
 // Apple's progress line, in AMP.UI.Controls.winmd 1.1792 (GuidAttribute values of IScrubberControl and
 // IScrubberControlStatics): the statics give the dependency properties of its track (TrackHeight and TrackRectRadius,
 // Doubles) and thumb (ThumbVisibility, a Visibility). The instance interface only tells an element of that class.
-inline constexpr char kClassScrubberControl[] = "AMP.UI.Controls.ScrubberControl";
 inline constexpr char kIidScrubberControl[] = "CAADEFAD-5CAA-5920-B208-56A674247DAC";
 inline constexpr char kIidScrubberControlStatics[] = "89DAA287-A18B-50D3-A979-4E957F02233A";
 

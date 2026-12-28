@@ -39,7 +39,7 @@ void Take(MiniParts& parts, const xaml::FrameworkElement& element) {
     const winrt::hstring name = element.Name();
     if (name == L"miniPlayerView") {
         parts.view = element;
-    } else if (name == L"LCD") {
+    } else if (name == apple_ui::wide::kSongDisplay) {
         if (auto grid = element.try_as<controls::Grid>()) parts.display = grid;  // not MiniNowPlayingControl#LCD
     } else if (name == L"LyricsGrid") {
         parts.panes = element;
@@ -49,7 +49,7 @@ void Take(MiniParts& parts, const xaml::FrameworkElement& element) {
         parts.titleBar = element;
     } else if (name == L"MainContent") {
         parts.content = element.try_as<controls::Grid>();
-    } else if (name == L"TransportGrid") {
+    } else if (name == apple_ui::wide::kTransportRow) {
         parts.controls = media::VisualTreeHelper::GetParent(element).try_as<controls::Grid>();
     }
 }

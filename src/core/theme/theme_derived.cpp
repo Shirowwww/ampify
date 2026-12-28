@@ -2,6 +2,7 @@
 
 #include "theme.hpp"
 #include "theme_detail.hpp"
+#include "../ui/apple_names.hpp"
 
 namespace ampify::theme {
 
@@ -61,7 +62,8 @@ struct FixedSlot {
 };
 
 constexpr FixedSlot kFixedSlots[] = {
-    {".scrubber", "ScrubberControl#LCDScrubber", 6, 18, 3, 4, 3, 2, {"HorizontalTrackRect", "HorizontalDecreaseRect"},
+    {".scrubber", "ScrubberControl#LCDScrubber", 6, 18, 3, 4, 3, 2, 
+     {apple_ui::kScrubberTrack, apple_ui::kScrubberPlayed},
      {".current-time", ".duration"}},
 };
 

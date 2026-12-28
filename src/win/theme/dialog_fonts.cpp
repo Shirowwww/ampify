@@ -6,6 +6,7 @@
 #include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_ending.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 #include <string_view>
 
@@ -56,7 +57,8 @@ void GiveDialogButtonsTextFont(const controls::ContentDialog& dialog) {
     TryEnqueueUi(queue, winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [dialog]() noexcept {
         try {
             // The text font is the one of the content, which is the dialog's body text.
-            auto content = FindDepthFirstNamed(dialog, L"ContentScrollViewer", kMaxDepth).try_as<controls::Control>();
+            auto scroller = FindDepthFirstNamed(dialog, apple_ui::wide::kDialogScroller, kMaxDepth);
+            auto content = scroller.try_as<controls::Control>();
             media::FontFamily font = content ? content.FontFamily() : dialog.FontFamily();
             GiveButtonsFont(dialog, font);
         } catch (...) {

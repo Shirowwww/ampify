@@ -5,15 +5,14 @@
 #include "../xaml/xaml_chrome.hpp"
 
 #include "../../core/base/i18n.hpp"
+#include "../../core/ui/apple_names.hpp"
+#include "../../core/ui/own_names.hpp"
 
 namespace ampify::win::sidebar_detail {
 
 constexpr int kTurnMs = 180;           // the pin's glyph turns in this time
-constexpr wchar_t kPinName[] = L"AMPIFY_SidebarPin";
 constexpr double kPinSize = 28;        // the height of Apple's "···" beside it, square
 constexpr double kPinGlyphSize = 16;   // the size of Apple's own icons
-constexpr double kMoreWidth = 32;      // Apple's "···" before its first layout
-constexpr double kHeaderSpacing = 2;   // as between "···" and Ampify's entry in the header
 
 // A quarter turn into place while the element fades in: the pin's glyph, as it changes.
 animation::Storyboard EaseTurn(const media::CompositeTransform& turn, const xaml::UIElement& element) {
@@ -45,7 +44,7 @@ animation::Storyboard EaseTurn(const media::CompositeTransform& turn, const xaml
 xaml::FrameworkElement FindMore(const controls::Grid& header) {
     for (const xaml::UIElement& child : header.Children()) {
         auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == L"MoreButton") return element;
+        if (element && element.Name() == apple_ui::wide::kSidebarMore) return element;
     }
     return nullptr;
 }
@@ -56,8 +55,8 @@ void PlacePin(const State& state) {
     auto more = state.more.get();
     if (!state.pin || !more) return;
     xaml::Thickness margin = more.Margin();
-    double width = more.ActualWidth() > 0 ? more.ActualWidth() : kMoreWidth;
-    xaml::Thickness wanted{0, margin.Top, ampify::LeftOfMoreMargin(margin.Right, width, kHeaderSpacing), margin.Bottom};
+    double width = more.ActualWidth() > 0 ? more.ActualWidth() : kSidebarMoreWidth;
+    xaml::Thickness wanted{0, margin.Top, ampify::LeftOfMoreMargin(margin.Right, width, kSidebarHeaderSpacing), margin.Bottom};
     if (state.pin.Margin() != wanted) state.pin.Margin(wanted);
     controls::Grid::SetRow(state.pin, controls::Grid::GetRow(more));
     controls::Grid::SetColumn(state.pin, controls::Grid::GetColumn(more));
@@ -72,7 +71,7 @@ controls::Button MakePinButton() {
         L"VerticalAlignment='Center' MinWidth='0' MinHeight='0' Padding='0' CornerRadius='4' BorderThickness='0'>" +
         SubtleButtonResources() + L"</Button>";
     controls::Button button = xaml::Markup::XamlReader::Load(text).as<controls::Button>();
-    button.Name(kPinName);
+    button.Name(own_ui::kSidebarPin);
     button.Width(kPinSize);
     button.Height(kPinSize);
     return button;
@@ -145,8 +144,6 @@ shapes::Rectangle FindOwnDismissLayer(const xaml::DependencyObject& root) {
 }
 
 shapes::Rectangle FindDismissLayer(const controls::NavigationView& navigation) {
-    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
-    return split ? FindOwnDismissLayer(split, 0) : nullptr;
     auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
     return split ? FindOwnDismissLayer(split) : nullptr;
 }
@@ -180,7 +177,7 @@ namespace {
 
 // The DisplayModeStates group of the sidebar SplitView's template, where its open and close transitions are.
 xaml::VisualStateGroup FindModeGroup(const controls::NavigationView& navigation) {
-    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
     if (!split || media::VisualTreeHelper::GetChildrenCount(split) == 0) return nullptr;
     auto root = media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>();
     if (!root) return nullptr;
@@ -278,7 +275,7 @@ bool SlideShut(State& state, const controls::NavigationView& navigation, std::fu
     if (!group || !group.CurrentState()) return false;
     const winrt::hstring open = group.CurrentState().Name();
     if (!StartsWith(open, L"Open")) return false;
-    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
     auto root = split && media::VisualTreeHelper::GetChildrenCount(split) > 0
                     ? media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>()
                     : nullptr;
@@ -391,7 +388,7 @@ void RemoveFill(State& state) {
 // Apple's column of the pane (Grid#PaneContentGrid), searched once: a weak reference to Apple's own object resolves.
 controls::Grid Column(State& state, const controls::NavigationView& navigation) {
     if (auto known = state.column.get()) return known;
-    auto grid = FindDepthFirstNamed<controls::Grid>(navigation, L"PaneContentGrid", kSearchDepth);
+    auto grid = FindDepthFirstNamed<controls::Grid>(navigation, apple_ui::wide::kSidebarColumn, kSearchDepth);
     if (grid) state.column = winrt::make_weak(grid);
     return grid;
 }
@@ -552,7 +549,7 @@ bool HasChildren(const Group& item) {
 // Apple's groups: the items of its own sidebar list that have children (Library, Playlists), with whether each is open.
 std::vector<std::pair<Group, bool>> SidebarGroups(const controls::NavigationView& navigation) {
     std::vector<std::pair<Group, bool>> groups;
-    auto host = FindDepthFirstNamed<controls::ItemsRepeater>(navigation, L"MenuItemsHost", kSearchDepth);
+    auto host = FindDepthFirstNamed<controls::ItemsRepeater>(navigation, apple_ui::wide::kSidebarList, kSearchDepth);
     int count = host ? media::VisualTreeHelper::GetChildrenCount(host) : 0;
     for (int i = 0; i < count; i++) {
         auto item = media::VisualTreeHelper::GetChild(host, i).try_as<Group>();

@@ -30,6 +30,8 @@
 #include "../theme/mix_glow.hpp"
 #include "../ui/ui_renderer_playing.hpp"
 #include "xaml_host.hpp"
+#include "../../core/ui/apple_names.hpp"
+#include "../../core/ui/own_names.hpp"
 
 namespace ampify::win {
 
@@ -262,7 +264,7 @@ std::optional<theme::NodeInfo> XamlTreeBackend::ReadNode(Walk& walk, const Pendi
     if (node.type == "MediaPlayerPresenter") walk.videos.push_back(item.object.as<xaml::FrameworkElement>());
     // Ampify's app pages sit beside Apple's frame but stay out of themes, as when they lived in a popup: the kit
     // renderer owns their values.
-    if (node.name == "AMPIFY_PageHost" || node.name == kLargeArtworkLoaderName || node.name == kEffectHostName ||
+    if (node.name == own_ui::kPageHost || node.name == kLargeArtworkLoaderName || node.name == kEffectHostName ||
         node.name == kMixLayerName || node.name == kMixLabelName) {
         return std::nullopt;
     }
@@ -283,18 +285,18 @@ std::optional<theme::NodeInfo> XamlTreeBackend::ReadNode(Walk& walk, const Pendi
 void XamlTreeBackend::LookFor(Walk& walk, const Pending& item, const theme::NodeInfo& node, int index) {
     // The play bar's artwork: the first Image#StaticArtwork under NowPlayingControl#LCD.
     if (walk.lcdDepth >= 0 && item.depth <= walk.lcdDepth) walk.lcdDepth = -1;
-    if (node.name == "LCD" && node.type == "NowPlayingControl") walk.lcdDepth = item.depth;
-    if (walk.lcdDepth >= 0 && !walk.lcdArtwork && !item.player && node.name == "ThumbnailHoverGrid") {
+    if (node.name == apple_ui::kSongDisplay && node.type == "NowPlayingControl") walk.lcdDepth = item.depth;
+    if (walk.lcdDepth >= 0 && !walk.lcdArtwork && !item.player && node.name == apple_ui::kSongDisplayArtwork) {
         walk.lcdArtwork = item.object.try_as<xaml::FrameworkElement>();
     }
     if (walk.paneDepth >= 0 && item.depth <= walk.paneDepth) walk.paneDepth = -1;
-    if (!walk.paneRoot && !item.player && node.name == "PaneRoot") {
+    if (!walk.paneRoot && !item.player && node.name == apple_ui::kSidebarPane) {
         walk.paneRoot = item.object.try_as<xaml::FrameworkElement>();
         if (walk.paneRoot) walk.paneDepth = item.depth;
-    } else if (walk.paneDepth >= 0 && node.name.starts_with("AMPIFY_")) {
+    } else if (walk.paneDepth >= 0 && node.name.starts_with(own_ui::kPrefix)) {
         if (auto button = item.object.try_as<primitives::ButtonBase>()) walk.paneButtons.push_back(button);
     }
-    if (walk.lcdDepth >= 0 && !walk.artwork && node.name == "StaticArtwork") {
+    if (walk.lcdDepth >= 0 && !walk.artwork && node.name == apple_ui::kArtworkPicture) {
         if (auto image = item.object.try_as<controls::Image>()) {
             walk.artwork = image.Source();
             walk.artworkImage = image;
@@ -303,9 +305,11 @@ void XamlTreeBackend::LookFor(Walk& walk, const Pending& item, const theme::Node
     // The artwork of the album or playlist on screen: the first Image#StaticArtwork of its page's header.
     if (walk.headerDepth >= 0 && item.depth <= walk.headerDepth) walk.headerDepth = -1;
     if (node.type == "Grid" && IsPageHeader(node.name)) walk.headerDepth = item.depth;
-    if (walk.headerDepth >= 0 && !walk.pageImage && node.name == "StaticArtwork") walk.pageImage = item.object.try_as<controls::Image>();
+    if (walk.headerDepth >= 0 && !walk.pageImage && node.name == apple_ui::kArtworkPicture) {
+        walk.pageImage = item.object.try_as<controls::Image>();
+    }
 
-    if (node.name == "NowPlayingIndicator") {
+    if (node.name == apple_ui::kPlayingIndicator) {
         auto element = item.object.try_as<xaml::UIElement>();
         if (element && element.Visibility() == xaml::Visibility::Visible) walk.playingBars.push_back(index);
     }

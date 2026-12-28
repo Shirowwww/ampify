@@ -14,7 +14,7 @@ namespace ampify::win::ui_service_detail {
 
 // The frame of Apple Music's pages, from the last walk of the window.
 controls::Frame ContentFrame(const WindowContext& context) {
-    std::optional<int> index = uirender::FindByName(context.probe, "ContentFrame");
+    std::optional<int> index = uirender::FindByName(context.probe, apple_ui::kPagesFrame);
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
     return context.probeObjects[*index].get().try_as<controls::Frame>();
 }
@@ -74,7 +74,7 @@ void PlaceHeader(WindowContext& context, const SettingsPlace& place, double top,
 // theme's bar at the foot that the pages run under.
 void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root) {
     if (!context.pageHost || !media::VisualTreeHelper::GetParent(context.pageHost)) return;
-    std::optional<winrt::Windows::Foundation::Rect> frame = NamedBounds(context, "ContentFrame");
+    std::optional<winrt::Windows::Foundation::Rect> frame = NamedBounds(context, apple_ui::kPagesFrame);
     if (!frame) return;
     ContentArea area = FindContentArea(context, root.Size().Height);
     // With the bar at the bottom, the pages run under the window's caption and the search strip (Cosy): the page's
@@ -281,7 +281,7 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
                                       L" Background='{ThemeResource SolidBackgroundFillColorBaseBrush}'/>")
                               .try_as<controls::Grid>();
     if (!host) host = controls::Grid();
-    Name(host, "AMPIFY_PageHost", "App page");
+    Name(host, own_ui::kPageHost, "App page");
     controls::RowDefinition headerRow;
     headerRow.Height(xaml::GridLength{1.0, xaml::GridUnitType::Auto});
     controls::RowDefinition bodyRow;

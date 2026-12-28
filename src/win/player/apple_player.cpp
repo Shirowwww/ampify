@@ -47,6 +47,7 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -483,7 +484,7 @@ void SetScreenFrame(HWND window) {
 // (or Escape) brings Apple Music back. Apple's own full screen keeps it.
 void ShowShrinkButton(const xaml::UIElement& root, bool shown) {
     if (!root) return;
-    xaml::FrameworkElement shrink = FindNamed(root, {L"ExitFullScreenButton"});
+    xaml::FrameworkElement shrink = FindNamed(root, {apple_ui::wide::kExitFullScreen});
     xaml::Visibility wanted = shown ? xaml::Visibility::Visible : xaml::Visibility::Collapsed;
     if (!shrink || shrink.Visibility() == wanted) return;
     shrink.Visibility(wanted);
@@ -494,7 +495,7 @@ void ShowShrinkButton(const xaml::UIElement& root, bool shown) {
 // taller than a screen, the box's outline framed two grey bands beside the image. Centred, the box is the image's size.
 void HugArtwork(const xaml::UIElement& root) {
     if (!root) return;
-    xaml::FrameworkElement artwork = FindNamed(root, {L"ActualArtwork"});
+    xaml::FrameworkElement artwork = FindNamed(root, {apple_ui::wide::kArtwork});
     if (!artwork || artwork.HorizontalAlignment() == xaml::HorizontalAlignment::Center) return;
     artwork.HorizontalAlignment(xaml::HorizontalAlignment::Center);
     artwork.VerticalAlignment(xaml::VerticalAlignment::Center);
@@ -698,7 +699,7 @@ void Step(Placement& state) {
             // Whether a theme's fade of the buttons (minimal-fullscreen) reached them, and what Apple left there.
             // Journal only: an element leaving the tree here must not stop the watch (OnTick stops it on a throw).
             try {
-            auto row = content ? FindNamed(content, {L"TransportGrid"}) : nullptr;
+            auto row = content ? FindNamed(content, {apple_ui::wide::kTransportRow}) : nullptr;
             if (row && row.XamlRoot()) {
                 auto parent = xaml::Media::VisualTreeHelper::GetParent(row);
                 auto box = row.TransformToVisual(nullptr).TransformBounds(

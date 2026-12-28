@@ -20,6 +20,7 @@
 #include "../../core/ui/ui_watchdog.hpp"
 #include "lyrics_overlay.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../../core/ui/apple_names.hpp"
 
 namespace ampify::win {
 
@@ -32,7 +33,6 @@ namespace comp = winrt::Microsoft::UI::Composition;
 namespace hosting = xaml::Hosting;
 
 constexpr wchar_t kListName[] = L"TimeBasedLyricsItemsControl";  // Apple's list of synced lines (docs/themes/names.md)
-constexpr wchar_t kFooterName[] = L"TimeBasedLyricsFooter";      // the writers' credits after the last line
 constexpr wchar_t kViewName[] = L"RootControl";      // Apple's lyrics view, synced lines and plain text alike
 constexpr wchar_t kScrollerName[] = L"TimeBasedLyrics";
 constexpr wchar_t kPlainName[] = L"StaticLyrics";         // lyrics without times
@@ -304,7 +304,7 @@ void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
             WatchScroll(state, scroller);
             auto host = media::VisualTreeHelper::GetParent(scroller).try_as<xaml::UIElement>();
             state.host = HoldsLyricsLines(host) ? winrt::make_weak(host) : winrt::weak_ref<xaml::UIElement>{};
-            auto footer = FindNamed(scroller, kFooterName, kSearchLimit);
+            auto footer = FindNamed(scroller, apple_ui::wide::kLyricsFooter, kSearchLimit);
             state.footer = footer ? winrt::make_weak(footer.as<xaml::UIElement>()) : winrt::weak_ref<xaml::UIElement>{};
             state.groups.clear();
             state.watches.clear();

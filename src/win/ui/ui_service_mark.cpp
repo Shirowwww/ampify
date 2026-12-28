@@ -56,13 +56,13 @@ xaml::FrameworkElement AncestorNamed(const xaml::FrameworkElement& element, std:
 xaml::FrameworkElement FindScrubber(const WindowContext& context) {
     xaml::FrameworkElement display = context.songDisplay.get();
     if (!display) {
-        if (std::optional<int> lcd = uirender::FindByName(context.probe, "LCD")) {
+        if (std::optional<int> lcd = uirender::FindByName(context.probe, apple_ui::kSongDisplay)) {
             display = context.probeObjects[*lcd].get().try_as<xaml::FrameworkElement>();
         }
     }
     if (!display) return nullptr;
     if (xaml::FrameworkElement scrubber = FindBreadthFirstNamed(display, L"LCDScrubber", kSearchLimit)) return scrubber;
-    xaml::FrameworkElement bar = AncestorNamed(display, L"TransportBar");
+    xaml::FrameworkElement bar = AncestorNamed(display, apple_ui::wide::kPlayBar);
     return bar ? FindBreadthFirstNamed(bar, L"LCDScrubber", kSearchLimit) : nullptr;
 }
 
@@ -85,7 +85,8 @@ std::pair<double, double> LineIn(const xaml::FrameworkElement& layer) {
     double top = 0;
     double height = layer.ActualHeight();
     if (auto track = layer.Parent().try_as<xaml::FrameworkElement>()) {
-        if (xaml::FrameworkElement rect = FindBreadthFirstNamed(track, L"HorizontalTrackRect", kSearchLimit); rect && rect.ActualHeight() > 0) {
+        xaml::FrameworkElement rect = FindBreadthFirstNamed(track, apple_ui::wide::kScrubberTrack, kSearchLimit);
+        if (rect && rect.ActualHeight() > 0) {
             top = rect.TransformToVisual(layer).TransformPoint({0, 0}).Y;
             height = rect.ActualHeight();
         }
