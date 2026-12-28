@@ -73,7 +73,7 @@ def groups(build):
         path = os.path.join(TOOLS, file)
         if re.fullmatch(r"test_\w+\.mjs", file):
             found.append(Group(file, [node, "--test", "--test-reporter=tap", path], environment))
-        elif file == "test_cli.py":  # it runs ampify some 400 times: by far the longest file
+        elif file == "test_cli.py":  # it runs ampify some 320 times: by far the longest file
             names = test_names(path)
             found += [Group(f"{file} {shard + 1}/{SHARDS}",
                             [sys.executable, "-m", "unittest", *names[shard::SHARDS]], environment)

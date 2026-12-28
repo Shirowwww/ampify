@@ -593,6 +593,7 @@ std::optional<Selector> ParseSelector(std::string_view text, std::string* proble
     };
 
     if (s.empty()) return fail("empty selector");
+    if (BracketDepth(s) > kMaxBracketDepth) return fail("too many nested brackets in a selector");
 
     Combinator pending = Combinator::Descendant;
     char sawCombinator = 0;  // the combinator read since the last part, waiting for the part after it

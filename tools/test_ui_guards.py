@@ -11,7 +11,7 @@ WIN = os.path.join(ROOT, "src", "win")
 
 # The guards themselves, and XamlPost, which checks XamlEnding() in its own task.
 ALLOWED = {"xaml_ending.hpp", "xaml_host.cpp"}
-RAW_ENQUEUE = re.compile(r"\.TryEnqueue\(")
+RAW_ENQUEUE = re.compile(r"(?:\.|->)TryEnqueue\(")
 RAW_TICK = re.compile(r"(?:\.|->)Tick\(\s*\[")
 
 

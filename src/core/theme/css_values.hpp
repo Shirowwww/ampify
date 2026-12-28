@@ -18,6 +18,11 @@ bool IsTypeChar(char c);
 // The bracket that closes the one at `open`, brackets inside it included, or npos.
 size_t ClosingBracket(std::string_view text, size_t open);
 
+// How deep the brackets of `text` nest, and the most a value or a selector may: their readers call themselves for each
+// level, and a file made to nest thousands of them would use up the thread's stack.
+size_t BracketDepth(std::string_view text);
+inline constexpr size_t kMaxBracketDepth = 32;
+
 // `text` without one pair of matching quotes around it, "a" or 'a'; as it is when it has none.
 std::string_view Unquoted(std::string_view text);
 

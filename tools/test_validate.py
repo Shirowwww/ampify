@@ -694,5 +694,12 @@ class CheckFileTests(unittest.TestCase):
                 validate.check_file("manifest", path)
 
 
+class MessagesNameTheirPlace(unittest.TestCase):
+    def test_a_fault_of_the_whole_document_is_at_its_root(self):
+        errors = []
+        validate.validate([], {"type": "object"}, {}, "", errors)
+        self.assertEqual(errors, ["root: expected type object"])
+
+
 if __name__ == "__main__":
     unittest.main()

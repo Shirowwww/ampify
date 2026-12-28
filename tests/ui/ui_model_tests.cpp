@@ -87,6 +87,12 @@ TEST_CASE(UiTree_RefusesLongText) {
     CHECK(ampify::ValidateTree(Parse(R"({"type":"text","text":")" + atLimit + R"("})"), &error));
     CHECK(!ampify::ValidateTree(Parse(R"({"type":"text","text":")" + atLimit + R"(a"})"), &error));
     CHECK(error == "text too long in text (" + std::to_string(ampify::uivocab::kMaxText) + " characters at most)");
+
+    // Characters, not bytes: a Japanese one takes three.
+    std::string japanese;
+    for (std::size_t i = 0; i < ampify::uivocab::kMaxText; i++) japanese += "\xE3\x81\x82";
+    CHECK(ampify::ValidateTree(Parse(R"({"type":"text","text":")" + japanese + R"("})"), &error));
+    CHECK(!ampify::ValidateTree(Parse(R"({"type":"text","text":")" + japanese + R"(a"})"), &error));
 }
 
 TEST_CASE(UiTree_MessagesNameTheLimitsOfTheVocabulary) {

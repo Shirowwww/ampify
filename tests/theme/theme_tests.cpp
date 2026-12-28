@@ -1268,6 +1268,8 @@ TEST_CASE(Properties_ConvertLengthsAndThickness) {
     CHECK(Converted("font-size", "1.25em", palette, files) == "125%");
     CHECK(Converted("font-size", "0%", palette, files).rfind("PROBLEM", 0) == 0);
     CHECK(Converted("font-size", "1.2rem", palette, files).rfind("PROBLEM", 0) == 0);
+    CHECK(Converted("font-size", "auto", palette, files).rfind("PROBLEM", 0) == 0);
+    CHECK(Converted("font-size", "-4px", palette, files).rfind("PROBLEM", 0) == 0);
     CHECK(Converted("width", "50%", palette, files).rfind("PROBLEM", 0) == 0);
     CHECK(th::ScaleFontSize({th::ValueKind::Length, "120%"}, {th::ValueKind::Length, "14"})->text == "16.8");
     CHECK(!th::ScaleFontSize({th::ValueKind::Length, "120%"}, {th::ValueKind::Length, "NaN"}));
@@ -1294,6 +1296,8 @@ TEST_CASE(Properties_ConvertLengthsAndThickness) {
     CHECK(Converted("margin", "1 2 3", palette, files) == "2,1,2,3");
     CHECK(Converted("margin", "1 2 3 4", palette, files) == "4,1,2,3");
     CHECK(Converted("margin", "1 2 3 4 5", palette, files).rfind("PROBLEM", 0) == 0);
+    CHECK(Converted("margin", "4px\t8px", palette, files) == "8,4,8,4");
+    CHECK(Converted("padding", "1px\r\n    2px\r\n    3px", palette, files) == "2,1,2,3");
 
     // As in CSS, only a margin goes below zero: a template's Border refuses the rest, and WinUI then stops the app.
     CHECK(Converted("margin", "0 -12", palette, files) == "-12,0,-12,0");
@@ -2807,6 +2811,11 @@ TEST_CASE(Theme_AFontRoleTakesPixels) {
     th::Theme theme = Load(files);
     CHECK(theme.problems.size() == 1);
     if (!theme.problems.empty()) CHECK(theme.problems[0].find("a font role takes pixels") != std::string::npos);
+
+    files.files["user.css"] = ":root { --font-title-size: auto; }\n";
+    theme = Load(files);
+    CHECK(theme.problems.size() == 1);
+    CHECK(ampify::Json::Parse(th::FontRolesJson(&theme)).has_value());
 }
 
 TEST_CASE(Engine_ForgetsOriginalsOfElementsThatWentAway) {
@@ -5052,6 +5061,14 @@ TEST_CASE(Engine_TheFoldedSidebarQueryFollowsASidebarAmpifyKeepsFolded) {
     CHECK(tree.watched.size() == 3 && tree.watched[0].Matches(1600, 900, true) && !tree.watched[2].Matches(1600, 900, true));
 }
 
+TEST_CASE(Variables_RefuseATextThatGrowsWithoutEnd) {
+    const std::string half(40 * 1024, 'x');
+    std::string problem;
+    CHECK(th::SubstituteVariables("var(--a)", {{"a", half}}) == half);
+    CHECK(!th::SubstituteVariables("var(--a) var(--a)", {{"a", half}}, &problem));
+    CHECK(problem.find("too long") != std::string::npos);
+}
+
 TEST_CASE(Calc_ComputesLengthsFromVariables) {
     MemoryFiles files;
     files.files["user.css"] =
@@ -5092,6 +5109,21 @@ TEST_CASE(Calc_ComputesLengthsFromVariables) {
     CHECK(!th::EvaluateCalc("calc(1 +)", &problem).has_value());
     CHECK(!th::EvaluateCalc("calc(2", &problem).has_value());
     CHECK(problem.find("parenthesis") != std::string::npos);
+}
+
+TEST_CASE(Calc_RefusesBracketsNestedWithoutEnd) {
+    auto nested = [](const std::string& open, size_t depth) {
+        std::string text = "calc(";
+        for (size_t i = 0; i < depth; i++) text += open;
+        text += "1px";
+        return text + std::string(depth, ')') + ")";
+    };
+    std::string problem;
+    CHECK(!th::EvaluateCalc(nested("(", 200000), &problem));
+    CHECK(problem.find("nested") != std::string::npos);
+    CHECK(!th::EvaluateCalc(nested("min(", 200000), &problem));
+    CHECK(th::EvaluateCalc(nested("(", 20)).value_or("") == "1px");
+    CHECK(th::EvaluateCalc("calc(" + std::string(200001, '-') + "1px)").value_or("") == "-1px");
 }
 
 TEST_CASE(Fonts_RolesFromRootBlockAndDefaults) {
@@ -5729,6 +5761,15 @@ TEST_CASE(Css_SettingBlocksGiveTheirRulesACondition) {
     CHECK(sheet.rules[6].settings.size() == 2 && sheet.rules[6].settings[0].key == "a" &&
           sheet.rules[6].settings[1].key == "b");
     CHECK(sheet.problems.size() == 1);  // the bad key alone
+}
+
+TEST_CASE(Css_AStrayClosingBracketLosesOnlyItsDeclaration) {
+    MemoryFiles files;
+    files.files["user.css"] = "Border { margin: 4px); padding: 3px; width: 7px; }\n";
+    th::Theme theme = Load(files);
+    CHECK(Assigned(theme, "Border", "Padding") == "3,3,3,3");
+    CHECK(Assigned(theme, "Border", "Width") == "7");
+    CHECK(!ProblemContaining(theme, "4px)").empty());
 }
 
 TEST_CASE(Css_SettingNotEqualIsReadAsANegatedCondition) {
@@ -7664,6 +7705,23 @@ TEST_CASE(Engine_AppliesTextPropertiesAndRestoresThem) {
     CHECK(tree.Shown(caption, "FontSize").text == "12");
     CHECK(tree.Shown(caption, "CharacterSpacing").text == "0");
     CHECK(tree.Shown(ad, "Visibility").text == "Visible");
+}
+
+TEST_CASE(Selector_RefusesBracketsNestedWithoutEnd) {
+    for (const char* open : {"Grid:not(", "Grid:has("}) {
+        std::string selector;
+        for (int i = 0; i < 20000; i++) selector += open;
+        selector += "Grid" + std::string(20000, ')');
+        std::string problem;
+        CHECK(!th::ParseSelector(selector, &problem));
+        CHECK(problem.find("nested") != std::string::npos);
+
+        MemoryFiles files;
+        files.files["user.css"] = selector + " { width: 1px; }\nBorder { width: 2px; }\n";
+        th::Theme theme = Load(files);
+        CHECK(Assigned(theme, "Border", "Width") == "2");
+        CHECK(!ProblemContaining(theme, "nested").empty());
+    }
 }
 
 TEST_CASE(Selector_ReadsNotOnlyChildAndNthLastChild) {

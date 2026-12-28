@@ -11,6 +11,9 @@ namespace ampify::theme {
 
 namespace {
 
+// Variables made of other variables multiply: thirty of thirty, a few times over, would fill the memory.
+constexpr size_t kMaxSubstitutedText = 64 * 1024;
+
 // One scan for both splits: with `quotes`, a quoted piece stays whole, as the syntax of a stylesheet needs.
 std::vector<std::string_view> SplitOutside(std::string_view text, char separator, bool quotes) {
     std::vector<std::string_view> pieces;
@@ -26,7 +29,7 @@ std::vector<std::string_view> SplitOutside(std::string_view text, char separator
         } else if (c == '(') {
             depth++;
         } else if (c == ')') {
-            depth--;
+            if (depth > 0) depth--;  // a stray one closes nothing
         } else if (depth == 0 && (separator == ' ' ? std::isspace(static_cast<unsigned char>(c)) != 0 : c == separator)) {
             pieces.push_back(text.substr(start, i - start));
             start = i + 1;
@@ -49,6 +52,16 @@ size_t ClosingBracket(std::string_view text, size_t open) {
         if (text[i] == ')' && --depth == 0) return i;
     }
     return std::string_view::npos;
+}
+
+size_t BracketDepth(std::string_view text) {
+    size_t depth = 0;
+    size_t deepest = 0;
+    for (char c : text) {
+        if (c == '(') deepest = std::max(deepest, ++depth);
+        if (c == ')' && depth > 0) depth--;
+    }
+    return deepest;
 }
 
 std::string_view Unquoted(std::string_view text) {
@@ -127,6 +140,10 @@ std::optional<std::string> SubstituteVariables(std::string_view value, const std
             return std::nullopt;
         }
         text = text.substr(0, start) + replacement + text.substr(close + 1);
+        if (text.size() > kMaxSubstitutedText) {
+            if (problem) *problem = "the value is too long once its variables are in";
+            return std::nullopt;
+        }
     }
     if (problem) *problem = "too many nested var()";
     return std::nullopt;
@@ -225,13 +242,21 @@ private:
     }
 
     std::optional<Quantity> Factor() {
-        // A sign before a bracket or a number: -(1 + 2), +4.
-        if (Take('+')) return Factor();
-        if (Take('-')) {
-            std::optional<Quantity> inner = Factor();
-            if (inner) inner->number = -inner->number;
-            return inner;
+        // The signs before a bracket or a number: -(1 + 2), +4.
+        bool negative = false;
+        while (true) {
+            if (Take('-')) {
+                negative = !negative;
+            } else if (!Take('+')) {
+                break;
+            }
         }
+        std::optional<Quantity> operand = Operand();
+        if (operand && negative) operand->number = -operand->number;
+        return operand;
+    }
+
+    std::optional<Quantity> Operand() {
         SkipSpaces();
         std::string_view word = m_text.substr(m_pos, 4);
         if (ToLowerAscii(word) == "min(" || ToLowerAscii(word) == "max(") {
@@ -287,7 +312,12 @@ std::optional<std::string> EvaluateCalc(std::string_view value, std::string* pro
             return std::nullopt;
         }
 
-        CalcReader reader(std::string_view(text).substr(start + 5, close - start - 5));
+        std::string_view inside = std::string_view(text).substr(start + 5, close - start - 5);
+        if (BracketDepth(inside) > kMaxBracketDepth) {
+            if (problem) *problem = "calc() has too many nested brackets";
+            return std::nullopt;
+        }
+        CalcReader reader(inside);
         std::optional<Quantity> result = reader.Read();
         if (!result) {
             if (problem) *problem = reader.Problem();

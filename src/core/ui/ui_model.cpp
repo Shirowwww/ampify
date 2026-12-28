@@ -216,7 +216,7 @@ bool CheckNode(const Json& node, const Primitive* parent, int depth, int& nodes,
         if (key == "children") continue;
         if (value.AsArray() || value.AsObject()) return Fail(error, "attribute not allowed: " + key);
         if (const std::string* text = value.AsString()) {
-            if (text->size() > uivocab::kMaxText) {
+            if (CodePointCount(*text) > uivocab::kMaxText) {
                 return Fail(error, "text too long in " + key + " (" + std::to_string(uivocab::kMaxText) + " characters at most)");
             }
         }

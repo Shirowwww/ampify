@@ -197,7 +197,11 @@ Conversion ConvertFontSize(std::string_view raw) {
     if (!factor && lowered.ends_with("em") && !lowered.ends_with("rem")) {
         factor = ParseNumber(TrimSpace(text.substr(0, text.size() - 2)));
     }
-    if (!factor) return ConvertLength(raw);
+    if (!factor) {
+        std::optional<double> pixels = ParsePixels(text);
+        if (!pixels || *pixels < 0) return Fail("unreadable font size: \"" + std::string(text) + "\"");
+        return Ok(ValueKind::Length, FormatNumber(*pixels));
+    }
     if (!(*factor > 0 && *factor <= 10)) {
         return Fail("font size out of range: \"" + std::string(text) + "\" (above 0%, up to 1000%)");
     }
@@ -493,14 +497,7 @@ Conversion ConvertThickness(std::string_view raw, bool allowNegative) {
     std::string_view text = TrimSpace(raw);
     std::array<std::string, 4> parts;  // CSS order: top, right, bottom, left
     size_t count = 0;
-    size_t start = 0;
-    while (start <= text.size()) {
-        size_t end = text.find(' ', start);
-        if (end == std::string_view::npos) end = text.size();
-        std::string_view piece = text.substr(start, end - start);
-        start = end + 1;
-        if (piece.empty()) continue;
-
+    for (std::string_view piece : SplitWords(text)) {
         std::optional<double> pixels = ParsePixels(piece);
         if (!pixels) return Fail("unreadable thickness: \"" + std::string(piece) + "\"");
         if (*pixels < 0 && !allowNegative) return Fail("negative value: \"" + std::string(piece) + "\" (only a margin can be)");

@@ -96,7 +96,7 @@ def resolve(root, ref):
 
 
 def at(path):
-    return path or "racine"
+    return path or "root"
 
 
 def join(path, name):
