@@ -7,7 +7,6 @@
 // That speed only moves Apple's clock: its player sends its sound at the normal speed whatever it is told (measured
 // 15/12/2026). Ampify plays the stereo stream at the speed itself (audio_hooks.cpp, src/core/audio/stream_speed.hpp).
 
-#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
@@ -43,12 +42,10 @@ constexpr auto kClockNudge = std::chrono::milliseconds(300);     // how long it 
 constexpr float kNudgeFactor = 1.02f;
 constexpr auto kStereoAskEvery = std::chrono::seconds(1);
 
-// One StreamSpeed per sample rate and buffer size, made when a stream needs it and never freed: the audio thread of a
-// stream on its way out may still be in it. The audio threads use it one at a time (g_speedUse).
-constexpr size_t kSpeedSlots = 8;
+// The audio threads use the stream's StreamSpeed one at a time (g_speedUse).
 std::mutex g_speedMake;
-std::array<std::unique_ptr<audio::StreamSpeed>, kSpeedSlots> g_speeds;  // under g_speedMake
-std::atomic<audio::StreamSpeed*> g_streamSpeed{nullptr};                // the stream Ampify follows now
+audio::StreamSpeeds g_speeds;  // under g_speedMake
+std::atomic<audio::StreamSpeed*> g_streamSpeed{nullptr};  // the stream Ampify follows now
 std::atomic<bool> g_streamSpeedFresh{false};  // that stream is new: nothing of the one before is played
 std::mutex g_speedUse;
 
@@ -115,17 +112,9 @@ float SpeedFor(float rate) { return rate == 1.0f ? g_speed.load() : rate; }
 
 void PrepareStreamSpeed(int sampleRate, unsigned bufferFrames, bool next) {
     audio::StreamSpeed* found = nullptr;
-    if (sampleRate > 0 && bufferFrames > 0) {
+    {
         std::lock_guard lock(g_speedMake);
-        for (auto& slot : g_speeds) {
-            if (!slot) {
-                slot = std::make_unique<audio::StreamSpeed>(sampleRate, bufferFrames);
-            } else if (slot->SampleRate() != sampleRate || slot->Capacity() < bufferFrames) {
-                continue;
-            }
-            found = slot.get();
-            break;
-        }
+        found = g_speeds.For(sampleRate, bufferFrames);
     }
     {
         std::lock_guard lock(g_glideLock);
@@ -242,6 +231,8 @@ bool SetPlaybackRate(double rate) {
     if (!std::isfinite(rate) || rate < kSlowest || rate > kFastest || !api.setRate || !api.getRate || !api.release) {
         return false;
     }
+    // At its own speed the song leaves the stretcher, which still holds what it played last: not heard again now.
+    if (g_speed.load() == 1.0f && !g_gliding.load()) g_streamSpeedFresh.store(true);
     float previous = g_speed.exchange(static_cast<float>(rate));
     if (previous == static_cast<float>(rate)) return true;
     detail::SpeedWantsStereo(rate != 1.0);

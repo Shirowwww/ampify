@@ -12,6 +12,7 @@
 // The two paths share nothing but the engine, which is thread-safe.
 
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <span>
 #include <unordered_map>
@@ -27,7 +28,7 @@ namespace ampify::audio {
 
 // The equalizer of one path: one EqProcessor per stream or per spatial object, over the engine's settings, at most
 // `maxProcessors` of them. Inactive (the samples untouched) while the settings are flat and every processor has rung
-// out.
+// out, those of the streams that ended aside.
 class EqStage : public SampleStage {
 public:
     EqStage(const EqSettings& settings, size_t maxProcessors);
@@ -37,14 +38,22 @@ public:
     bool Active() override;
     void Run(const void* key, float* interleaved, size_t frames, int channels) override;
 
-    size_t Processors() const { return m_processors.size(); }
+    size_t Processors() const { return m_streams.size(); }
 
 private:
+    struct Stream {
+        std::unique_ptr<EqProcessor> processor;
+        std::uint64_t ranAt = 0;  // m_ran at its last block
+    };
+
+    bool Ended(const Stream& stream) const;
+
     const EqSettings& m_settings;
     size_t m_max;
     double m_rate = kStartSampleRate;
     bool m_running = false;
-    std::unordered_map<const void*, std::unique_ptr<EqProcessor>> m_processors;
+    std::uint64_t m_ran = 0;  // frames filtered so far, all streams together
+    std::unordered_map<const void*, Stream> m_streams;
 };
 
 class SamplePath {

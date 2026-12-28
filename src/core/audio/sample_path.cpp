@@ -9,6 +9,9 @@ namespace {
 // Render clients come one or two at a time; a handful of filter states covers a device change.
 constexpr size_t kStreamEqProcessors = 8;
 
+// A stream with no block while as many as the stage takes could each have played this long has ended.
+constexpr double kEndedSeconds = 0.5;
+
 // 1 / player volume, or 0 when the slider is too low to divide by: that block is not measured.
 float Unscale(float volume) { return volume > kLowestPlayerVolume ? 1.0f / volume : 0.0f; }
 
@@ -17,29 +20,36 @@ float Unscale(float volume) { return volume > kLowestPlayerVolume ? 1.0f / volum
 EqStage::EqStage(const EqSettings& settings, size_t maxProcessors)
     : m_settings(settings), m_max(std::max<size_t>(1, maxProcessors)) {}
 
+bool EqStage::Ended(const Stream& stream) const {
+    return static_cast<double>(m_ran - stream.ranAt) > kEndedSeconds * m_rate * static_cast<double>(m_max);
+}
+
 bool EqStage::Active() {
     if (!m_settings.IsFlat()) {
         m_running = true;
         return true;
     }
     if (!m_running) return false;
-    // Flat again: keep filtering until every processor has eased back to 0 dB and rung out, then let go.
-    for (const auto& [key, processor] : m_processors) {
-        if (!processor->Idle()) return true;
+    // Flat again: keep filtering until every processor has eased back to 0 dB and rung out, then let go. One whose
+    // stream ended never will: waiting for it would leave the knee on every song until Apple Music restarts.
+    for (const auto& [key, stream] : m_streams) {
+        if (!stream.processor->Idle() && !Ended(stream)) return true;
     }
     m_running = false;
-    m_processors.clear();
+    m_streams.clear();
     return false;
 }
 
 void EqStage::Run(const void* key, float* interleaved, size_t frames, int channels) {
-    auto found = m_processors.find(key);
-    if (found == m_processors.end()) {
+    auto found = m_streams.find(key);
+    if (found == m_streams.end()) {
         // Objects come and go. Past the limit the states are dropped rather than the table grown without end.
-        if (m_processors.size() >= m_max) m_processors.clear();
-        found = m_processors.emplace(key, std::make_unique<EqProcessor>(m_settings)).first;
+        if (m_streams.size() >= m_max) m_streams.clear();
+        found = m_streams.emplace(key, Stream{std::make_unique<EqProcessor>(m_settings)}).first;
     }
-    found->second->Process(interleaved, frames, channels, m_rate);
+    m_ran += frames;
+    found->second.ranAt = m_ran;
+    found->second.processor->Process(interleaved, frames, channels, m_rate);
 }
 
 SamplePath::SamplePath(AudioEngine& engine)

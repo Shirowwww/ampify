@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include "../automix/tempo_stretch.hpp"
+#include "k_weighting.hpp"
 
 namespace ampify::audio {
 
@@ -102,8 +103,12 @@ void StreamSpeed::RenderHeld(uint32_t inFrames, float* out, uint32_t outFrames) 
 }
 
 void StreamSpeed::Render(uint32_t inFrames, float* out, uint32_t outFrames, bool pitchFollows) {
+    inFrames = std::min(inFrames, m_capacity);
+    // A NaN of Apple's would stay in the stretcher for good.
+    for (size_t i = 0; i < static_cast<size_t>(inFrames) * 2; i++) {
+        m_staging[i] = static_cast<float>(MeasuredSample(m_staging[i]));
+    }
     if (m_leaving) {
-        inFrames = std::min(inFrames, m_capacity);
         Keep(inFrames);
         return RenderHeld(inFrames, out, outFrames);
     }
@@ -115,7 +120,6 @@ void StreamSpeed::Render(uint32_t inFrames, float* out, uint32_t outFrames, bool
         }
         m_lastFollowed = pitchFollows;
     }
-    inFrames = std::min(inFrames, m_capacity);
     if (inFrames == 0) {
         std::fill_n(out, static_cast<size_t>(outFrames) * 2, 0.0f);
         return;
@@ -153,6 +157,14 @@ void StreamSpeed::Reset() {
     m_held = 0;
     m_leaving = false;
     m_crossed = 0;
+}
+
+StreamSpeed* StreamSpeeds::For(int sampleRate, uint32_t bufferFrames) {
+    if (sampleRate <= 0 || bufferFrames == 0) return nullptr;
+    for (const auto& made : m_made) {
+        if (made->SampleRate() == sampleRate && made->Capacity() >= bufferFrames) return made.get();
+    }
+    return m_made.emplace_back(std::make_unique<StreamSpeed>(sampleRate, bufferFrames)).get();
 }
 
 }  // namespace ampify::audio

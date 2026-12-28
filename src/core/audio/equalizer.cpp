@@ -6,6 +6,8 @@
 #include <numbers>
 #include <utility>
 
+#include "k_weighting.hpp"
+
 namespace ampify::audio {
 
 namespace {
@@ -242,7 +244,7 @@ bool EqProcessor::Process(float* samples, size_t frames, int channels, double sa
                 double z2 = band.z2[channel];
                 for (size_t frame = 0; frame < count; frame++) {
                     float& sample = block[frame * width + channel];
-                    double x = sample;
+                    double x = MeasuredSample(sample);  // a NaN of Apple's would stay in the filter for good
                     double y = c.b0 * x + z1;  // transposed direct form II
                     z1 = c.b1 * x - c.a1 * y + z2;
                     z2 = c.b2 * x - c.a2 * y;

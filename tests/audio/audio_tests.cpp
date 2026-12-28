@@ -218,6 +218,21 @@ TEST_CASE(Equalizer_ChangesAreEased) {
     CHECK_NEAR(processor.CurrentDb(5), 12.0, 1e-9);
 }
 
+TEST_CASE(Equalizer_ASampleThatIsNoSoundDoesNotStay) {
+    for (float wrong : {1e34f, std::numeric_limits<float>::quiet_NaN()}) {
+        EqSettings settings;
+        settings.SetGainDb(5, 6);
+        EqProcessor clean(settings), spoiled(settings);
+        const std::vector<float> input = Sine(440, 0.1, 48000, 48000);
+        std::vector<float> expected = input, samples = input;
+        samples[1000] = wrong;
+        clean.Process(expected.data(), 48000, 2, 48000);
+        spoiled.Process(samples.data(), 48000, 2, 48000);
+        const size_t left = samples.size() - 2;  // the last frame of the channel the bad sample was in
+        CHECK_NEAR(samples[left], expected[left], 1e-4);
+    }
+}
+
 TEST_CASE(Equalizer_StableWithEveryBandAtTheTop) {
     for (double rate : {44100.0, 48000.0, 96000.0}) {
         EqSettings settings;
@@ -321,6 +336,26 @@ TEST_CASE(SamplePath_EqualizerRunsAfterTheGainAndBeforeTheKnee) {
     float loudPeak = 0;
     for (float sample : loud) loudPeak = std::max(loudPeak, std::fabs(sample));
     CHECK(loudPeak < 1.0f && loudPeak > 0.94f);
+}
+
+TEST_CASE(SamplePath_AnEqualizerSetBackToFlatLetsGoAfterAStreamThatEnded) {
+    ampify::audio::AudioEngine engine;
+    ampify::audio::SamplePath kit(engine);
+    const size_t frames = 480;
+    const std::vector<float> curve(frames, 1.0f);
+    const std::vector<float> input = Sine(440, 0.99, 48000, frames);  // above the knee: the knee must not run either
+    std::vector<float> samples;
+    const auto play = [&](const void* stream) {
+        samples = input;
+        ampify::audio::ApplyCurve(samples.data(), frames, 2, curve, true, kit.StreamStage(48000), stream);
+    };
+    const int before = 0, now = 0;  // a stream closed with the equalizer on (another song or device), and the next
+    engine.Eq().SetGainDb(0, 6);
+    for (int block = 0; block < 100; block++) play(&before);
+    for (int block = 0; block < 100; block++) play(&now);
+    engine.Eq().Flatten();
+    for (int block = 0; block < 1000; block++) play(&now);
+    CHECK(samples == input);
 }
 
 TEST_CASE(SamplePath_EqualizerOnSpatialObjects) {
@@ -546,6 +581,22 @@ TEST_CASE(AudioShare_AFrameWrittenIsReadWhileFresh) {
     CHECK(!reading.frame.has_value());
     CHECK(reading.frames == 1);
     CHECK(reading.bandFrequencies.size() == 3);  // the engine's band layout stays known
+}
+
+// The block outlives AMPLibraryAgent.exe: one killed in the middle of a write leaves the sequence odd to the next one.
+TEST_CASE(AudioShare_AnEngineKilledWhileItWritesDoesNotHideTheNextOne) {
+    ampify::audio::SharedAudio block{};
+    ampify::audio::ClaimShared(block);
+    ampify::audio::WriteSharedStatus(block, 0.5, {}, 1000);
+    block.sequence.fetch_add(1);  // killed there
+
+    ampify::audio::SharedAudioReading reading;
+    CHECK(!ampify::audio::ReadShared(block, 1050, reading));  // half written
+    for (int write = 0; write < 3; write++) {
+        ampify::audio::WriteSharedStatus(block, 0.62, {}, 5000);
+        REQUIRE(ampify::audio::ReadShared(block, 5050, reading));
+        CHECK(reading.volume && *reading.volume == 0.62);
+    }
 }
 
 TEST_CASE(AudioShare_TheStatusCarriesTheVolumeAndTheLoudness) {

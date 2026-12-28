@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <numbers>
 #include <vector>
 
@@ -54,6 +55,35 @@ std::vector<float> Play(StreamSpeed& speed, double rate, bool pitchFollows, doub
 }
 
 }  // namespace
+
+// Each output has its rate and its buffer: headphones, a call's headset, a DAC at each of its rates.
+TEST_CASE(StreamSpeed_EveryStreamFormatGetsOneHoweverManyCameBefore) {
+    ampify::audio::StreamSpeeds speeds;
+    for (const int rate : {16000, 44100, 48000, 88200, 96000, 176400, 192000}) {
+        for (const uint32_t frames : {480u, 960u}) {
+            StreamSpeed* made = speeds.For(rate, frames);
+            REQUIRE(made != nullptr);
+            CHECK(made->SampleRate() == rate && made->Capacity() >= frames);
+            CHECK(speeds.For(rate, frames) == made);  // the same one for the next song
+        }
+    }
+    CHECK(speeds.For(48000, 480) == speeds.For(48000, 480));
+    CHECK(speeds.For(0, 480) == nullptr);
+    CHECK(speeds.For(48000, 0) == nullptr);
+}
+
+TEST_CASE(StreamSpeed_ASampleThatIsNoSoundDoesNotStay) {
+    constexpr unsigned kIn = 600, kOut = 480;
+    ampify::audio::StreamSpeed speed(48000, 4800);
+    std::vector<float> out(kOut * 2);
+    for (int block = 0; block < 200; block++) {
+        for (unsigned i = 0; i < kIn * 2; i++) speed.Staging()[i] = 0.1f * std::sin(0.03f * static_cast<float>(block * kIn + i / 2));
+        if (block == 20) speed.Staging()[100] = std::numeric_limits<float>::quiet_NaN();
+        speed.Render(kIn, out.data(), kOut, false);
+    }
+    CHECK(std::all_of(out.begin(), out.end(), [](float s) { return std::isfinite(s); }));
+    CHECK(std::any_of(out.begin(), out.end(), [](float s) { return std::fabs(s) > 0.05f; }));
+}
 
 TEST_CASE(StreamSpeed_AsksAppleForTheRoomTimesTheSpeed) {
     CHECK(StreamSpeed::InputFor(480, 1.0, 4800) == 480);

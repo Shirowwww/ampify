@@ -83,4 +83,14 @@ private:
     uint32_t m_crossed = 0;
 };
 
+// One StreamSpeed per sample rate and buffer size, made when a stream first needs it and kept for good: the audio thread
+// of a stream on its way out may still be in it. One caller at a time.
+class StreamSpeeds {
+public:
+    StreamSpeed* For(int sampleRate, uint32_t bufferFrames);
+
+private:
+    std::vector<std::unique_ptr<StreamSpeed>> m_made;
+};
+
 }  // namespace ampify::audio

@@ -14,8 +14,10 @@ constexpr int kReadAttempts = 8;
 
 constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 
+// Odd whatever it was: an engine killed in the middle of a write left it odd, and one more would then say "written"
+// during each write of the next engine and "being written" between them.
 void BeginWrite(SharedAudio& block) {
-    block.sequence.fetch_add(1, std::memory_order_relaxed);
+    block.sequence.store((block.sequence.load(std::memory_order_relaxed) + 1) | 1, std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
 }
 
