@@ -89,6 +89,7 @@ pwsh -File bench\windows\run-bench.ps1 -KitRoot build-msvc\kit -Only <case> -Ski
 | File | Changes when | Content |
 |---|---|---|
 | `facts/release.json` | A release or a rename | Version, API version, folders, binary names, shipped elements, languages |
+| `facts/whats_new.json` | A release | What the panel shown after an update puts forward, in every language |
 | `facts/apple.json` | Apple ships a build | Package, processes, tested builds, needed exports, `protectedModules` (no hook may touch them) |
 
 CMake turns them into headers. `scripts/install.ps1` keeps its own copies, checked by `tools/test_facts.py`.
@@ -102,7 +103,20 @@ CMake turns them into headers. `scripts/install.ps1` keeps its own copies, check
 | A built-in layout | A `.css` file in `src/core/theme/layouts/`, its name in `AMPIFY_LAYOUT_NAMES` (`cmake/layouts.cmake`). Under 16000 bytes, the MSVC string limit |
 | A setting in a release | Mark it `Since(...)` in `src/core/base/settings_catalog.cpp` for the "New" badge |
 
-The kernel shows the release's `CHANGELOG.md` section (`## X.Y.Z (date)`) once after an update. No section, no panel.
+## What's new after an update
+
+Once after an update, the kernel shows the release's highlights, then its `CHANGELOG.md` section (`## X.Y.Z (date)`) under
+**All changes**. No section, no panel. The highlights, four at most, are in `facts/whats_new.json`:
+
+```bash
+python tools/whats_new.py new 1.9.9   # starts the file, with drafts from the top of CHANGELOG.md
+python tools/whats_new.py try         # shows it in the installed Ampify: Settings > Ampify > See what's new
+python tools/whats_new.py check       # every language filled, texts that fit, known pictures
+```
+
+Each one has a title, a text and a picture: the release's cover, a number that counts, tiles, a song's card or an icon.
+The head of the tool lists what each picture takes. While the file's `version` is not the release's, the panel shows the
+changelog alone.
 
 ## Packaging
 

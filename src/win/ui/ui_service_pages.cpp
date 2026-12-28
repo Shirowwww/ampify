@@ -7,6 +7,7 @@
 
 #include "../theme/dialog_fonts.hpp"
 #include "../apple/lcd_links.hpp"
+#include "../../core/kit/whats_new.hpp"
 #include "../../core/ui/topbar.hpp"
 
 namespace ampify::win::ui_service_detail {
@@ -159,6 +160,10 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
     if (mounted.dismissed) return;
     if (auto dialog = mounted.dialog) {
         if (mounted.surface.revision == surface.revision) return;
+        if (!mounted.renderer) {  // the panel of the release's changes: the same whatever its revision
+            mounted.surface = surface;
+            return;
+        }
         uirender::PatchStats stats;
         bool replaced = false;
         xaml::FrameworkElement root = mounted.renderer->Render(uirender::BuildRenderTree(surface.tree, surface.nodeId),
@@ -179,12 +184,21 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
         if (xaml::UIElement player = ShownPlayerContent()) xamlRoot = player.XamlRoot();
     }
 
-    mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
     uirender::PatchStats stats;
-    bool replaced = false;
-    xaml::FrameworkElement root = mounted.renderer->Render(uirender::BuildRenderTree(surface.tree, surface.nodeId),
-                                                           shared.probe, stats, replaced);
-    controls::ContentDialog dialog = MakePopupDialog(shared, surface, root, xamlRoot);
+    controls::ContentDialog dialog{nullptr};
+    std::optional<ReleaseScreen> release;
+    if (surface.elementId == kReleaseNotesOwner) release = ReleaseScreenOf(shared.kit);
+    if (release) {
+        mounted.renderer = nullptr;
+        dialog = MakeWhatsNewDialog(shared, std::move(*release), uirender::ElementName(surface.elementId, surface.nodeId) + "_dialog",
+                                    xamlRoot);
+    } else {
+        mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
+        bool replaced = false;
+        xaml::FrameworkElement root = mounted.renderer->Render(uirender::BuildRenderTree(surface.tree, surface.nodeId),
+                                                               shared.probe, stats, replaced);
+        dialog = MakePopupDialog(shared, surface, root, xamlRoot);
+    }
     WatchPopupClose(shared, context, surface, dialog);
     try {
         dialog.ShowAsync();
@@ -553,8 +567,9 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
         PlacePageHost(*context, element.XamlRoot());
         PlaceFullscreen(*context, element.XamlRoot());
         xaml::ElementTheme mode = element.ActualTheme();
-        for (xaml::FrameworkElement overlay : {xaml::FrameworkElement(context->panelHost),
-                                               xaml::FrameworkElement(context->fullscreenHost)}) {
+        std::vector<xaml::FrameworkElement> overlays{context->panelHost, context->fullscreenHost};
+        for (const auto& [key, mounted] : context->surfaces) overlays.push_back(mounted.dialog);
+        for (const xaml::FrameworkElement& overlay : overlays) {
             if (overlay && overlay.RequestedTheme() != mode) overlay.RequestedTheme(mode);
         }
         // Another overlay opened after the fullscreen view: the view opens again, on top of it.

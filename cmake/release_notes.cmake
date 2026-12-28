@@ -68,6 +68,19 @@ set(ampify_notes_header "// Written by cmake/release_notes.cmake from CHANGELOG.
 string(APPEND ampify_notes_header "#pragma once\n\n#include <string_view>\n\nnamespace ampify {\n\n")
 string(APPEND ampify_notes_header "// This release's section of CHANGELOG.md, without its heading; empty when it has none.\n")
 string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseNotes =\n${ampify_notes_pieces};\n")
+
+# The release's highlights (facts/whats_new.json, src/core/kit/release_screen.hpp), only while they are this release's.
+set(AMPIFY_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/facts/whats_new.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AMPIFY_SCREEN}")
+file(READ "${AMPIFY_SCREEN}" ampify_screen)
+string(REPLACE "\r" "" ampify_screen "${ampify_screen}")
+string(JSON ampify_screen_version GET "${ampify_screen}" version)
+if(NOT ampify_screen_version STREQUAL PROJECT_VERSION)
+    set(ampify_screen "")
+endif()
+ampify_notes_literals(ampify_screen_pieces "${ampify_screen}")
+string(APPEND ampify_notes_header "\n// facts/whats_new.json; empty when it is about another release.\n")
+string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseScreen =\n${ampify_screen_pieces};\n")
 string(APPEND ampify_notes_header "\n}  // namespace ampify\n")
 
 # Rewritten only when its text changes, so a configure run rebuilds nothing by itself.

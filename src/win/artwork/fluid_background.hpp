@@ -5,6 +5,7 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include <functional>
 #include <memory>
 #include <vector>
 
@@ -17,7 +18,8 @@ namespace ampify::win {
 
 class FluidBackgrounds {
 public:
-    FluidBackgrounds();
+    // `music`: what moves the folds; the song Apple Music plays without one.
+    explicit FluidBackgrounds(std::function<FluidMusic()> music = {});
     ~FluidBackgrounds();
     FluidBackgrounds(const FluidBackgrounds&) = delete;
     FluidBackgrounds& operator=(const FluidBackgrounds&) = delete;
@@ -36,6 +38,7 @@ private:
     bool Ready();
     static winrt::fire_and_forget RequestDevice(std::shared_ptr<DeviceRequest> request);
 
+    std::function<FluidMusic()> m_music;
     std::vector<std::unique_ptr<FluidScene>> m_scenes;
     std::shared_ptr<DeviceRequest> m_request;
     FluidScene::Clock::time_point m_retry{};  // after a lost device

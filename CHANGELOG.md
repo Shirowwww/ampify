@@ -14,6 +14,12 @@
 
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
 
+### Interface
+
+- What's new has a new look after an update: the release as an album, its main changes as tracks with a small animation
+  each, in your language. The full list is one click away.
+- Ampify's dialogs are light under a light theme, even when Windows is dark.
+
 ### Marketplace
 
 - Snippets and extensions are grouped by what they do: full screen, playback bar, artwork, lyrics, sound, what plays next...

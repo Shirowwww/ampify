@@ -68,7 +68,7 @@ winrt::fire_and_forget FluidBackgrounds::RequestDevice(std::shared_ptr<DeviceReq
     request->done = true;
 }
 
-FluidBackgrounds::FluidBackgrounds() = default;
+FluidBackgrounds::FluidBackgrounds(std::function<FluidMusic()> music) : m_music(music ? std::move(music) : ReadMusic) {}
 FluidBackgrounds::~FluidBackgrounds() = default;
 
 xaml::FrameworkElement FluidBackgrounds::Make(const wchar_t* name, const theme::FluidLook& look, FluidScene::Colours colours) {
@@ -130,7 +130,7 @@ void FluidBackgrounds::Tick() {
                     wait = std::min(wait, scene->Frame());
                     continue;
                 }
-                if (!music) music = ReadMusic();
+                if (!music) music = m_music();
                 if (scene->Show(m_request->device, *music, motion, now)) wait = std::min(wait, scene->Frame());
             }
         } else if (m_request && !m_request->done) {

@@ -75,6 +75,7 @@
 #include "../theme/selection_pill.hpp"
 #include "../../core/ui/apple_names.hpp"
 #include "../../core/ui/own_names.hpp"
+#include "../../core/kit/release_screen.hpp"
 #include "ui_motion.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/xaml_host.hpp"
@@ -605,6 +606,12 @@ void Wake(const WeakShared& weakShared, const WeakContext& weakContext, std::uin
 controls::StackPanel BuildAmpifyPage(UiService::Shared& shared);
 void WatchSettingsPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context);
 void WatchSettingsEntry(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context);
+
+// ui_service_whats_new.cpp
+// This release's highlights: the ones tried from the Ampify folder, else those built in. Nothing when there are none.
+std::optional<ReleaseScreen> ReleaseScreenOf(const std::filesystem::path& kit);
+controls::ContentDialog MakeWhatsNewDialog(UiService::Shared& shared, ReleaseScreen screen, const std::string& name,
+                                           const xaml::XamlRoot& window);
 
 // ui_service_mods.cpp
 void OpenKitFolder(const std::filesystem::path& kit);

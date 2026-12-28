@@ -4,6 +4,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/main.cpp
     tests/base/core_tests.cpp
     tests/base/settings_catalog_tests.cpp
+    tests/kit/release_screen_tests.cpp
     tests/kit/whats_new_tests.cpp
     tests/base/text_util_tests.cpp
     tests/ui/video_start_tests.cpp
