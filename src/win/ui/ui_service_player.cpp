@@ -28,17 +28,7 @@ struct PlayerRow {
 // The panel of the transport row that holds the lyrics button (Apple Music 1.1792: the third column of TransportGrid,
 // with the hidden reactions button before it). Empty while the player has not laid it out.
 PlayerRow FindPlayerRow(const xaml::UIElement& content) {
-    std::vector<xaml::DependencyObject> queue{content};
-    controls::Grid grid{nullptr};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kPlayerSearchLimit); i++) {
-        auto element = queue[i].try_as<controls::Grid>();
-        if (element && element.Name() == L"TransportGrid") {
-            grid = element;
-            break;
-        }
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    auto grid = FindBreadthFirstNamed<controls::Grid>(content, L"TransportGrid", kPlayerSearchLimit);
     if (!grid) return {};
     for (const auto& child : grid.Children()) {
         auto panel = child.try_as<controls::StackPanel>();

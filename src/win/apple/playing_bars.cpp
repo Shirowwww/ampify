@@ -13,6 +13,7 @@
 #include <winrt/Windows.Foundation.Collections.h>
 
 #include "../../core/player/now_playing.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
 namespace ampify::win {
@@ -50,7 +51,7 @@ std::vector<Bar>& Bars() {
     return *bars;
 }
 
-void AddShapes(const xaml::DependencyObject& element, int depth, std::vector<comp::CompositionGeometry>& found) {
+void AddOwnShapes(const xaml::DependencyObject& element, std::vector<comp::CompositionGeometry>& found) {
     if (auto ui = element.try_as<xaml::UIElement>()) {
         if (auto drawn = xaml::Hosting::ElementCompositionPreview::GetElementChildVisual(ui).try_as<comp::ShapeVisual>()) {
             for (const comp::CompositionShape& shape : drawn.Shapes()) {
@@ -60,9 +61,15 @@ void AddShapes(const xaml::DependencyObject& element, int depth, std::vector<com
             }
         }
     }
-    if (depth == 0) return;
-    const int count = media::VisualTreeHelper::GetChildrenCount(element);
-    for (int i = 0; i < count; i++) AddShapes(media::VisualTreeHelper::GetChild(element, i), depth - 1, found);
+}
+
+// The bars drawn by `element` and by what stands in the `depth` levels under it.
+void AddShapes(const xaml::DependencyObject& element, int depth, std::vector<comp::CompositionGeometry>& found) {
+    AddOwnShapes(element, found);
+    VisitDepthFirst(element, depth, [&](const xaml::DependencyObject& node) {
+        AddOwnShapes(node, found);
+        return TreeStep::Into;
+    });
 }
 
 // Every such control of the window, the rows not playing included: the next song's is one of them.
@@ -82,16 +89,12 @@ void FindControls() {
     if (!window || !window.Content()) return;
     std::vector<xaml::FrameworkElement>& controls = Controls();
     controls.clear();
-    std::vector<xaml::DependencyObject> queue{window.Content()};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        auto control = queue[i].try_as<xaml::Controls::Control>();
-        if (control && control.Name() == kControlName) {
-            controls.push_back(control);
-            continue;
-        }
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    VisitWhileQueueUnder(window.Content(), kSearchLimit, [&](const xaml::DependencyObject& node) {
+        auto control = node.try_as<xaml::Controls::Control>();
+        if (!control || control.Name() != kControlName) return TreeStep::Into;
+        controls.push_back(control);
+        return TreeStep::Past;
+    });
 }
 
 // The same loop, its position stepped by the compositor itself: nothing to do here until Apple starts another.

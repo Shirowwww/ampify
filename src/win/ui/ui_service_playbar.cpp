@@ -535,24 +535,22 @@ controls::TextBlock GlyphText(const controls::FontIcon& icon) {
 void CentreIcons(WindowContext& context) {
     xaml::FrameworkElement toggles = context.songToggles.get();
     if (!toggles || toggles.ActualHeight() <= 0) return;
-    std::vector<xaml::DependencyObject> queue{toggles};
     std::vector<controls::FontIcon> icons;
     primitives::ToggleButton lyrics{nullptr}, songs{nullptr};
-    for (std::size_t i = 0; i < queue.size() && i < kRowSearchLimit; i++) {
-        if (auto button = queue[i].try_as<primitives::ButtonBase>()) {
-            if (button.Visibility() != xaml::Visibility::Visible || button.ActualHeight() <= 0) continue;
+    VisitBreadthFirst(toggles, kRowSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (auto button = node.try_as<primitives::ButtonBase>()) {
+            if (button.Visibility() != xaml::Visibility::Visible || button.ActualHeight() <= 0) return TreeStep::Past;
             if (button.Name() == L"LyricsToggleButton") lyrics = button.try_as<primitives::ToggleButton>();
             if (button.Name() == L"PlayQueueToggleButton") songs = button.try_as<primitives::ToggleButton>();
         }
-        if (auto icon = queue[i].try_as<controls::FontIcon>()) {
+        if (auto icon = node.try_as<controls::FontIcon>()) {
             icons.push_back(icon);
-            continue;
+            return TreeStep::Past;
         }
         // The round of autoplay sits over the corner of the queue button: its sign belongs in its middle, not on the line.
-        if (auto badge = queue[i].try_as<controls::Border>(); badge && badge.Name() == L"AutoPlayBadge") continue;
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+        auto badge = node.try_as<controls::Border>();
+        return badge && badge.Name() == L"AutoPlayBadge" ? TreeStep::Past : TreeStep::Into;
+    });
     if (!lyrics) return;
     // The queue button stands in a cell of its own, as wide as the lyrics button but without its margins.
     auto cell = songs ? media::VisualTreeHelper::GetParent(songs).try_as<controls::Grid>() : nullptr;

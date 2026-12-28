@@ -20,6 +20,7 @@
 #include "../../core/theme/glyph_rows.hpp"
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -113,16 +114,8 @@ constexpr double kSoftPicture = 0.9;
 
 // The picture of an artwork: its Image#StaticArtwork, a few levels down.
 xaml::Controls::Image PictureOf(const xaml::FrameworkElement& artwork) {
-    namespace tree = xaml::Media;
-    std::vector<xaml::DependencyObject> queue{artwork};
     constexpr size_t kLevels = 64;  // ArtworkImage > AspectRatioGrid > Image: a handful of elements
-    for (size_t i = 0; i < queue.size() && queue.size() < kLevels; i++) {
-        auto image = queue[i].try_as<xaml::Controls::Image>();
-        if (image && image.Name() == L"StaticArtwork") return image;
-        int count = tree::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(tree::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirstNamed<xaml::Controls::Image>(artwork, L"StaticArtwork", kLevels);
 }
 
 // Apple asks its catalog picture at its cap's width and the artwork's height: an editorial playlist's cover lifted to

@@ -12,6 +12,7 @@
 #include "../../core/player/amp_abi.hpp"
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -60,13 +61,11 @@ bool IsNowPlaying(const IInspectable& item) {
 void FindLists(const xaml::DependencyObject& root, std::vector<controls::ListViewBase>& lists,
                std::vector<controls::ItemsRepeater>& repeaters) {
     ampify::ActivityScope activity("track list search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kWalkLimit); i++) {
-        if (auto list = queue[i].try_as<controls::ListViewBase>()) lists.push_back(list);
-        if (auto repeater = queue[i].try_as<controls::ItemsRepeater>()) repeaters.push_back(repeater);
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    VisitWhileQueueUnder(root, kWalkLimit, [&](const xaml::DependencyObject& node) {
+        if (auto list = node.try_as<controls::ListViewBase>()) lists.push_back(list);
+        if (auto repeater = node.try_as<controls::ItemsRepeater>()) repeaters.push_back(repeater);
+        return TreeStep::Into;
+    });
 }
 
 xaml::BringIntoViewOptions Centred() {
@@ -108,13 +107,7 @@ bool RevealIn(const controls::ItemsRepeater& repeater) {
 }
 
 xaml::DependencyObject PageRoot(const xaml::DependencyObject& content) {
-    std::vector<xaml::DependencyObject> queue{content};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kWalkLimit); i++) {
-        if (auto frame = queue[i].try_as<controls::Frame>(); frame && frame.Name() == kContentFrame) return frame;
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirstNamed<controls::Frame>(content, kContentFrame, kWalkLimit);
 }
 
 }  // namespace

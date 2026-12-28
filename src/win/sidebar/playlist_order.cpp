@@ -13,6 +13,7 @@
 #include "../../core/player/amp_abi.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../../core/ui/user_order.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -93,17 +94,9 @@ controls::NavigationViewItem FindGroup() {
     ampify::ActivityScope activity("playlists group search");
     xaml::Window window = AppWindowOf(WindowRole::Main);
     if (!window || !window.Content()) return nullptr;
-    std::vector<xaml::DependencyObject> queue{window.Content()};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        const xaml::DependencyObject node = queue[i];  // a copy: the pushes below may move the vector
-        if (auto item = node.try_as<controls::NavigationViewItem>();
-            item && xaml::Automation::AutomationProperties::GetAutomationId(item) == kPlaylistsId) {
-            return item;
-        }
-        int count = media::VisualTreeHelper::GetChildrenCount(node);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(node, child));
-    }
-    return nullptr;
+    return FindBreadthFirst<controls::NavigationViewItem>(window.Content(), kSearchLimit, [](const auto& item) {
+        return xaml::Automation::AutomationProperties::GetAutomationId(item) == kPlaylistsId;
+    });
 }
 
 // Apple's list of the group, the group looked for again once the sidebar was rebuilt. A list Ampify has not seen yet

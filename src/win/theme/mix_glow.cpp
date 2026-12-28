@@ -11,6 +11,7 @@
 #include "../audio/audio_sharing.hpp"
 #include "../player/presence_watch.hpp"
 #include "../system/win_common.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
 #include "../../core/audio/audio_share.hpp"
@@ -136,26 +137,6 @@ State& Held() {
     return *state;
 }
 
-template <typename Visit>
-void Walk(const xaml::DependencyObject& root, int limit, Visit&& visit) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && i < static_cast<std::size_t>(limit); i++) {
-        if (!visit(queue[i])) return;
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-}
-
-xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, const wchar_t* name, int limit) {
-    xaml::FrameworkElement found{nullptr};
-    Walk(root, limit, [&](const xaml::DependencyObject& node) {
-        auto element = node.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == name) found = element;
-        return !found;
-    });
-    return found;
-}
-
 struct Line {
     controls::Grid grid{nullptr};
     xaml::FrameworkElement scrubber{nullptr};
@@ -179,19 +160,19 @@ xaml::FrameworkElement BarOf(const xaml::FrameworkElement& scrubber) {
 // player) or deeper in the song's display, above it (Apple's own bar, the bottom bar): the first found.
 Line FindLine(const xaml::DependencyObject& root) {
     Line line;
-    Walk(root, kSearchLimit, [&](const xaml::DependencyObject& node) {
+    VisitBreadthFirst(root, kSearchLimit, [&](const xaml::DependencyObject& node) {
         auto scrubber = node.try_as<xaml::FrameworkElement>();
-        if (!scrubber || winrt::get_class_name(scrubber) != kScrubberClass) return true;
+        if (!scrubber || winrt::get_class_name(scrubber) != kScrubberClass) return TreeStep::Into;
         auto grid = media::VisualTreeHelper::GetParent(scrubber).try_as<controls::Grid>();
-        if (!grid) return true;
-        auto time = FindNamed(grid, kTimeName, kDisplayLimit).try_as<controls::TextBlock>();
-        auto played = time ? FindNamed(scrubber, kPlayedName, kPartLimit) : nullptr;
-        if (!played) return true;
+        if (!grid) return TreeStep::Into;
+        auto time = FindBreadthFirstNamed(grid, kTimeName, kDisplayLimit).try_as<controls::TextBlock>();
+        auto played = time ? FindBreadthFirstNamed(scrubber, kPlayedName, kPartLimit) : nullptr;
+        if (!played) return TreeStep::Into;
         xaml::FrameworkElement bar = BarOf(scrubber);
-        xaml::FrameworkElement artist = FindNamed(grid, kArtistName, kDisplayLimit);
-        if (!artist && bar) artist = FindNamed(bar, kArtistName, kDisplayLimit);
+        xaml::FrameworkElement artist = FindBreadthFirstNamed(grid, kArtistName, kDisplayLimit);
+        if (!artist && bar) artist = FindBreadthFirstNamed(bar, kArtistName, kDisplayLimit);
         line = Line{grid, scrubber, played, time, artist, bar};
-        return false;
+        return TreeStep::Stop;
     });
     return line;
 }
@@ -289,7 +270,7 @@ comp::SpriteVisual MakeSheen(const comp::Compositor& compositor, comp::Compositi
 void TakeArtist(Spot& spot, const xaml::FrameworkElement& artist) {
     spot.artist = winrt::make_weak(artist);
     spot.artistText = {};
-    if (auto text = FindNamed(artist, kArtistTextName, kPartLimit).try_as<controls::TextBlock>()) {
+    if (auto text = FindBreadthFirstNamed(artist, kArtistTextName, kPartLimit).try_as<controls::TextBlock>()) {
         spot.artistText = winrt::make_weak(text);
     }
 }
@@ -300,8 +281,8 @@ void FindArtistAgain(Spot& spot) {
     auto bar = spot.bar.get();
     if (!bar || spot.artist.get()) return;
     auto grid = spot.grid.get();
-    xaml::FrameworkElement artist = grid ? FindNamed(grid, kArtistName, kDisplayLimit) : nullptr;
-    if (!artist) artist = FindNamed(bar, kArtistName, kDisplayLimit);
+    xaml::FrameworkElement artist = grid ? FindBreadthFirstNamed(grid, kArtistName, kDisplayLimit) : nullptr;
+    if (!artist) artist = FindBreadthFirstNamed(bar, kArtistName, kDisplayLimit);
     if (!artist) return;
     spot.artistHidden.PutBackAll();  // the one gone, if it was standing aside
     TakeArtist(spot, artist);
@@ -392,15 +373,15 @@ std::optional<float> NextBelow(const Spot& spot, const winrt::Windows::Foundatio
             auto sibling = media::VisualTreeHelper::GetChild(parent, child).try_as<xaml::FrameworkElement>();
             if (!sibling || sibling == at || sibling == spot.layer || !Drawn(sibling)) continue;
             if (InWindow(sibling).Y + sibling.ActualHeight() < from) continue;  // above the line
-            Walk(sibling, kGlyphLimit, [&](const xaml::DependencyObject& node) {
+            VisitBreadthFirst(sibling, kGlyphLimit, [&](const xaml::DependencyObject& node) {
                 auto element = node.try_as<xaml::FrameworkElement>();
-                if (!element) return true;
-                if (!Drawn(element)) return true;  // its children are not drawn either; walked past, cheaply
-                if (!Glyph(element)) return true;
+                if (!element) return TreeStep::Into;
+                if (!Drawn(element)) return TreeStep::Into;  // its children are not drawn either; walked past, cheaply
+                if (!Glyph(element)) return TreeStep::Into;
                 const auto box = InWindow(element);
                 const bool across = box.X < line.X + line.Width && box.X + box.Width > line.X;
                 if (across && box.Y >= from && (!top || box.Y < *top)) top = box.Y;
-                return true;
+                return TreeStep::Into;
             });
         }
         at = parent;

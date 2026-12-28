@@ -29,6 +29,7 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_backend_detail.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <algorithm>
 #include <atomic>
@@ -55,7 +56,7 @@ using winrt::Microsoft::UI::Input::NonClientRegionKind;
 using winrt::Windows::Foundation::IInspectable;
 using winrt::Windows::Graphics::RectInt32;
 
-constexpr int kSearchDepth = 40;  // the transport bar sits some twenty-five levels under the window's content
+constexpr int kSearchDepth = 41;  // the transport bar sits some twenty-five levels under the window's content
 constexpr auto kLayoutEvery = std::chrono::milliseconds(250);
 constexpr wchar_t kBackGlyph[] = L"\xE72B";  // Back in Segoe Fluent Icons, as Apple's own arrow
 
@@ -119,22 +120,6 @@ void Note(State& state, const std::string& line) {
     if (state.note == line || !state.journal) return;
     state.note = line;
     state.journal->Write(line);
-}
-
-// Depth-first; an empty `name` matches any T.
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root, std::wstring_view name, int depth) {
-    if (!root || depth > kSearchDepth) return nullptr;
-    int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto found = child.try_as<T>()) {
-            auto element = child.try_as<xaml::FrameworkElement>();
-            if (name.empty() || (element && element.Name() == name)) return found;
-        }
-        if (T deeper = FindFirst<T>(child, name, depth + 1)) return deeper;
-    }
-    return nullptr;
 }
 
 // Invokes Apple's back button through its automation peer, so Apple's own navigation goes back.
@@ -224,7 +209,7 @@ void KeepPresenterShown(State& state) {
 
 // Apple's own state again, as the NavigationView works it out (NavigationView::UpdateIsClosedCompact).
 void PutBackPaneState(const controls::NavigationView& navigation) {
-    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
     if (!split) return;
     auto mode = split.DisplayMode();
     bool compact = mode == controls::SplitViewDisplayMode::CompactOverlay || mode == controls::SplitViewDisplayMode::CompactInline;
@@ -337,7 +322,7 @@ void WatchPresenter(State& state) {
 // keeps its place, so the sidebar's header does not move.
 void HideApples(State& state, const controls::NavigationView& navigation) {
     state.saved.Write(state.area, xaml::UIElement::VisibilityProperty(), winrt::box_value(xaml::Visibility::Collapsed));
-    state.appleBack = FindFirst<controls::Button>(navigation, L"NavigationViewBackButton", 0);
+    state.appleBack = FindDepthFirstNamed<controls::Button>(navigation, L"NavigationViewBackButton", kSearchDepth);
     if (state.appleBack) {
         state.saved.Write(state.appleBack, xaml::UIElement::OpacityProperty(), winrt::box_value(0.0));
         state.saved.Write(state.appleBack, xaml::UIElement::IsHitTestVisibleProperty(), winrt::box_value(false));
@@ -385,8 +370,8 @@ void WatchFor(State& state, const xaml::DependencyObject& element, const xaml::D
 }
 
 void TakeHeader(State& state, const controls::NavigationView& navigation) {
-    state.header = FindFirst<xaml::FrameworkElement>(navigation, L"PaneHeaderGrid", 0);
-    state.title = state.header ? FindFirst<xaml::FrameworkElement>(state.header, L"AppName", 0) : nullptr;
+    state.header = FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneHeaderGrid", kSearchDepth);
+    state.title = state.header ? FindDepthFirstNamed<xaml::FrameworkElement>(state.header, L"AppName", kSearchDepth) : nullptr;
     WatchFor(state, state.appleBack, xaml::UIElement::VisibilityProperty());
     WatchFor(state, state.header, xaml::FrameworkElement::MarginProperty());
     WatchFor(state, state.title, xaml::FrameworkElement::MarginProperty());
@@ -427,7 +412,7 @@ void CloseVeil(State& state) {
 // Apple's presenter of the search box leaves the pane for the strip. The box inside it stays Apple's object, with its
 // handlers; the data context it inherited goes with it, so its bindings keep their source.
 bool Take(State& state, const xaml::UIElement& content, const controls::NavigationView& navigation) {
-    auto presenter = FindFirst<xaml::FrameworkElement>(navigation, L"PaneAutoSuggestBoxPresenter", 0);
+    auto presenter = FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneAutoSuggestBoxPresenter", kSearchDepth);
     auto area = presenter ? media::VisualTreeHelper::GetParent(presenter).try_as<controls::Panel>() : nullptr;
     uint32_t index = 0;
     if (!area || !area.Children().IndexOf(presenter, index)) return false;
@@ -447,7 +432,7 @@ bool Take(State& state, const xaml::UIElement& content, const controls::Navigati
     // In the pane, the presenter keeps 10 on each side: in the strip, the box fills the field's cell, its frame then
     // matching the region that takes the pointer, 8 from the arrow.
     state.saved.Write(presenter, xaml::FrameworkElement::MarginProperty(), winrt::box_value(xaml::Thickness{0, 0, 0, 0}));
-    state.box = FindFirst<controls::TextBox>(presenter, L"", 0);
+    state.box = FindDepthFirstNamed<controls::TextBox>(presenter, L"", kSearchDepth);
     state.area = area;
     state.presenterIndex = index;
     state.navigation = winrt::make_weak(navigation);
@@ -544,7 +529,7 @@ std::optional<bool> TransportOnTop(State& state, const xaml::UIElement& content,
     auto bar = state.transport.get();
     if (!bar || !bar.IsLoaded()) {
         if (!search) return std::nullopt;
-        bar = FindFirst<xaml::FrameworkElement>(content, L"TransportBar", 0);
+        bar = FindDepthFirstNamed<xaml::FrameworkElement>(content, L"TransportBar", kSearchDepth);
         state.transport = bar ? winrt::make_weak(bar) : winrt::weak_ref<xaml::FrameworkElement>{};
     }
     if (!bar) return true;
@@ -556,7 +541,7 @@ std::optional<bool> TransportOnTop(State& state, const xaml::UIElement& content,
 controls::NavigationView Navigation(State& state, const xaml::UIElement& content, bool search) {
     auto navigation = state.navigation.get();
     if ((!navigation || !navigation.IsLoaded()) && search) {
-        navigation = FindFirst<controls::NavigationView>(content, L"", 0);
+        navigation = FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth);
         state.navigation = navigation ? winrt::make_weak(navigation) : winrt::weak_ref<controls::NavigationView>{};
     }
     return navigation && navigation.IsLoaded() ? navigation : nullptr;
@@ -564,7 +549,7 @@ controls::NavigationView Navigation(State& state, const xaml::UIElement& content
 
 // The suggestions open under the field, partly inside the title bar: their list passes through as well while open.
 void AddSuggestions(const State& state, double scale, std::vector<DeviceRect>& rects) {
-    auto popup = FindFirst<primitives::Popup>(state.presenter, L"SuggestionsPopup", 0);
+    auto popup = FindDepthFirstNamed<primitives::Popup>(state.presenter, L"SuggestionsPopup", kSearchDepth);
     auto list = popup && popup.IsOpen() ? popup.Child().try_as<xaml::FrameworkElement>() : nullptr;
     if (!list) return;
     winrt::Windows::Foundation::Point origin = list.TransformToVisual(nullptr).TransformPoint({0, 0});
@@ -586,8 +571,8 @@ double CaptionHeight(const State& state, double scale) {
 double StripHeight(State& state, const xaml::UIElement& content, bool search) {
     auto pages = state.pages.get();
     if ((!pages || !pages.IsLoaded()) && search) {
-        auto split = FindFirst<controls::SplitView>(content, L"ContentSplitView", 0);
-        pages = split ? FindFirst<xaml::FrameworkElement>(split, L"ContentRoot", 0) : nullptr;
+        auto split = FindDepthFirstNamed<controls::SplitView>(content, L"ContentSplitView", kSearchDepth);
+        pages = split ? FindDepthFirstNamed<xaml::FrameworkElement>(split, L"ContentRoot", kSearchDepth) : nullptr;
         state.pages = pages ? winrt::make_weak(pages) : winrt::weak_ref<xaml::FrameworkElement>{};
     }
     if (!pages || !pages.IsLoaded()) return kTopbarHeight;
@@ -630,7 +615,7 @@ std::optional<bool> PictureUnderStrip(State& state, const xaml::UIElement& conte
     auto root = state.pageRoot.get();
     if ((!root || !root.IsLoaded()) && search) {
         auto own = content.try_as<xaml::FrameworkElement>();
-        root = own && own.Name() == L"PageRoot" ? own : FindFirst<xaml::FrameworkElement>(content, L"PageRoot", 0);
+        root = own && own.Name() == L"PageRoot" ? own : FindDepthFirstNamed<xaml::FrameworkElement>(content, L"PageRoot", kSearchDepth);
         state.pageRoot = root ? winrt::make_weak(root) : winrt::weak_ref<xaml::FrameworkElement>{};
     }
     auto panel = root && root.IsLoaded() ? root.try_as<controls::Panel>() : nullptr;

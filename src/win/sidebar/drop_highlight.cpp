@@ -10,6 +10,7 @@
 #include "../ui/ui_renderer.hpp"
 
 #include "../../core/base/journal.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <winrt/Windows.ApplicationModel.DataTransfer.h>
 #include <winrt/Windows.Foundation.h>
@@ -67,51 +68,25 @@ State& TheState() {
     return *state;
 }
 
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root, std::wstring_view name, int depth) {
-    if (!root || depth <= 0) return nullptr;
-    const int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto found = child.try_as<T>()) {
-            auto element = child.try_as<xaml::FrameworkElement>();
-            if (name.empty() || (element && element.Name() == name)) return found;
-        }
-        if (T deeper = FindFirst<T>(child, name, depth - 1)) return deeper;
-    }
-    return nullptr;
-}
-
 // The rounded row of the entry when the drag is on it, null elsewhere: a group hears the drags over its playlists too.
 controls::Grid RowUnder(const controls::NavigationViewItem& entry, const xaml::DragEventArgs& args) {
-    auto row = entry ? FindFirst<controls::Grid>(entry, kPillName, kPillDepth) : nullptr;
+    auto row = entry ? FindDepthFirstNamed<controls::Grid>(entry, kPillName, kPillDepth) : nullptr;
     if (!row) return nullptr;
     const auto at = args.GetPosition(row);
     return at.X >= 0 && at.Y >= 0 && at.X < row.ActualWidth() && at.Y < row.ActualHeight() ? row : nullptr;
 }
 
-controls::NavigationViewItem FindPlaylists(const xaml::DependencyObject& root, int depth) {
-    if (depth <= 0) return nullptr;
-    const int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto entry = child.try_as<controls::NavigationViewItem>();
-            entry && xaml::Automation::AutomationProperties::GetAutomationId(entry) == kPlaylistsId) {
-            return entry;
-        }
-        if (auto deeper = FindPlaylists(child, depth - 1)) return deeper;
-    }
-    return nullptr;
+controls::NavigationViewItem FindPlaylists(const xaml::DependencyObject& root) {
+    return FindDepthFirst<controls::NavigationViewItem>(root, kSearchDepth, [](const auto& entry) {
+        return xaml::Automation::AutomationProperties::GetAutomationId(entry) == kPlaylistsId;
+    });
 }
 
 // WinUI tells a drag to the entries it is on and to nothing around them: a handler on the pane hears nothing, so each
 // playlist has its own. Only the playlists: an entry Apple does not listen to (Albums) would look, once heard by
 // Ampify, as if it took the song.
 void HearTargets(State& state, const xaml::DependencyObject& root, int depth) {
-    if (depth <= 0) return;
-    const int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
+    VisitDepthFirst(root, depth, [&](const xaml::DependencyObject& child) {
         auto element = child.try_as<controls::NavigationViewItem>();
         if (element && element.AllowDrop() && !state.heard.Find(element)) {
             element.AddHandler(xaml::UIElement::DragEnterEvent(), state.over, true);
@@ -120,15 +95,15 @@ void HearTargets(State& state, const xaml::DependencyObject& root, int depth) {
             element.AddHandler(xaml::UIElement::DropEvent(), state.left, true);
             state.heard.Add(element, true);
         }
-        HearTargets(state, child, depth - 1);
-    }
+        return TreeStep::Into;
+    });
 }
 
 void HearPlaylists(State& state) {
     auto group = state.group.get();
     if (!group || !group.IsLoaded()) {
         auto content = state.content.get();
-        group = content ? FindPlaylists(content, kSearchDepth) : nullptr;
+        group = content ? FindPlaylists(content) : nullptr;
         if (!group) return;
         state.group = winrt::make_weak(group);
     }

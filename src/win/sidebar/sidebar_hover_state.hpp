@@ -11,6 +11,7 @@
 
 #include "../../core/ui/sidebar_groups.hpp"
 #include "../../core/ui/sidebar_hold.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
@@ -51,7 +52,7 @@ using PaneMode = controls::NavigationViewPaneDisplayMode;
 using Clock = std::chrono::steady_clock;
 using Group = controls::NavigationViewItem;
 
-constexpr int kSearchDepth = 32;  // the NavigationView and its pane sit some twenty levels under the window's content
+constexpr int kSearchDepth = 33;  // the NavigationView and its pane sit some twenty levels under the window's content
 
 struct State {
     winrt::weak_ref<controls::NavigationView> navigation;
@@ -106,22 +107,6 @@ struct State {
 };
 
 State& TheState();
-
-// Depth-first, the first element under `root` that is a T, named `name` when one is given.
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root, std::wstring_view name, int depth) {
-    if (!root || depth > kSearchDepth) return nullptr;
-    int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto found = child.try_as<T>()) {
-            auto element = child.try_as<xaml::FrameworkElement>();
-            if (name.empty() || (element && element.Name() == name)) return found;
-        }
-        if (T deeper = FindFirst<T>(child, name, depth + 1)) return deeper;
-    }
-    return nullptr;
-}
 
 void ShowPin(State& state, bool animate);
 void RemovePin(State& state);

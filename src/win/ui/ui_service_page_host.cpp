@@ -19,19 +19,6 @@ controls::Frame ContentFrame(const WindowContext& context) {
     return context.probeObjects[*index].get().try_as<controls::Frame>();
 }
 
-// The first element named `name` under `parent`, depth first, no deeper than `depth` levels.
-xaml::DependencyObject FindNamedBelow(const xaml::DependencyObject& parent, std::wstring_view name, int depth) {
-    if (depth <= 0) return nullptr;
-    int32_t count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int32_t i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == name) return child;
-        if (auto found = FindNamedBelow(child, name, depth - 1)) return found;
-    }
-    return nullptr;
-}
-
 namespace {
 
 constexpr double kHostBottom = 16;     // under a page

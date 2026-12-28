@@ -40,16 +40,6 @@ constexpr wchar_t kLabelXaml[] =
     L"ToolTipBorderBrush}'><TextBlock FontSize='12' TextAlignment='Center' MinWidth='28' "
     L"Foreground='{ThemeResource TextFillColorPrimaryBrush}'/></Border>";
 
-xaml::FrameworkElement FindBelow(const xaml::DependencyObject& root, std::wstring_view name) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>(); element && element.Name() == name) return element;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
-}
-
 // The nearest element above `element` named `name`, within a few levels.
 xaml::FrameworkElement AncestorNamed(const xaml::FrameworkElement& element, std::wstring_view name) {
     constexpr int kMaxLevels = 8;
@@ -71,14 +61,14 @@ xaml::FrameworkElement FindScrubber(const WindowContext& context) {
         }
     }
     if (!display) return nullptr;
-    if (xaml::FrameworkElement scrubber = FindBelow(display, L"LCDScrubber")) return scrubber;
+    if (xaml::FrameworkElement scrubber = FindBreadthFirstNamed(display, L"LCDScrubber", kSearchLimit)) return scrubber;
     xaml::FrameworkElement bar = AncestorNamed(display, L"TransportBar");
-    return bar ? FindBelow(bar, L"LCDScrubber") : nullptr;
+    return bar ? FindBreadthFirstNamed(bar, L"LCDScrubber", kSearchLimit) : nullptr;
 }
 
 // The track of the progress line: the Grid of the scrubber's template that holds its rectangles.
 controls::Grid FindTrack(const xaml::FrameworkElement& scrubber) {
-    xaml::FrameworkElement track = scrubber ? FindBelow(scrubber, L"HorizontalTemplate") : nullptr;
+    xaml::FrameworkElement track = scrubber ? FindBreadthFirstNamed(scrubber, L"HorizontalTemplate", kSearchLimit) : nullptr;
     return track ? track.try_as<controls::Grid>() : nullptr;
 }
 
@@ -95,7 +85,7 @@ std::pair<double, double> LineIn(const xaml::FrameworkElement& layer) {
     double top = 0;
     double height = layer.ActualHeight();
     if (auto track = layer.Parent().try_as<xaml::FrameworkElement>()) {
-        if (xaml::FrameworkElement rect = FindBelow(track, L"HorizontalTrackRect"); rect && rect.ActualHeight() > 0) {
+        if (xaml::FrameworkElement rect = FindBreadthFirstNamed(track, L"HorizontalTrackRect", kSearchLimit); rect && rect.ActualHeight() > 0) {
             top = rect.TransformToVisual(layer).TransformPoint({0, 0}).Y;
             height = rect.ActualHeight();
         }

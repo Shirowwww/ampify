@@ -346,7 +346,7 @@ void ReopenAfterRefusedClose() {
             if (!navigation.IsPaneOpen()) navigation.IsPaneOpen(true);
             RestoreOpenHeader(live);
             if (!live.pinHeader) return;
-            ShowIfCollapsed(FindFirst<controls::TextBlock>(live.pinHeader, L"AppName", 0));
+            ShowIfCollapsed(FindDepthFirstNamed<controls::TextBlock>(live.pinHeader, L"AppName", kSearchDepth));
             ShowIfCollapsed(live.more.get());
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
@@ -748,7 +748,7 @@ void Take(State& state, const controls::NavigationView& navigation, const xaml::
     pane.AddHandler(xaml::UIElement::PointerEnteredEvent(), state.entered, true);
     pane.AddHandler(xaml::UIElement::PointerExitedEvent(), state.exited, true);
     pane.AddHandler(xaml::UIElement::KeyDownEvent(), state.keyed, true);
-    if (auto toggle = FindFirst<controls::Button>(navigation, L"TogglePaneButton", 0)) {
+    if (auto toggle = FindDepthFirstNamed<controls::Button>(navigation, L"TogglePaneButton", kSearchDepth)) {
         state.toggle = winrt::make_weak(toggle);
         state.clickToken = toggle.Click(MakeToggleHandler());
         MakeSpaceHandlers(state);
@@ -853,8 +853,8 @@ void FillApplesOverlay() {
         LetGoApplesOverlay();
         xaml::Window window = AppWindowOf(WindowRole::Main);
         xaml::UIElement content = window ? window.Content() : nullptr;
-        navigation = content ? FindFirst<controls::NavigationView>(content, L"", 0) : nullptr;
-        auto pane = navigation ? FindFirst<xaml::FrameworkElement>(navigation, L"PaneRoot", 0) : nullptr;
+        navigation = content ? FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
+        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneRoot", kSearchDepth) : nullptr;
         if (!pane) return;
         own.navigation = winrt::make_weak(navigation);
         own.pane = winrt::make_weak(pane);
@@ -902,8 +902,8 @@ void KeepSidebarOnHover(Journal& journal) noexcept {
         xaml::Window window = AppWindowOf(WindowRole::Main);
         xaml::UIElement content = window ? window.Content() : nullptr;
         if (!content) return;
-        auto navigation = FindFirst<controls::NavigationView>(content, L"", 0);
-        auto pane = navigation ? FindFirst<xaml::FrameworkElement>(navigation, L"PaneRoot", 0) : nullptr;
+        auto navigation = FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth);
+        auto pane = navigation ? FindDepthFirstNamed<xaml::FrameworkElement>(navigation, L"PaneRoot", kSearchDepth) : nullptr;
         if (!pane) return;
         state.window = WindowHandle(window);
         Take(state, navigation, pane);

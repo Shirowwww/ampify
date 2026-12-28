@@ -16,6 +16,7 @@
 
 #include "../../core/base/i18n.hpp"
 #include "../ui/ui_renderer.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -35,16 +36,6 @@ constexpr std::size_t kSearchLimit = 4000;
 std::function<void()>& Press() {
     static auto* press = new std::function<void()>();  // never destroyed, as the XAML it serves
     return *press;
-}
-
-xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstring_view name) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && i < kSearchLimit; i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>(); element && element.Name() == name) return element;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
 }
 
 // A button of the shrink button's type, style, size and place: a style refuses another type.
@@ -99,9 +90,9 @@ void ShowFillButton(const xaml::UIElement& root, bool filled, std::function<void
     try {
         if (!root) return;
         Press() = std::move(press);
-        auto button = FindNamed(root, kName).try_as<controls::Button>();
+        auto button = FindBreadthFirstNamed(root, kName, kSearchLimit).try_as<controls::Button>();
         if (!button) {
-            xaml::FrameworkElement shrink = FindNamed(root, kShrinkName);
+            xaml::FrameworkElement shrink = FindBreadthFirstNamed(root, kShrinkName, kSearchLimit);
             auto panel = shrink ? media::VisualTreeHelper::GetParent(shrink).try_as<controls::Panel>() : nullptr;
             uint32_t index = 0;
             if (!panel || !panel.Children().IndexOf(shrink, index)) return;
@@ -117,7 +108,7 @@ void ShowFillButton(const xaml::UIElement& root, bool filled, std::function<void
 
 void RemoveFillButton(const xaml::UIElement& root) noexcept {
     try {
-        auto button = root ? FindNamed(root, kName) : nullptr;
+        auto button = root ? FindBreadthFirstNamed(root, kName, kSearchLimit) : nullptr;
         auto panel = button ? media::VisualTreeHelper::GetParent(button).try_as<controls::Panel>() : nullptr;
         uint32_t index = 0;
         if (panel && panel.Children().IndexOf(button, index)) panel.Children().RemoveAt(index);

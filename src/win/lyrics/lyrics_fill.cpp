@@ -33,6 +33,7 @@
 #include "lyrics_sharp.hpp"
 #include "lyrics_words.hpp"
 #include "../player/presence_watch.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
@@ -639,16 +640,6 @@ struct Follower {
     bool softEdge = false;  // the edge the rows were bound with: a change binds them again
 };
 
-template <typename Match>
-void Walk(const xaml::DependencyObject& root, std::size_t limit, Match&& match) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < limit; i++) {
-        if (match(queue[i])) continue;  // nothing to find inside what matched
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-}
-
 // The line a host stands in, by identity, or null.
 void* LineKeyOf(const xaml::DependencyObject& host) {
     xaml::DependencyObject line = LineOf(host);
@@ -657,16 +648,16 @@ void* LineKeyOf(const xaml::DependencyObject& host) {
 
 void FindHosts(View& view, const xaml::FrameworkElement& element) {
     std::vector<Host> hosts;
-    Walk(element, kHostSearchLimit, [&](const xaml::DependencyObject& object) {
+    VisitWhileQueueUnder(element, kHostSearchLimit, [&](const xaml::DependencyObject& object) {
         auto border = object.try_as<controls::Border>();
         const bool main = border && border.Name() == kMainHost;
-        if (!main && !(border && border.Name() == kBackgroundHost)) return false;
+        if (!main && !(border && border.Name() == kBackgroundHost)) return TreeStep::Into;
         auto same = std::find_if(view.hosts.begin(), view.hosts.end(),
                                  [&](const Host& host) { return host.border.get() == border; });
         Host host = same != view.hosts.end() ? std::move(*same) : Host{winrt::make_weak(border), !main};
         host.lineKey = LineKeyOf(border);
         hosts.push_back(std::move(host));
-        return true;
+        return TreeStep::Past;  // nothing to find inside a host
     });
     // One that still exists but left the list too: nothing would drive its rows any more. Those moved above hold none.
     for (Host& gone : view.hosts) Release(gone);
@@ -736,16 +727,20 @@ void FindViews(Follower& follower) {
     for (const xaml::Window& window : WindowsOf(follower)) {
         auto content = window.Content();
         if (!content) continue;
-        Walk(content, kViewSearchLimit, [&](const xaml::DependencyObject& object) {
+        VisitWhileQueueUnder(content, kViewSearchLimit, [&](const xaml::DependencyObject& object) {
             // No lyrics inside a list, whose rows are most of the window. And the name is a string made for each
             // element asked: only for the few that can be a view.
-            if (object.try_as<controls::ListViewBase>() || object.try_as<controls::ItemsRepeater>()) return true;
-            if (!object.try_as<controls::UserControl>() || winrt::get_class_name(object) != kViewClass) return false;
+            if (object.try_as<controls::ListViewBase>() || object.try_as<controls::ItemsRepeater>()) {
+                return TreeStep::Past;
+            }
+            if (!object.try_as<controls::UserControl>() || winrt::get_class_name(object) != kViewClass) {
+                return TreeStep::Into;
+            }
             auto element = object.try_as<xaml::FrameworkElement>();
             bool known = std::any_of(follower.views.begin(), follower.views.end(),
                                      [&](const View& view) { return view.element.get() == element; });
             if (element && !known) follower.views.push_back(View{winrt::make_weak(element), {}, {}});
-            return true;
+            return TreeStep::Past;
         });
     }
     std::erase_if(follower.views, [](View& view) {

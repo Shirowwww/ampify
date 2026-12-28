@@ -44,6 +44,7 @@
 #include "../theme/hosted_text_align.hpp"
 #include "../sidebar/sidebar_selection.hpp"
 #include "../sidebar/user_order.hpp"
+#include "tree_search.hpp"
 #include "xaml_ending.hpp"
 #include "xaml_host.hpp"
 #include "xaml_backend_detail.hpp"
@@ -928,17 +929,20 @@ void AddVisualBrushes(const comp::Visual& visual, Brushes& found) {
     }
 }
 
-void AddChildVisualBrushes(const xaml::DependencyObject& element, int depth, Brushes& found) {
+void AddOwnVisualBrushes(const xaml::DependencyObject& element, Brushes& found) {
     if (auto ui = element.try_as<xaml::UIElement>()) {
         if (comp::Visual visual = xaml::Hosting::ElementCompositionPreview::GetElementChildVisual(ui)) {
             AddVisualBrushes(visual, found);
         }
     }
-    if (depth == 0) return;
-    int count = media::VisualTreeHelper::GetChildrenCount(element);
-    for (int index = 0; index < count; ++index) {
-        AddChildVisualBrushes(media::VisualTreeHelper::GetChild(element, index), depth - 1, found);
-    }
+}
+
+void AddChildVisualBrushes(const xaml::DependencyObject& element, int depth, Brushes& found) {
+    AddOwnVisualBrushes(element, found);
+    VisitDepthFirst(element, depth, [&](const xaml::DependencyObject& node) {
+        AddOwnVisualBrushes(node, found);
+        return TreeStep::Into;
+    });
 }
 
 }  // namespace

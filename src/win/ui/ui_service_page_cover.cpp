@@ -74,10 +74,7 @@ constexpr int kSelectionBarDepth = 26;  // and the bars 14 to 20 levels under th
 // Music opens on, in the folded column) kept its bar once the selection was cleared. Every lit bar of the pane goes
 // out here, kept with its opacity for WatchSelectionBars.
 void HideSelectionBars(WindowContext& context, const xaml::DependencyObject& parent, int depth) {
-    if (depth <= 0) return;
-    int32_t count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int32_t i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
+    VisitDepthFirst(parent, depth, [&](const xaml::DependencyObject& child) {
         auto element = child.try_as<xaml::FrameworkElement>();
         if (element && element.Name() == L"SelectionIndicator") {
             if (element.Opacity() != 0) {
@@ -85,9 +82,13 @@ void HideSelectionBars(WindowContext& context, const xaml::DependencyObject& par
                 element.Opacity(0);
             }
             continue;
+        if (!element || element.Name() != apple_ui::wide::kSelectionBar) return TreeStep::Into;
+        if (element.Opacity() != 0) {
+            context.hiddenBars.emplace_back(element, element.Opacity());
+            element.Opacity(0);
         }
-        HideSelectionBars(context, child, depth - 1);
-    }
+        return TreeStep::Past;
+    });
 }
 
 // WinUI, which did not light those bars, does not light them again when their item comes back either: the next
@@ -121,7 +122,7 @@ void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const co
         owner->coveredSelection = selected;
         sidebar.SelectedItem(nullptr);
     }
-    if (auto pane = FindNamedBelow(sidebar, L"PaneContentGrid", kPaneDepth)) {
+    if (auto pane = FindDepthFirstNamed(sidebar, L"PaneContentGrid", kPaneDepth)) {
         HideSelectionBars(*owner, pane, kSelectionBarDepth);
         WatchSelectionBars(owner, sidebar);
     }

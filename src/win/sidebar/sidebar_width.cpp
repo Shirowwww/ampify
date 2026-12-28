@@ -13,6 +13,7 @@
 #include "../../core/base/settings.hpp"
 #include "../../core/base/settings_catalog.hpp"
 #include "../../core/ui/sidebar_width.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.UI.h>
@@ -43,7 +44,7 @@ constexpr wchar_t kPagesName[] = L"ContentSplitView";  // the pages and the righ
 constexpr double kGripWidth = 6;      // the band at the pane's right edge that takes the drag
 constexpr int kGripAbove = 100;       // over Apple's rows of the pane
 constexpr int kAllRows = 100;         // the band spans every row of Apple's grid
-constexpr int kSearchDepth = 40;
+constexpr int kSearchDepth = 41;
 constexpr winrt::Windows::UI::Color kClear{0, 0, 0, 0};          // still takes the pointer
 constexpr winrt::Windows::UI::Color kShown{0x40, 0x80, 0x80, 0x80};  // a grey line under the pointer, on light and dark
 
@@ -75,21 +76,6 @@ State& TheState() {
     return *state;
 }
 
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root, std::wstring_view name, int depth) {
-    if (!root || depth > kSearchDepth) return nullptr;
-    int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto found = child.try_as<T>()) {
-            auto element = child.try_as<xaml::FrameworkElement>();
-            if (name.empty() || (element && element.Name() == name)) return found;
-        }
-        if (T deeper = FindFirst<T>(child, name, depth + 1)) return deeper;
-    }
-    return nullptr;
-}
-
 // The width goes to settings.txt, which brings it back through SetSidebarWidth: "" gives Apple's back.
 void Store(int width) {
     State& state = TheState();
@@ -107,7 +93,7 @@ void Store(int width) {
 // the pointer: while the edge is dragged, the page area keeps its width and only moves, and it takes the new width
 // once, when the edge is let go. The player bar is not in it, and follows the edge.
 void HoldPages(State& state, const controls::NavigationView& navigation) {
-    auto pages = FindFirst<controls::SplitView>(navigation, kPagesName, 0);
+    auto pages = FindDepthFirstNamed<controls::SplitView>(navigation, kPagesName, kSearchDepth);
     if (!pages || pages.ActualWidth() <= 0) return;
     state.pages = winrt::make_weak(pages);
     state.pagesWidth = pages.ReadLocalValue(xaml::FrameworkElement::WidthProperty());
@@ -153,7 +139,7 @@ void EndDrag(const controls::Border& grip, const xaml::Input::PointerRoutedEvent
 // cut the column of icons (21 off its 48, a window opened narrow). Its state is entered again, without a transition.
 // False while the fold still runs: the next pass tries again.
 bool FoldAgain(const controls::NavigationView& navigation) {
-    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
     if (!split || media::VisualTreeHelper::GetChildrenCount(split) == 0) return false;
     if (split.IsPaneOpen()) return true;  // the next fold reads the new width
     auto root = media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>();
@@ -277,7 +263,7 @@ void KeepGrip(State& state, const controls::NavigationView& navigation) {
                              winrt::get_abi(pane.as<winrt::Windows::Foundation::IUnknown>());
     if (!inPlace) {
         // Searched again only when Apple built a new pane: the walk goes through the whole window.
-        pane = FindFirst<controls::Grid>(navigation, kPaneName, 0);
+        pane = FindDepthFirstNamed<controls::Grid>(navigation, kPaneName, kSearchDepth);
         if (!pane) return;
         state.pane = winrt::make_weak(pane);
         if (parent) {
@@ -304,7 +290,7 @@ void KeepSidebarWidth(Journal& journal) noexcept {
         if (!navigation || !navigation.IsLoaded()) {
             xaml::Window window = AppWindowOf(WindowRole::Main);
             xaml::UIElement content = window ? window.Content() : nullptr;
-            navigation = content ? FindFirst<controls::NavigationView>(content, L"", 0) : nullptr;
+            navigation = content ? FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
             if (!navigation) return;
             state.navigation = winrt::make_weak(navigation);
             state.changed = false;  // a new NavigationView starts at Apple's width

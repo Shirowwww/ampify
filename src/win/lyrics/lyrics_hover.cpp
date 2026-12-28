@@ -10,6 +10,8 @@
 
 #include <vector>
 
+#include "../xaml/tree_search.hpp"
+
 namespace ampify::win {
 
 namespace {
@@ -34,16 +36,12 @@ void FillWithNothing(const xaml::DependencyObject& line) {
 
 std::size_t LetLinesFeelPointer(const xaml::FrameworkElement& view) {
     std::size_t lines = 0;
-    std::vector<xaml::DependencyObject> queue{view};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        if (queue[i].try_as<controls::Control>() && winrt::get_class_name(queue[i]) == kLineClass) {
-            FillWithNothing(queue[i]);
-            lines++;
-            continue;
-        }
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    VisitWhileQueueUnder(view, kSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (!node.try_as<controls::Control>() || winrt::get_class_name(node) != kLineClass) return TreeStep::Into;
+        FillWithNothing(node);
+        lines++;
+        return TreeStep::Past;
+    });
     return lines;
 }
 

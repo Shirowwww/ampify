@@ -43,6 +43,7 @@
 #include "../system/win_common.hpp"
 #include "../xaml/winrt_abi.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <windows.h>  // GetKeyState; after the WinRT headers
 
@@ -152,27 +153,6 @@ State& TheState() {
 
 void Note(const std::string& line) {
     if (Journal* journal = TheState().journal) journal->Write(line);
-}
-
-template <typename Match>
-void Walk(const xaml::DependencyObject& root, size_t limit, Match&& match) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (size_t i = 0; i < queue.size() && queue.size() < limit; i++) {
-        if (match(queue[i])) return;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-}
-
-template <typename T>
-T FindNamed(const xaml::DependencyObject& root, const wchar_t* name, size_t limit) {
-    T found{nullptr};
-    Walk(root, limit, [&](const xaml::DependencyObject& object) {
-        auto typed = object.try_as<T>();
-        if (typed && typed.Name() == name) found = typed;
-        return static_cast<bool>(found);
-    });
-    return found;
 }
 
 rt::Ref ModelOf(const controls::GridViewItem& item) {
@@ -546,9 +526,9 @@ void Expand(const controls::GridViewItem& item, int index) {
     if (rt::Query(model, rt::GuidOf(amp::kIidTitledComponent), titled)) {
         open.model.title = Wide(rt::ReadString(titled, amp::slot::kTitledTitle));
     }
-    controls::Image cover = FindNamed<controls::Image>(item, kArtworkName, kItemSearchLimit);
+    controls::Image cover = FindBreadthFirstNamed<controls::Image>(item, kArtworkName, kItemSearchLimit);
     if (cover) open.model.artwork = cover.Source();
-    if (auto subtitle = FindNamed<controls::TextBlock>(item, kSubtitleName, kItemSearchLimit)) {
+    if (auto subtitle = FindBreadthFirstNamed<controls::TextBlock>(item, kSubtitleName, kItemSearchLimit)) {
         open.tileArtist = subtitle.Text().c_str();
     }
     bool waiting = false;
@@ -715,17 +695,13 @@ bool LibraryAlbumGrid(const controls::GridView& grid) {
 }
 
 controls::GridView FindGrid(const xaml::DependencyObject& root, size_t limit) {
-    controls::GridView found{nullptr};
-    Walk(root, limit, [&](const xaml::DependencyObject& object) {
-        // From the list up to its page: a window has few lists, and a name to read in each of its grids.
-        auto grid = object.try_as<controls::GridView>();
-        if (!grid || winrt::get_class_name(grid) != kGridClass) return false;
+    // From the list up to its page: a window has few lists, and a name to read in each of its grids.
+    return FindBreadthFirst<controls::GridView>(root, limit, [](const controls::GridView& grid) {
+        if (winrt::get_class_name(grid) != kGridClass) return false;
         auto page = media::VisualTreeHelper::GetParent(grid).try_as<controls::Grid>();
         const winrt::hstring name = page ? page.Name() : winrt::hstring();
-        if ((name == kPageGrid || name == kGroupedPageGrid) && LibraryAlbumGrid(grid)) found = grid;
-        return static_cast<bool>(found);
+        return (name == kPageGrid || name == kGroupedPageGrid) && LibraryAlbumGrid(grid);
     });
-    return found;
 }
 
 void Detach() {
@@ -764,7 +740,7 @@ bool Attach(const controls::GridView& grid) {
     State& state = TheState();
     auto parent = media::VisualTreeHelper::GetParent(grid).try_as<controls::Panel>();
     auto wrap = grid.ItemsPanelRoot().try_as<controls::ItemsWrapGrid>();
-    auto scroller = FindNamed<controls::ScrollViewer>(grid, kScrollerName, kItemSearchLimit);
+    auto scroller = FindBreadthFirstNamed<controls::ScrollViewer>(grid, kScrollerName, kItemSearchLimit);
     uint32_t at = 0;
     if (!parent || !wrap || !scroller || !parent.Children().IndexOf(grid, at)) return false;
     state.overlay = controls::Canvas();  // no background: clicks beside the panel reach the grid
@@ -824,7 +800,7 @@ void LookAtPage() {
 void FollowPages(const xaml::Window& window) {
     State& state = TheState();
     if (state.pages.get()) return;
-    auto frame = FindNamed<controls::Frame>(window.Content(), kPagesFrame, kSearchLimit);
+    auto frame = FindBreadthFirstNamed<controls::Frame>(window.Content(), kPagesFrame, kSearchLimit);
     if (!frame) return;
     if (!state.pageTimer) {
         state.pageTimer = window.DispatcherQueue().CreateTimer();

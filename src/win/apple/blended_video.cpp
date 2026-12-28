@@ -8,6 +8,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
 namespace ampify::win {
@@ -32,15 +33,12 @@ std::vector<xaml::FrameworkElement> FindPresenters() {
     std::vector<xaml::FrameworkElement> found;
     xaml::Window window = AppWindowOf(WindowRole::Main);
     if (!window || !window.Content()) return found;
-    std::vector<xaml::DependencyObject> queue{window.Content()};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        if (auto presenter = queue[i].try_as<xaml::Controls::MediaPlayerPresenter>()) {
-            found.push_back(presenter);
-            continue;
-        }
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    VisitWhileQueueUnder(window.Content(), kSearchLimit, [&](const xaml::DependencyObject& node) {
+        auto presenter = node.try_as<xaml::Controls::MediaPlayerPresenter>();
+        if (!presenter) return TreeStep::Into;
+        found.push_back(presenter);
+        return TreeStep::Past;
+    });
     return found;
 }
 

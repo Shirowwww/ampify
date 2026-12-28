@@ -67,34 +67,14 @@ namespace {
 
 using Shared = UiService::Shared;
 
-template <typename Visit>
-void Walk(const xaml::DependencyObject& root, int limit, Visit&& visit) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(limit); i++) {
-        if (!visit(queue[i])) return;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-}
-
 xaml::FrameworkElement FindBadge(const xaml::DependencyObject& root) {
-    xaml::FrameworkElement found{nullptr};
-    Walk(root, kSearchLimit, [&](const xaml::DependencyObject& node) {
-        auto element = node.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == kBadgeName && winrt::get_class_name(element) == kBadgeClass) found = element;
-        return !found;
+    return FindBreadthFirst(root, kSearchLimit, [](const xaml::FrameworkElement& element) {
+        return element.Name() == kBadgeName && winrt::get_class_name(element) == kBadgeClass;
     });
-    return found;
 }
 
 controls::Button FindButton(const xaml::DependencyObject& control) {
-    controls::Button button{nullptr};
-    Walk(control, kBadgeLimit, [&](const xaml::DependencyObject& node) {
-        auto found = node.try_as<controls::Button>();
-        if (found && found.Name() == kButtonName) button = found;
-        return !button;
-    });
-    return button;
+    return FindBreadthFirstNamed<controls::Button>(control, kButtonName, kBadgeLimit);
 }
 
 bool IsOurs(const xaml::UIElement& element) {
@@ -118,10 +98,10 @@ shapes::Path ApplePathOf(const controls::Canvas& canvas) {
 
 std::vector<controls::Canvas> LosslessMarks(const xaml::DependencyObject& root) {
     std::vector<controls::Canvas> marks;
-    Walk(root, kBadgeLimit, [&](const xaml::DependencyObject& node) {
+    VisitWhileQueueUnder(root, kBadgeLimit, [&](const xaml::DependencyObject& node) {
         auto canvas = node.try_as<controls::Canvas>();
         if (canvas && ApplePathOf(canvas)) marks.push_back(canvas);
-        return true;
+        return TreeStep::Into;
     });
     return marks;
 }
@@ -282,13 +262,13 @@ void PatchFlyout(const std::shared_ptr<AudioBadgeState>& state, const xaml::Depe
     RestoreSome(*state, [](const Patch& patch) { return patch.inFlyout; });
     if (state->wanted.elementId.empty() || state->appleWord.empty()) return;
     bool lossless = false;
-    Walk(content, kBadgeLimit, [&](const xaml::DependencyObject& node) {
+    VisitWhileQueueUnder(content, kBadgeLimit, [&](const xaml::DependencyObject& node) {
         auto text = node.try_as<controls::TextBlock>();
         if (text && text.Text() == state->appleWord) {
             PatchWords(state, text, Patch::Kind::Text, true);
             lossless = true;
         }
-        return true;
+        return TreeStep::Into;
     });
     if (!lossless || state->wanted.icon.empty()) return;
     for (const controls::Canvas& mark : LosslessMarks(content)) {
@@ -332,10 +312,10 @@ void Apply(const std::shared_ptr<AudioBadgeState>& state) noexcept {
         PatchWords(state, button, Patch::Kind::Name);
         // Apple may show its Lossless mark before it writes the word: until then the button still says Dolby Atmos.
         if (Patch* name = PatchOf(*state, button, Patch::Kind::Name)) state->appleWord = name->apple;
-        Walk(control, kBadgeLimit, [&](const xaml::DependencyObject& node) {
+        VisitWhileQueueUnder(control, kBadgeLimit, [&](const xaml::DependencyObject& node) {
             auto text = node.try_as<controls::TextBlock>();
             if (text && text.Name() == kLabelName) PatchWords(state, text, Patch::Kind::Text);
-            return true;
+            return TreeStep::Into;
         });
         // The flyout's words too, when Apple writes them again while it is open.
         std::vector<xaml::DependencyObject> flyoutTexts;

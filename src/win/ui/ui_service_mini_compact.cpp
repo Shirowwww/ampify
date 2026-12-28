@@ -57,12 +57,11 @@ void Take(MiniParts& parts, const xaml::FrameworkElement& element) {
 // Until `enough` says so: the panes' lyrics are many elements to go through for nothing.
 MiniParts FindParts(const xaml::UIElement& content, bool (*enough)(const MiniParts&) = Complete) {
     MiniParts parts;
-    std::vector<xaml::DependencyObject> queue{content};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit && !enough(parts); i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>()) Take(parts, element);
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+    VisitWhileQueueUnder(content, kSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (enough(parts)) return TreeStep::Stop;
+        if (auto element = node.try_as<xaml::FrameworkElement>()) Take(parts, element);
+        return TreeStep::Into;
+    });
     return parts;
 }
 

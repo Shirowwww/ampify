@@ -23,6 +23,7 @@
 #include "../../core/ui/user_order.hpp"
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -60,17 +61,6 @@ Kept& State() {
 
 std::string Utf8(winrt::hstring const& text) { return winrt::to_string(text); }
 
-template <typename T>
-T FindFirst(const xaml::DependencyObject& root, std::size_t limit, auto&& accept) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < limit; i++) {
-        if (auto found = queue[i].try_as<T>(); found && accept(found)) return found;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
-}
-
 xaml::UIElement MainRoot() {
     xaml::Window window = AppWindowOf(WindowRole::Main);
     return window ? window.Content().try_as<xaml::UIElement>() : nullptr;
@@ -82,7 +72,7 @@ controls::Panel PanelOf(Ordered which, bool search) {
     if (!search) return nullptr;
     xaml::UIElement root = MainRoot();
     if (!root) return nullptr;
-    auto panel = FindFirst<controls::Panel>(root, kSearchLimit,
+    auto panel = FindBreadthFirst<controls::Panel>(root, kSearchLimit,
                                             [which](auto const& p) { return p.Name() == kPanelNames[which]; });
     state.panels[which] = panel ? winrt::make_weak(panel) : winrt::weak_ref<controls::Panel>{};
     return panel;
@@ -103,21 +93,18 @@ std::string ButtonKey(const xaml::UIElement& child) {
 // What a group of buttons says: the names of the buttons in it, joined.
 std::string ButtonsLabel(const xaml::UIElement& child) {
     std::string label;
-    std::vector<xaml::DependencyObject> queue{child};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kLabelSearchLimit; i++) {
-        if (auto button = queue[i].try_as<controls::Primitives::ButtonBase>()) {
-            std::string name = Utf8(automation::AutomationProperties::GetName(button));
-            if (name.empty()) {
-                if (auto tip = controls::ToolTipService::GetToolTip(button).try_as<winrt::Windows::Foundation::IReference<winrt::hstring>>()) {
-                    name = Utf8(tip.Value());
-                }
-            }
-            if (!name.empty()) label += (label.empty() ? "" : " + ") + name;
-            continue;  // a button's own parts are not other buttons
+    VisitWhileQueueUnder(child, kLabelSearchLimit, [&](const xaml::DependencyObject& node) {
+        auto button = node.try_as<controls::Primitives::ButtonBase>();
+        if (!button) return TreeStep::Into;
+        std::string name = Utf8(automation::AutomationProperties::GetName(button));
+        if (name.empty()) {
+            auto tip = controls::ToolTipService::GetToolTip(button);
+            auto text = tip.try_as<winrt::Windows::Foundation::IReference<winrt::hstring>>();
+            if (text) name = Utf8(text.Value());
         }
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int c = 0; c < count; c++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], c));
-    }
+        if (!name.empty()) label += (label.empty() ? "" : " + ") + name;
+        return TreeStep::Past;  // a button's own parts are not other buttons
+    });
     return label;
 }
 
@@ -137,7 +124,7 @@ std::vector<OrderEntry> SidebarEntries() noexcept {
     std::vector<OrderEntry> entries;
     try {
         xaml::UIElement root = MainRoot();
-        auto navigation = root ? FindFirst<controls::NavigationView>(root, kSearchLimit, [](auto const&) { return true; })
+        auto navigation = root ? FindBreadthFirst<controls::NavigationView>(root, kSearchLimit, [](auto const&) { return true; })
                                : nullptr;
         if (!navigation) return entries;
         // Apple Music fills its sidebar from MenuItemsSource: the entries are then the containers shown for it.

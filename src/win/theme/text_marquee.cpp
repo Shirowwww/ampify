@@ -4,6 +4,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "../system/win_common.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
 #include "../../core/base/journal.hpp"
@@ -237,15 +238,13 @@ void Run(Marquee& state, Running& run, double width) {
 // Every cut text of a row, a card or a button, a few at most.
 std::vector<controls::TextBlock> CutTextsUnder(const xaml::DependencyObject& root) {
     std::vector<controls::TextBlock> texts;
-    std::vector<xaml::DependencyObject> queue{root};
-    for (size_t i = 0; i < queue.size() && i < static_cast<size_t>(kRowSearchLimit); ++i) {
-        if (auto text = queue[i].try_as<controls::TextBlock>(); text && Scrollable(text)) {
+    VisitBreadthFirst(root, kRowSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (auto text = node.try_as<controls::TextBlock>(); text && Scrollable(text)) {
             texts.push_back(text);
-            if (texts.size() == static_cast<size_t>(kMaxTexts)) break;
+            if (texts.size() == static_cast<size_t>(kMaxTexts)) return TreeStep::Stop;
         }
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; ++child) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+        return TreeStep::Into;
+    });
     return texts;
 }
 

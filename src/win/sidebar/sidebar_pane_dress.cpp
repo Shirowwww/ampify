@@ -132,21 +132,23 @@ void RemovePin(State& state) {
 }
 
 // The light-dismiss layer of the sidebar's SplitView, searched below it but never inside another SplitView (the pages').
-shapes::Rectangle FindOwnDismissLayer(const xaml::DependencyObject& root, int depth) {
-    if (!root || depth > kSearchDepth) return nullptr;
-    int count = media::VisualTreeHelper::GetChildrenCount(root);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(root, i);
-        if (auto layer = child.try_as<shapes::Rectangle>(); layer && layer.Name() == L"LightDismissLayer") return layer;
-        if (child.try_as<controls::SplitView>()) continue;
-        if (auto deeper = FindOwnDismissLayer(child, depth + 1)) return deeper;
-    }
-    return nullptr;
+shapes::Rectangle FindOwnDismissLayer(const xaml::DependencyObject& root) {
+    shapes::Rectangle own{nullptr};
+    VisitDepthFirst(root, kSearchDepth, [&](const xaml::DependencyObject& child) {
+        if (auto layer = child.try_as<shapes::Rectangle>(); layer && layer.Name() == L"LightDismissLayer") {
+            own = layer;
+            return TreeStep::Stop;
+        }
+        return child.try_as<controls::SplitView>() ? TreeStep::Past : TreeStep::Into;
+    });
+    return own;
 }
 
 shapes::Rectangle FindDismissLayer(const controls::NavigationView& navigation) {
-    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
     return split ? FindOwnDismissLayer(split, 0) : nullptr;
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, apple_ui::wide::kSidebarSplit, kSearchDepth);
+    return split ? FindOwnDismissLayer(split) : nullptr;
 }
 
 void RestoreDismissLayer(State& state) {
@@ -178,7 +180,7 @@ namespace {
 
 // The DisplayModeStates group of the sidebar SplitView's template, where its open and close transitions are.
 xaml::VisualStateGroup FindModeGroup(const controls::NavigationView& navigation) {
-    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
     if (!split || media::VisualTreeHelper::GetChildrenCount(split) == 0) return nullptr;
     auto root = media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>();
     if (!root) return nullptr;
@@ -276,7 +278,7 @@ bool SlideShut(State& state, const controls::NavigationView& navigation, std::fu
     if (!group || !group.CurrentState()) return false;
     const winrt::hstring open = group.CurrentState().Name();
     if (!StartsWith(open, L"Open")) return false;
-    auto split = FindFirst<controls::SplitView>(navigation, L"RootSplitView", 0);
+    auto split = FindDepthFirstNamed<controls::SplitView>(navigation, L"RootSplitView", kSearchDepth);
     auto root = split && media::VisualTreeHelper::GetChildrenCount(split) > 0
                     ? media::VisualTreeHelper::GetChild(split, 0).try_as<xaml::FrameworkElement>()
                     : nullptr;
@@ -389,7 +391,7 @@ void RemoveFill(State& state) {
 // Apple's column of the pane (Grid#PaneContentGrid), searched once: a weak reference to Apple's own object resolves.
 controls::Grid Column(State& state, const controls::NavigationView& navigation) {
     if (auto known = state.column.get()) return known;
-    auto grid = FindFirst<controls::Grid>(navigation, L"PaneContentGrid", 0);
+    auto grid = FindDepthFirstNamed<controls::Grid>(navigation, L"PaneContentGrid", kSearchDepth);
     if (grid) state.column = winrt::make_weak(grid);
     return grid;
 }
@@ -398,7 +400,7 @@ controls::Grid Column(State& state, const controls::NavigationView& navigation) 
 bool AppleShadowShows(State& state, const controls::NavigationView& navigation) {
     auto caster = state.caster.get();
     if (!caster) {
-        caster = FindFirst<controls::Grid>(navigation, L"ShadowCaster", 0);
+        caster = FindDepthFirstNamed<controls::Grid>(navigation, L"ShadowCaster", kSearchDepth);
         if (!caster) return false;
         state.caster = winrt::make_weak(caster);
     }
@@ -410,7 +412,7 @@ bool AppleShadowShows(State& state, const controls::NavigationView& navigation) 
 // the pages. EdgeOverPages draws the open pane's edge instead.
 void HideAppleShadow(State& state, const controls::NavigationView& navigation) {
     if (state.casterHeld) return;
-    auto caster = FindFirst<controls::Grid>(navigation, L"ShadowCaster", 0);
+    auto caster = FindDepthFirstNamed<controls::Grid>(navigation, L"ShadowCaster", kSearchDepth);
     if (!caster) return;
     state.casterHeld = caster;
     state.casterVisibility = caster.ReadLocalValue(xaml::UIElement::VisibilityProperty());
@@ -550,7 +552,7 @@ bool HasChildren(const Group& item) {
 // Apple's groups: the items of its own sidebar list that have children (Library, Playlists), with whether each is open.
 std::vector<std::pair<Group, bool>> SidebarGroups(const controls::NavigationView& navigation) {
     std::vector<std::pair<Group, bool>> groups;
-    auto host = FindFirst<controls::ItemsRepeater>(navigation, L"MenuItemsHost", 0);
+    auto host = FindDepthFirstNamed<controls::ItemsRepeater>(navigation, L"MenuItemsHost", kSearchDepth);
     int count = host ? media::VisualTreeHelper::GetChildrenCount(host) : 0;
     for (int i = 0; i < count; i++) {
         auto item = media::VisualTreeHelper::GetChild(host, i).try_as<Group>();

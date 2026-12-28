@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "../system/win_common.hpp"
+#include "../xaml/tree_search.hpp"
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
 #endif
@@ -40,40 +41,21 @@ constexpr int kSearchDepth = 40;
 constexpr int kPillDepth = 26;  // the pills sit 14 to 20 levels under the pane's grid (1.1792, nested groups)
 constexpr int kRootReach = 8;   // from a pill's holder up to its entry: 4 levels in the sidebar, 3 in a row of tabs
 
-// Depth-first, the first element under `parent` that is a T, named `name` when one is given.
-template <typename T>
-T FindFirst(const xaml::DependencyObject& parent, std::wstring_view name, int depth) {
-    if (!parent || depth <= 0) return nullptr;
-    const int count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        if (auto found = child.try_as<T>()) {
-            auto element = child.try_as<xaml::FrameworkElement>();
-            if (name.empty() || (element && element.Name() == name)) return found;
-        }
-        if (T deeper = FindFirst<T>(child, name, depth - 1)) return deeper;
-    }
-    return nullptr;
-}
-
 // The pills of the entries shown under `parent`, an entry of a folded group left out, and of those the ones lit: the
 // chosen entry's, and while WinUI moves it, the one before. A theme may hide them (Cupertino colours the entry
 // instead): those are left to WinUI.
 void Pills(const xaml::DependencyObject& parent, int depth, std::vector<xaml::FrameworkElement>& shown,
            std::vector<xaml::FrameworkElement>& lit) {
-    if (depth <= 0) return;
-    const int count = media::VisualTreeHelper::GetChildrenCount(parent);
-    for (int i = 0; i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
+    VisitDepthFirst(parent, depth, [&](const xaml::DependencyObject& child) {
         auto element = child.try_as<xaml::FrameworkElement>();
-        if (element && element.Visibility() != xaml::Visibility::Visible) continue;
+        if (element && element.Visibility() != xaml::Visibility::Visible) return TreeStep::Past;
         if (element && element.Name() == kPillName) {
             shown.push_back(element);
             if (element.Opacity() != 0) lit.push_back(element);
-            continue;
+            return TreeStep::Past;
         }
-        Pills(child, depth - 1, shown, lit);
-    }
+        return TreeStep::Into;
+    });
 }
 
 // Where an element is laid out in one of its parents. Unlike TransformToVisual, this leaves out every animation and
@@ -186,7 +168,8 @@ void SelectionPill::Leave() noexcept {
 // Windows' animation effects off it starts none, and only the new one does.
 void SelectionPill::Changed(const controls::NavigationView& navigation) {
     const bool top = navigation.PaneDisplayMode() == controls::NavigationViewPaneDisplayMode::Top;
-    auto entries = FindFirst<controls::Grid>(navigation, top ? L"TopNavGrid" : L"PaneContentGrid", kSearchDepth);
+    const wchar_t* entriesName = top ? L"TopNavGrid" : L"PaneContentGrid";
+    auto entries = FindDepthFirstNamed<controls::Grid>(navigation, entriesName, kSearchDepth);
     std::vector<xaml::FrameworkElement> shown;
     std::vector<xaml::FrameworkElement> lit;
     if (entries) Pills(entries, kPillDepth, shown, lit);
@@ -384,7 +367,7 @@ void KeepSidebarPill(Journal&) noexcept {
         if (navigation && navigation.IsLoaded()) return;
         xaml::Window window = AppWindowOf(WindowRole::Main);
         xaml::UIElement content = window ? window.Content() : nullptr;
-        navigation = content ? FindFirst<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
+        navigation = content ? FindDepthFirstNamed<controls::NavigationView>(content, L"", kSearchDepth) : nullptr;
         if (!navigation) return;
         if (state->pill) state->pill->Leave();
         state->navigation = winrt::make_weak(navigation);

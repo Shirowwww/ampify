@@ -19,27 +19,19 @@ constexpr int kPartDepth = 3;
 
 // The trail's last item, the page that shows: its presenter is visible in that item only.
 xaml::DependencyObject LastItemOf(const xaml::DependencyObject& parent, int depth) {
-    if (depth <= 0) return nullptr;
-    for (int i = 0, count = media::VisualTreeHelper::GetChildrenCount(parent); i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        if (child.try_as<controls::BreadcrumbBarItem>()) {
-            auto shown = FindNamedBelow(child, L"PART_LastItemContentPresenter", kPartDepth).try_as<xaml::UIElement>();
-            if (shown && shown.Visibility() == xaml::Visibility::Visible) return child;
-            continue;
-        }
-        if (auto found = LastItemOf(child, depth - 1)) return found;
-    }
-    return nullptr;
+    xaml::DependencyObject last{nullptr};
+    VisitDepthFirst(parent, depth, [&](const xaml::DependencyObject& child) {
+        if (!child.try_as<controls::BreadcrumbBarItem>()) return TreeStep::Into;
+        auto shown = FindDepthFirstNamed(child, L"PART_LastItemContentPresenter", kPartDepth).try_as<xaml::UIElement>();
+        if (!shown || shown.Visibility() != xaml::Visibility::Visible) return TreeStep::Past;
+        last = child;
+        return TreeStep::Stop;
+    });
+    return last;
 }
 
 controls::TextBlock FirstText(const xaml::DependencyObject& parent, int depth) {
-    if (!parent || depth <= 0) return nullptr;
-    for (int i = 0, count = media::VisualTreeHelper::GetChildrenCount(parent); i < count; i++) {
-        xaml::DependencyObject child = media::VisualTreeHelper::GetChild(parent, i);
-        if (auto text = child.try_as<controls::TextBlock>()) return text;
-        if (auto found = FirstText(child, depth - 1)) return found;
-    }
-    return nullptr;
+    return FindDepthFirst<controls::TextBlock>(parent, depth, [](const auto&) { return true; });
 }
 
 std::wstring XmlValue(std::wstring_view text) {
@@ -97,7 +89,7 @@ std::optional<AppleSettings> ShownAppleSettings(const WindowContext& context) {
         auto element = node.try_as<xaml::FrameworkElement>();
         if (!found.detail && element && element.Name() == L"DetailFrame") found.detail = element;
         if (!found.detail || found.trail || above++ >= kTrailAbove) continue;
-        found.trail = FindNamedBelow(node, L"NavigationBreadcrumbBar", kTrailDepth).try_as<controls::BreadcrumbBar>();
+        found.trail = FindDepthFirstNamed(node, L"NavigationBreadcrumbBar", kTrailDepth).try_as<controls::BreadcrumbBar>();
     }
     if (!node || !found.trail) return std::nullopt;
     return found;
@@ -122,7 +114,7 @@ controls::BreadcrumbBar MakeTrail(const std::optional<AppleSettings>& settings, 
     if (!text) return nullptr;
     double chevronSize = kChevronSize;
     xaml::Thickness chevronPadding = kChevronPadding;
-    auto chevron = item ? FindNamedBelow(item, L"PART_ChevronTextBlock", kPartDepth).try_as<controls::TextBlock>() : nullptr;
+    auto chevron = item ? FindDepthFirstNamed(item, L"PART_ChevronTextBlock", kPartDepth).try_as<controls::TextBlock>() : nullptr;
     if (chevron) {
         chevronSize = chevron.FontSize();
         chevronPadding = chevron.Padding();

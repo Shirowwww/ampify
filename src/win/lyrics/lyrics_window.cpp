@@ -19,6 +19,7 @@
 #include "../../core/ui/lyrics_window.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "lyrics_overlay.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -78,30 +79,23 @@ bool IsCurrent(const xaml::VisualStateGroup& group) {
 
 // The states of a line: the group with a state named "Current", on its KaraokeLyricsLine a few levels down.
 xaml::VisualStateGroup CurrentGroupOf(const xaml::DependencyObject& line) {
-    std::vector<xaml::DependencyObject> queue{line};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kLineSearchLimit; i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>()) {
-            for (const xaml::VisualStateGroup& group : xaml::VisualStateManager::GetVisualStateGroups(element)) {
-                for (const xaml::VisualState& state : group.States()) {
-                    if (state.Name() == L"Current") return group;
-                }
+    xaml::VisualStateGroup found{nullptr};
+    FindBreadthFirst(line, kLineSearchLimit, [&](const xaml::FrameworkElement& element) {
+        for (const xaml::VisualStateGroup& group : xaml::VisualStateManager::GetVisualStateGroups(element)) {
+            for (const xaml::VisualState& state : group.States()) {
+                if (state.Name() != L"Current") continue;
+                found = group;
+                return true;
             }
         }
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+        return false;
+    });
+    return found;
 }
 
 xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstring_view name, std::size_t limit) {
     ampify::ActivityScope activity("full-screen lyrics search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < limit; i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>(); element && element.Name() == name) return element;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirstNamed(root, name, limit);
 }
 
 void Apply(Window& state);

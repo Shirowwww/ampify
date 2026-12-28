@@ -6,6 +6,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_renderer_detail.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../../core/ui_render/apple_symbols.hpp"
 
 #include <filesystem>
@@ -76,18 +77,14 @@ bool TakeControlStyle(const xaml::DependencyObject& node, StyleProbe& probe, con
 // The two first texts of a settings row, a toggle's own On/Off text left out.
 std::vector<controls::TextBlock> RowTexts(const controls::Border& row) {
     std::vector<controls::TextBlock> texts;
-    std::vector<xaml::DependencyObject> pending{row};
-    while (!pending.empty() && texts.size() < 2) {
-        xaml::DependencyObject node = pending.back();
-        pending.pop_back();
-        if (node.try_as<controls::ToggleSwitch>()) continue;  // its On/Off text is not a row title
+    VisitDepthFirst(row, std::numeric_limits<int>::max(), [&](const xaml::DependencyObject& node) {
+        if (node.try_as<controls::ToggleSwitch>()) return TreeStep::Past;  // its On/Off text is not a row title
         if (auto text = node.try_as<controls::TextBlock>(); text && !text.Text().empty()) {
             texts.push_back(text);
-            continue;
+            return texts.size() < 2 ? TreeStep::Past : TreeStep::Stop;
         }
-        int count = media::VisualTreeHelper::GetChildrenCount(node);
-        for (int index = count - 1; index >= 0; index--) pending.push_back(media::VisualTreeHelper::GetChild(node, index));
-    }
+        return TreeStep::Into;
+    });
     return texts;
 }
 
@@ -250,16 +247,17 @@ bool HasAppleIconFont() {
 
 IconLook IconLookOf(const xaml::DependencyObject& button) {
     constexpr std::size_t kIconSearchLimit = 64;
-    std::vector<xaml::DependencyObject> queue{button};
     controls::FontIcon icon{nullptr};
-    for (std::size_t i = 0; i < queue.size() && i < kIconSearchLimit; i++) {
-        if (auto found = queue[i].try_as<controls::FontIcon>()) icon = found;
+    IconLook look{};
+    VisitBreadthFirst(button, kIconSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (auto found = node.try_as<controls::FontIcon>()) icon = found;
         // The text a FontIcon draws has the size and weight the button's style gave it.
-        if (auto text = queue[i].try_as<controls::TextBlock>(); text && icon) return {text.FontSize(), text.FontWeight().Weight};
-        const int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return {};
+        auto text = node.try_as<controls::TextBlock>();
+        if (!text || !icon) return TreeStep::Into;
+        look = {text.FontSize(), text.FontWeight().Weight};
+        return TreeStep::Stop;
+    });
+    return look;
 }
 
 void DrawAsApple(const controls::FontIcon& icon, const IconLook& look) {

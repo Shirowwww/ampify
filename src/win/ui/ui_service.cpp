@@ -194,15 +194,6 @@ void Wake(const WeakShared& weakShared, const WeakContext& weakContext, std::uin
 
 namespace {
 
-void ForgetFullscreenHost(WindowContext& context) {
-    context.fullscreenPopup = nullptr;
-    context.fullscreenHost = nullptr;
-    context.fullscreenSlot = nullptr;
-    context.fullscreenClose = nullptr;
-    context.fullscreenKey.clear();
-    context.focusBefore = nullptr;
-}
-
 void ClearWatches(WindowContext& context) {
     for (HostWatch& watch : context.watches) {
         try {
@@ -219,16 +210,14 @@ void ClearWatches(WindowContext& context) {
     context.watched.clear();
 }
 
-// Drops what the window holds of XAML: the watches, the panel popup, the renderers and their controls, the placed
-// buttons. Interface thread only: XAML objects must not be released from the worker, which drops the contexts of
-// closed or replaced windows (DiscoverWindows).
-void ReleaseXaml(WindowContext& context) noexcept {
+// Puts back what Ampify changed around the window's content, then drops all it holds of it (WindowContent).
+void ReleaseContent(WindowContext& context) noexcept {
     try {
         ClearWatches(context);
         UncoverApplePage(context);
         ForgetSelectionBars(context);
         ReleaseSettingsClip(context);
-        ReleasePages(context);  // the pages' grid outlives the context: it takes its padding back
+        ReleasePages(context);  // the pages' grid may outlive the content: it takes its padding back
         if (context.panelPopup) context.panelPopup.IsOpen(false);
         RemoveFromParent(context.pageHost);
         if (context.fullscreenPopup) context.fullscreenPopup.IsOpen(false);
@@ -236,39 +225,26 @@ void ReleaseXaml(WindowContext& context) noexcept {
     } catch (...) {
         // The element may be torn down already: nothing is left to put back.
     }
+    static_cast<WindowContent&>(context) = WindowContent{};
+}
+
+// The window goes: its content, and what a new content alone leaves in place. Interface thread only: XAML objects must
+// not be released from the worker, which drops the contexts of closed or replaced windows (DiscoverWindows).
+void ReleaseXaml(WindowContext& context) noexcept {
+    ReleaseContent(context);
     try {
-        ForgetFullscreenHost(context);
-        context.settingsEntry = nullptr;
-        context.panelPopup = nullptr;
-        context.panelHost = nullptr;
-        context.panelDocked = false;
-        context.panelStack = nullptr;
-        context.pageHost = nullptr;
-        context.pageHeader = nullptr;
-        context.pageBack = nullptr;
-        context.pageTrail = nullptr;
-        context.pageFrame = nullptr;
-        context.pageSlot = nullptr;
-        context.pageScroll = nullptr;
-        context.pageBackground = nullptr;
-        context.ampifyPage = nullptr;
-        context.sidebarHost = nullptr;
-        context.sidebarOriginal = nullptr;
+        // A new content alone leaves these: the next refresh looks for their place in it (FollowMenus,
+        // FollowPlayerRow...), Apple's full-screen player is another window, and a dialog's own Closed ends dialogOpen.
         if (context.menuTimer) context.menuTimer.Stop();
         context.menuTimer = nullptr;
         context.appEntries.clear();
         context.contextEntries.clear();
-        context.surfaces.clear();
-        context.placed.clear();
-        context.playbarMore = nullptr;
         ReleasePlaybarMark(context);
         ReleasePlaybarHover(context);
         ReleaseAudioBadge(context);
         ReleasePlayerRow(context);
         ReleaseAnimatedCover(context);
         ReleaseMiniPlayer(context);
-        context.probe.clear();
-        context.probeObjects.clear();
         context.dialogOpen = false;
     } catch (...) {
         // The element may be torn down already: nothing is left to put back.
@@ -447,7 +423,6 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
     auto content = window.Content().try_as<xaml::DependencyObject>();
     if (!content) return;
     if (content != context->root.get()) {
-        ClearWatches(*context);
         if (auto old = context->root.get().try_as<xaml::FrameworkElement>(); old && context->rootLayoutActive) {
             old.LayoutUpdated(context->rootLayout);
             old.SizeChanged(context->rootSize);
@@ -455,33 +430,7 @@ void Refresh(UiService::Shared& shared, const std::shared_ptr<WindowContext>& co
         context->root = winrt::make_weak(content);
         std::uint64_t revision = ++context->rootRevision;
         context->discoverDirty = true;
-        context->surfaces.clear();
-        context->placed.clear();
-        UncoverApplePage(*context);
-        ForgetSelectionBars(*context);
-        ReleaseSettingsClip(*context);
-        try {
-            ReleasePages(*context);  // the old content's grid: the new pages make room again when a panel shows
-            if (context->panelPopup) context->panelPopup.IsOpen(false);  // the overlays of the old content
-            RemoveFromParent(context->pageHost);
-            if (context->fullscreenPopup) context->fullscreenPopup.IsOpen(false);
-        } catch (...) {
-            // An old element already torn down: the new content is set up regardless.
-        }
-        ForgetFullscreenHost(*context);
-        context->panelPopup = nullptr;
-        context->panelHost = nullptr;
-        context->panelStack = nullptr;
-        context->pageHost = nullptr;
-        context->pageHeader = nullptr;
-        context->pageBack = nullptr;
-        context->pageTrail = nullptr;
-        context->pageFrame = nullptr;
-        context->pageSlot = nullptr;
-        context->pageScroll = nullptr;
-        context->pageBackground = nullptr;
-        context->ampifyPage = nullptr;
-        context->routeHistory.clear();
+        ReleaseContent(*context);
         context->rootLayoutActive = false;
         // LayoutUpdated until the content is mounted: the first pages appear a few layout passes later.
         if (auto element = content.try_as<xaml::FrameworkElement>()) {

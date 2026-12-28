@@ -4,6 +4,7 @@
 #include "../xaml/xaml_ending.hpp"
 
 #include "../system/win_common.hpp"
+#include "../xaml/tree_search.hpp"
 #include "../xaml/winrt_abi.hpp"
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -128,20 +129,15 @@ void Scan(State& state) {
     const std::size_t before = state.buttons.size();
     const winrt::hstring statusClass = winrt::to_hstring(amp::kClassLibraryItemStatusButton);
     const auto started = std::chrono::steady_clock::now();
-    std::vector<xaml::DependencyObject> queue{window.Content()};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kSearchLimit; i++) {
-        const xaml::DependencyObject node = queue[i];  // a copy: the pushes below may move the vector
-        if (winrt::get_class_name(node) == statusClass) {
-            if (!state.buttons.count(Identity(node))) Follow(state, node);
-            continue;
-        }
-        int count = media::VisualTreeHelper::GetChildrenCount(node);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(node, child));
-    }
+    const auto queued = VisitWhileQueueUnder(window.Content(), kSearchLimit, [&](const xaml::DependencyObject& node) {
+        if (winrt::get_class_name(node) != statusClass) return TreeStep::Into;
+        if (!state.buttons.count(Identity(node))) Follow(state, node);
+        return TreeStep::Past;
+    });
     if (!state.told && state.buttons.size() > before && state.journal) {
         const auto spent = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - started);
         state.journal->Write("Library marks: shown on every row (apple.libraryStatus = always), " +
-                             std::to_string(state.buttons.size()) + " row(s), " + std::to_string(queue.size()) +
+                             std::to_string(state.buttons.size()) + " row(s), " + std::to_string(queued.size()) +
                              " elements looked at in " + std::to_string(spent.count() / 1000.0).substr(0, 5) + " ms");
         state.told = true;
     }

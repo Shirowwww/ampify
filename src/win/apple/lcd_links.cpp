@@ -20,6 +20,7 @@
 #include "../player/player_controls.hpp"
 #include "../xaml/xaml_ending.hpp"
 #include "../../core/player/player_model.hpp"
+#include "../xaml/tree_search.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -97,19 +98,17 @@ Links& State() {
     return *state;
 }
 
-xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstring_view name,
-                                 std::wstring_view className = {}) {
+xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstring_view name) {
     ampify::ActivityScope activity("player display tree search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kSearchLimit); i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>(); element && element.Name() == name &&
-                                                                         (className.empty() || winrt::get_class_name(element) == className)) {
-            return element;
-        }
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirstNamed(root, name, kSearchLimit);
+}
+
+// The song's display: named as other elements are, so its class tells it apart.
+xaml::FrameworkElement FindDisplay(const xaml::DependencyObject& root) {
+    ampify::ActivityScope activity("player display tree search");
+    return FindBreadthFirst(root, kSearchLimit, [](const xaml::FrameworkElement& element) {
+        return element.Name() == kDisplayName && winrt::get_class_name(element) == kDisplayClass;
+    });
 }
 
 controls::TextBlock TextOf(const xaml::FrameworkElement& ticker) {
@@ -384,7 +383,7 @@ void KeepDisplayLinks(Journal& journal) noexcept {
         state.searchWait = std::min<std::chrono::steady_clock::duration>(state.searchWait * 2, kSearchEveryMax);
         xaml::Window window = AppWindowOf(WindowRole::Main);
         auto content = window ? window.Content() : nullptr;
-        xaml::FrameworkElement display = content ? FindNamed(content, kDisplayName, kDisplayClass) : nullptr;
+        xaml::FrameworkElement display = content ? FindDisplay(content) : nullptr;
         xaml::FrameworkElement title = display ? FindNamed(display, kTitleName) : nullptr;
         xaml::FrameworkElement artist = display ? FindNamed(display, kArtistName) : nullptr;
         if (!title || !artist) return;  // nothing loaded yet: Apple builds the tickers with the first song

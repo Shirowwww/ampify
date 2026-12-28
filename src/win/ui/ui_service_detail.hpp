@@ -76,6 +76,7 @@
 #include "ui_motion.hpp"
 #include "../xaml/xaml_chrome.hpp"
 #include "../xaml/xaml_host.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -169,7 +170,7 @@ struct MountedSurface {
     std::unique_ptr<XamlRenderer> renderer;
     // Everything Ampify makes is held strongly: in Apple Music a weak reference to a XAML object Ampify made never
     // resolves (the weak frame was gone every 5 s, then the weak slot right after it was made: an empty panel).
-    // Released on the interface thread with the context (ReleaseXaml, DropContext).
+    // Released on the interface thread with the content (ReleaseContent).
     xaml::FrameworkElement panelFrame{nullptr};
     controls::Border slot{nullptr};  // holds the renderer's root
     xaml::UIElement filledRoot{nullptr};  // the root whose background the panel's card took (FillPanelFrame)
@@ -224,10 +225,59 @@ struct MiniCompactState {
     std::optional<xaml::VerticalAlignment> viewAlignment;  // the view's own alignment, put back
 };
 
+// What Ampify holds of a window's content, dropped whole when that content goes: with its window, or when Apple Music
+// gives the window another one (ReleaseContent). A part added here is released with the others, without a line there
+// unless it must first be closed or taken out of Apple's tree.
+struct WindowContent {
+    std::vector<ProbeNode> probe;  // from the last discovery, with the objects below
+    std::vector<winrt::weak_ref<xaml::DependencyObject>> probeObjects;
+    std::map<std::string, MountedSurface> surfaces;
+    std::map<std::string, PlacedControl> placed;
+    // The Ampify row at the top of Settings, next to Apple's own (General, Playback...).
+    winrt::weak_ref<xaml::FrameworkElement> entryPage;          // the page that has the row
+    controls::Button settingsEntry{nullptr};                    // strong, like the panels: see MountedSurface
+    // Holds the buttons of the playback bar folded for lack of room (FoldPlaybarButtons). Strong, like the buttons.
+    controls::Button playbarMore{nullptr};
+    // The panel Ampify puts in the sidebar's PaneFooter for the sidebar entries, and the footer Apple Music had there
+    // (kept inside the panel, put back when the last entry goes). Strong, like the other hosts.
+    controls::StackPanel sidebarHost{nullptr};
+    xaml::UIElement sidebarOriginal{nullptr};
+    // Strong, like the Popup: the panels stay ours even when Apple Music rebuilds the children of its page (in the
+    // bench, a host added to MainPage's Grid went away within seconds and the panel was mounted again and again).
+    controls::Grid panelHost{nullptr};
+    bool panelDocked = false;  // the theme left the panels a column of their own (DockPanelPopup)
+    controls::StackPanel panelStack{nullptr};
+    // Strong: nothing else holds a Popup that is outside the tree, and its panels went with it (mounted again on every
+    // refresh, never on screen). Released on the interface thread (ReleaseContent).
+    primitives::Popup panelPopup{nullptr};
+    controls::Grid pageHost{nullptr};  // app pages, beside Apple's frame; strong, like the panels: see MountedSurface
+    // What stays while the pages change (ShowHeader): an arrow back to another page of the same app, and the trail.
+    controls::Grid pageHeader{nullptr};
+    controls::Button pageBack{nullptr};
+    controls::BreadcrumbBar pageTrail{nullptr};
+    // The pages under the header, each in a Page of its own that this Frame navigates to (EnterPage), with WinUI's
+    // transitions from one Ampify page to another, as Apple Music's frames do, and with none over Apple's page, where
+    // SwapApplePage plays them. Its body is the scroll of the page on screen and the slot within it.
+    controls::Frame pageFrame{nullptr};
+    controls::Border pageSlot{nullptr};
+    controls::ScrollViewer pageScroll{nullptr};
+    media::Brush pageBackground{nullptr};  // the host's own, when Apple Music's page cannot be hidden
+    controls::StackPanel ampifyPage{nullptr};  // strong, like the hosts; built again each time it is opened
+    // The pages the host's arrow goes back to, oldest first, within one visit: Apple Music's navigation ends it.
+    std::vector<PageRoute> routeHistory;
+    // The fullscreen view: a Popup of the window over all of its content, strong like the other hosts.
+    primitives::Popup fullscreenPopup{nullptr};
+    controls::Grid fullscreenHost{nullptr};
+    controls::Border fullscreenSlot{nullptr};
+    controls::Button fullscreenClose{nullptr};
+    std::string fullscreenKey;                // the surface it shows, "" when none
+    xaml::UIElement focusBefore{nullptr};     // what had the focus when it opened, focused again when it closes
+};
+
 // One XAML window of Apple Music (the main window or the mini player).
 struct AudioBadgeState;  // ui_service_badge.cpp
 
-struct WindowContext : std::enable_shared_from_this<WindowContext> {
+struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext> {
     WindowRole role = WindowRole::Main;
     winrt::weak_ref<xaml::Window> window;
     dispatching::DispatcherQueue dispatcher{nullptr};
@@ -244,19 +294,14 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     bool rootLayoutActive = false;  // both handlers above are registered
     std::vector<HostWatch> watches;
     std::unordered_set<std::uintptr_t> watched;
-    std::vector<ProbeNode> probe;
-    std::vector<winrt::weak_ref<xaml::DependencyObject>> probeObjects;
     winrt::weak_ref<xaml::FrameworkElement> foundSettings;  // from the last discovery
     winrt::weak_ref<xaml::FrameworkElement> settingsPage;
     winrt::event_token settingsLayout{};
     bool settingsMounted = false;
     std::uint64_t settingsSeenMs = 0;
-    // The Ampify row at the top of Settings, next to Apple's own (General, Playback...).
     winrt::weak_ref<xaml::FrameworkElement> foundMainSettings;  // from the last discovery
     winrt::weak_ref<xaml::FrameworkElement> foundSettingsRoot;  // Apple's SettingsPage, which holds the one above
     SideClip settingsClip;                                      // on that page (KeepSettingsOffSidebar)
-    winrt::weak_ref<xaml::FrameworkElement> entryPage;          // the page that has the row
-    controls::Button settingsEntry{nullptr};                    // strong, like the panels: see MountedSurface
     // The sidebar's back arrow, header logo and pane, followed while the sidebar is folded (FollowFoldedLogo).
     winrt::weak_ref<xaml::FrameworkElement> foldBack;
     winrt::weak_ref<xaml::FrameworkElement> foldLogo;
@@ -270,11 +315,9 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     std::optional<double> songMaxWidth;         // Apple's, while Ampify keeps the song clear of the transport
     double songLimitedFor = 0;                  // the song's width when Ampify limited it
     double songLimit = 0;                       // the maximum width Ampify gave it
-    // What stands left of the toggles in the bar, kept clear of Ampify's buttons (FoldPlaybarButtons), and the
-    // "More" button that holds the buttons folded meanwhile. Strong, like the buttons.
+    // What stands left of the toggles in the bar, kept clear of Ampify's buttons (FoldPlaybarButtons).
     winrt::weak_ref<xaml::FrameworkElement> songDisplay;
     winrt::weak_ref<xaml::FrameworkElement> transport;
-    controls::Button playbarMore{nullptr};
     bool songRoomQueued = false;  // FollowSongRoom's update waits for the layout pass to end
     // A play bar button's stretch of the progress line (Ampify.ui.playbar.mark, FollowPlaybarMark): Ampify's layer in
     // the track of Apple's scrubber, the track it was put in, and the stretch it shows, as parts of the song.
@@ -301,10 +344,6 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     std::shared_ptr<AudioBadgeState> audioBadge;
 
     // Main window only.
-    // Strong, like the Popup: the panels stay ours even when Apple Music rebuilds the children of its page (in the
-    // bench, a host added to MainPage's Grid went away within seconds and the panel was mounted again and again).
-    controls::Grid panelHost{nullptr};
-    bool panelDocked = false;  // the theme left the panels a column of their own (DockPanelPopup)
     // While panels show, the pages make room for them on their right, as Spotify's side views do: the padding of the
     // grid around Apple's pages, and the padding it had before (PushPages). Strong, released with the context.
     controls::Grid pushedPages{nullptr};
@@ -315,30 +354,16 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     winrt::weak_ref<controls::NavigationView> roomSidebar;
     double sidebarThreshold = -1;
     double sidebarThresholdSet = -1;
-    controls::StackPanel panelStack{nullptr};
     int panelHostsMade = 0;
-    // Strong: nothing else holds a Popup that is outside the tree, and its panels went with it (mounted again on every
-    // refresh, never on screen). Released on the interface thread (ReleaseXaml, DropContext).
-    primitives::Popup panelPopup{nullptr};
-    controls::Grid pageHost{nullptr};  // app pages, beside Apple's frame; strong, like the panels: see MountedSurface
-    // What stays while the pages change (ShowHeader): a trail with the title of the page on screen after the places it was
-    // opened from (`pagePath`), and an arrow back to another page of the same app. `pageFrom`: the name of Apple's Settings when the visit began with Ampify's page there,
-    // which then begins the path. `pageOverSettings`: the visit began over Apple's Settings, and its header stands where
-    // Apple's does. `pageInset`: how far in from their frame the pages start, as Settings' rows.
-    controls::Grid pageHeader{nullptr};
-    controls::Button pageBack{nullptr};
-    controls::BreadcrumbBar pageTrail{nullptr};
+    // What the header names (ShowHeader): the title of the page on screen after the places it was opened from
+    // (`pagePath`). `pageFrom`: the name of Apple's Settings when the visit began with Ampify's page there, which then
+    // begins the path. `pageOverSettings`: the visit began over Apple's Settings, and the header stands where Apple's
+    // does. `pageInset`: how far in from their frame the pages start, as Settings' rows.
     std::vector<PathStep> pagePath;
     winrt::hstring pageFrom;
     bool pageOverSettings = false;
     double pageInset = 0;
     double pageRoom = 0;  // under a page that runs on under a bar at the foot, for the bar (PlacePageHost)
-    // The pages under the header, each in a Page of its own that this Frame navigates to (EnterPage), with WinUI's
-    // transitions from one Ampify page to another, as Apple Music's frames do, and with none over Apple's page, where
-    // SwapApplePage plays them. Its body is the scroll of the page on screen and the slot within it.
-    controls::Frame pageFrame{nullptr};
-    controls::Border pageSlot{nullptr};
-    controls::ScrollViewer pageScroll{nullptr};
     std::optional<PageEntry> pageEntry;  // a new route's way in, until its page is first mounted
     // The swap of Apple Music's page for a new Ampify page (SwapApplePage) or back (ClosePage), and the count that tells
     // the end of the current swap from that of one cut short. On the way back Apple's frame is no longer covered, and
@@ -363,24 +388,10 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     IInspectable barsSelection{nullptr};
     controls::NavigationView barsSidebar{nullptr};
     winrt::event_token barsToken{};
-    media::Brush pageBackground{nullptr};  // the host's own, when Apple Music's page cannot be hidden
-    // The fullscreen view: a Popup of the window over all of its content, strong like the other hosts.
-    primitives::Popup fullscreenPopup{nullptr};
-    controls::Grid fullscreenHost{nullptr};
-    controls::Border fullscreenSlot{nullptr};
-    controls::Button fullscreenClose{nullptr};
-    std::string fullscreenKey;                // the surface it shows, "" when none
-    xaml::UIElement focusBefore{nullptr};     // what had the focus when it opened, focused again when it closes
     // Popups open in the order they were opened: when the panel or page popup opens after the fullscreen view, the
     // view is opened again so it stays on top.
     std::uint64_t overlayOpens = 0;
     std::uint64_t fullscreenRaisedAt = 0;
-    std::map<std::string, MountedSurface> surfaces;
-    std::map<std::string, PlacedControl> placed;
-    // The panel Ampify puts in the sidebar's PaneFooter for the sidebar entries, and the footer Apple Music had there
-    // (kept inside the panel, put back when the last entry goes). Strong, like the other hosts.
-    controls::StackPanel sidebarHost{nullptr};
-    xaml::UIElement sidebarOriginal{nullptr};
     // The NavigationView the entries follow: its pane opening, folding or changing mode lays them out again.
     winrt::weak_ref<controls::NavigationView> sidebarNavigation;
     std::int64_t sidebarPaneToken = 0;
@@ -398,10 +409,7 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     std::set<std::string> closedPanels;
     std::optional<PageRoute> route;
     bool pageClosed = false;
-    // The pages the host's arrow goes back to, oldest first, within one visit: Apple Music's navigation ends it.
-    std::vector<PageRoute> routeHistory;
     bool backPending = false;          // the arrow was clicked with a page to go back to
-    controls::StackPanel ampifyPage{nullptr};  // strong, like the hosts; built again each time it is opened
     bool ampifyPageStale = true;
     bool dialogOpen = false;
     // The entries of the extensions for Apple Music's menus (ui.menu): "app" ones for its main menu, "context" ones
@@ -676,7 +684,6 @@ void GoBackInPage(const WeakShared& weakShared, const std::shared_ptr<WindowCont
 
 // ui_service_page_host.cpp
 controls::Frame ContentFrame(const WindowContext& context);
-xaml::DependencyObject FindNamedBelow(const xaml::DependencyObject& parent, std::wstring_view name, int depth);
 bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner,
                     const xaml::DependencyObject& content);
 bool ShowPageHost(WindowContext& context, bool visible, Selection selection = Selection::GiveBack);

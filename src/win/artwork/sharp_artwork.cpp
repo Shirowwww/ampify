@@ -7,6 +7,7 @@
 
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
+#include "../xaml/tree_search.hpp"
 
 #ifdef GetCurrentTime
 #undef GetCurrentTime  // windows.h macro that breaks Storyboard::GetCurrentTime in the projection
@@ -78,31 +79,19 @@ void Note(Sharp& state, const std::string& why) {
     state.journal->Write("Full-screen player: Apple's cover stays, " + why);
 }
 
-// The first element under `root`, breadth first, that `match` accepts.
-template <typename Match>
-xaml::DependencyObject FindUnder(const xaml::DependencyObject& root, Match match) {
+// The first T under `root`, breadth first, that `match` accepts.
+template <typename T, typename Match>
+T FindUnder(const xaml::DependencyObject& root, Match match) {
     ampify::ActivityScope activity("sharp artwork tree search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (size_t i = 0; i < queue.size() && i < static_cast<size_t>(kSearchLimit); ++i) {
-        if (i > 0 && match(queue[i])) return queue[i];
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; ++child) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirst<T>(root, kSearchLimit, [&](const T& found) { return found != root && match(found); });
 }
 
 // Apple's ArtworkImage builds its Image only once a song plays: null before.
 controls::Image ArtworkImage(const xaml::UIElement& root) {
-    auto artwork = FindUnder(root, [](const xaml::DependencyObject& node) {
-        auto element = node.try_as<xaml::FrameworkElement>();
-        return element && element.Name() == kArtworkName;
-    });
+    auto artwork = FindUnder<xaml::FrameworkElement>(
+        root, [](const xaml::FrameworkElement& element) { return element.Name() == kArtworkName; });
     if (!artwork) return nullptr;
-    auto image = FindUnder(artwork, [](const xaml::DependencyObject& node) {
-        auto found = node.try_as<controls::Image>();
-        return found && found != State().overlay;
-    });
-    return image ? image.as<controls::Image>() : nullptr;
+    return FindUnder<controls::Image>(artwork, [](const controls::Image& found) { return found != State().overlay; });
 }
 
 // The overlay follows Apple's image: hidden with it, faded with it, and empty until the sharper cover has opened.

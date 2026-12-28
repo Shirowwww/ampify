@@ -46,6 +46,7 @@
 #include "../xaml/winrt_abi.hpp"
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -206,24 +207,23 @@ windowing::AppWindow AppWindowOf(HWND window) {
 // slider, a list row, a text field, or a list that scrolls (the lyrics).
 void ControlRects(const xaml::UIElement& root, double scale, std::vector<winrt::Windows::Graphics::RectInt32>& out) {
     namespace primitives = xaml::Controls::Primitives;
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && i < static_cast<std::size_t>(kSearchLimit); i++) {
-        auto element = queue[i].try_as<xaml::FrameworkElement>();
-        if (element && (element.Visibility() != xaml::Visibility::Visible || element.ActualWidth() <= 0)) continue;
-        auto scroller = queue[i].try_as<xaml::Controls::ScrollViewer>();
-        bool takes = queue[i].try_as<primitives::ButtonBase>() || queue[i].try_as<primitives::RangeBase>() ||
-                     queue[i].try_as<primitives::SelectorItem>() || queue[i].try_as<xaml::Controls::TextBox>() ||
-                     (scroller && scroller.ScrollableHeight() > 0);
-        if (element && takes && element != root) {
-            auto box = element.TransformToVisual(root).TransformBounds(
-                {0, 0, static_cast<float>(element.ActualWidth()), static_cast<float>(element.ActualHeight())});
-            out.push_back({static_cast<int32_t>(std::floor(box.X * scale)), static_cast<int32_t>(std::floor(box.Y * scale)),
-                           static_cast<int32_t>(std::ceil(box.Width * scale)), static_cast<int32_t>(std::ceil(box.Height * scale))});
-            continue;
+    VisitBreadthFirst(root, kSearchLimit, [&](const xaml::DependencyObject& node) {
+        auto element = node.try_as<xaml::FrameworkElement>();
+        if (element && (element.Visibility() != xaml::Visibility::Visible || element.ActualWidth() <= 0)) {
+            return TreeStep::Past;
         }
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
+        auto scroller = node.try_as<xaml::Controls::ScrollViewer>();
+        bool takes = node.try_as<primitives::ButtonBase>() || node.try_as<primitives::RangeBase>() ||
+                     node.try_as<primitives::SelectorItem>() || node.try_as<xaml::Controls::TextBox>() ||
+                     (scroller && scroller.ScrollableHeight() > 0);
+        if (!element || !takes || element == root) return TreeStep::Into;
+        auto box = element.TransformToVisual(root).TransformBounds(
+            {0, 0, static_cast<float>(element.ActualWidth()), static_cast<float>(element.ActualHeight())});
+        out.push_back({static_cast<int32_t>(std::floor(box.X * scale)), static_cast<int32_t>(std::floor(box.Y * scale)),
+                       static_cast<int32_t>(std::ceil(box.Width * scale)),
+                       static_cast<int32_t>(std::ceil(box.Height * scale))});
+        return TreeStep::Past;
+    });
 }
 
 // What is open over the player (a dialog, such as an extension's popup, a flyout, a menu) passes through whole: under
@@ -358,17 +358,9 @@ void OnMove(HWND window, const xaml::UIElement& root, xaml::Input::PointerRouted
 
 xaml::FrameworkElement FindNamed(const xaml::UIElement& root, std::initializer_list<std::wstring_view> names) {
     ampify::ActivityScope activity("full-screen player tree search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && i < static_cast<std::size_t>(kSearchLimit); i++) {
-        if (auto element = queue[i].try_as<xaml::FrameworkElement>()) {
-            for (std::wstring_view name : names) {
-                if (element.Name() == name) return element;
-            }
-        }
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirst(root, kSearchLimit, [&](const xaml::FrameworkElement& element) {
+        return std::any_of(names.begin(), names.end(), [&](std::wstring_view name) { return element.Name() == name; });
+    });
 }
 
 // Escape closes the player with Apple's own close button, so Apple Music knows it is closed and can show it again.

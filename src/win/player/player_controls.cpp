@@ -19,6 +19,7 @@
 #include "../../core/player/player_queue.hpp"
 #include "../../core/player/player_state.hpp"
 #include "../../core/theme/color.hpp"
+#include "../xaml/tree_search.hpp"
 
 #include <inspectable.h>
 #include <winrt/Windows.Foundation.h>
@@ -55,7 +56,7 @@ namespace media = xaml::Media;
 namespace peers = xaml::Automation::Peers;
 namespace provider = xaml::Automation::Provider;
 
-constexpr int kSearchLimit = 6000;  // elements walked in one window to find a button
+constexpr int kSearchLimit = 8000;  // elements walked in one window to find a button
 constexpr auto kLyricsSearchEvery = std::chrono::seconds(2);  // while Apple's lyrics view is missing
 constexpr auto kFollowStep = std::chrono::milliseconds(400);
 constexpr int kRemeasureTicks = 10;  // the transport row's sides, measured again every 4 seconds
@@ -112,31 +113,15 @@ Follow& State() {
     return *state;
 }
 
-std::vector<xaml::DependencyObject> Below(const xaml::DependencyObject& root) {
-    ampify::ActivityScope activity("player buttons tree search");
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kSearchLimit); i++) {
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return queue;
-}
-
 xaml::FrameworkElement FindNamed(const xaml::DependencyObject& root, std::wstring_view name) {
-    if (!root) return nullptr;
-    for (const auto& item : Below(root)) {
-        auto element = item.try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == name) return element;
-    }
-    return nullptr;
+    ampify::ActivityScope activity("player buttons tree search");
+    return FindBreadthFirstNamed(root, name, kSearchLimit);
 }
 
 template <typename T>
 T FindFirst(const xaml::DependencyObject& root) {
-    for (const auto& item : Below(root)) {
-        if (auto found = item.try_as<T>(); found && item != root) return found;
-    }
-    return nullptr;
+    ampify::ActivityScope activity("player buttons tree search");
+    return FindBreadthFirst<T>(root, kSearchLimit, [&](const T& found) { return found != root; });
 }
 
 // On when Apple checks the button or shows its dot ("ShuffleButtonDot", "RepeatButtonDot").
@@ -675,14 +660,12 @@ xaml::FrameworkElement MainLyricsView(LyricsViewSeen& seen) {
     auto content = window ? window.Content() : nullptr;
     if (!content) return nullptr;
     const winrt::hstring wanted = winrt::to_hstring(amp::kClassKaraokeLyricsView);
-    for (const auto& item : Below(content)) {
-        if (winrt::get_class_name(item) != wanted) continue;
-        if (auto element = item.try_as<xaml::FrameworkElement>()) {
-            seen.element = winrt::make_weak(element);
-            return element;
-        }
-    }
-    return nullptr;
+    ampify::ActivityScope activity("player buttons tree search");
+    auto found = FindBreadthFirst(content, kSearchLimit, [&](const xaml::FrameworkElement& element) {
+        return winrt::get_class_name(element) == wanted;
+    });
+    if (found) seen.element = winrt::make_weak(found);
+    return found;
 }
 
 }  // namespace

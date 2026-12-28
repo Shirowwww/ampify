@@ -24,6 +24,7 @@
 #include "../../core/base/journal.hpp"
 #include "../../core/ui/topbar.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -189,15 +190,9 @@ namespace {
 // The first element named `name` among the few below `root` (the slot holds a handful).
 xaml::FrameworkElement NamedBelow(const xaml::DependencyObject& root, std::wstring_view name) {
     constexpr size_t kMost = 48;
-    std::vector<xaml::DependencyObject> queue{root};
-    for (size_t i = 0; i < queue.size() && queue.size() < kMost; i++) {
-        auto element = queue[i].try_as<xaml::FrameworkElement>();
-        if (i > 0 && element && element.Name() == name) return element;
-        using xaml::Media::VisualTreeHelper;
-        const int count = VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirst(root, kMost, [&](const xaml::FrameworkElement& element) {
+        return element != root && element.Name() == name;
+    });
 }
 
 }  // namespace

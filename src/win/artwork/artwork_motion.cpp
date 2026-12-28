@@ -28,6 +28,7 @@
 #include "../../core/ui/video_start.hpp"
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
+#include "../xaml/tree_search.hpp"
 
 namespace ampify::win {
 
@@ -112,19 +113,6 @@ void Keep(const std::string& address, const streams::IBuffer& buffer) {
     if (cache.videos.size() > kKeptVideos) cache.videos.erase(cache.videos.begin());
 }
 
-// The first element under `root`, breadth first, that `match` accepts; null when none within `limit` elements.
-template <typename Match>
-xaml::FrameworkElement FindFirst(const xaml::DependencyObject& root, int limit, Match&& match) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(limit); i++) {
-        auto element = queue[i].try_as<xaml::FrameworkElement>();
-        if (element && match(element)) return element;
-        int count = xaml::Media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(xaml::Media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
-}
-
 bool Named(const xaml::FrameworkElement& element, std::wstring_view name) {
     return element.Name() == name;
 }
@@ -141,15 +129,15 @@ controls::Panel FindArtworkFrame(const xaml::DependencyObject& root, MotionPlace
     xaml::DependencyObject scope = root;
     int limit = kMiniSearchLimit;
     if (place == MotionPlace::Playbar) {
-        scope = FindFirst(root, kWindowSearchLimit, [](const auto& element) { return Named(element, L"ThumbnailHoverGrid"); });
+        scope = FindBreadthFirst(root, kWindowSearchLimit, [](const auto& element) { return Named(element, L"ThumbnailHoverGrid"); });
     } else if (place == MotionPlace::FullScreen) {
-        scope = FindFirst(root, kWindowSearchLimit, [](const auto& element) {
+        scope = FindBreadthFirst(root, kWindowSearchLimit, [](const auto& element) {
             return std::wstring_view(winrt::get_class_name(element)).ends_with(L"FullScreenPlayerView");
         });
         limit = kWindowSearchLimit;
     }
     if (!scope) return nullptr;
-    auto artwork = FindFirst(scope, limit, [](const auto& element) { return Named(element, L"ActualArtwork"); });
+    auto artwork = FindBreadthFirst(scope, limit, [](const auto& element) { return Named(element, L"ActualArtwork"); });
     if (!artwork) return nullptr;
     int count = xaml::Media::VisualTreeHelper::GetChildrenCount(artwork);
     for (int child = 0; child < count; child++) {

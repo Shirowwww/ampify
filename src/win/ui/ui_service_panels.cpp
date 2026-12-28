@@ -35,12 +35,7 @@ void RoundHostClip(const controls::Grid& host, double width, double height, doub
 constexpr std::size_t kScrollBarSearchLimit = 96;  // the bar and its arrows sit a few levels into the template
 
 std::vector<xaml::DependencyObject> TemplateBelow(const xaml::DependencyObject& root) {
-    std::vector<xaml::DependencyObject> queue{root};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kScrollBarSearchLimit; i++) {
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return queue;
+    return VisitWhileQueueUnder(root, kScrollBarSearchLimit, [](const auto&) { return TreeStep::Into; });
 }
 
 // The expanded state of a scroll bar brings its arrows back: no room and no ink keeps them gone.
@@ -290,7 +285,7 @@ controls::Grid ApplesPane(const WindowContext& context) {
     std::optional<int> index = uirender::FindByName(context.probe, "ContentSplitView");
     if (!index || *index >= static_cast<int>(context.probeObjects.size())) return nullptr;
     auto split = context.probeObjects[*index].get().try_as<xaml::DependencyObject>();
-    return split ? FindNamedBelow(split, L"PaneRoot", kPaneRootDepth).try_as<controls::Grid>() : nullptr;
+    return split ? FindDepthFirstNamed(split, L"PaneRoot", kPaneRootDepth).try_as<controls::Grid>() : nullptr;
 }
 
 // The column reads as one more panel of the window: the pages' fill or, when the theme leaves them bare on the window,

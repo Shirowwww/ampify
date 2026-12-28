@@ -30,14 +30,7 @@ constexpr wchar_t kIconFonts[] = L"Segoe Fluent Icons, Segoe MDL2 Assets";
 
 // The display's grid (Grid#LCD inside MiniNowPlayingControl#LCD).
 controls::Grid FindDisplay(const xaml::UIElement& content) {
-    std::vector<xaml::DependencyObject> queue{content};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < static_cast<std::size_t>(kDisplaySearchLimit); i++) {
-        auto grid = queue[i].try_as<controls::Grid>();
-        if (grid && grid.Name() == L"LCD") return grid;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirstNamed<controls::Grid>(content, L"LCD", kDisplaySearchLimit);
 }
 
 void ShowStar(const primitives::ToggleButton& star, bool favorite) {

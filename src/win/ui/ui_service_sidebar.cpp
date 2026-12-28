@@ -285,14 +285,9 @@ void LayoutSidebarEntry(PlacedControl& placed, const controls::NavigationView& n
 }
 
 xaml::FrameworkElement FindItemIcon(const xaml::DependencyObject& item) {
-    std::vector<xaml::DependencyObject> queue{item};
-    for (std::size_t i = 0; i < queue.size() && queue.size() < kItemSearchLimit; i++) {
-        auto element = queue[i].try_as<xaml::FrameworkElement>();
-        if (element && element.Name() == L"IconBox" && element.ActualWidth() > 0) return element;
-        int count = media::VisualTreeHelper::GetChildrenCount(queue[i]);
-        for (int child = 0; child < count; child++) queue.push_back(media::VisualTreeHelper::GetChild(queue[i], child));
-    }
-    return nullptr;
+    return FindBreadthFirst(item, kItemSearchLimit, [](const xaml::FrameworkElement& element) {
+        return element.Name() == L"IconBox" && element.ActualWidth() > 0;
+    });
 }
 
 // The icon of Apple's first laid-out item in its sidebar list (MenuItemsHost, which the discovery lists but does not
