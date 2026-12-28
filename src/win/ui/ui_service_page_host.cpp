@@ -170,14 +170,24 @@ winrt::hstring TitleOf(const WindowContext& context, const PageRoute& route) {
 
 constexpr std::size_t kToSettings = static_cast<std::size_t>(-1);  // PathStep::page of Apple's Settings
 
+// An element opens its own pages and Ampify's settings page, which leads to the Marketplace: any other change of
+// element came from the sidebar or a button.
+bool IsLink(const PageRoute& from, const PageRoute& to) {
+    return to.second == kAmpifyPagePath || (from.second == kAmpifyPagePath && to.first == kMarketplaceId);
+}
+
 // The places the page on screen was opened from, then its own title: Apple's Settings when the visit began with
 // Ampify's page there, then those TrailSteps names.
 std::vector<PathStep> PathOf(const WindowContext& context) {
     std::vector<PathStep> path;
-    if (!context.pageFrom.empty()) path.push_back({context.pageFrom, kToSettings});
     const auto& history = context.routeHistory;
+    if (!context.pageFrom.empty() && TrailStart(history, *context.route, IsLink) == 0) {
+        path.push_back({context.pageFrom, kToSettings});
+    }
     auto isThere = [&context](const PageRoute& route) { return PageIsThere(context, route); };
-    for (std::size_t i : TrailSteps(history, *context.route, isThere)) path.push_back({TitleOf(context, history[i]), i});
+    for (std::size_t i : TrailSteps(history, *context.route, isThere, IsLink)) {
+        path.push_back({TitleOf(context, history[i]), i});
+    }
     path.push_back({TitleOf(context, *context.route), history.size()});
     return path;
 }

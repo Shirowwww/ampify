@@ -23,11 +23,27 @@ std::vector<std::size_t> ReachableSteps(const std::vector<PageRoute>& history, I
     return steps;
 }
 
+// Where the trail of the page on screen starts in `history`: after the last jump to a page nothing on the page before
+// leads to (`isLink(from, to)`), such as a click in the sidebar. The arrow still goes back over a jump.
+template <typename IsLink>
+std::size_t TrailStart(const std::vector<PageRoute>& history, const PageRoute& current, IsLink isLink) {
+    std::size_t start = history.size();
+    while (start > 0) {
+        const PageRoute& from = history[start - 1];
+        const PageRoute& to = start < history.size() ? history[start] : current;
+        if (from.first != to.first && !isLink(from, to)) break;
+        start--;
+    }
+    return start;
+}
+
 // The steps the trail names before the page on screen: each element once, for the last of its pages. The pages of one
 // element share its title, and the arrow leads back between them.
-template <typename IsThere>
-std::vector<std::size_t> TrailSteps(const std::vector<PageRoute>& history, const PageRoute& current, IsThere isThere) {
-    const std::vector<std::size_t> steps = ReachableSteps(history, isThere);
+template <typename IsThere, typename IsLink>
+std::vector<std::size_t> TrailSteps(const std::vector<PageRoute>& history, const PageRoute& current, IsThere isThere,
+                                    IsLink isLink) {
+    std::vector<std::size_t> steps = ReachableSteps(history, isThere);
+    std::erase_if(steps, [start = TrailStart(history, current, isLink)](std::size_t step) { return step < start; });
     std::vector<std::size_t> named;
     for (std::size_t i = 0; i < steps.size(); i++) {
         const PageRoute& next = i + 1 < steps.size() ? history[steps[i + 1]] : current;

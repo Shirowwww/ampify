@@ -388,8 +388,8 @@ void GoTo(UiModel& model, const UiEventSink& sink, ReleaseTarget target) {
         model.Navigate(kAmpifyPageOwner, kAmpifyPagePath);
         return;
     }
-    model.Navigate("marketplace", "/marketplace");
-    if (sink) sink(UiEvent{"marketplace", 0, false, "/marketplace", dispatch::kPageShow});
+    model.Navigate(kMarketplaceId, "/marketplace");
+    if (sink) sink(UiEvent{kMarketplaceId, 0, false, "/marketplace", dispatch::kPageShow});
 }
 
 controls::Button PlainButton(const std::string& text) {

@@ -686,10 +686,10 @@ controls::StackPanel BuildAmpifyPage(UiService::Shared& shared) {
     const UiEventSink* sink = &shared.sink;
     market.Click([model, journal, sink](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
         try {
-            model->Navigate("marketplace", "/marketplace");
+            model->Navigate(kMarketplaceId, "/marketplace");
             // As the sidebar's entry does (Ampify.ui.navigate): the page mounts anew and reads the kit again, or it
             // opened empty after this page.
-            if (*sink) (*sink)(UiEvent{"marketplace", 0, false, "/marketplace", dispatch::kPageShow});
+            if (*sink) (*sink)(UiEvent{kMarketplaceId, 0, false, "/marketplace", dispatch::kPageShow});
             journal->Write("Settings: Marketplace opened from the Ampify page");
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.

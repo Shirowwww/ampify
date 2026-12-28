@@ -140,6 +140,7 @@ struct PageView {
 // (Ampify.ui.navigate) open it.
 constexpr char kAmpifyPagePath[] = "/ampify/settings";
 constexpr char kAmpifyPageOwner[] = "ampify";  // whichever element opened it
+constexpr char kMarketplaceId[] = "marketplace";
 constexpr wchar_t kAmpifyPageTitle[] = L"Ampify";
 
 // Every menu and text field of that page has this width, so they line up and a longer choice never moves the row.
