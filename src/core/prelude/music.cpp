@@ -9,12 +9,11 @@ extern const char kMusic[];
 const char kMusic[] = R"AMPIFYJS(
   const MOOD_LINE = 0.5;  // valence and energy run from 0 to 1: above the middle is bright, or lively
 
-  // The storefront of the app's locale ("fr-FR" -> "fr"), or the one given.
+  // The storefront given, or the user's.
   const storefrontOf = (options) => {
     const given = options && options.storefront;
     if (typeof given === "string" && /^[a-z]{2}$/i.test(given)) return given.toLowerCase();
-    const region = /^[a-z]{2,3}[-_]([a-z]{2})\b/i.exec(text(Ampify.locale || ""));
-    return region ? region[1].toLowerCase() : "us";
+    return Ampify.storefront;
   };
 
   // A section value of Apple's analysis ({beginning, main, ending}), the main one by default.

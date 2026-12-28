@@ -135,7 +135,7 @@ function count(track) {
 
 // --- Asking Apple's catalog --------------------------------------------------------------------------------------
 
-const storefront = () => STOREFRONTS[Ampify.i18n.language] || "us";
+const storefront = () => Ampify.storefront || STOREFRONTS[Ampify.i18n.language] || "us";
 
 let unreached = 0;  // requests of this check that no server answered: the network is down
 

@@ -98,8 +98,9 @@ const SETTLE_MS = 2000;  // Windows takes a moment to show the new track's cover
 const CHECK_MS = HOUR_MS;  // how long a link that answered is trusted
 const COVER_WAIT_MS = 3000;  // how long a new track waits for its cover before it shows with the logo
 const MAX_REMEMBERED = 200;  // tracks whose lookup is kept in storage
-// The Apple store of each language (English: the US one); the links then open in it.
+// The Apple store of each language (English: the US one), for an Ampify older than 1.9.8.
 const STOREFRONTS = { fr: "fr", de: "de", es: "es", pt: "br", ru: "ru", ja: "jp", zh: "cn", it: "it", ko: "kr" };
+const storefront = () => Ampify.storefront || STOREFRONTS[Ampify.i18n.language] || "us";
 
 Ampify.i18n.define({
   en: { paused: "Paused", unknown: "Unknown title", listen: "Listen on Apple Music", youtube: "Find on YouTube Music",
@@ -149,7 +150,9 @@ const options = {
 
 // "lookups" held, before 1.0, a day of "not found" for every explicit song: dropped, they are asked again.
 // "lookups.1" held covers of another edition of the album: dropped, they are looked up again.
-const LOOKUPS_KEY = "lookups.2";
+// "lookups.2" held links to the US store, and another song's cover for files of one's own: the same.
+const LOOKUPS_KEY = "lookups.3";
+Ampify.storage.remove("lookups.2");
 Ampify.storage.remove("lookups.1");
 Ampify.storage.remove("lookups");
 const lookups = new Map(Object.entries(Ampify.storage.get(LOOKUPS_KEY, {})));
@@ -180,9 +183,11 @@ function sameName(a, b) {
 
 // The result that is this track: same title and artist; the exact title first (not a remix), then the exact album, then
 // one whose name goes on ("Listen Again" for "Listen"): another edition often has another cover.
+// For a file of one's own, the exact title and album only: "Song (1989 World Tour)" is not the album's "Song".
 function bestMatch(results, track) {
-  const songs = results.filter((r) => sameName(r.trackName, track.title) && sameName(r.artistName, track.artist));
   const album = plain(track.album);
+  const songs = results.filter((r) => sameName(r.trackName, track.title) && sameName(r.artistName, track.artist) &&
+    (!track.own || (album && plain(r.trackName) === plain(track.title) && plain(r.collectionName) === album)));
   const score = (r) => (plain(r.trackName) === plain(track.title) ? 4 : 0) +
     (album && plain(r.collectionName) === album ? 2 : 0) + (sameName(r.collectionName, track.album) ? 1 : 0);
   return songs.sort((a, b) => score(b) - score(a))[0] || null;
@@ -251,9 +256,8 @@ function webToken() {
 function searchCatalog(track) {
   return webToken().then(({ token, fresh }) => {
     if (!token) return undefined;
-    const country = STOREFRONTS[Ampify.i18n.language] || "us";
     // Each song's album comes with its motion artwork only (about 13 KB more for the 25 songs).
-    const url = CATALOG + country + "/search?types=songs&limit=25&include[songs]=artists,albums" +
+    const url = CATALOG + storefront() + "/search?types=songs&limit=25&include[songs]=artists,albums" +
       "&fields[albums]=editorialVideo&extend[albums]=editorialVideo&term=" + encodeURIComponent(searchWords(track));
     const headers = { Authorization: "Bearer " + token, Origin: WEB_PLAYER };
     return Ampify.http.get(url, { headers }).then((answer) => {
@@ -293,8 +297,7 @@ function searchCatalog(track) {
 // The catalog entry of the track, null when the catalog does not have it, undefined when it could not be asked.
 function searchApple(track) {
   const words = searchWords(track);
-  const country = STOREFRONTS[Ampify.i18n.language] || "us";
-  const url = SEARCH + "?media=music&entity=song&limit=25&country=" + country + "&term=" + encodeURIComponent(words);
+  const url = SEARCH + "?media=music&entity=song&limit=25&country=" + storefront() + "&term=" + encodeURIComponent(words);
   return Ampify.http.get(url).then((answer) => {
     const parsed = answerOf(answer, "catalog");
     if (!parsed) return undefined;
@@ -687,7 +690,8 @@ function checkCovers(track, found) {
 }
 
 function show(state) {
-  const track = state && state.track;
+  // Apple's player gives the catalog's songs an id: without one it is a file of the user's. Windows' controls give none.
+  const track = state && state.track && { ...state.track, own: state.source === "apple" && !state.track.catalogId };
   if (!track || (!state.playing && !options.showPaused)) {
     Ampify.discord.clear();
     return;

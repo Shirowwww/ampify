@@ -40,6 +40,9 @@ Over a hundred fixes, and themes that keep up with scrolling.
 - New releases, Play history, Skip list, Playback guard, Queue flow and Animated cover: smaller fixes.
 - Discord presence 1.2.4 shows animated covers in full colour and as smooth as in Apple Music, for the whole loop.
   They were GIFs, at 15 frames a second at most and cut at 20 seconds (#47).
+- Links, covers and searches use your country's Apple Music store, where they followed the language: with Ampify in
+  English, everyone was sent to the US one (#47). Extensions read it in `Ampify.storefront`.
+- Discord presence no longer shows another song's cover and links for a file of your own (#47).
 - `Ampify.http.webpFromVideo` makes an animated WebP of a short video, as `gifFromVideo` makes a GIF.
 - An extension stopped while it makes an animated cover stops at once, and no longer holds the others up.
 

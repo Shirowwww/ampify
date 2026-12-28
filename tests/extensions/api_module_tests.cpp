@@ -74,6 +74,7 @@ const Expected kMembers[] = {
     {"kitApi", "string"},
     {"process", "string"},
     {"locale", "string"},
+    {"storefront", "string"},
     {"log", "f1=log"},
     {"onStop", "f1=onStop"},
     {"config", "object!{get:f2=get,set:f2=set}"},

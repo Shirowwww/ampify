@@ -216,8 +216,8 @@ function waitForSession(token) {
   }, POLL_MS);
 }
 
-// The store of the Windows region ("fr-FR" -> "fr").
-const storefront = () => (/[-_]([A-Za-z]{2})$/.exec(Ampify.locale || "") || ["", "us"])[1].toLowerCase();
+// The store of the user's country, else of the language ("fr-FR" -> "fr").
+const storefront = () => Ampify.storefront || (/[-_]([A-Za-z]{2})$/.exec(Ampify.locale || "") || ["", "us"])[1].toLowerCase();
 
 async function askApple(query) {
   const answer = await Ampify.http.get(CATALOG + query + "&country=" + storefront());

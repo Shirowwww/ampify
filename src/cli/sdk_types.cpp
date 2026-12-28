@@ -317,6 +317,7 @@ declare const Ampify: {
   readonly kitApi: string;
   readonly process: "ui" | "engine";
   readonly locale: string;
+  readonly storefront: string;  // the Apple Music store of the user's country, such as "ph"
   readonly appVersion: string;  // Apple Music's version, "" when unknown
   activeTheme(): string | null;  // the id of the theme in use, null for none
   log(message: string): void;

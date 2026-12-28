@@ -25,6 +25,13 @@ constexpr int kHttpUnauthorized = 401;
 constexpr int kHttpForbidden = 403;
 constexpr int kHttpNotFound = 404;
 constexpr int kHttpOk = 200;
+// Apple's stores (its /v1/storefronts, 28/12/2026). It answers 400 for any other country.
+constexpr std::string_view kStorefronts =
+    "ae ag ai al am ao ar at au az ba bb be bf bg bh bj bm bn bo br bs bt bw by bz ca cd cg ch ci cl cm cn co "
+    "cr cv cy cz de dk dm do dz ec ee eg es fi fj fm fr ga gb gd ge gh gm gr gt gw gy hk hn hr hu id ie il in "
+    "iq is it jm jo jp ke kg kh kn kr kw ky kz la lb lc lk lr lt lu lv ly ma md me mg mk ml mm mn mo mr ms mt "
+    "mu mv mw mx my mz na ne ng ni nl no np nz om pa pe pg ph pk pl pt py qa ro rs ru rw sa sb sc se sg si sk "
+    "sl sn sr st sv sz tc td th tj tm tn to tr tt tw tz ua ug us uy uz vc ve vg vn vu xk ye za zm zw";
 
 struct Cache {
     std::mutex mutex;
@@ -155,7 +162,7 @@ std::string Storefront(std::string_view storefront) {
     }
     std::string lower(storefront);
     for (char& c : lower) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return lower;
+    return kStorefronts.find(lower) == std::string_view::npos ? "us" : lower;
 }
 
 std::string AnalysisAddress(const std::string& storefront, const std::vector<std::string>& ids) {

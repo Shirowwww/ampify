@@ -4,6 +4,7 @@
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../extensions/app_info.hpp"
+#include "../player/apple_web.hpp"
 #include "release_facts.hpp"
 
 namespace ampify::natives {
@@ -55,6 +56,7 @@ void DefineCore(api::NativeScope& scope) {
     scope.String("kitApi", std::string(kKitApi));
     scope.String("process", ScriptBridge::HostOf(&scope.extension()).Process());
     scope.String("locale", ScriptBridge::HostOf(&scope.extension()).Locale());
+    scope.String("storefront", appleweb::Storefront(ScriptBridge::HostOf(&scope.extension()).Region()));
     scope.Function("activeTheme", CoreNatives::ActiveTheme, 0);
     AppInfoHost* info = ScriptBridge::HostOf(&scope.extension()).Capability<AppInfoHost>();
     scope.String("appVersion", info ? info->AppVersion() : std::string());

@@ -857,7 +857,7 @@ const STORES = {
 };
 
 function storefronts(song) {
-  const local = (Ampify.locale ?? "").split("-")[1]?.toLowerCase();
+  const local = Ampify.storefront ?? (Ampify.locale ?? "").split("-")[1]?.toLowerCase();
   return [...new Set([STORES[song.storefront], local, "us"].filter(Boolean))];
 }
 

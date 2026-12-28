@@ -27,7 +27,7 @@ std::optional<std::string> TokenInScript(std::string_view script);
 // Catalog ids kept: digits only, at most 20 of them each, duplicates and others dropped, in order, the first
 // kMaxIdsPerCall only.
 std::vector<std::string> CatalogIds(const std::vector<std::string>& ids);
-// A storefront as Apple writes it ("fr"), or "us" for anything that is not two letters.
+// A storefront as Apple writes it ("fr"), or "us" for a country where Apple Music has no store.
 std::string Storefront(std::string_view storefront);
 std::string AnalysisAddress(const std::string& storefront, const std::vector<std::string>& ids);
 

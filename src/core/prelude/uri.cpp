@@ -34,7 +34,7 @@ const char kUri[] = R"AMPIFYJS(
     build(kind, id, options) {
       if (!SECTIONS.includes(kind)) throw new RangeError("unknown type: " + kind);
       if (!ID.test(text(id))) throw new RangeError("invalid id: " + id);
-      const storefront = (options && options.storefront) || "us";
+      const storefront = (options && options.storefront) || Ampify.storefront;
       if (!/^[a-z]{2}$/.test(storefront)) throw new RangeError("invalid storefront: " + storefront);
       let link = "https://music.apple.com/" + storefront + "/" + kind + "/_/" + text(id);
       if (options && options.trackId !== undefined && options.trackId !== null) {

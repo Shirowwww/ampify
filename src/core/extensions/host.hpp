@@ -26,6 +26,12 @@ public:
     virtual std::string Process() const = 0;
     // The app language, such as "fr-FR".
     virtual std::string Locale() const = 0;
+    // The country whose Apple Music store to ask, such as "FR": the locale's unless the host knows better.
+    virtual std::string Region() const {
+        const std::string locale = Locale();
+        const size_t dash = locale.find_last_of("-_");
+        return dash == std::string::npos ? std::string() : locale.substr(dash + 1);
+    }
 
     // Settings, as `key = value` in settings.txt. Extension keys look like `extensions.<id>.<key>`.
     virtual std::optional<std::string> ReadSetting(const std::string& key) = 0;

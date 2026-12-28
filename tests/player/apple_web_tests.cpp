@@ -77,6 +77,8 @@ TEST_CASE(AppleWeb_KeepsOnlyCatalogIdsAndTwoLetterStorefronts) {
     CHECK(appleweb::CatalogIds(many).size() == 250);
     CHECK(appleweb::CatalogIds(many).back() == "250");
     CHECK(appleweb::Storefront("FR") == "fr");
+    CHECK(appleweb::Storefront("PH") == "ph");
+    CHECK(appleweb::Storefront("XX") == "us");  // no store there
     CHECK(appleweb::Storefront("fra") == "us");
     CHECK(appleweb::Storefront("") == "us");
     CHECK(appleweb::AnalysisAddress("fr", {"1", "2"}) ==

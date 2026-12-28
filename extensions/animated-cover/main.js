@@ -93,7 +93,7 @@ function videoOf(master) {
 function albumMotion(catalogId) {
   return webToken().then((token) => {
     if (!token) return null;
-    const country = STOREFRONTS[Ampify.i18n.language] || "us";
+    const country = Ampify.storefront || STOREFRONTS[Ampify.i18n.language] || "us";
     const url = CATALOG + country + "/songs/" + catalogId +
       "?include=albums&fields[albums]=editorialVideo&extend[albums]=editorialVideo";
     const headers = { Authorization: "Bearer " + token, Origin: WEB_PLAYER };

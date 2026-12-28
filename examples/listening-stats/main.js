@@ -445,7 +445,7 @@ function openDetail(target) {
 
 // The store of the interface's language: the US one found other artists, and no song, for a French rapper.
 const STOREFRONTS = { fr: "fr", de: "de", es: "es", pt: "br", ru: "ru", ja: "jp", zh: "cn", it: "it", ko: "kr" };
-const storefront = () => STOREFRONTS[Ampify.i18n.language] || "us";
+const storefront = () => Ampify.storefront || STOREFRONTS[Ampify.i18n.language] || "us";
 
 // The iTunes search's hits ("search?term=..." or "lookup?id=..."), [] when the network or the reply fails.
 async function search(query, entity) {

@@ -303,6 +303,8 @@ std::string WinHost::Locale() const {
     return i18n::PreferredLocale("", win::UserLocaleName());
 }
 
+std::string WinHost::Region() const { return win::ToUtf8(win::CatalogStorefront()); }
+
 std::optional<std::string> WinHost::ReadSetting(const std::string& key) {
     return m_settings.Get(key);
 }

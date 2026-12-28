@@ -1,4 +1,4 @@
-// Module core: Ampify.version, kitApi, process, locale, appVersion, activeTheme, log and onStop. Natives: src/core/natives/core.cpp.
+// Module core: Ampify.version, kitApi, process, locale, storefront, appVersion, activeTheme, log and onStop. Natives: src/core/natives/core.cpp.
 
 namespace ampify::prelude {
 
@@ -11,6 +11,8 @@ const char kCore[] = R"AMPIFYJS(
     kitApi: native.kitApi,
     process: native.process,
     locale: native.locale,
+    // The Apple Music store of the user's country ("ph"), which the language does not tell ("en-US").
+    storefront: native.storefront,
     // Apple Music's version, "" when unknown, and the id of the theme in use, null for none.
     appVersion: native.appVersion,
     activeTheme: () => native.activeTheme() || null,

@@ -163,8 +163,9 @@ Ampify.player.on("trackchange", () => (current = null));
 // Discord presence does: the iTunes search misses many songs (explicit ones, French rap). The iTunes search is the
 // fallback when the token cannot be read.
 
-// The storefront of the Windows region ("fr-FR" -> "fr"); Apple Music redirects to the user's own.
+// The storefront of the user's country, else of the language ("fr-FR" -> "fr"); Apple Music redirects to the user's own.
 function storefront() {
+  if (Ampify.storefront) return Ampify.storefront;  // since Ampify 1.9.8
   const match = /[-_]([A-Za-z]{2})$/.exec(String(Ampify.locale || ""));
   return match ? match[1].toLowerCase() : "us";
 }

@@ -67,6 +67,7 @@ public:
 
     std::string Process() const override;
     std::string Locale() const override;
+    std::string Region() const override;
 
     std::optional<std::string> ReadSetting(const std::string& key) override;
     void WriteSetting(const std::string& key, const std::string& value) override;

@@ -480,6 +480,46 @@ test("discord-presence shows a file of your own with its cover, shared for two m
   assert.equal(fake.world.forms.length, 2);
 });
 
+// Issue #47: a concert recording imported as a file got the studio song's cover and links.
+test("discord-presence gives a file of your own another song's cover only when title and album are the same", async () => {
+  const { manifest, source } = load("discord-presence");
+  const title = "How You Get The Girl";
+  const live = title + " (The 1989 World Tour)";
+  const studio = { trackName: title, artistName: "Taylor Swift", collectionName: "1989" };
+  const shownFor = async (track, from) => {
+    const fake = serviceAmpify(manifest);
+    fake.world.getAnswer = () => itunes(studio);
+    fake.world.artwork = { type: "image/jpeg", base64: "/9j/AA==" };
+    fake.world.formAnswer = { status: 200, text: "https://envs.sh/abc123def456ghi7.jpg\n" };
+    runIn(source, fake.context);
+    fake.emit("trackchange", { ...playing(track, 200_000), source: from });
+    await settle();
+    fake.runTimeouts();
+    await settle();
+    await settle();
+    return fake.world.activities.at(-1);
+  };
+  const own = await shownFor(song("1", live, "Taylor Swift", "The 1989 World Tour (Live)"), "apple");
+  assert.equal(own.largeImage, "https://envs.sh/abc123def456ghi7.jpg");
+  assert.equal(own.detailsUrl, undefined);
+  const ripped = await shownFor(song("1", title, "Taylor Swift", "1989"), "apple");
+  assert.equal(ripped.detailsUrl, "https://music.apple.com/us/album/album/1?i=42");
+  for (const [track, from] of [[{ ...song("1", live, "Taylor Swift"), catalogId: "42" }, "apple"], [song("1", live, "Taylor Swift"), "smtc"]]) {
+    assert.equal((await shownFor(track, from)).detailsUrl, "https://music.apple.com/us/album/album/1?i=42", from);
+  }
+});
+
+test("discord-presence asks the store of the user's country, not of the language", async () => {
+  const { manifest, source } = load("discord-presence");
+  const fake = serviceAmpify(manifest, { language: "en" });
+  fake.context.Ampify.storefront = "ph";
+  fake.world.getAnswer = webPlayer(maskOff);
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "Mask Off", "Future", "FUTURE"), 200_000));
+  await settle();
+  assert.ok(fake.world.gets.some((url) => url.startsWith("https://amp-api.music.apple.com/v1/catalog/ph/search?")));
+});
+
 // "Hey Mama" as Apple's catalog lists it for the song on "Listen" (issue #47): "Listen Again" comes first.
 test("discord-presence takes the cover of the album playing, not of another edition", async () => {
   const { manifest, source } = load("discord-presence");
@@ -490,7 +530,7 @@ test("discord-presence takes the cover of the album playing, not of another edit
   ] } } }) });
   for (const [album, id] of [["Listen", 2], ["Listen Again", 1], ["Listen (Deluxe)", 3], ["", 1]]) {
     // Kept by an earlier version, with the other edition's cover.
-    const storage = new Map([["lookups.1", { "1": { cover: "https://is1-ssl.mzstatic.com/old/600x600bb.jpg", song: "", artist: "", album: "", songId: "9" } }]]);
+    const storage = new Map([["lookups.2", { "1": { cover: "https://is1-ssl.mzstatic.com/old/600x600bb.jpg", song: "", artist: "", album: "", songId: "9" } }]]);
     const fake = serviceAmpify(manifest, { storage });
     fake.world.getAnswer = webPlayer(catalog);
     runIn(source, fake.context);
@@ -701,7 +741,7 @@ test("discord-presence shows the album's motion artwork as a GIF made on this PC
 const GIF = "https://envs.sh/gif0123456789abcd.gif";
 const STILL = "https://is1-ssl.mzstatic.com/u/600x600bb.jpg";
 const animatedStorage = (now) => new Map([
-  ["lookups.2", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
+  ["lookups.3", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
   ["animations.1", { [MOTION]: { cover: GIF, keptUntil: now + 24 * 3600 * 1000 } }],
 ]);
 
@@ -763,7 +803,7 @@ test("discord-presence shows a kept animated cover once its link answered, and c
 
 test("discord-presence sends your own file's cover again when its link no longer answers", async () => {
   const { manifest, source } = load("discord-presence");
-  const storage = new Map([["lookups.2", { "1": { cover: "https://envs.sh/old.jpg", keptUntil: Number.MAX_SAFE_INTEGER } }]]);
+  const storage = new Map([["lookups.3", { "1": { cover: "https://envs.sh/old.jpg", keptUntil: Number.MAX_SAFE_INTEGER } }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
   fake.world.artwork = { type: "image/jpeg", base64: "/9j/AA==" };
@@ -785,7 +825,7 @@ test("discord-presence sends your own file's cover again when its link no longer
 test("discord-presence shows a kept cover whose link could not be asked for, and asks again ten minutes later", async () => {
   const { manifest, source } = load("discord-presence");
   const kept = "https://envs.sh/kept.jpg";
-  const storage = new Map([["lookups.2", { "1": { cover: kept, keptUntil: Number.MAX_SAFE_INTEGER } }]]);
+  const storage = new Map([["lookups.3", { "1": { cover: kept, keptUntil: Number.MAX_SAFE_INTEGER } }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.hostAnswer = () => { throw new Error("too many requests at once"); };
   runIn(source, fake.context);
@@ -865,7 +905,7 @@ test("discord-presence makes the motion artwork a WebP where Ampify can, lighter
 test("discord-presence asks again for a track found before animated covers were on, and shows its album's", async () => {
   const { manifest, source } = load("discord-presence");
   // Found by an Ampify of before (or by the iTunes search): no motion artwork field, kept with no end.
-  const storage = new Map([["lookups.2", { "1": {
+  const storage = new Map([["lookups.3", { "1": {
     cover: "https://is1-ssl.mzstatic.com/u/600x600bb.jpg", song: "https://music.apple.com/us/album/fe-n/1699712635?i=1699712651",
     artist: "", album: "https://music.apple.com/us/album/fe-n/1699712635", songId: "1699712651",
   } }]]);
@@ -899,7 +939,7 @@ test("discord-presence asks the iTunes search's finds again the next day, for th
   runIn(source, fake.context);
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
   for (let i = 0; i < 4; i++) await settle();
-  const kept = storage.get("lookups.2")["1"];
+  const kept = storage.get("lookups.3")["1"];
   assert.equal(kept.songId, 42);
   assert.equal(kept.keptUntil, fake.world.now + 24 * 3600 * 1000);  // the fake clock stands still
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));

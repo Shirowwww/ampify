@@ -168,7 +168,7 @@ Ampify.music.mood(analysis, part)                  // "happy", "calm", "sad", "t
 ```
 
 Apple's own analysis of catalog songs, one id or a list of up to 250. No account or network permission is needed. The
-storefront follows `Ampify.locale`, then the US one.
+storefront is `Ampify.storefront`, then the US one.
 
 | Field | Content |
 |---|---|

@@ -112,6 +112,7 @@ Ampify.kitApi           // API version, "1.0"
 Ampify.process          // "ui" or "engine"
 Ampify.appVersion       // Apple Music's version, "" when unknown (preview)
 Ampify.locale           // the app's locale, such as "en-US"
+Ampify.storefront       // the Apple Music store of the user's country, such as "ph" (since 1.9.8)
 Ampify.activeTheme()    // id of the theme in use, or null; it can change
 Ampify.log(message)     // writes to the log, with the element's id
 Ampify.onStop(fn)       // fn runs when the element stops
