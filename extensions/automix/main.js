@@ -799,7 +799,8 @@ function inAtmos(song, atmosPlays) {
 
 // The mix from song `a` into song `b`, Apple's own where one suits them, else a crossfade; or why there is none. A song:
 // { duration, analysis, structure, attributes, unknown }, where all but the duration may be missing; `unknown` for a
-// catalog song whose entry could not be read, which may follow the other on an album. options: { style, maxSeconds, albums, earliest (A's earliest start), can }, the last being what the kernel plays beyond volumes, lows and speed
+// catalog song whose entry could not be read, which may follow the other on an album. options: { style, maxSeconds,
+// albums, earliest (A's earliest start), can }, the last being what the kernel plays beyond volumes, lows and speed
 // (Ampify.automix.state().features).
 function planMix(a, b, given) {
   const can = given.can ?? new Set();

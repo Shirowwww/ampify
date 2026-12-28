@@ -1759,11 +1759,11 @@ void SpeedWantsStereo(bool want) {
 
 void OutputWantsStereo(bool want) {
     if (g_outputWantsStereo.exchange(want) != want) HoldStereo();
-    else if (want) KeepStereoWish();
+    else KeepStereoWish();
 }
 
 void KeepStereoWish() {
-    if (g_queue.load() && A().ready && g_stereoWanted.load() && StrategyUsable() && !StereoHeld()) HoldStereo();
+    if (g_queue.load() && A().ready && StrategyUsable() && g_stereoWanted.load() != StereoHeld()) HoldStereo();
 }
 
 }  // namespace detail

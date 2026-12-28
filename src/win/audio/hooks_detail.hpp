@@ -186,8 +186,8 @@ void WantStereo(bool want);
 void SpeedWantsStereo(bool want);
 // An output set to stereo in the settings asks for them too (output_stereo.cpp). Called again while it holds.
 void OutputWantsStereo(bool want);
-// Stereo asked for before Apple's player was known, or during a Dolby Atmos song, goes to it once that is safe
-// (HoldStereo). For whoever asks once and not again.
+// Stereo asked for before Apple's player was known, or during a Dolby Atmos song, goes to it once that is safe, and
+// Apple's own choice given back during a mix goes to it after the mix (HoldStereo). For whoever asks once and not again.
 void KeepStereoWish();
 void SpeedPlayerPauses();
 // Sent to a point of a song, Apple's clock is right there: what GlideClockAhead took off that song goes. Null: the song
