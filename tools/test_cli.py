@@ -207,6 +207,14 @@ class AmpifyTestCase(unittest.TestCase):
 
 
 class Basics(AmpifyTestCase):
+    def test_a_temporary_folder_that_is_gone_is_said_instead_of_a_crash(self):
+        gone = os.path.join(self.tmp, "gone")
+        env = dict(os.environ, TEMP=gone, TMP=gone, TMPDIR=gone)
+        result = subprocess.run([Ampify, "--kit-dir", self.kit, "doctor"], capture_output=True, text=True,
+                                encoding="utf-8", env=env, timeout=TIMEOUT_SECONDS)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("gone", result.stderr)
+
     def test_version_help_and_an_unknown_command(self):
         result = self.ampify("version")
         self.assertEqual(result.returncode, 0)
@@ -342,6 +350,17 @@ class Services(AmpifyTestCase):
 
 
 class Authoring(AmpifyTestCase):
+    @unittest.skipUnless(os.name == "nt", "Windows gives these names to devices")
+    def test_validate_refuses_a_device_name_instead_of_waiting_for_the_keyboard(self):
+        try:
+            result = subprocess.run([Ampify, "--kit-dir", self.kit, "validate", "CON"], stdin=subprocess.DEVNULL,
+                                    capture_output=True, text=True, encoding="utf-8", cwd=self.tmp, timeout=30,
+                                    creationflags=subprocess.CREATE_NO_WINDOW)
+        except subprocess.TimeoutExpired:
+            self.fail("ampify validate CON waits for ever")
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("not found: CON", result.stderr)
+
     def test_validate_reports_every_problem_of_the_folder(self):
         folder = self.write_element("broken", "extension")
         os.remove(os.path.join(folder, "main.js"))
@@ -1202,6 +1221,16 @@ class Build(AmpifyTestCase):
         expected = pack.catalog_entry(manifest, "https://...", digest, translated=True)
         self.assertEqual(printed, expected)
 
+    def test_the_archive_of_an_earlier_version_kept_in_the_folder_stays_out_of_the_next_one(self):
+        folder = self.write_element("demo-in-place", "extension")
+        clean = pack.pack(folder, os.path.join(self.tmp, "clean.zip"))["sha256"]
+        with open(os.path.join(folder, "demo-in-place-0.9.0.zip"), "w", encoding="utf-8") as handle:
+            handle.write("built here before")
+        result = self.ampify("build", ".", cwd=folder)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(sha256_of(os.path.join(folder, "demo-in-place-1.0.0.zip")), clean)
+        self.assertEqual(pack.pack(folder, os.path.join(self.tmp, "again.zip"))["sha256"], clean)
+
     def test_build_refuses_a_starter_left_as_it_is(self):
         self.assertEqual(self.ampify("new", "theme", "fresh-theme").returncode, 0)
         result = self.ampify("build", os.path.join(self.tmp, "fresh-theme"))
@@ -1430,6 +1459,15 @@ class Development(AmpifyTestCase):
                 handle.write("after\n")
             logs.wait_for("after")
         self.assertEqual([line.strip() for line in logs.lines], ["before", "after"])
+
+    def test_logs_follow_waits_for_the_end_of_a_line_half_written(self):
+        path = self.write_journal("before\nhalf")
+        with Following("--kit-dir", self.kit, "logs", "--follow") as logs:
+            logs.wait_for("before")
+            with open(path, "a", encoding="utf-8") as handle:
+                handle.write(" a line\n")
+            logs.wait_for("a line")
+        self.assertEqual([line.strip() for line in logs.lines], ["before", "half a line"])
 
     def test_dev_copies_the_element_into_the_kit_enables_it_and_asks_for_its_restart(self):
         folder = self.write_element("demo-dev", "extension")

@@ -39,6 +39,18 @@ std::vector<ZipSource> FilesUnder(const std::filesystem::path& folder, const std
     return files;
 }
 
+std::vector<ZipSource> ElementFiles(const std::filesystem::path& folder) {
+    std::vector<ZipSource> files = FilesUnder(folder, "");
+    const std::string start = FolderName(folder) + "-";  // the folder has the element's id for name
+    constexpr std::string_view kZip = ".zip";
+    std::erase_if(files, [&](const ZipSource& file) {
+        std::string_view name = file.name;
+        if (!name.starts_with(start) || !name.ends_with(kZip) || name.size() <= start.size() + kZip.size()) return false;
+        return IsReleaseVersion(name.substr(start.size(), name.size() - start.size() - kZip.size()));
+    });
+    return files;
+}
+
 CompileOutcome CompileElementSources(const std::filesystem::path& folder, std::string& message) {
     return CompileSources(folder, message, [](const std::vector<std::string>& command) { return platform::Run(command); });
 }
@@ -118,7 +130,7 @@ int CmdBuild(Context& ctx) {
     std::error_code ec;
     if (std::filesystem::exists(archive, ec)) return Failure(ctx, "the file already exists: " + Utf8(archive));
 
-    std::vector<ZipSource> files = FilesUnder(folder, "");
+    std::vector<ZipSource> files = ElementFiles(folder);
     std::string error;
     if (!WriteZip(archive, files, error)) return Failure(ctx, error);
 
@@ -190,7 +202,7 @@ int CmdInspect(Context& ctx) {
         ctx.out << "  enabled      " << (IsEnabled(settings, ToString(manifest.kind), manifest.id) ? "yes" : "no") << "\n";
     }
 
-    std::vector<ZipSource> files = FilesUnder(folder, "");
+    std::vector<ZipSource> files = ElementFiles(folder);
     std::sort(files.begin(), files.end(), [](const ZipSource& a, const ZipSource& b) { return a.name < b.name; });
     ctx.out << "\nFiles:\n";
     std::uintmax_t total = 0;

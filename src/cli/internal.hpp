@@ -91,6 +91,10 @@ inline bool ReadWholeFile(const std::filesystem::path& file, std::string& text) 
 // name starts with '.' are left out: they are work in progress or system files.
 std::vector<ZipSource> FilesUnder(const std::filesystem::path& folder, const std::string& prefix);
 
+// The files of an element's archive: those under its folder, without the archives of its earlier versions that
+// `ampify build` left there under their default name, <id>-<version>.zip. tools/pack.py leaves out the same ones.
+std::vector<ZipSource> ElementFiles(const std::filesystem::path& folder);
+
 // CompileSources (compile.hpp) with the real program runner: for `build` and `dev`.
 CompileOutcome CompileElementSources(const std::filesystem::path& folder, std::string& message);
 

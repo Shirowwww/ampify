@@ -804,8 +804,10 @@ int CmdValidate(Context& ctx) {
         return 1;
     }
 
-    std::ifstream in(target, std::ios::binary);
-    if (!in) return Failure(ctx, "not found: " + args[1] + " (give an element folder or a catalog.json file)");
+    // A device such as CON opens too, and reading it waits for the keyboard.
+    std::ifstream in;
+    if (std::filesystem::is_regular_file(target, ec)) in.open(target, std::ios::binary);
+    if (!in.is_open()) return Failure(ctx, "not found: " + args[1] + " (give an element folder or a catalog.json file)");
     std::stringstream buffer;
     buffer << in.rdbuf();
     std::vector<std::string> errors;

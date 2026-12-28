@@ -56,6 +56,13 @@ class PackTests(unittest.TestCase):
             self.assertEqual(result["sha256"], hashlib.sha256(handle.read()).hexdigest())
         self.assertEqual(result["id"], "hello-extension")
 
+    def test_an_archive_written_in_the_folder_is_not_packed_again(self):
+        folder = os.path.join(self.tmp, "l'\u00e9t\u00e9 [1]", "hello-extension")
+        shutil.copytree(EXAMPLE, folder)
+        archive = os.path.join(folder, "hello.zip")
+        first = pack.pack(folder, archive)["sha256"]
+        self.assertEqual(pack.pack(folder, archive)["sha256"], first)
+
     def test_archive_is_stored_and_matches_the_bytes_of_ampify_build(self):
         # The same hash is checked on src/cli/zip_writer.cpp in tests/cli/cli_tests.cpp: one archive, one SHA-256.
         entries = [("lib/é.js", b"x=1;\n"), ("main.js", b"Ampify.log(1);\n"), ("manifest.json", b"{}")]

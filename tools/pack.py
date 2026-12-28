@@ -59,12 +59,14 @@ def check_json(kind, path):
 
 def files_of(folder):
     """Every regular file under `folder`, as posix paths relative to it, sorted by their UTF-8 bytes. Like `ampify
-    build`, it leaves out hidden files and folders, and node_modules."""
+    build`, it leaves out hidden files and folders, node_modules, and the archives of earlier versions built in the
+    folder (<id>-<version>.zip)."""
+    built = re.compile(re.escape(os.path.basename(os.path.abspath(folder))) + r"-[0-9]+\.[0-9]+\.[0-9]+\.zip")
     found = []
     for root, dirs, files in os.walk(folder):
         dirs[:] = sorted(name for name in dirs if not name.startswith(".") and name != "node_modules")
         for name in files:
-            if not name.startswith("."):
+            if not name.startswith(".") and not (root == folder and built.fullmatch(name)):
                 found.append(os.path.relpath(os.path.join(root, name), folder).replace(os.sep, "/"))
     return sorted(found, key=lambda relative: relative.encode("utf-8"))
 
@@ -86,10 +88,13 @@ def zip_bytes(entries):
 
 
 def build_archive(folder, archive):
-    """Writes the zip and returns the SHA-256 of its bytes."""
+    """Writes the zip and returns the SHA-256 of its bytes. An archive kept in the folder is not packed in itself."""
     entries = []
     for relative in files_of(folder):
-        with open(os.path.join(folder, relative), "rb") as source:
+        path = os.path.join(folder, relative)
+        if os.path.realpath(path) == os.path.realpath(archive):
+            continue
+        with open(path, "rb") as source:
             entries.append((relative, source.read()))
     with open(archive, "wb") as handle:
         handle.write(zip_bytes(entries))

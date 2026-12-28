@@ -265,7 +265,7 @@ int CmdPublish(Context& ctx) {
     }
 
     const Manifest& manifest = *validation.manifest;
-    Publication publication{manifest, FilesUnder(folder, ""), "add-" + manifest.id + "-" + manifest.version,
+    Publication publication{manifest, ElementFiles(folder), "add-" + manifest.id + "-" + manifest.version,
                             "sources/" + manifest.id};
     bool installed = platform::ToolWorks({"gh", "--version"});
     if (ctx.options.dryRun) {

@@ -4,8 +4,10 @@
 #include <charconv>
 #include <chrono>
 #include <fstream>
+#include <iterator>
 #include <map>
 #include <optional>
+#include <sstream>
 #include <system_error>
 #include <thread>
 
@@ -102,25 +104,26 @@ std::vector<std::filesystem::path> JournalFiles(const KitLayout& kit) {
 
 namespace {
 
-// Prints what `file` holds from byte `from` on, or only its last `tail` lines when `tail` is not 0. Returns the
-// size the file has now, which is where the next call starts.
+// Prints what `file` holds from byte `from` on, or only its last `tail` lines when `tail` is not 0. Returns where the
+// next call starts. With --follow, that is after the last whole line: one half written waits for its end.
 std::uintmax_t PrintFrom(Context& ctx, const std::filesystem::path& file, std::uintmax_t from, int tail) {
     std::ifstream in(file, std::ios::binary);
     if (!in) return from;
     in.seekg(static_cast<std::streamoff>(from));
 
+    std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (ctx.options.follow) text.resize(text.rfind('\n') + 1);  // no line break at all: nothing yet
+
     std::vector<std::string> lines;
+    std::istringstream whole(text);
     std::string line;
-    while (std::getline(in, line)) {
+    while (std::getline(whole, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
         lines.push_back(line);
     }
     size_t begin = (tail > 0 && lines.size() > static_cast<size_t>(tail)) ? lines.size() - static_cast<size_t>(tail) : 0;
     for (size_t i = begin; i < lines.size(); i++) ctx.out << lines[i] << "\n";
-
-    std::error_code ec;
-    std::uintmax_t size = std::filesystem::file_size(file, ec);
-    return ec ? from : size;
+    return from + text.size();
 }
 
 }  // namespace
