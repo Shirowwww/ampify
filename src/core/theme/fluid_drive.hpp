@@ -6,6 +6,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "../audio/beat_pulse.hpp"
@@ -14,13 +15,26 @@
 
 namespace ampify::theme {
 
+// How loud a song is now next to its own loudest parts: the levels of the bands follow each passage and cannot tell.
+class SongEnergy {
+public:
+    // `lufs`: the momentary loudness; nothing when it is not measured, and the energy goes back to 1. The result goes
+    // from 0, a quiet passage, to 1, as loud as the song gets.
+    float Update(std::optional<double> lufs, double seconds);
+
+private:
+    double m_loudest = -16;  // of the song so far, in LUFS; a guess at the start, so that a quiet intro counts as one
+    float m_energy = 1;
+};
+
 class FluidDrive {
 public:
-    // Takes the turbulence of `look` and what it gives to the bass, the mids and the treble.
+    // Takes the turbulence of `look`, what it gives to the bass, the mids and the treble, and how it follows the loudness.
     void Become(const FluidLook& look);
     // `levels`: the bands of the analysis, 0 to 1, low notes first (audio::BarMeter). `hit`: the newest hit of the bass.
+    // `lufs`: the momentary loudness of the song, when it is known.
     FluidForces Update(const std::vector<float>& levels, const audio::BeatHit& hit, std::int64_t nowMs, bool playing,
-                       double seconds);
+                       double seconds, std::optional<double> lufs = std::nullopt);
     // Paused for long enough that the flow has settled: the last picture can stay.
     bool Rests() const { return m_still >= kSettleSeconds; }
 
@@ -29,7 +43,9 @@ private:
 
     float Random();
 
-    float m_bassShare = 1, m_midShare = 1, m_trebleShare = 0, m_turbulence = 0;
+    float m_bassShare = 1, m_midShare = 1, m_trebleShare = 0, m_turbulence = 0, m_dynamics = 1;
+    SongEnergy m_energy;
+    float m_strength = 1;  // of every force, from the energy of the passage
     float m_bass = 0, m_mid = 0, m_treble = 0;
     float m_life = 0;  // 0 paused, 1 playing: the currents rise and die out with it
     double m_time = 0;

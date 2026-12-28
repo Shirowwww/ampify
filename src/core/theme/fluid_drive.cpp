@@ -17,6 +17,12 @@ constexpr float kSurge = 11.0f;           // at the top of a full hit, the pictu
 constexpr float kDarkest = .008f, kLightest = .8f;  // luminances of the wash for a black and for a white of the cover
 constexpr float kSaturation = 1.15f;      // the mean of an area is greyer than what the eye keeps of it
 
+constexpr double kLoudestFall = 0.1;      // LU a second: a quieter song sets its own scale within a minute or so
+constexpr double kQuietest = -45;         // LUFS: a lasting near silence does not count as loud
+constexpr double kQuietRange = 13;        // LU under the loudest part: as calm as it gets
+constexpr float kCalm = .65f;             // the share of its forces a quiet passage loses
+constexpr float kLeastStrength = .08f;
+
 float Average(const std::vector<float>& levels, std::size_t first, std::size_t last) {
     last = std::min(last, levels.size());
     if (first >= last) return 0;
@@ -60,13 +66,23 @@ float FluidDrive::Random() {
     return static_cast<float>(m_random) / 4294967296.0f;
 }
 
+float SongEnergy::Update(std::optional<double> lufs, double seconds) {
+    float target = 1;
+    if (lufs) {
+        m_loudest = std::max({*lufs, m_loudest - kLoudestFall * seconds, kQuietest});
+        target = static_cast<float>(std::clamp(1 - (m_loudest - *lufs) / kQuietRange, 0.0, 1.0));
+    }
+    m_energy = Approach(m_energy, target, seconds, 0.35, 1.3);  // a chorus lands, a quiet passage settles in
+    return m_energy;
+}
+
 void FluidDrive::Become(const FluidLook& look) {
     m_bassShare = look.bass / 100, m_midShare = look.mids / 100, m_trebleShare = look.treble / 100;
-    m_turbulence = look.turbulence / 100;
+    m_turbulence = look.turbulence / 100, m_dynamics = look.dynamics / 100;
 }
 
 FluidForces FluidDrive::Update(const std::vector<float>& levels, const audio::BeatHit& hit, std::int64_t nowMs,
-                               bool playing, double seconds) {
+                               bool playing, double seconds, std::optional<double> lufs) {
     const double dt = std::clamp(seconds, 0.0, 0.1);
     m_still = playing ? 0 : std::min(kSettleSeconds, m_still + dt);
     m_life = Approach(m_life, playing ? 1.0f : 0.0f, dt, 0.4, 0.5);
@@ -74,15 +90,18 @@ FluidForces FluidDrive::Update(const std::vector<float>& levels, const audio::Be
     m_mid = Approach(m_mid, playing ? Average(levels, kBassBands, kMidBands) * m_midShare : 0, dt, 0.16, 0.38);
     m_treble = Approach(m_treble, playing ? Average(levels, kMidBands, levels.size()) * m_trebleShare : 0, dt, 0.03, 0.2);
     m_time += dt * m_life;
-    const float pulse = static_cast<float>(m_pulse.Update(hit, nowMs, dt)) * m_life * m_bassShare;
+    // Paused, the passage stays what it was: the song goes on from there.
+    if (playing) m_strength = std::max(kLeastStrength, 1 - kCalm * m_dynamics * (1 - m_energy.Update(lufs, dt)));
+    const float force = m_life * m_strength;
+    const float pulse = static_cast<float>(m_pulse.Update(hit, nowMs, dt)) * m_bassShare;
 
     FluidForces forces;
-    forces.currents = {(.10f + .42f * m_bass + .18f * m_mid + .45f * pulse) * Wave(m_time, .47, 0, .2f) * m_life,
-                       (.07f + .55f * m_mid + .06f * m_bass) * Wave(m_time, .63, 2, .22f) * m_life,
-                       (.055f + .32f * m_bass + .12f * m_mid + .25f * pulse) * Wave(m_time, .79, 1.2, .34f) * m_life};
-    forces.turbulence = (m_turbulence * (.7f + .6f * m_mid) + .8f * m_treble) * m_life;
+    forces.currents = {(.10f + .42f * m_bass + .18f * m_mid + .45f * pulse) * Wave(m_time, .47, 0, .2f) * force,
+                       (.07f + .55f * m_mid + .06f * m_bass) * Wave(m_time, .63, 2, .22f) * force,
+                       (.055f + .32f * m_bass + .12f * m_mid + .25f * pulse) * Wave(m_time, .79, 1.2, .34f) * force};
+    forces.turbulence = (m_turbulence * (.7f + .6f * m_mid) + .8f * m_treble) * force;
     // The flow is too heavy to follow a beat: a hit alone only shows as a slow swell. The surge moves every fold on it.
-    forces.surge = kSurge * pulse;
+    forces.surge = kSurge * pulse * force;
     if (!m_known || hit.count == m_count || nowMs < hit.atMs) {
         if (!m_known) m_count = hit.count;
         m_known = true;
@@ -91,12 +110,12 @@ FluidForces FluidDrive::Update(const std::vector<float>& levels, const audio::Be
     m_count = hit.count;
     if (!playing || nowMs - hit.atMs > kTooLateMs || m_bassShare <= 0) return forces;
     // Side by side around a point near the middle, turning against each other: the picture bends there and nowhere else.
-    const float force = std::clamp(hit.force, 0.0f, 1.0f);
+    const float strength = std::clamp(hit.force, 0.0f, 1.0f);
     const float angle = Random() * 2 * std::numbers::pi_v<float>;
     const float x = .28f + .44f * Random(), y = .32f + .36f * Random(), apart = .095f + .055f * Random();
     const float dx = std::cos(angle) * apart, dy = std::sin(angle) * apart;
-    const float curl = (.3f + .6f * force) * std::min(m_bassShare, 1.6f) * (Random() < .5f ? 1.0f : -1.0f);
-    const float radius = .09f + .08f * force;
+    const float curl = (.3f + .6f * strength) * std::min(m_bassShare, 1.6f) * m_strength * (Random() < .5f ? 1.0f : -1.0f);
+    const float radius = .09f + .08f * strength;
     forces.whirls = {FluidWhirl{x - dx, y - dy, radius, curl}, FluidWhirl{x + dx, y + dy, radius, -curl}};
     return forces;
 }

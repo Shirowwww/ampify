@@ -6,6 +6,7 @@
 
 - A fluid background that moves with the music (#53): folds in the cover's own colours, pushed by the bass and the mids. In
   the Full-screen background snippet, pick Fluid, then one of five looks or your own with the sliders.
+  It calms down in the quiet parts of a song and gets its full strength back in the loud ones.
 - Themes can put it anywhere with `content: fluid(...)`, the whole window included, and set its style, speed, turbulence,
   viscosity, colours and more. The options are in the docs.
 

@@ -47,6 +47,7 @@ usual value.
 | `vortex` | 40, 200 (100) | The size of the whirls |
 | `bass`, `mids` | 0, 200 (100) | How much each one pushes the folds. `bass 0` takes the surge of each hit away |
 | `treble` | 0, 200 (0) | Eddies that follow the treble |
+| `dynamics` | 0, 200 (100) | How much calmer the quiet parts of a song are. At 0 they flow like the loud ones |
 | `scale` | 40, 250 (100) | The width of the folds |
 | `relief` | 0, 200 (100) | Light and shade on the folds, 0 for flat colors |
 | `saturation` | 0, 200 (100) | The strength of the colors |

@@ -29,6 +29,7 @@ struct FluidMusic {
     std::int64_t nowMs = 0;
     std::optional<audio::AnalysisFrame> frame;
     audio::BeatHit hit;
+    std::optional<double> lufs;  // momentary loudness
 };
 
 class FluidScene {

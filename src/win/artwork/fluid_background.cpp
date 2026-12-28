@@ -33,7 +33,10 @@ FluidMusic ReadMusic() {
     if (audio::SharedAudio* block = music.playing ? SharedAudioBlock() : nullptr) {
         audio::DemandShared(*block, music.nowMs);
         audio::SharedAudioReading reading;
-        if (audio::ReadShared(*block, music.nowMs, reading)) music.frame = std::move(reading.frame);
+        if (audio::ReadShared(*block, music.nowMs, reading)) {
+            music.frame = std::move(reading.frame);
+            music.lufs = reading.loudness.momentary;
+        }
         music.hit = audio::ReadSharedBeat(*block);
     }
     return music;

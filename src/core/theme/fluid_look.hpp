@@ -24,6 +24,7 @@ struct FluidLook {
     float viscosity = 50;   // 0 runs like water, 100 like honey
     float vortex = 100;     // size of the currents and whirls
     float bass = 100, mids = 100, treble = 0;  // what each part of the music does
+    float dynamics = 100;   // how much calmer the quiet parts of a song are, 0 for not at all
     float scale = 100;      // width of the folds
     float relief = 100;     // light and shade of the folds, 0 for flat colours
     float saturation = 100;
@@ -40,7 +41,7 @@ struct FluidOption {
     float FluidLook::*value;
     float least, most;
 };
-inline constexpr std::array<FluidOption, 13> kFluidOptions{{
+inline constexpr std::array<FluidOption, 14> kFluidOptions{{
     {"speed", &FluidLook::speed, 0, 300},
     {"turbulence", &FluidLook::turbulence, 0, 100},
     {"viscosity", &FluidLook::viscosity, 0, 100},
@@ -48,6 +49,7 @@ inline constexpr std::array<FluidOption, 13> kFluidOptions{{
     {"bass", &FluidLook::bass, 0, 200},
     {"mids", &FluidLook::mids, 0, 200},
     {"treble", &FluidLook::treble, 0, 200},
+    {"dynamics", &FluidLook::dynamics, 0, 200},
     {"scale", &FluidLook::scale, 40, 250},
     {"relief", &FluidLook::relief, 0, 200},
     {"saturation", &FluidLook::saturation, 0, 200},

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "../../src/core/theme/fluid_drive.hpp"
@@ -23,6 +24,7 @@ struct Played {
     BeatHit hit;
     std::int64_t nowMs = 1000;
     int whirls = 0;
+    std::optional<double> lufs;
 
     Played() = default;
     explicit Played(const th::FluidLook& look) {
@@ -36,7 +38,7 @@ struct Played {
         for (int frame = 0; frame < static_cast<int>(seconds / kFrame); frame++) {
             nowMs += 33;
             if (level > 0 && frame % 15 == 0) hit = {hit.count + 1, level, nowMs};
-            const th::FluidForces forces = drive.Update(levels, hit, nowMs, playing, kFrame);
+            const th::FluidForces forces = drive.Update(levels, hit, nowMs, playing, kFrame, lufs);
             whirls += forces.whirls.has_value();
             field.Step(forces, static_cast<float>(kFrame));
         }
@@ -228,4 +230,38 @@ TEST_CASE(Fluid_ALookCanChangeTheColoursOfTheCover) {
     const th::FluidPalette own = th::FluidPaletteFor(named, cover);
     CHECK(own.front().b > 0.95f && own.front().r < 0.05f);
     CHECK(own.back().r > 0.95f && own.back().b < 0.05f);
+}
+
+TEST_CASE(Fluid_AQuietPassageFlowsCalmerThanTheLoudOnesOfTheSameSong) {
+    const auto speed = [](float dynamics, std::optional<double> then) {
+        th::FluidLook look;
+        look.dynamics = dynamics;
+        Played song(look);
+        song.lufs = -9;
+        song.Play(10, 0.6f);
+        song.lufs = then;
+        song.Play(8, 0.6f);
+        return song.field.Speed();
+    };
+    CHECK(speed(100, -24) < 0.6f * speed(100, -9));
+    CHECK(speed(200, -24) < 0.6f * speed(100, -24));
+    CHECK(speed(0, -24) == speed(0, -9));
+    CHECK(speed(100, std::nullopt) == speed(100, -9));  // not measured: as strong as ever
+}
+
+TEST_CASE(Fluid_TheEnergyOfASongIsItsLoudnessNextToItsOwnLoudestParts) {
+    const auto after = [](th::SongEnergy& energy, double lufs, double seconds) {
+        float now = 0;
+        for (double at = 0; at < seconds; at += kFrame) now = energy.Update(lufs, kFrame);
+        return now;
+    };
+    th::SongEnergy pop;
+    CHECK(after(pop, -30, 8) < 0.1f);    // a quiet intro, before anything loud was heard
+    CHECK(after(pop, -8, 2) > 0.95f);    // the chorus lands at once
+    CHECK(after(pop, -20, 8) < 0.25f);
+    CHECK(after(pop, -8.5, 2) > 0.9f);
+
+    th::SongEnergy hushed;
+    after(hushed, -26, 120);
+    CHECK(after(hushed, -26, 5) > 0.9f);  // a song that is quiet all along is not held back for good
 }

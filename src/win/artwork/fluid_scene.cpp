@@ -150,7 +150,7 @@ bool FluidScene::Advance(const FluidMusic& music, bool motion, double seconds) {
     const bool recoloured = m_shown.Follow(m_palette, !motion);
     if (!motion) return recoloured;
     m_meter.Update(music.frame ? &music.frame->bandsDb : nullptr, seconds);
-    const theme::FluidForces forces = m_drive.Update(m_meter.Levels(), music.hit, music.nowMs, music.playing, seconds);
+    const theme::FluidForces forces = m_drive.Update(m_meter.Levels(), music.hit, music.nowMs, music.playing, seconds, music.lufs);
     const bool flows = !m_drive.Rests();
     if (flows) m_field.Step(forces, static_cast<float>(seconds));
     const bool fades = m_shown.Update(seconds, m_look.glide);

@@ -43,7 +43,7 @@ constexpr size_t kMaxAppVersions = 16;
 constexpr size_t kMaxProcesses = 2;
 
 constexpr const char* kSettingsKinds = "settings: only an extension, a theme or a snippet declares settings";
-constexpr size_t kMaxSettings = 16;
+constexpr size_t kMaxSettings = 24;
 constexpr size_t kMinOptions = 2;
 constexpr size_t kMaxOptions = 20;
 constexpr size_t kMaxOptionText = 40;

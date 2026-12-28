@@ -64,7 +64,9 @@
         .fullscreen-player > Grid::before {
             content: fluid(var(--setting-fluid-shape) speed var(--setting-fluid-speed) turbulence var(--setting-fluid-turbulence)
                            viscosity var(--setting-fluid-viscosity) vortex var(--setting-fluid-vortex) scale var(--setting-fluid-scale)
-                           saturation var(--setting-fluid-saturation) bass var(--setting-fluid-bass) treble var(--setting-fluid-treble)
+                           saturation var(--setting-fluid-saturation) relief var(--setting-fluid-relief)
+                           bass var(--setting-fluid-bass) mids var(--setting-fluid-mids) treble var(--setting-fluid-treble)
+                           dynamics var(--setting-fluid-dynamics) glide var(--setting-fluid-glide)
                            blur var(--setting-fluid-blur) light var(--setting-fluid-light) quality var(--setting-fluid-quality));
         }
     }
