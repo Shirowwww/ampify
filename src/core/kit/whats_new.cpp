@@ -7,6 +7,7 @@
 #include "../base/settings_catalog.hpp"
 #include "../base/text_util.hpp"
 #include "../ui/ui_model.hpp"
+#include "../ui/ui_vocab.hpp"
 
 namespace ampify {
 
@@ -100,6 +101,18 @@ void MarkSettingSeen(Settings& state, std::string_view key) {
     SetList(state, kSettingsSeenKey, seen);
 }
 
+std::string_view NotesSince(std::string_view changelog, std::string_view previous) {
+    constexpr std::string_view kNextRelease = "\n## ";
+    std::size_t end = changelog.find(kNextRelease);
+    while (end != std::string_view::npos) {
+        std::string_view heading = changelog.substr(end + kNextRelease.size());
+        std::string_view version = heading.substr(0, heading.find_first_of(" \r\n"));
+        if (previous.empty() || CompareDottedVersions(version, previous) <= 0) break;
+        end = changelog.find(kNextRelease, end + 1);
+    }
+    return changelog.substr(0, end);
+}
+
 std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
     std::vector<NoteBlock> blocks;
     bool open = false;  // the last block takes the next line of text
@@ -107,7 +120,10 @@ std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
         std::size_t end = markdown.find('\n');
         std::string_view line = TrimSpace(markdown.substr(0, end));
         markdown = end == std::string_view::npos ? std::string_view() : markdown.substr(end + 1);
-        if (line.empty() || line.starts_with("## ") || line == "##") {
+        if (line.empty() || line == "##") {
+            open = false;
+        } else if (line.starts_with("## ")) {
+            blocks.push_back({NoteBlock::Kind::Release, PlainInline(TrimSpace(line.substr(3)))});
             open = false;
         } else if (line.starts_with("### ")) {
             blocks.push_back({NoteBlock::Kind::Heading, PlainInline(TrimSpace(line.substr(4)))});
@@ -122,16 +138,21 @@ std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
             open = true;
         }
     }
+    auto isRelease = [](const NoteBlock& block) { return block.kind == NoteBlock::Kind::Release; };
+    if (std::count_if(blocks.begin(), blocks.end(), isRelease) == 1) std::erase_if(blocks, isRelease);
     return blocks;
 }
 
 Json ReleaseNotesTree(std::span<const NoteBlock> blocks) {
     constexpr double kHeadingWeight = 600;
+    constexpr double kReleaseSize = 18;
+    constexpr std::size_t kMostBlocks = uivocab::kMaxTreeNodes - 1;  // the stack is a node too
     Json::Array children;
-    for (const NoteBlock& block : blocks) {
+    for (const NoteBlock& block : blocks.first(std::min(blocks.size(), kMostBlocks))) {
         bool bullet = block.kind == NoteBlock::Kind::Bullet;
         Json node = Json::Object{{"type", "text"}, {"text", bullet ? "• " + block.text : block.text}};
-        if (block.kind == NoteBlock::Kind::Heading) node.Set("weight", kHeadingWeight);
+        if (block.kind == NoteBlock::Kind::Heading || block.kind == NoteBlock::Kind::Release) node.Set("weight", kHeadingWeight);
+        if (block.kind == NoteBlock::Kind::Release) node.Set("size", kReleaseSize);
         children.push_back(std::move(node));
     }
     return Json::Object{{"type", "stack"}, {"children", Json(std::move(children))}};

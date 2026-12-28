@@ -121,6 +121,22 @@ TEST_CASE(AChangelogSectionReadsAsHeadingsParagraphsAndItems) {
     CHECK(blocks[3].text == "See the guide first.");
 }
 
+TEST_CASE(TheNotesCoverEveryReleaseSkipped) {
+    constexpr std::string_view kChangelog =
+        "## 1.9.9 (2026-12-29)\n\n- Nine.\n\n## 1.9.8 (2026-12-28)\n\n- Eight.\n\n## 1.9.7 (2026-12-27)\n\n- Seven.\n";
+    auto texts = [&](std::string_view previous) {
+        std::string joined;
+        for (const NoteBlock& block : ampify::ParseReleaseNotes(ampify::NotesSince(kChangelog, previous))) joined += block.text + "|";
+        return joined;
+    };
+
+    CHECK(texts("1.9.7") == "1.9.9 (2026-12-29)|Nine.|1.9.8 (2026-12-28)|Eight.|");
+    CHECK(texts("1.9.5") == "1.9.9 (2026-12-29)|Nine.|1.9.8 (2026-12-28)|Eight.|1.9.7 (2026-12-27)|Seven.|");
+    CHECK(texts("1.9.8") == "Nine.|");   // a single release: the panel's title says which
+    CHECK(texts("") == "Nine.|");        // a fresh install, from the settings page
+    CHECK(texts("2.0.0") == "Nine.|");   // after a downgrade
+}
+
 TEST_CASE(TheNotesTreeIsOneTheRendererAccepts) {
     std::vector<NoteBlock> blocks = ampify::ParseReleaseNotes("Summary.\n\n### Themes\n\n- Fluent 2.1.0: a setting.\n");
 
@@ -129,6 +145,15 @@ TEST_CASE(TheNotesTreeIsOneTheRendererAccepts) {
 
     CHECK(ampify::ValidateTree(tree, &error));
     CHECK(tree.Dump().find("Fluent 2.1.0: a setting.") != std::string::npos);
+}
+
+TEST_CASE(TheTreeOfManySkippedReleasesIsStillAccepted) {
+    std::string changelog = "## 1.9.9 (2026-12-29)\n";
+    for (int i = 0; i < 400; i++) changelog += "- Change.\n";
+    changelog += "\n## 1.9.8 (2026-12-28)\n\n- Last.\n";
+    std::string error;
+
+    CHECK(ampify::ValidateTree(ampify::ReleaseNotesTree(ampify::ParseReleaseNotes(changelog)), &error));
 }
 
 TEST_CASE(ThePanelOpensAsAPopupTitledWithTheRelease) {
@@ -154,10 +179,12 @@ TEST_CASE(ThePanelOpenedAgainReplacesItselfAndLeavesWhenClosed) {
     CHECK(model.Popups().empty());
 }
 
-TEST_CASE(TheBuildCarriesThisReleaseSectionWithoutItsHeading) {
-    // Empty while CHANGELOG.md has no section for this release yet; otherwise its text, never the next release's.
-    CHECK(ampify::kReleaseNotes.find("\n## ") == std::string_view::npos);
-    CHECK(!ampify::kReleaseNotes.starts_with("## "));
+TEST_CASE(TheBuildCarriesTheNewestReleasesFromThisOneDown) {
+    // Empty while CHANGELOG.md has no section for this release yet; never the text of the next one.
+    if (ampify::kReleaseNotes.empty()) return;
+    CHECK(ampify::kReleaseNotes.starts_with("## " + std::string(ampify::kKitVersion) + " "));
+    CHECK(ampify::kReleaseNotes.find("Unreleased") == std::string_view::npos);
+    CHECK(ampify::NotesSince(ampify::kReleaseNotes, "1.9.5").size() > ampify::NotesSince(ampify::kReleaseNotes, "").size());
 }
 
 TEST_CASE(TheFirstCatalogReadingMarksNothingNew) {

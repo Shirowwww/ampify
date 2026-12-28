@@ -630,16 +630,16 @@ xaml::FrameworkElement FolderRow(UiService::Shared& shared) {
     return LabelledRow(shared, i18n::Text("mods.folder"), i18n::Text("mods.folderHelp"), open);
 }
 
-// Opens again the panel of this release's changes that the first start after the update showed. No row when the build
+// Opens again the panel of the changes that the first start after the update showed. No row when the build
 // carries none (a release whose section CHANGELOG.md does not have yet).
 void AddWhatsNewRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows) {
     if (kReleaseNotes.empty()) return;
     controls::Button open = MakeButton(shared, "whatsNew.open", "AMPIFY_WhatsNew", false);
     UiModel* model = &shared.model;
     Journal* journal = &shared.journal;
-    open.Click([model, journal](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+    open.Click([model, journal, kit = shared.kit](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
         try {
-            if (OpenReleaseNotes(*model, kKitVersion, kReleaseNotes)) {
+            if (OpenReleaseNotes(*model, kKitVersion, ReleaseNotesOf(kit))) {
                 journal->Write("Settings: what's new opened from the Ampify page");
             }
         } catch (...) {

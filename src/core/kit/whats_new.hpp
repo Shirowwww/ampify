@@ -1,6 +1,6 @@
 #pragma once
 
-// What is new for the person since the release they ran before: the panel of this release's changes shown once after
+// What is new for the person since the release they ran before: the panel of the changes since then shown once after
 // an update, and the "New" marks on the Ampify page's settings and on the Marketplace's elements. The bookkeeping lives
 // in state.txt; the kernel, the settings page and the command line share these rules.
 
@@ -30,7 +30,7 @@ inline constexpr char kMarketNewKey[] = "market_new";      // the ids that came 
 // the settings seen. True when `state` changed and must be saved.
 bool NoteReleaseStart(Settings& state, std::string_view current);
 
-// True when the panel of `current`'s changes is due: an update from an older release, not yet shown.
+// True when the panel of the changes is due: an update from an older release, not yet shown.
 bool ReleaseNotesDue(const Settings& state, std::string_view current);
 
 // True when something that came in `since` is new to a person who ran `previous` before `current`. Never after a
@@ -42,18 +42,24 @@ bool IsNewSince(std::string_view since, std::string_view previous, std::string_v
 bool IsNewSetting(const Settings& state, std::string_view key, std::string_view current);
 void MarkSettingSeen(Settings& state, std::string_view key);
 
-// One block of a changelog section: a ### heading, a paragraph or a list item, its inline marks taken out.
+// The part of `changelog` (sections `## X.Y.Z (date)`, the newest first) to show to a person who ran `previous` before: the
+// first section, and those of the releases they skipped.
+std::string_view NotesSince(std::string_view changelog, std::string_view previous);
+
+// One block of a changelog: a release (## heading), a ### heading, a paragraph or a list item, its inline marks taken
+// out. A text about a single release has no Release block: the panel's title says which one it is.
 struct NoteBlock {
-    enum class Kind { Heading, Paragraph, Bullet };
+    enum class Kind { Release, Heading, Paragraph, Bullet };
     Kind kind = Kind::Paragraph;
     std::string text;
 };
 std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown);
 
-// The blocks as an interface tree (ui_model.hpp) for the panel: headings in bold, list items after a bullet.
+// The blocks as an interface tree (ui_model.hpp) for the panel: headings in bold, list items after a bullet, as many as
+// a tree may hold.
 Json ReleaseNotesTree(std::span<const NoteBlock> blocks);
 
-// Opens the panel of `version`'s changes as a popup of the interface, under an owner no element can be (the ':' is
+// Opens the panel of the changes up to `version` as a popup of the interface, under an owner no element can be (the ':' is
 // not allowed in an element id). False, and nothing opened, for empty notes.
 inline constexpr char kReleaseNotesOwner[] = "ampify:whats-new";
 bool OpenReleaseNotes(UiModel& model, std::string_view version, std::string_view notes);

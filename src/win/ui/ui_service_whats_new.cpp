@@ -16,6 +16,7 @@
 #include <winrt/Windows.Foundation.Numerics.h>
 
 #include "../../core/base/text_util.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/kit/release_screen.hpp"
 #include "../../core/kit/whats_new.hpp"
 #include "../../core/ui/topbar.hpp"
@@ -474,14 +475,16 @@ controls::ScrollViewer Scrolling(const xaml::UIElement& content) {
     return scroller;
 }
 
-controls::ScrollViewer BuildAllChanges() {
+controls::ScrollViewer BuildAllChanges(std::string_view notes) {
     controls::StackPanel column;
     column.Spacing(8);
     column.Padding(xaml::Thickness{8, 0, 16, 8});
-    for (const NoteBlock& block : ParseReleaseNotes(kReleaseNotes)) {
-        const bool heading = block.kind == NoteBlock::Kind::Heading;
-        controls::TextBlock text = ListText(block.text, heading ? 15 : 14, heading ? 600 : 400, !heading);
-        if (heading) text.Margin(xaml::Thickness{0, 10, 0, 0});
+    for (const NoteBlock& block : ParseReleaseNotes(notes)) {
+        const bool release = block.kind == NoteBlock::Kind::Release;
+        const bool heading = release || block.kind == NoteBlock::Kind::Heading;
+        controls::TextBlock text = ListText(block.text, release ? 20 : heading ? 15 : 14, heading ? 600 : 400, !heading);
+        const bool first = column.Children().Size() == 0;
+        if (heading && !first) text.Margin(xaml::Thickness{0, release ? 24.0 : 10.0, 0, 0});
         column.Children().Append(text);
     }
     controls::ScrollViewer scroller = Scrolling(column);
@@ -593,7 +596,7 @@ controls::Grid BuildSide(UiService::Shared& shared, const State& state, const co
         tracks.Children().Append(BuildTrack(shared, state, dialog, index));
     }
     state->list = Scrolling(tracks);
-    state->all = BuildAllChanges();
+    state->all = BuildAllChanges(ReleaseNotesOf(shared.kit));
     side.Children().Append(state->list);
     side.Children().Append(state->all);
     side.Children().Append(BuildFoot(state, dialog));
@@ -629,6 +632,12 @@ void Release(WhatsNew& state) {
     state = WhatsNew{};
 }
 
+std::string PreviousRelease(const std::filesystem::path& kit) {
+    Settings state;
+    state.Load(kit / kStateFile);
+    return state.GetString(kPreviousVersionKey, "");
+}
+
 // WinUI's dialog is 548 wide with a margin inside: this one is drawn up to its edges.
 void WidenDialog(const controls::ContentDialog& dialog) {
     auto sizes = LoadXaml<xaml::ResourceDictionary>(
@@ -641,11 +650,19 @@ void WidenDialog(const controls::ContentDialog& dialog) {
 
 }  // namespace
 
+std::string_view ReleaseNotesOf(const std::filesystem::path& kit) {
+    return NotesSince(kReleaseNotes, PreviousRelease(kit));
+}
+
 std::optional<ReleaseScreen> ReleaseScreenOf(const std::filesystem::path& kit) {
     if (std::optional<std::string> tried = ReadWholeFile(kit / kPreviewFile)) {
         if (auto screen = ParseReleaseScreen(*tried, i18n::Language())) return screen;
     }
-    return ParseReleaseScreen(kReleaseScreen, i18n::Language());
+    std::optional<ReleaseScreen> screen = ParseReleaseScreen(kReleaseScreen, i18n::Language());
+    if (!screen || screen->version == kKitVersion) return screen;
+    if (!IsNewSince(screen->version, PreviousRelease(kit), kKitVersion)) return std::nullopt;
+    screen->version = kKitVersion;  // the panel is about the update, whichever release brought its highlights
+    return screen;
 }
 
 controls::ContentDialog MakeWhatsNewDialog(UiService::Shared& shared, ReleaseScreen screen, const std::string& name,

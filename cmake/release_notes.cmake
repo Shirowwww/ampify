@@ -1,6 +1,6 @@
-# Reads this release's section of CHANGELOG.md (from "## <version>" to the next "## ") and writes release_notes.hpp
-# into the facts folder, so the kernel shows what changed after an update without a file on disk. A release with no
-# section yet gives an empty text: the kernel then shows no panel.
+# Reads the newest sections of CHANGELOG.md, from "## <version>" down, and writes release_notes.hpp into the facts folder,
+# so the kernel shows what changed after an update without a file on disk, the releases a person skipped included. A
+# release with no section yet gives an empty text: the kernel then shows no panel.
 
 set(AMPIFY_CHANGELOG "${CMAKE_CURRENT_SOURCE_DIR}/CHANGELOG.md")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AMPIFY_CHANGELOG}")
@@ -9,29 +9,37 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AMPIFY_CHANGEL
 # compiler joins.
 set(AMPIFY_NOTES_PIECE_BYTES 8000)
 
-function(ampify_release_section out version)
+# About twenty releases. Older ones stay out, whole: the kernel carries this text.
+set(AMPIFY_NOTES_MOST_BYTES 30000)
+
+function(ampify_newest_sections out version)
     file(READ "${AMPIFY_CHANGELOG}" text)
     # The same bytes from a checkout with CRLF line ends as from one with LF.
     string(REPLACE "\r" "" text "\n${text}")
     string(FIND "${text}" "\n## ${version} " start)
-    if(start EQUAL -1)
-        set(${out} "" PARENT_SCOPE)
-        return()
+    set(kept "")
+    if(NOT start EQUAL -1)
+        math(EXPR start "${start} + 1")
+        string(SUBSTRING "${text}" ${start} -1 text)
+        while(NOT text STREQUAL "")
+            string(FIND "${text}" "\n## " end)
+            if(end EQUAL -1)
+                set(section "${text}")
+                set(text "")
+            else()
+                math(EXPR end "${end} + 1")
+                string(SUBSTRING "${text}" 0 ${end} section)
+                string(SUBSTRING "${text}" ${end} -1 text)
+            endif()
+            string(LENGTH "${kept}${section}" bytes)
+            if(bytes GREATER AMPIFY_NOTES_MOST_BYTES AND NOT kept STREQUAL "")
+                break()
+            endif()
+            string(APPEND kept "${section}")
+        endwhile()
+        string(STRIP "${kept}" kept)
     endif()
-    string(SUBSTRING "${text}" ${start} -1 text)
-    string(SUBSTRING "${text}" 1 -1 text)  # the line end before the heading
-    string(FIND "${text}" "\n" heading)
-    if(heading EQUAL -1)  # the heading alone, last in the file
-        set(${out} "" PARENT_SCOPE)
-        return()
-    endif()
-    string(SUBSTRING "${text}" ${heading} -1 text)
-    string(FIND "${text}" "\n## " next)
-    if(NOT next EQUAL -1)
-        string(SUBSTRING "${text}" 0 ${next} text)
-    endif()
-    string(STRIP "${text}" text)
-    set(${out} "${text}" PARENT_SCOPE)
+    set(${out} "${kept}" PARENT_SCOPE)
 endfunction()
 
 # The text as adjacent raw literals of AMPIFY_NOTES_PIECE_BYTES at most, each cut after a line end.
@@ -58,7 +66,7 @@ function(ampify_notes_literals out text)
     set(${out} "${pieces}" PARENT_SCOPE)
 endfunction()
 
-ampify_release_section(ampify_notes "${PROJECT_VERSION}")
+ampify_newest_sections(ampify_notes "${PROJECT_VERSION}")
 string(FIND "${ampify_notes}" ")md\"" ampify_notes_closing)
 if(NOT ampify_notes_closing EQUAL -1)
     message(FATAL_ERROR "release notes: CHANGELOG.md must not hold the text )md\" (it would end the C++ literal)")
@@ -66,20 +74,21 @@ endif()
 ampify_notes_literals(ampify_notes_pieces "${ampify_notes}")
 set(ampify_notes_header "// Written by cmake/release_notes.cmake from CHANGELOG.md: edit that file, not this one.\n")
 string(APPEND ampify_notes_header "#pragma once\n\n#include <string_view>\n\nnamespace ampify {\n\n")
-string(APPEND ampify_notes_header "// This release's section of CHANGELOG.md, without its heading; empty when it has none.\n")
+string(APPEND ampify_notes_header "// The newest sections of CHANGELOG.md, this release's first; empty when it has none.\n")
 string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseNotes =\n${ampify_notes_pieces};\n")
 
-# The release's highlights (facts/whats_new.json, src/core/kit/release_screen.hpp), only while they are this release's.
+# The highlights (facts/whats_new.json, src/core/kit/release_screen.hpp): this release's, or those of an earlier one for
+# the people who skipped it.
 set(AMPIFY_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/facts/whats_new.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AMPIFY_SCREEN}")
 file(READ "${AMPIFY_SCREEN}" ampify_screen)
 string(REPLACE "\r" "" ampify_screen "${ampify_screen}")
 string(JSON ampify_screen_version GET "${ampify_screen}" version)
-if(NOT ampify_screen_version STREQUAL PROJECT_VERSION)
+if(ampify_screen_version VERSION_GREATER PROJECT_VERSION)
     set(ampify_screen "")
 endif()
 ampify_notes_literals(ampify_screen_pieces "${ampify_screen}")
-string(APPEND ampify_notes_header "\n// facts/whats_new.json; empty when it is about another release.\n")
+string(APPEND ampify_notes_header "\n// facts/whats_new.json; empty when it is about a later release.\n")
 string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseScreen =\n${ampify_screen_pieces};\n")
 string(APPEND ampify_notes_header "\n}  // namespace ampify\n")
 

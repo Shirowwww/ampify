@@ -92,13 +92,14 @@ bool ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
 HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 
 #if defined(AMPIFY_WITH_XAML)
-// Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of this
-// release's changes once; the interface shows it as soon as the window is there (core/kit/whats_new.hpp).
+// Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of the
+// changes since then once; the interface shows it as soon as the window is there (core/kit/whats_new.hpp).
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
-    std::string error;
-    bool written = ampify::Settings::UpdateFile(kit / ampify::kStateFile, [&due](ampify::Settings& state) {
+    std::string previous, error;
+    bool written = ampify::Settings::UpdateFile(kit / ampify::kStateFile, [&due, &previous](ampify::Settings& state) {
         ampify::NoteReleaseStart(state, ampify::kKitVersion);
+        previous = state.GetString(ampify::kPreviousVersionKey, "");
         due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
         if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
     }, error);
@@ -106,8 +107,9 @@ void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, amp
         journal.Write("What's new: state.txt not written, " + error);  // tried again at the next start
         return;
     }
-    if (due && ampify::OpenReleaseNotes(model, ampify::kKitVersion, ampify::kReleaseNotes)) {
-        journal.Write("What's new: the changes of Ampify " + std::string(ampify::kKitVersion) + " shown after the update");
+    if (due && ampify::OpenReleaseNotes(model, ampify::kKitVersion, ampify::NotesSince(ampify::kReleaseNotes, previous))) {
+        journal.Write("What's new: the changes from Ampify " + previous + " to " + std::string(ampify::kKitVersion) +
+                      " shown after the update");
     }
 }
 #endif

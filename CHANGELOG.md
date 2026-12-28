@@ -17,7 +17,7 @@
 ### Interface
 
 - What's new has a new look after an update: the release as an album, its main changes as tracks with a small animation
-  each, in your language. The full list is one click away.
+  each, in your language. The full list is one click away, with the versions you skipped.
 - Ampify's dialogs are light under a light theme, even when Windows is dark.
 
 ### Marketplace
