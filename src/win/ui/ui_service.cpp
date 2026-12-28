@@ -22,7 +22,6 @@ namespace ui_service_detail {
 
 namespace {
 
-constexpr auto kModelPoll = std::chrono::milliseconds(250);
 constexpr auto kDiscoveryPoll = std::chrono::seconds(5);
 constexpr auto kTweaksPoll = std::chrono::seconds(1);  // settings.txt's date, for the Apple Music part of the card
 constexpr std::size_t kDiscoveryLimit = 512;
@@ -643,16 +642,15 @@ void UiService::Run() {
     HWINEVENTHOOK hook = SetWinEventHook(EVENT_OBJECT_CREATE, EVENT_OBJECT_SHOW, nullptr, WindowEvent,
                                          GetCurrentProcessId(), 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNTHREAD);
     m_shared->journal.Write(std::string("Interface: service started (WinEvent hook ") + (hook ? "set" : "refused") +
-                            ", polling the windows every 5 s, the model every 250 ms)");
+                            ", polling the windows every 5 s)");
 
-    // The model wakes this thread when an element changes what shows, instead of a reading four times a second. Two
-    // readings stay a quarter second apart at least, so an element that redraws all the time costs no more than then.
+    // The model wakes this thread when an element changes what shows, instead of a reading four times a second.
     HANDLE modelChanged = CreateEventW(nullptr, FALSE, FALSE, nullptr);
     if (modelChanged) m_model.OnChange([modelChanged] { SetEvent(modelChanged); });
     uirender::SurfaceTracker tracker;
     auto nextDiscovery = std::chrono::steady_clock::now();
     auto nextTweaks = nextDiscovery;
-    auto lastReading = nextDiscovery - kModelPoll;
+    uirender::ReadingBudget budget(nextDiscovery);
     std::optional<std::filesystem::file_time_type> tweaksStamp;
     while (m_shared->running) {
         MSG message{};
@@ -678,9 +676,8 @@ void UiService::Run() {
                 if (m_shared->sink) m_shared->sink(FullscreenClosed(elementId, std::to_string(session)));
             }
             uirender::SurfaceChanges changes;
-            if (now - lastReading >= kModelPoll) {
-                changes = tracker.Poll(m_model);
-                lastReading = now;
+            if (m_model.Version() != tracker.Version() || !modelChanged) {
+                if (budget.Take(now)) changes = tracker.Poll(m_model);
             }
             if (!changes.Empty()) {
                 std::vector<std::shared_ptr<WindowContext>> windows;
@@ -706,12 +703,12 @@ void UiService::Run() {
             m_shared->Once("worker-error", "Interface: error on the watching thread (unknown exception)");
         }
         // Until the model moves, a window event comes, or the next look at the windows or at settings.txt is due. A
-        // change heard too soon after the last reading waits out the rest of the quarter second, without the event:
-        // an element that edits its view all the time then wakes this thread four times a second, as before.
+        // change heard before the budget allows a reading waits for it, without the event: an element that edits its
+        // view all the time then wakes this thread four times a second.
         auto now = std::chrono::steady_clock::now();
         auto due = std::min(nextDiscovery, nextTweaks);
         const bool pending = modelChanged && m_model.Version() != tracker.Version();
-        if (pending) due = std::min(due, lastReading + kModelPoll);
+        if (pending) due = std::min(due, budget.Next());
         // Rounded up: rounded down, the last millisecond before each due time was waited as 0 ms, over and over (a few
         // hundred wakes a second, 1 % of a core with Apple Music paused, 17/11/2026).
         auto wait = std::chrono::ceil<std::chrono::milliseconds>(due - now).count();
@@ -721,7 +718,7 @@ void UiService::Run() {
         } else if (modelChanged) {
             MsgWaitForMultipleObjects(0, nullptr, FALSE, waitMs, QS_ALLINPUT);
         } else {
-            MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(kModelPoll.count()), QS_ALLINPUT);
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, static_cast<DWORD>(uirender::ReadingBudget::kSteady.count()), QS_ALLINPUT);
         }
     }
     m_model.OnChange(nullptr);

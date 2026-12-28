@@ -81,11 +81,23 @@ static bool SetInert(const xaml::FrameworkElement& outer, const xaml::FrameworkE
 
 // opacity, scale and transition, on any node. While building, the values go first so that nothing animates in; on
 // an update, the transitions go first so that the new values animate on the compositor thread.
+// Its size, which growing needs, is known once it is in the tree and laid out.
+static void ArriveOnceLoaded(const xaml::FrameworkElement& element, const uirender::Entrance& entrance) {
+    auto token = std::make_shared<winrt::event_token>();
+    *token = element.Loaded([token, entrance](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+        auto loaded = sender.try_as<xaml::FrameworkElement>();
+        if (!loaded) return;
+        loaded.Loaded(*token);
+        motion::Arrive(loaded, entrance);
+    });
+}
+
 void XamlRenderer::SetMotion(Mounted& mounted, const RenderNode& node, bool building) {
     xaml::FrameworkElement element = mounted.outer;
     auto values = [&] {
         double opacity = node.Number("opacity", 1) * mounted.baseOpacity;
         if (element.Opacity() != opacity) element.Opacity(opacity);
+        if (!node.Has("scale") && !mounted.centered) return;  // the pointer may be moving it (GiveUnderPointer)
         float scale = static_cast<float>(node.Number("scale", 1));
         winrt::Windows::Foundation::Numerics::float3 wanted{scale, scale, 1};
         if (element.Scale() != wanted) element.Scale(wanted);
@@ -127,9 +139,11 @@ void XamlRenderer::SetMotion(Mounted& mounted, const RenderNode& node, bool buil
         }
         element.TranslationTransition(translation);
     };
+    mounted.callbacks->ownScale = node.Has("scale") || node.Has("transition");
     if (building) {
         values();
         transitions();
+        if (node.Has("enter")) ArriveOnceLoaded(element, uirender::ParseEnter(node.Text("enter")).value_or(uirender::Entrance{}));
     } else {
         transitions();
         values();
@@ -301,6 +315,11 @@ void XamlRenderer::Setters::Toggle(Mounted& mounted, const RenderNode& node, con
     if (auto label = mounted.label) {
         SetText(label, Wide(node.Text("label")));
         SetVisible(label, !node.Text("label").empty());
+        // The states in Ampify's language (Apple Music's own words in French), not in whatever Windows would pick. A
+        // switch without a label shows none: its place says what it is for, and its tooltip names it.
+        const bool named = !node.Text("label").empty();
+        toggle.OnContent(winrt::box_value(named ? winrt::to_hstring(i18n::Text("ui.on")) : winrt::hstring()));
+        toggle.OffContent(winrt::box_value(named ? winrt::to_hstring(i18n::Text("ui.off")) : winrt::hstring()));
     }
 }
 
@@ -347,9 +366,38 @@ void XamlRenderer::Setters::Dropdown(Mounted& mounted, const RenderNode& node, c
     combo.Header(label.empty() ? nullptr : winrt::box_value(Wide(label)));
 }
 
+namespace {
+
+// A `color` attribute as a brush, null for none: the accent, or a plain colour.
+media::Brush ColorBrush(const std::string& color) {
+    if (color == uirender::kAccentColor) return BrushResource(L"AccentFillColorDefaultBrush");
+    const std::optional<uirender::Rgba> parsed = uirender::ParseColor(color);
+    return parsed ? media::SolidColorBrush(ToColor(*parsed)) : nullptr;
+}
+
+// An icon of MakeIcon in one colour: its glyph, or each of its shapes.
+void Recolor(const xaml::FrameworkElement& icon, const media::Brush& brush) {
+    if (auto glyph = icon.try_as<controls::FontIcon>()) glyph.Foreground(brush);
+    auto drawing = icon.try_as<controls::Viewbox>();
+    auto canvas = drawing ? drawing.Child().try_as<controls::Canvas>() : nullptr;
+    if (!canvas) return;
+    for (const xaml::UIElement& child : canvas.Children()) {
+        if (auto shape = child.try_as<xaml::Shapes::Shape>()) shape.Fill(brush);
+    }
+}
+
+}  // namespace
+
+// Without `size`, a drawing stretched over its place takes the width it finds there and keeps its proportions.
 void XamlRenderer::Setters::Icon(Mounted& mounted, const RenderNode& node, const Context&) {
     auto frame = mounted.control.as<controls::Border>();
-    frame.Child(MakeIcon(node.Text("icon"), node.Number("size", 20), L"TextFillColorPrimaryBrush"));
+    xaml::FrameworkElement drawn = MakeIcon(node.Text("icon"), node.Number("size", 20), L"TextFillColorPrimaryBrush");
+    if (auto drawing = drawn.try_as<controls::Viewbox>(); drawing && !node.Has("size") && node.Text("align") == "stretch") {
+        drawing.Width(kAuto);
+        drawing.Height(kAuto);
+    }
+    if (media::Brush brush = ColorBrush(node.Text("color"))) Recolor(drawn, brush);
+    frame.Child(drawn);
 }
 
 // Without a value the bar moves on its own; with one it fills to value / max, max 100 by default.
@@ -423,7 +471,7 @@ void XamlRenderer::SetAttributes(Mounted& mounted, const RenderNode& node, const
     Setters::Accessibility(control, node);
 }
 
-// src, fit, cornerRadius, width and height. The bitmap is loaded again only when the address changes, so a fade of
+// src, fit, cornerRadius, width, height and ratio. The bitmap is loaded again only when the address changes, so a fade of
 // the image does not reload it. `src: "artwork"` shows the song playing (FollowPlayingArtwork).
 void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
     auto frame = mounted.control.as<controls::Border>();
@@ -448,6 +496,12 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         media::Imaging::BitmapImage bitmap{nullptr};
         try {
             if (!source.empty()) bitmap = media::Imaging::BitmapImage(ImageUri(source));
+            if (bitmap) {
+                if (!mounted.loading) mounted.loading = std::make_shared<xaml::UIElement>(frame);
+                bitmap.ImageOpened([shown = std::weak_ptr(mounted.loading)](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+                    if (auto live = shown.lock()) motion::ShowLoaded(*live);
+                });
+            }
         } catch (...) {
             bitmap = nullptr;  // an address that is not a URI: nothing drawn
         }
@@ -466,8 +520,8 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         if (ArtworkFade& fade = mounted.artwork->fade; fade.brush && fade.brush.Stretch() != stretch) fade.brush.Stretch(stretch);
     }
     double width = node.Number("width", kAuto);
-    double height = node.Number("height", kAuto);
-    double maxHeight = node.Has("height") || !fit.empty() ? kInfinity : kImageMaxHeight;
+    double height = HeightOf(mounted, node);
+    double maxHeight = node.Has("height") || node.Has("ratio") || !fit.empty() ? kInfinity : kImageMaxHeight;
     if (!SameLength(frame.Width(), width)) frame.Width(width);
     if (!SameLength(frame.Height(), height)) frame.Height(height);
     if (frame.MaxHeight() != maxHeight) frame.MaxHeight(maxHeight);

@@ -14,6 +14,8 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
+#include "../../core/ui_render/style_values.hpp"
+
 namespace ampify::win::motion {
 
 inline constexpr std::chrono::milliseconds kQuick{120};   // a state that follows the pointer or a click
@@ -24,6 +26,25 @@ inline constexpr float kRise = 8;                         // how far content com
 // moves. For content that just became visible (a tab's page, the results of a search).
 void Enter(const winrt::Microsoft::UI::Xaml::UIElement& element, float rise = kRise,
            std::chrono::milliseconds duration = kSwitch) noexcept;
+
+// The arrival of a node of an extension (its `enter`, or a rise for what a page adds while it is open). On the element's
+// own properties rather than its hand-out visual, which would make a later `scale` of the node throw.
+void Arrive(const winrt::Microsoft::UI::Xaml::FrameworkElement& element, const uirender::Entrance& entrance) noexcept;
+
+// A picture just loaded shows in a short fade instead of popping in.
+void ShowLoaded(const winrt::Microsoft::UI::Xaml::UIElement& element) noexcept;
+
+// A mark that just changed what it says (a button of the play bar turned on, a star filled) grows into place.
+void Pop(const winrt::Microsoft::UI::Xaml::FrameworkElement& element) noexcept;
+
+// From now on the background of `element` (a panel or a border) changes in a fade, between plain colours. No effect on
+// one that fades already.
+void EaseBackground(const winrt::Microsoft::UI::Xaml::FrameworkElement& element) noexcept;
+
+// What answers a click gives a little under the pointer: `hover` its scale under it, `pressed` while it is held.
+// `answers` says whether it does so now.
+void GiveUnderPointer(const winrt::Microsoft::UI::Xaml::FrameworkElement& element, float hover, float pressed,
+                      std::function<bool()> answers);
 
 // Eases the opacity of `element` to `opacity` (selected and unselected states, a ring that shows the choice).
 void FadeTo(const winrt::Microsoft::UI::Xaml::UIElement& element, double opacity,

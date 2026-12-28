@@ -5,10 +5,15 @@
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
+#include <algorithm>
+#include <memory>
+
 #include <winrt/Windows.Foundation.h>
 #include <winrt/Windows.Foundation.Collections.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 #include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Xaml.Controls.h>
+#include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 
 namespace ampify::win::motion {
@@ -54,6 +59,139 @@ void Enter(const xaml::UIElement& element, float rise, std::chrono::milliseconds
     } catch (...) {
         // Called from handlers inside Apple Music's XAML frame: nothing may escape.
     }
+}
+
+namespace {
+
+constexpr std::chrono::milliseconds kLoaded{220};  // a picture showing once it is loaded
+constexpr std::chrono::milliseconds kGive{160};    // the scale of what is under the pointer
+constexpr std::chrono::milliseconds kColour{320};  // a surface that takes another colour, with the song's for instance
+constexpr float kSmallMark = 0.7f;                 // the size a mark that changed grows from
+
+std::chrono::milliseconds Milliseconds(double ms) {
+    return std::chrono::milliseconds(static_cast<int64_t>(ms));
+}
+
+// From `from` to `to` on one of the element's properties. It shows `from` while it waits.
+template <typename Animation, typename Value>
+void Run(const xaml::UIElement& element, const Animation& run, const wchar_t* property, Value from, Value to,
+         std::chrono::milliseconds duration, std::chrono::milliseconds delay) {
+    run.InsertKeyFrame(0, from);
+    run.InsertKeyFrame(1, to, Easing(run.Compositor()));
+    run.Duration(std::max(duration, std::chrono::milliseconds(1)));  // Windows refuses a duration of 0
+    run.DelayTime(delay);
+    run.DelayBehavior(comp::AnimationDelayBehavior::SetInitialValueBeforeDelay);
+    run.Target(property);
+    element.StartAnimation(run);
+}
+
+void FadeIn(const xaml::UIElement& element, std::chrono::milliseconds duration, std::chrono::milliseconds delay) {
+    const comp::Compositor compositor = xaml::Media::CompositionTarget::GetCompositorForCurrentThread();
+    Run(element, compositor.CreateScalarKeyFrameAnimation(), L"Opacity", 0.0f, static_cast<float>(element.Opacity()), duration, delay);
+}
+
+}  // namespace
+
+void Arrive(const xaml::FrameworkElement& element, const uirender::Entrance& entrance) noexcept {
+    using Move = uirender::Entrance::Move;
+    try {
+        if (!element || entrance.move == Move::None || !MotionAllowed()) return;
+        const auto duration = Milliseconds(entrance.ms);
+        const auto delay = Milliseconds(entrance.delayMs);
+        const comp::Compositor compositor = xaml::Media::CompositionTarget::GetCompositorForCurrentThread();
+        if (entrance.move == Move::GrowUp || entrance.move == Move::GrowRight) {
+            const bool up = entrance.move == Move::GrowUp;
+            const float3 full = element.Scale();
+            // From its edge; one with a scale of its own keeps the centre that scale is around.
+            if (full == float3{1, 1, 1}) element.CenterPoint({0, up ? static_cast<float>(element.ActualHeight()) : 0, 0});
+            Run(element, compositor.CreateVector3KeyFrameAnimation(), L"Scale", up ? float3{full.x, 0, 1} : float3{0, full.y, 1},
+                full, duration, delay);
+            return;
+        }
+        FadeIn(element, duration, delay);
+        if (entrance.move != Move::Rise) return;
+        Run(element, compositor.CreateVector3KeyFrameAnimation(), L"Translation", float3{0, kRise, 0}, float3{0, 0, 0}, duration, delay);
+    } catch (...) {
+        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
+    }
+}
+
+void ShowLoaded(const xaml::UIElement& element) noexcept {
+    try {
+        if (element && MotionAllowed()) FadeIn(element, kLoaded, std::chrono::milliseconds(0));
+    } catch (...) {
+        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
+    }
+}
+
+void Pop(const xaml::FrameworkElement& element) noexcept {
+    try {
+        if (!element || !MotionAllowed()) return;
+        // Its centre is known once it has a size: at once in place, else when it is loaded.
+        const auto grow = [](const xaml::FrameworkElement& shown) {
+            const comp::Compositor compositor = xaml::Media::CompositionTarget::GetCompositorForCurrentThread();
+            shown.CenterPoint({static_cast<float>(shown.ActualWidth() / 2), static_cast<float>(shown.ActualHeight() / 2), 0});
+            FadeIn(shown, kGive, std::chrono::milliseconds(0));
+            Run(shown, compositor.CreateVector3KeyFrameAnimation(), L"Scale", float3{kSmallMark, kSmallMark, 1},
+                float3{1, 1, 1}, kLoaded, std::chrono::milliseconds(0));
+        };
+        if (element.IsLoaded() && element.ActualWidth() > 0) return grow(element);
+        auto token = std::make_shared<winrt::event_token>();
+        *token = element.Loaded([grow, token](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
+            try {
+                auto loaded = sender.as<xaml::FrameworkElement>();
+                loaded.Loaded(*token);  // once
+                grow(loaded);
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        });
+    } catch (...) {
+        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
+    }
+}
+
+void EaseBackground(const xaml::FrameworkElement& element) noexcept {
+    try {
+        if (!element || !MotionAllowed()) return;
+        const auto ease = [](const auto& host) {
+            if (host.BackgroundTransition()) return;
+            xaml::BrushTransition fade;
+            fade.Duration(kColour);
+            host.BackgroundTransition(fade);
+        };
+        if (auto border = element.try_as<xaml::Controls::Border>()) ease(border);
+        else if (auto panel = element.try_as<xaml::Controls::Panel>()) ease(panel);
+    } catch (...) {
+        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
+    }
+}
+
+void GiveUnderPointer(const xaml::FrameworkElement& element, float hover, float pressed, std::function<bool()> answers) {
+    const auto to = [answers = std::move(answers)](float scale) {
+        return [answers, scale](IInspectable const& sender, xaml::Input::PointerRoutedEventArgs const&) noexcept {
+            try {
+                auto given = sender.as<xaml::FrameworkElement>();
+                if ((!answers() && scale != 1) || !MotionAllowed()) return;
+                if (!given.ScaleTransition()) {
+                    if (scale == 1) return;  // never scaled
+                    xaml::Vector3Transition ease;
+                    ease.Duration(kGive);
+                    given.ScaleTransition(ease);
+                }
+                given.CenterPoint({static_cast<float>(given.ActualWidth() / 2), static_cast<float>(given.ActualHeight() / 2), 0});
+                given.Scale({scale, scale, 1});
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        };
+    };
+    element.PointerEntered(to(hover));
+    element.PointerPressed(to(pressed));
+    element.PointerReleased(to(hover));
+    element.PointerExited(to(1));
+    element.PointerCanceled(to(1));
+    element.PointerCaptureLost(to(1));
 }
 
 void FadeTo(const xaml::UIElement& element, double opacity, std::chrono::milliseconds duration) noexcept {

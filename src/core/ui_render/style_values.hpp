@@ -60,4 +60,14 @@ struct Transitions {
 using uivocab::kMaxTransitionMs;
 std::optional<Transitions> ParseTransition(std::string_view text);
 
+// `enter`: how a node arrives the first time it is drawn, "rise", "grow-up 700ms" or "fade 300ms 120ms": the move, how
+// long it takes, how long it waits. Growing starts from nothing at the bottom edge, or at the left one.
+struct Entrance {
+    enum class Move { None, Fade, Rise, GrowUp, GrowRight };
+    Move move = Move::None;
+    double ms = 0;
+    double delayMs = 0;
+};
+std::optional<Entrance> ParseEnter(std::string_view text);
+
 }  // namespace ampify::uirender

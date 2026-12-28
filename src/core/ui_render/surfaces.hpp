@@ -5,6 +5,7 @@
 // only receives the surfaces that changed. Portable and tested under Linux; the Windows side (src/win/ui/ui_service.cpp)
 // polls it from its worker thread, since UiModel takes its own lock.
 
+#include <chrono>
 #include <cstdint>
 #include <map>
 #include <optional>
@@ -49,6 +50,26 @@ struct SurfaceChanges {
         return added.empty() && changed.empty() && removed.empty() && !route && !applePlayer && !hover && !audioBadge &&
                !miniPlayerAction && !goTo && !miniPlayer && !animatedCover;
     }
+};
+
+// When the surfaces may be read again. What someone does shows at once and a count runs smoothly, up to kBurst readings
+// kShortest apart; an element that redraws without end spends them, then is read every kSteady only.
+class ReadingBudget {
+public:
+    using Clock = std::chrono::steady_clock;
+    static constexpr std::chrono::milliseconds kShortest{33};
+    static constexpr std::chrono::milliseconds kSteady{250};
+    static constexpr int kBurst = 40;
+
+    explicit ReadingBudget(Clock::time_point now) : m_last(now - kSteady), m_full(now) {}
+    // True, and one reading is spent, when the surfaces may be read now.
+    bool Take(Clock::time_point now);
+    // The soonest Take says yes.
+    Clock::time_point Next() const;
+
+private:
+    Clock::time_point m_last;
+    Clock::time_point m_full;  // when every reading spent so far is given back, one per kSteady
 };
 
 class SurfaceTracker {

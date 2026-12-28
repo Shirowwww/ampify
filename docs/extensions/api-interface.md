@@ -152,18 +152,19 @@ For the script of a theme only, without a permission. It moves the layers the th
 
 ## Nodes
 
-A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 nodes, 500 characters per text. Use
+A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 nodes, 500 characters per text (8000 for
+an `icon`, 500 before 2.0). Use
 `onClick` and `onChange` for functions. Updates match nodes by position or `key`.
 
 | Node | Attributes |
 |---|---|
 | `stack`, `row`, `list` | `gap`, `children` |
-| `grid` | `columns` (1 to 12, default 2), `gap` (0 to 1000); equal cells |
+| `grid` | `columns` (1 to 12, default 2), `gap` (0 to 1000); equal cells. Since 2.0: `minColumn`, `maxRows` |
 | `layer` | Children stacked on top of each other |
 | `card` | `title`, `subtitle`, `onClick`, `children` |
 | `text` | `text`, `variant` (`title`, `subtitle`, `body`, `caption`), `onClick`, text styles |
 | `button` | `label`, `icon` (SVG), `disabled`, `variant` (`primary`, `secondary`, `tertiary`), `onClick` |
-| `toggle`, `checkbox` | `label`, `checked`, `disabled`, `onChange` |
+| `toggle`, `checkbox` | `label`, `checked`, `disabled`, `onChange`. Since 2.0 a `toggle` with only a `tooltip` is the switch alone, named by it |
 | `slider` | `label`, `min`, `max`, `step`, `value`, `unit`, `disabled`, `onChange` |
 | `textfield` | `label`, `value`, `placeholder`, `disabled`, `onChange` |
 | `dropdown` | `label`, `value`, `disabled`, `onChange`; children are `option` (`value`, `label`) |
@@ -173,12 +174,14 @@ A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 n
 | `spinner` | `size` (16 to 128, default 32), `label` |
 | `divider` | A thin line |
 | `image` | `src`, `label`, `onClick`, `fit` (`cover`, `contain`, `fill`), `cornerRadius`, `width`, `height` |
-| `icon` | `icon` (SVG), `label`, `onClick` |
+| `icon` | `icon` (SVG), `label`, `onClick`, `color` (since 2.0) |
 | `lyrics` | `size`, `color`, `placeholder`, `onChange` (start in ms of a clicked line) |
 
 - `image.src` is https, a file path, `"artwork"` (the song's cover, followed) or `"artwork:<id>"` (a queue entry's).
 - A `lyrics` node updates itself. Put it in a `stack` with a fixed `height` and let it `grow`.
 - A `card`, `image`, `icon` or `text` with `onClick` also works with Tab, then Enter or Space.
+- A `grid` with `minColumn: 200` shows as many columns as fit, `columns` at most, each at least 200 pixels wide. With
+  `maxRows` it hides what goes past that many rows, so a shelf stays one line high in a small window (since 2.0).
 
 | Attribute | On | Values |
 |---|---|---|
@@ -186,11 +189,14 @@ A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 n
 | `opacity`, `scale` | Any | 0 to 1; 0 to 10 |
 | `transition` | Any | `"opacity 400ms"`, `"scale 0.3s"`, `"translation 200ms"`, `"all 300ms"`, comma list, `"none"`; 10 s max |
 | `align`, `valign` | Any | `start`, `center`, `end`, `stretch`; `align` on text: `left`, `center`, `right` |
+| `enter` | Any | How it arrives when first drawn: `rise`, `fade`, `grow-up`, `grow-right`, then a duration and a delay, as in `"rise 300ms 60ms"` (since 2.0) |
+| `span` | A child of a `grid` | 1 to 12: that many columns and rows (since 2.0) |
 | `grow` | Any | `true`: takes the space left in a `row` or `stack` (no effect in a `grid`) |
 | `inert` | Any | `true`: no clicks, hover or focus, children included; still drawn |
 | `background` | `stack`, `row`, `layer`, `card` | `#RRGGBB`, `#AARRGGBB`, `accent` (since 2.0), `acrylic`, `acrylic(#AARRGGBB, 0.6)`, `linear-gradient(#top, #bottom)` |
 | `padding` | `stack`, `row`, `layer`, `card` | A number or `"top,right,bottom,left"` |
 | `cornerRadius`, `width`, `height`, `minWidth`, `maxWidth` | Containers, `image` | Pixels |
+| `ratio` | Containers, `image` | Its width over its height, kept at any width: `1.78` for 16:9 (since 2.0) |
 | `size`, `weight`, `color` | `text` | 8 to 120 px; 100 to 900; `#RRGGBB`, or `accent` for the theme's (since 2.0) |
 | `wrap`, `maxLines` | `text` | `false` for one line; 0 to 100 |
 

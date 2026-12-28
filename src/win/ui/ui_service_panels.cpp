@@ -52,7 +52,7 @@ void HideArrows(const xaml::DependencyObject& bar) {
 
 void SetOpacityOf(IInspectable const& sender, double opacity) noexcept {
     try {
-        sender.as<xaml::UIElement>().Opacity(opacity);
+        motion::FadeTo(sender.as<xaml::UIElement>(), opacity);
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }
@@ -667,6 +667,7 @@ constexpr auto kPanelOut = std::chrono::milliseconds(200);  // leaving is quicke
 
 // Runs on the compositor thread, once the panel is in the window.
 void SlidePanelIn(const controls::Border& frame) {
+    if (!MotionAllowed()) return;
     frame.Translation({kPanelSlide, 0, 0});
     frame.Opacity(0);
     frame.Loaded([](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
@@ -763,6 +764,7 @@ void FillPanelFrame(const WindowContext& context, MountedSurface& mounted) {
     if (!frame || !root) return;
     if (media::Brush brush = BackgroundOf(root)) {
         ClearBackground(root);
+        if (frame.Tag()) motion::EaseBackground(frame);  // from one song's colour to the next, not from the plain card
         frame.Tag(brush);
         frame.Background(brush);
         mounted.filledRoot = root;

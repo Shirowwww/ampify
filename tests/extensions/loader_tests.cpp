@@ -133,6 +133,32 @@ Ampify.ReactDOM.render(h(P), "panel:p");)");
     k.hosts.StopAll();
 }
 
+TEST_CASE(Loader_AClickAndADueTimerDoNotWaitForTheNextTurn) {
+    ScratchDir root("pump-until");
+    WriteElement(root, "quick", {.id = "quick", .permissions = R"("ui.topbar")"},
+                 R"(Ampify.ui.topbar.addButton({ label: "B", onClick: () => Ampify.log("clicked") });
+setTimeout(() => Ampify.log("timer"), 30);)");
+    ampify::test::KernelFixture k(root);
+    CHECK(k.loader.Discover().loaded.size() == 1);
+    k.settings.SetBool("extensions.quick.enabled", true);
+    k.hosts.StartAll(k.settings);
+
+    using std::chrono::milliseconds;
+    using std::chrono::steady_clock;
+    const auto start = steady_clock::now();
+    k.loader.PumpUntil(start + milliseconds(400));
+    CHECK(steady_clock::now() >= start + milliseconds(400));
+    CHECK(k.out.str().find("timer") != std::string::npos);  // no Pump called here: the wait served it
+
+    std::vector<ampify::UiControl> controls = k.host.Ui().Controls();
+    CHECK(controls.size() == 1);
+    if (controls.size() != 1) return;
+    k.loader.DeliverClick(controls[0].id);
+    k.loader.PumpUntil(steady_clock::now() + milliseconds(100));
+    CHECK(k.out.str().find("clicked") != std::string::npos);
+    k.hosts.StopAll();
+}
+
 TEST_CASE(Loader_AMenuEntryReceivesTheNameOfItsItem) {
     ScratchDir root("menu-entries");
     WriteElement(root, "menus", {.id = "menus", .permissions = R"("ui.menu")"},

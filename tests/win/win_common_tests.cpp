@@ -18,7 +18,7 @@
 // destroyed (topbar_search.cpp, lcd_links.cpp). The listed types hold no XAML reference.
 TEST_CASE(WinSources_NoStaticObjectIsDestroyedAtProcessExit) {
     namespace fs = std::filesystem;
-    const std::set<std::string> plain = {"MfApi"};
+    const std::set<std::string> plain = {"MfApi", "DrawApi"};
     const std::regex local(R"(^\s+static ([A-Z]\w*) \w+(\{\})?;)");
     int scanned = 0;
     for (const fs::directory_entry& entry : fs::recursive_directory_iterator(fs::path(AMPIFY_SOURCE_DIR) / "src" / "win")) {

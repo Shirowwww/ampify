@@ -1,5 +1,6 @@
 #include "surfaces.hpp"
 
+#include <algorithm>
 #include <set>
 
 #include "render_tree.hpp"
@@ -51,6 +52,17 @@ const char* SurfaceKindName(SurfaceKind kind) {
         case SurfaceKind::Fullscreen: return "fullscreen";
     }
     return "panel";
+}
+
+bool ReadingBudget::Take(Clock::time_point now) {
+    if (now < Next()) return false;
+    m_last = now;
+    m_full = std::max(m_full, now) + kSteady;
+    return true;
+}
+
+ReadingBudget::Clock::time_point ReadingBudget::Next() const {
+    return std::max(m_last + kShortest, m_full - (kBurst - 1) * kSteady);
 }
 
 SurfaceChanges SurfaceTracker::Poll(const UiModel& model) {

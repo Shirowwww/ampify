@@ -22,7 +22,7 @@ constexpr std::string_view kOtherAttributes[] = {
     "type",     "children", "key",      "id",       "text",    "label",       "title",   "subtitle", "variant",
     "icon",     "src",      "fit",      "value",    "min",     "max",         "step",    "unit",     "checked",
     "selected", "disabled", "size",     "weight",   "color",   "wrap",        "maxLines", "gap",     "columns",
-    "onClick",  "onChange", "tooltip",  "tooltipPlacement",    "tooltipDelay", "placeholder"};
+    "minColumn", "maxRows", "onClick",  "onChange", "tooltip",  "tooltipPlacement",    "tooltipDelay", "placeholder"};
 
 Json NamesOf(std::span<const std::string_view> names) {
     Json::Array list;

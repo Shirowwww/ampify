@@ -1,9 +1,10 @@
 #pragma once
 // The pieces of XamlRenderer that its files share (ui_renderer.cpp, ui_renderer_build.cpp,
-// ui_renderer_attributes.cpp, ui_renderer_style.cpp): small helpers, and what a mounted element holds.
+// ui_renderer_attributes.cpp, ui_renderer_shape.cpp, ui_renderer_style.cpp): small helpers, and what a mounted element holds.
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include "ui_motion.hpp"
 #include "ui_renderer.hpp"
 #include "ui_renderer_playing.hpp"
 #include "../../core/base/i18n.hpp"
@@ -28,6 +29,7 @@
 #include <winrt/Microsoft.UI.Xaml.Input.h>
 #include <winrt/Microsoft.UI.Xaml.Markup.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Imaging.h>
+#include <winrt/Microsoft.UI.Xaml.Shapes.h>
 #include "../../core/base/i18n.hpp"
 #include "../../core/base/json.hpp"
 #include "../../core/player/player_queue.hpp"
@@ -336,12 +338,25 @@ inline media::Stretch StretchOf(const std::string& fit) {
 using namespace renderer_detail;
 using namespace playing_views;
 
+// The cells of a grid: at most `most` columns, fewer when one would be narrower than `least`. Shared with the handler
+// that lays them again when the grid's width changes.
+struct GridCells {
+    int most = 0;
+    double least = 0;
+    double gap = 0;
+    int mostRows = 0;        // `maxRows`, 0 without a limit
+    std::vector<int> spans;  // `span` of each child
+    int columns = 0;    // those the definitions were made for
+    int rows = 0;
+};
+
 // What an event handler needs, shared with the handlers so they never hold the renderer itself.
 struct XamlRenderer::Callbacks {
     static constexpr std::size_t kMaxUnrendered = 64;
     std::string elementId;
     int onClick = 0;
     int onChange = 0;
+    bool ownScale = false;  // the node says its scale itself: the pointer does not change it
     UiEventSink sink;
     std::weak_ptr<int> updating;
     // The value the renderer last set itself, as JSON. WinUI may report such a change after the renderer has returned
@@ -380,12 +395,13 @@ struct XamlRenderer::Mounted {
     std::string type;
     Layout layout = Layout::None;  // how the native container lays out the children (uirender::LayoutOf)
     std::vector<bool> cells;       // Layout::Grid: the growing children the cell definitions were made for
-    int columns = 0;               // Layout::Columns (grid): the columns and rows the cell definitions were made for
-    int rows = 0;
+    std::shared_ptr<GridCells> gridCells;  // Layout::Columns (grid)
+    std::shared_ptr<double> ratio;  // a box or an image that keeps its width over height, 0 once it no longer does
     // What the style attributes last set, so an update only touches what changed and a removed one is undone.
     std::string background;
     std::string transition;
     std::string source;            // image address
+    std::shared_ptr<xaml::UIElement> loading;  // the image's frame, for the picture that loads: held here alone
     bool colored = false;          // a text whose color the renderer set
     bool centered = false;         // the scale centre follows the size
     double baseOpacity = 1;        // a dimmed secondary text: the opacity attribute scales it

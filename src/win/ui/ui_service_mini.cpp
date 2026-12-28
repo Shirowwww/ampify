@@ -40,6 +40,7 @@ void ShowStar(const primitives::ToggleButton& star, bool favorite) {
     icon.FontSize(kStarGlyphSize);
     star.Content(icon);
     ShowToggleState(star, favorite);
+    motion::Pop(icon);
 }
 
 // Only the star changes on a tick; a song that cannot be a favourite takes it away through a refresh.

@@ -1,5 +1,6 @@
 #include "style.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <vector>
@@ -158,6 +159,30 @@ std::optional<Transitions> ParseTransition(std::string_view text) {
     return transitions;
 }
 
+std::optional<Entrance> ParseEnter(std::string_view text) {
+    struct Named {
+        std::string_view name;
+        Entrance::Move move;
+        double ms;  // when the text gives none
+    };
+    static constexpr Named kMoves[] = {{"none", Entrance::Move::None, 0},
+                                       {"fade", Entrance::Move::Fade, 250},
+                                       {"rise", Entrance::Move::Rise, 250},
+                                       {"grow-up", Entrance::Move::GrowUp, 600},
+                                       {"grow-right", Entrance::Move::GrowRight, 600}};
+    const std::vector<std::string_view> parts = Split(TrimSpace(text), ' ');
+    if (parts.size() > 3) return std::nullopt;
+    const auto* named = std::find_if(std::begin(kMoves), std::end(kMoves), [&](const Named& row) { return row.name == parts[0]; });
+    if (named == std::end(kMoves)) return std::nullopt;
+    Entrance entrance{named->move, named->ms, 0};
+    for (std::size_t i = 1; i < parts.size(); i++) {
+        const std::optional<double> ms = Duration(parts[i]);
+        if (!ms || *ms > kMaxTransitionMs) return std::nullopt;
+        (i == 1 ? entrance.ms : entrance.delayMs) = *ms;
+    }
+    return entrance;
+}
+
 int GridColumns(const RenderNode& node) {
     double columns = node.Number("columns", 2);
     if (!std::isfinite(columns)) return 2;
@@ -166,9 +191,38 @@ int GridColumns(const RenderNode& node) {
     return static_cast<int>(columns);
 }
 
-GridCell GridCellOf(std::size_t index, int columns) {
-    std::size_t count = static_cast<std::size_t>(columns < 1 ? 1 : columns);
-    return GridCell{static_cast<int>(index / count), static_cast<int>(index % count)};
+int FittingColumns(double width, int most, double least, double gap) {
+    if (least <= 0 || !(width > 0)) return most;
+    const double fitting = std::floor((width + gap) / (least + gap));
+    return static_cast<int>(std::clamp(fitting, 1.0, static_cast<double>(std::max(most, 1))));
+}
+
+std::vector<GridCell> GridPlaces(const std::vector<int>& spans, int columns) {
+    columns = std::max(columns, 1);
+    std::vector<GridCell> places;
+    std::vector<bool> taken;  // row by row
+    std::size_t next = 0;     // every cell before it is taken
+    for (int asked : spans) {
+        const int span = std::clamp(asked, 1, columns);
+        auto free = [&](std::size_t cell) {
+            if (static_cast<int>(cell % columns) + span > columns) return false;
+            for (int i = 0; i < span * span; i++) {
+                const std::size_t at = cell + static_cast<std::size_t>(columns) * (i / span) + i % span;
+                if (at < taken.size() && taken[at]) return false;
+            }
+            return true;
+        };
+        while (next < taken.size() && taken[next]) next++;
+        std::size_t cell = next;
+        while (!free(cell)) cell++;
+        places.push_back({static_cast<int>(cell / columns), static_cast<int>(cell % columns)});
+        const std::size_t last = cell + static_cast<std::size_t>(columns) * (span - 1) + span;
+        if (taken.size() < last) taken.resize(last);
+        for (int row = 0; row < span; row++) {
+            for (int i = 0; i < span; i++) taken[cell + static_cast<std::size_t>(columns) * row + i] = true;
+        }
+    }
+    return places;
 }
 
 std::string ButtonVariantOf(const RenderNode& node) {

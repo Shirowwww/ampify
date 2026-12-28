@@ -96,9 +96,11 @@ void PlaceControls(UiService::Shared& shared, const std::shared_ptr<WindowContex
                 controls::ToolTipService::SetToolTip(placed.button, winrt::box_value(Wide(control.label)));
                 automation::AutomationProperties::SetName(placed.button, Wide(control.label));
             }
-            if (placed.active != control.active || std::exchange(placed.restain, false)) {
+            const bool turned = placed.active != control.active;
+            if (turned || std::exchange(placed.restain, false)) {
                 placed.active = control.active;
                 TintControl(placed.button, control, placed.hasIcon);
+                if (turned && placed.hasIcon) motion::Pop(placed.button.Content().try_as<xaml::FrameworkElement>());
             }
             if (placed.disabled != control.disabled) {
                 placed.disabled = control.disabled;
@@ -182,6 +184,7 @@ void PlaceControls(UiService::Shared& shared, const std::shared_ptr<WindowContex
         bool beside = !control.beside.empty() && anchor;
         parent.Children().InsertAt(beside ? *anchor + 1 : StableIndex(context->placed, parent, anchor, control.elementId, control.id),
                                    button);
+        motion::Pop(button);
         placed.button = button;
         placed.label = control.label;
         placed.hasIcon = static_cast<bool>(icon);
@@ -354,16 +357,16 @@ double SlotRoom(const xaml::FrameworkElement& toggles) {
 // theme), its width less kDisplayRoom.
 std::optional<double> PlaybarRoom(const WindowContext& context, const xaml::FrameworkElement& toggles) {
     if (toggles.ActualWidth() <= 0) return std::nullopt;
-    double room = SlotRoom(toggles);
+    double room = SlotRoom(toggles) - context.togglesOverhang;
     double togglesLeft = LeftOf(toggles);
-    auto measure = [&](const xaml::FrameworkElement& element) {
+    auto measure = [&](const xaml::FrameworkElement& element, double moved = 0) {
         if (!element || element.ActualWidth() <= 0 || element.Visibility() != xaml::Visibility::Visible) return;
-        double left = LeftOf(element);
+        double left = LeftOf(element) + moved;
         if (left >= togglesLeft) return;  // a layout put it right of the toggles: not in their way
         room = std::min(room, togglesLeft - (left + element.ActualWidth()) - kPlaybarClearance);
     };
     measure(context.transport.get());
-    if (!context.songFitting) measure(context.songDisplay.get());
+    if (!context.songFitting) measure(context.songDisplay.get(), context.songShift);
     xaml::FrameworkElement display = context.songDisplay.get();
     xaml::FrameworkElement song = context.songColumn.get();
     if (display && song && display.ActualWidth() > 0 && std::isnan(display.Width()) && std::isnan(song.Width())) {
@@ -518,6 +521,46 @@ void KeepTogglesClearOfCaption(WindowContext& context) {
     context.togglesDrop = drop;
 }
 
+// A slot narrower than the toggles cuts them at its edge, the volume first: a left margin of the missing width gives it
+// back, over the clear stretch the song leaves.
+void ShowWholeToggles(WindowContext& context) {
+    xaml::FrameworkElement toggles = context.songToggles.get();
+    if (!toggles || toggles.ActualWidth() <= 0 || toggles.HorizontalAlignment() != xaml::HorizontalAlignment::Right) return;
+    xaml::Thickness margin = toggles.Margin();
+    const bool ours = context.togglesOverhang > 0 && std::abs(margin.Left - context.togglesMargin) < 0.5;
+    const double left = margin.Left + (ours ? context.togglesOverhang : 0);  // the layout's or the theme's
+    const double slot = primitives::LayoutInformation::GetLayoutSlot(toggles).Width;
+    const double missing = std::max(0.0, toggles.ActualWidth() + left + margin.Right - slot);
+    const double overhang = missing < 0.5 ? 0 : missing;
+    if (std::abs(overhang - (ours ? context.togglesOverhang : 0)) < 0.5) return;
+    margin.Left = left - overhang;
+    toggles.Margin(margin);
+    context.togglesOverhang = overhang;
+    context.togglesMargin = margin.Left;
+}
+
+// At Apple Music's narrowest, the display ran over the volume once the "More" button stood with Apple's own: the song
+// moves left into the clear stretch after the transport. A theme that sizes or spans the song keeps its place.
+void KeepSongClearOfToggles(WindowContext& context) {
+    xaml::FrameworkElement song = context.songColumn.get();
+    xaml::FrameworkElement display = context.songDisplay.get();
+    xaml::FrameworkElement toggles = context.songToggles.get();
+    xaml::FrameworkElement transport = context.transport.get();
+    if (!song || !display || !toggles || !transport || display.ActualWidth() <= 0 || toggles.ActualWidth() <= 0) return;
+    double shift = 0;
+    const double left = LeftOf(display) + context.songShift;  // where it stands without Ampify's move
+    const double togglesLeft = LeftOf(toggles);
+    const double free = left - (LeftOf(transport) + transport.ActualWidth()) - kPlaybarClearance;
+    if (!context.songFitting && std::isnan(song.Width()) && left < togglesLeft && free > 0) {
+        shift = std::clamp(left + display.ActualWidth() + kPlaybarClearance - togglesLeft, 0.0, free);
+    }
+    if (std::abs(shift - context.songShift) < 0.5) return;
+    winrt::Windows::Foundation::Numerics::float3 place = song.Translation();
+    place.x -= static_cast<float>(shift - context.songShift);
+    song.Translation(place);
+    context.songShift = shift;
+}
+
 constexpr double kIconOffLine = 0.4;  // half a screen pixel at 125 %: closer than that, an icon is left alone
 constexpr std::size_t kRowSearchLimit = 400;
 
@@ -591,6 +634,8 @@ void QueueSongRoom(const UiEventSink& sink, const std::shared_ptr<WindowContext>
                     // A new margin is laid out first: the widths read now would be those before it.
                     if (FitSongRoom(*live)) return;
                     FoldPlaybarButtons(sink, live);
+                    ShowWholeToggles(*live);
+                    KeepSongClearOfToggles(*live);
                     KeepTogglesClearOfCaption(*live);
                     CentreIcons(*live);
                 } catch (...) {
@@ -615,7 +660,8 @@ void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowConte
                                : nullptr;
     if (!song || !togglesElement || context->songColumn.get() == song) return;
     // The drop lives in the row's own Translation: it starts again only with another row.
-    if (context->songToggles.get() != togglesElement) context->togglesDrop = 0;
+    if (context->songToggles.get() != togglesElement) context->togglesDrop = context->togglesOverhang = 0;
+    context->songShift = 0;
     context->songColumn = winrt::make_weak(song);
     context->songToggles = winrt::make_weak(togglesElement);
     context->songMargin = {};

@@ -316,6 +316,9 @@ struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext
     SongMargin songMargin;                      // the layout's and Ampify's, told apart (song_room.hpp)
     bool songFitting = false;                   // Ampify moves the song's right side
     double togglesDrop = 0;                     // how much lower Ampify put the toggles (KeepTogglesClearOfCaption)
+    double songShift = 0;                       // how far left Ampify moved the song (KeepSongClearOfToggles)
+    double togglesOverhang = 0;                 // what the slot of the toggles lacks, given back by their margin
+    double togglesMargin = 0;                   // the left margin Ampify wrote for it (ShowWholeToggles)
     std::optional<double> songMaxWidth;         // Apple's, while Ampify keeps the song clear of the transport
     double songLimitedFor = 0;                  // the song's width when Ampify limited it
     double songLimit = 0;                       // the maximum width Ampify gave it

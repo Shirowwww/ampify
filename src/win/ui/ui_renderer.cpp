@@ -82,40 +82,10 @@ void XamlRenderer::PlaceChildren(Mounted& mounted, const RenderNode& node) {
         } else if (mounted.layout == Layout::Layer) {
             placement = Placement{};
         } else if (mounted.layout == Layout::Columns) {
-            uirender::GridCell at = uirender::GridCellOf(index, mounted.columns);
-            if (controls::Grid::GetRow(element) != at.row) controls::Grid::SetRow(element, at.row);
-            if (controls::Grid::GetColumn(element) != at.column) controls::Grid::SetColumn(element, at.column);
             placement.horizontal = xaml::HorizontalAlignment::Stretch;  // a cell takes the width of its column
         }
         Place(element, child, placement);
     }
-}
-
-// The cells of a grid: `columns` equal Star columns and one Auto row per line of children, with the gap between them.
-void XamlRenderer::SetGridCells(Mounted& mounted, const RenderNode& node) {
-    auto grid = mounted.host ? mounted.host.try_as<controls::Grid>() : nullptr;
-    if (!grid) return;
-    int columns = uirender::GridColumns(node);
-    std::size_t lines = (node.children.size() + static_cast<std::size_t>(columns) - 1) / static_cast<std::size_t>(columns);
-    int rows = static_cast<int>(lines);
-    double gap = node.Number("gap", 8);
-    if (grid.ColumnSpacing() != gap) grid.ColumnSpacing(gap);
-    if (grid.RowSpacing() != gap) grid.RowSpacing(gap);
-    if (columns == mounted.columns && rows == mounted.rows) return;
-    grid.ColumnDefinitions().Clear();
-    grid.RowDefinitions().Clear();
-    for (int i = 0; i < columns; i++) {
-        controls::ColumnDefinition column;
-        column.Width(xaml::GridLength{1.0, xaml::GridUnitType::Star});
-        grid.ColumnDefinitions().Append(column);
-    }
-    for (int i = 0; i < rows; i++) {
-        controls::RowDefinition row;
-        row.Height(xaml::GridLength{1.0, xaml::GridUnitType::Auto});
-        grid.RowDefinitions().Append(row);
-    }
-    mounted.columns = columns;
-    mounted.rows = rows;
 }
 
 // background, padding, cornerRadius and the size of stack, row, layer and card. A card falls back to its own look.
@@ -131,6 +101,7 @@ void XamlRenderer::SetBox(Mounted& mounted, const RenderNode& node) {
             media::Brush light = BrushResource(kCardLight);
             if (brush && light) brush = LitBrush(brush, light);
         }
+        if (element.IsLoaded()) motion::EaseBackground(element);
         SetPanelBackground(element, brush);
         mounted.background = background;
     }
@@ -151,13 +122,21 @@ void XamlRenderer::SetBox(Mounted& mounted, const RenderNode& node) {
               std::min(corner.BottomRight, m_cornerLimit), std::min(corner.BottomLeft, m_cornerLimit)};
     SetPanelCorner(element, corner);
     double width = node.Number("width", kAuto);
-    double height = node.Number("height", kAuto);
+    double height = HeightOf(mounted, node);
     double minWidth = node.Number("minWidth", 0);
     double maxWidth = node.Number("maxWidth", kInfinity);
     if (!SameLength(element.Width(), width)) element.Width(width);
     if (!SameLength(element.Height(), height)) element.Height(height);
     if (element.MinWidth() != minWidth) element.MinWidth(minWidth);
     if (element.MaxWidth() != maxWidth) element.MaxWidth(maxWidth);
+}
+
+// What a page shows while it is open rises into place: its blocks and pictures, not a text that merely changed, nor what
+// says its own motion.
+static bool RisesIn(const RenderNode& node) {
+    static constexpr std::string_view kBlocks[] = {"stack", "row", "list", "grid", "layer", "card", "image"};
+    return std::find(std::begin(kBlocks), std::end(kBlocks), node.type) != std::end(kBlocks) && !node.Has("enter") &&
+           !node.Has("opacity") && !node.Has("scale") && !node.Has("transition");
 }
 
 void XamlRenderer::Apply(Mounted& mounted, const Patch& patch, const StyleProbe& probe) {
@@ -177,6 +156,7 @@ void XamlRenderer::Apply(Mounted& mounted, const Patch& patch, const StyleProbe&
     if (!mounted.host) return;
 
     bool rewrite = patch.reordered;
+    std::vector<std::size_t> arrived;
     std::vector<Mounted> next;
     next.reserve(patch.children.size());
     for (const Patch& child : patch.children) {
@@ -195,10 +175,20 @@ void XamlRenderer::Apply(Mounted& mounted, const Patch& patch, const StyleProbe&
         }
         next.push_back(Build(*child.node, probe));
         rewrite = true;
+        if (!reuse && RisesIn(*child.node)) arrived.push_back(next.size() - 1);
     }
     mounted.children = std::move(next);
     if (rewrite) Rewrite(mounted);
     PlaceChildren(mounted, node);  // a child's align, valign or grow may change without any move
+    // One after the other, the first ones only: a long list does not keep anybody waiting.
+    constexpr double kStepMs = 25;
+    constexpr std::size_t kSteps = 8;
+    const uirender::Entrance rise = uirender::ParseEnter("rise").value_or(uirender::Entrance{});
+    for (std::size_t i = 0; i < arrived.size(); i++) {
+        uirender::Entrance entrance = rise;
+        entrance.delayMs = kStepMs * static_cast<double>(std::min(i, kSteps));
+        motion::Arrive(mounted.children[arrived[i]].outer, entrance);
+    }
 }
 
 // Only what changed leaves or enters the panel. Clearing it took every child out of the tree, and a text box that had

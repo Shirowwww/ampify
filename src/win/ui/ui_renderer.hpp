@@ -137,6 +137,13 @@ void DrawAsApple(const winrt::Microsoft::UI::Xaml::Controls::FontIcon& icon, con
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeButtonIcon(const std::string& icon, const wchar_t* brushKey,
                                                             const IconLook& look = {});
 
+// A grid of `children` in equal columns: `most` of them, fewer in a width that would make one narrower than `least`.
+winrt::Microsoft::UI::Xaml::Controls::Grid MakeCells(const std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement>& children,
+                                                     int most, double least, double gap);
+
+// Keeps `element` `ratio` times as wide as it is high, whatever width it is given.
+void KeepProportions(const winrt::Microsoft::UI::Xaml::FrameworkElement& element, double ratio);
+
 // A one-pixel line with the theme's divider brush, between the rows of a card.
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeDivider();
 
@@ -184,7 +191,8 @@ private:
     void FillMenu(Mounted& mounted, const uirender::RenderNode& node);
     void Rewrite(Mounted& mounted);
     void PlaceChildren(Mounted& mounted, const uirender::RenderNode& node);
-    void SetGridCells(Mounted& mounted, const uirender::RenderNode& node);
+    static void SetGridCells(Mounted& mounted, const uirender::RenderNode& node);
+    static double HeightOf(Mounted& mounted, const uirender::RenderNode& node);
 
     std::string m_elementId;
     UiEventSink m_sink;

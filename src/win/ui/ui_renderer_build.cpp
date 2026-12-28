@@ -21,6 +21,7 @@ struct XamlRenderer::Makers {
     using Maker = Made (*)(Mounted& mounted, const RenderNode& node, const StyleProbe& probe, const Callback& callbacks);
 
     static Maker For(const std::string& type);
+    static std::function<bool()> Answers(const Callback& callbacks);
     static void ClickOnKeys(const Callback& callbacks, const xaml::UIElement& element);
     static void LightUp(Mounted& mounted, const Callback& callbacks, const controls::Border& card);
     static Made Container(Mounted& mounted, const RenderNode& node, const StyleProbe& probe, const Callback& callbacks);
@@ -87,6 +88,15 @@ XamlRenderer::Makers::Maker XamlRenderer::Makers::For(const std::string& type) {
         if (row.type == type && row.maker) return row.maker;
     }
     return Icon;
+}
+
+// How much a card and a picture that answer a click give under the pointer: a card is wide, a little of it shows.
+constexpr float kPressedCard = 0.985f;
+constexpr float kHoveredImage = 1.02f;
+constexpr float kPressedImage = 0.97f;
+
+std::function<bool()> XamlRenderer::Makers::Answers(const Callback& callbacks) {
+    return [callbacks] { return callbacks->onClick > 0 && !callbacks->ownScale; };
 }
 
 // A card, picture or icon that answers a click answers Enter and Space too, once Tab reaches it (SetAttributes).
@@ -183,6 +193,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Card(Mounted& mounted, const Re
     });
     ClickOnKeys(callbacks, card);
     LightUp(mounted, callbacks, card);
+    motion::GiveUnderPointer(card, 1, kPressedCard, Answers(callbacks));
     mounted.host = host;
     mounted.label = title;
     mounted.subtitle = subtitle;
@@ -236,9 +247,6 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Toggle(Mounted& mounted, const 
     toggle.HorizontalAlignment(xaml::HorizontalAlignment::Right);
     toggle.MinWidth(0);
     controls::Grid::SetColumn(toggle, 1);
-    // The states in Ampify's language (Apple Music's own words in French), not in whatever Windows would pick.
-    toggle.OnContent(winrt::box_value(winrt::to_hstring(i18n::Text("ui.on"))));
-    toggle.OffContent(winrt::box_value(winrt::to_hstring(i18n::Text("ui.off"))));
     grid.Children().Append(label);
     grid.Children().Append(toggle);
     toggle.Toggled([callbacks](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
@@ -318,6 +326,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Image(Mounted& mounted, const R
         callbacks->Fire(true, {});
     });
     ClickOnKeys(callbacks, frame);
+    motion::GiveUnderPointer(frame, kHoveredImage, kPressedImage, Answers(callbacks));
     mounted.brush = brush;
     mounted.sizer = sizer;
     return {frame, frame};

@@ -180,6 +180,11 @@ void ScriptExtension::Pump() {
     }
 }
 
+std::optional<std::chrono::steady_clock::time_point> ScriptExtension::NextTimer() const {
+    if (!m_running || m_timers.empty()) return std::nullopt;
+    return m_timers.begin()->first;
+}
+
 void ScriptExtension::Post(std::function<void()> task) {
     std::lock_guard<std::mutex> lock(m_queueMutex);
     if (m_accepting) m_queue.push_back(std::move(task));

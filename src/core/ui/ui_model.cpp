@@ -65,12 +65,21 @@ std::optional<bool> CheckCommonStyle(const Primitive& primitive, const std::stri
             return Fail(error, "transition expects \"<opacity|scale|translation|all> <duration>ms\", comma-separated (" +
                                    Num(uivocab::kMaxTransitionMs / 1000) + " s at most), or \"none\"");
         }
+    } else if (key == "enter") {
+        const std::string* text = value.AsString();
+        if (!text || !uirender::ParseEnter(*text)) {
+            return Fail(error, "enter expects fade, rise, grow-up, grow-right or none, then a duration and a delay in ms");
+        }
     } else if (key == "valign") {
         if (!TextOneOf(value, kPlaces)) return Fail(error, "valign expects start, center, end or stretch");
     } else if (key == "grow") {
         if (!value.AsBool()) return Fail(error, "grow expects true or false");
     } else if (key == "inert") {
         if (!value.AsBool()) return Fail(error, "inert expects true or false");
+    } else if (key == "span") {
+        if (!WholeIn(value, 1, uivocab::kMaxGridColumns)) {
+            return Fail(error, "span expects a whole number " + Between(1, uivocab::kMaxGridColumns));
+        }
     } else if (key == "align") {
         if (primitive.textAlign && !TextOneOf(value, kTextAligns)) {
             return Fail(error, "align on text expects left, center or right");
@@ -84,6 +93,12 @@ std::optional<bool> CheckCommonStyle(const Primitive& primitive, const std::stri
     return true;
 }
 
+bool CheckColor(const Json& value, std::string* error) {
+    const std::string* text = value.AsString();
+    if (text && (*text == uirender::kAccentColor || uirender::ParseColor(*text))) return true;
+    return Fail(error, "color expects #RRGGBB, #AARRGGBB or accent");
+}
+
 bool CheckBoxStyle(StyleKind style, const std::string& key, const Json& value, std::string* error) {
     bool box = style == StyleKind::Box;
     bool image = style == StyleKind::Image;
@@ -94,6 +109,10 @@ bool CheckBoxStyle(StyleKind style, const std::string& key, const Json& value, s
     } else if ((box && (key == "minWidth" || key == "maxWidth")) || ((box || image) && (key == "width" || key == "height"))) {
         if (!NumberIn(value, 0, uivocab::kMaxLength)) {
             return Fail(error, key + " expects a number of pixels " + Between(0, uivocab::kMaxLength));
+        }
+    } else if ((box || image) && key == "ratio") {
+        if (!NumberIn(value, uivocab::kMinRatio, uivocab::kMaxRatio)) {
+            return Fail(error, "ratio expects a number " + Between(uivocab::kMinRatio, uivocab::kMaxRatio) + " (width over height)");
         }
     } else if (box && key == "background") {
         const std::string* text = value.AsString();
@@ -121,10 +140,7 @@ bool CheckTextStyle(const std::string& key, const Json& value, std::string* erro
     } else if (key == "weight") {
         if (!WholeIn(value, 100, 900)) return Fail(error, "weight expects a whole number between 100 and 900");
     } else if (key == "color") {
-        const std::string* text = value.AsString();
-        if (!text || (*text != uirender::kAccentColor && !uirender::ParseColor(*text))) {
-            return Fail(error, "color expects #RRGGBB, #AARRGGBB or accent");
-        }
+        return CheckColor(value, error);
     } else if (key == "wrap") {
         if (!value.AsBool()) return Fail(error, "wrap expects true or false");
     } else if (key == "maxLines") {
@@ -142,6 +158,14 @@ bool CheckGridStyle(const std::string& key, const Json& value, std::string* erro
         }
         return true;
     }
+    if (key == "minColumn") {
+        if (NumberIn(value, uivocab::kMinGridCell, uivocab::kMaxLength)) return true;
+        return Fail(error, "minColumn expects a number of pixels " + Between(uivocab::kMinGridCell, uivocab::kMaxLength));
+    }
+    if (key == "maxRows") {
+        if (WholeIn(value, 1, uivocab::kMaxLines)) return true;
+        return Fail(error, "maxRows expects a whole number " + Between(1, uivocab::kMaxLines));
+    }
     if (key != "columns") return true;
     if (!WholeIn(value, 1, uivocab::kMaxGridColumns)) {
         return Fail(error, "columns expects a whole number " + Between(1, uivocab::kMaxGridColumns));
@@ -154,6 +178,7 @@ bool CheckStyle(const Primitive& primitive, const std::string& key, const Json& 
     switch (primitive.style) {
         case StyleKind::Text: return CheckTextStyle(key, value, error);
         case StyleKind::Grid: return CheckGridStyle(key, value, error);
+        case StyleKind::Icon: return key == "color" ? CheckColor(value, error) : true;
         default: return CheckBoxStyle(primitive.style, key, value, error);
     }
 }
@@ -218,8 +243,9 @@ bool CheckNode(const Json& node, const Primitive* parent, int depth, int& nodes,
         if (key == "children") continue;
         if (value.AsArray() || value.AsObject()) return Fail(error, "attribute not allowed: " + key);
         if (const std::string* text = value.AsString()) {
-            if (CodePointCount(*text) > uivocab::kMaxText) {
-                return Fail(error, "text too long in " + key + " (" + std::to_string(uivocab::kMaxText) + " characters at most)");
+            const std::size_t most = key == "icon" ? uivocab::kMaxControlIcon : uivocab::kMaxText;  // a drawing, not a text
+            if (CodePointCount(*text) > most) {
+                return Fail(error, "text too long in " + key + " (" + std::to_string(most) + " characters at most)");
             }
         }
         if (!CheckAttribute(*primitive, key, value, error)) return false;

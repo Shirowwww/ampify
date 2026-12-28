@@ -1,11 +1,14 @@
 #include "extension_loader.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <map>
 #include <mutex>
 #include <sstream>
 #include <system_error>
+#include <thread>
+#include <utility>
 
 #include "../kit/kit_layout.hpp"
 #include "manifest.hpp"
@@ -301,6 +304,31 @@ void ExtensionLoader::Pump() {
     for (auto& element : m_elements) element->Pump();
 }
 
+void ExtensionLoader::PumpUntil(std::chrono::steady_clock::time_point until) {
+    using std::chrono::steady_clock;
+    for (auto last = steady_clock::now(); last < until; last = steady_clock::now()) {
+        auto due = until;
+        for (const auto& element : m_elements) due = std::min(due, element->NextTimer().value_or(until));
+        const auto soonest = std::min(last + kShortestPump, until);
+        bool woken = false;
+        {
+            std::unique_lock<std::mutex> lock(m_wakeMutex);
+            m_wake.wait_until(lock, std::max(due, soonest), [this] { return m_woken; });
+            woken = std::exchange(m_woken, false);
+        }
+        if (woken) std::this_thread::sleep_until(soonest);
+        if (woken || due < until) Pump();
+    }
+}
+
+void ExtensionLoader::Wake() {
+    {
+        std::lock_guard<std::mutex> lock(m_wakeMutex);
+        m_woken = true;
+    }
+    m_wake.notify_one();
+}
+
 void ExtensionLoader::DeliverPlayer(const std::string& event, const PlayerSnapshot& snapshot) {
     std::lock_guard<std::mutex> lock(m_elementsMutex);
     for (auto& element : m_elements) {
@@ -313,6 +341,7 @@ void ExtensionLoader::DeliverKey(const std::string& elementId, const std::string
     for (auto& element : m_elements) {
         if (element->id() == elementId && element->running()) element->DeliverKey(combo);
     }
+    Wake();
 }
 
 void ExtensionLoader::DeliverClick(int controlId) {
@@ -322,6 +351,7 @@ void ExtensionLoader::DeliverClick(int controlId) {
     for (auto& element : m_elements) {
         if (element->id() == control->elementId && element->running()) element->DeliverClick(controlId);
     }
+    Wake();
 }
 
 void ExtensionLoader::DeliverEvent(const std::string& entry, const std::string& payload) {
@@ -336,6 +366,7 @@ void ExtensionLoader::DeliverClickTo(const std::string& elementId, int callbackI
     for (auto& element : m_elements) {
         if (element->id() == elementId && element->running()) element->DeliverClick(callbackId);
     }
+    Wake();
 }
 
 void ExtensionLoader::DeliverEventTo(const std::string& elementId, const std::string& entry, const std::string& payload) {
@@ -343,6 +374,7 @@ void ExtensionLoader::DeliverEventTo(const std::string& elementId, const std::st
     for (auto& element : m_elements) {
         if (element->id() == elementId && element->running()) element->DeliverEvent(entry, payload);
     }
+    Wake();
 }
 
 }  // namespace ampify

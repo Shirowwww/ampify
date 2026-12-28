@@ -575,6 +575,29 @@ TEST_CASE(UiRender_BoundedWalkStopsAtTheLimit) {
     CHECK(small == 1);
 }
 
+TEST_CASE(UiRender_ABurstOfChangesShowsAtOnceAndAnEndlessOneFourTimesASecond) {
+    using ampify::uirender::ReadingBudget;
+    using std::chrono::milliseconds;
+    const ReadingBudget::Clock::time_point start{std::chrono::hours(1)};
+    ReadingBudget budget(start);
+    CHECK(budget.Take(start));
+    CHECK(!budget.Take(start + milliseconds(20)));  // the last reading is too close
+    CHECK(budget.Next() == start + milliseconds(33));
+
+    // Redrawn at every frame for a minute: a second and some of quick readings, then four a second.
+    int first = 0, later = 0;
+    for (int ms = 33; ms < 60000; ms += 8) {
+        if (budget.Take(start + milliseconds(ms))) (ms < 2000 ? first : later)++;
+    }
+    CHECK(first >= 40 && first <= 48);
+    CHECK(later >= 225 && later <= 235);
+
+    // At rest for ten seconds, it has all its quick readings again.
+    int again = 0;
+    for (int ms = 70000; ms < 71400; ms += 8) again += budget.Take(start + milliseconds(ms));
+    CHECK(again >= 35);
+}
+
 TEST_CASE(UiRender_RefreshTicketQueuesOnceAndCloses) {
     RefreshTicket ticket;
     std::uint64_t first = ticket.Request();
@@ -1280,6 +1303,16 @@ TEST_CASE(UiRender_TransitionsNameTheirPropertiesAndDurations) {
     CHECK(!ParseTransition(""));
 }
 
+TEST_CASE(UiRender_AnEntranceNamesItsMoveItsLengthAndItsWait) {
+    using Move = ampify::uirender::Entrance::Move;
+    using ampify::uirender::ParseEnter;
+    CHECK(ParseEnter("rise")->move == Move::Rise && ParseEnter("rise")->ms == 250 && ParseEnter("rise")->delayMs == 0);
+    CHECK(ParseEnter("grow-up 700ms 0.14s")->move == Move::GrowUp);
+    CHECK(ParseEnter("grow-up 700ms 0.14s")->ms == 700 && ParseEnter("grow-up 700ms 0.14s")->delayMs == 140);
+    CHECK(ParseEnter("none")->move == Move::None);
+    for (const char* wrong : {"", "spin", "fade 300", "fade 300ms 1ms 2ms", "fade 11s"}) CHECK(!ParseEnter(wrong));
+}
+
 TEST_CASE(UiRender_LayoutFollowsTheChildrenThatGrow) {
     CHECK(LayoutOf(Tree(R"({"type":"layer","children":[{"type":"image"},{"type":"text"}]})")) == Layout::Layer);
     CHECK(LayoutOf(Tree(R"({"type":"row","children":[{"type":"text"},{"type":"toggle"}]})")) == Layout::Pair);
@@ -1304,10 +1337,31 @@ TEST_CASE(UiRender_AGridHasAsManyColumnsAsAskedAndFillsRowByRow) {
     CHECK(GridColumns(Tree(R"({"type":"grid","columns":0})")) == 1);
     CHECK(GridColumns(Tree(R"({"type":"grid","columns":99})")) == 12);
     CHECK(GridColumns(Tree(R"({"type":"grid","columns":"x"})")) == 2);
-    CHECK(GridCellOf(0, 4).row == 0 && GridCellOf(0, 4).column == 0);
-    CHECK(GridCellOf(5, 4).row == 1 && GridCellOf(5, 4).column == 1);
-    CHECK(GridCellOf(7, 1).row == 7 && GridCellOf(7, 1).column == 0);
-    CHECK(GridCellOf(3, 0).column == 0);
+    auto places = [](std::vector<int> spans, int columns) {
+        std::string text;
+        for (const auto& at : ampify::uirender::GridPlaces(spans, columns)) {
+            text += std::to_string(at.row) + "," + std::to_string(at.column) + " ";
+        }
+        return text;
+    };
+    CHECK(places({1, 1, 1, 1, 1, 1}, 4) == "0,0 0,1 0,2 0,3 1,0 1,1 ");
+    CHECK(places({1, 1}, 1) == "0,0 1,0 ");
+    CHECK(places({1, 1}, 0) == "0,0 1,0 ");
+    // One child twice as large: the next ones go beside it, then under it.
+    CHECK(places({2, 1, 1, 1}, 3) == "0,0 0,2 1,2 2,0 ");
+    CHECK(places({2, 1, 1}, 2) == "0,0 2,0 2,1 ");
+    CHECK(places({2, 1}, 1) == "0,0 1,0 ");
+    CHECK(places({1, 2, 1}, 2) == "0,0 1,0 0,1 ");
+    CHECK(places({1, 3, 2}, 3) == "0,0 1,0 4,0 ");  // the cells left beside the first are free, those under them are not
+}
+
+TEST_CASE(UiRender_AGridShowsFewerColumnsInANarrowPlace) {
+    CHECK(ampify::uirender::FittingColumns(1000, 3, 0, 8) == 3);     // no least width asked
+    CHECK(ampify::uirender::FittingColumns(1000, 3, 300, 8) == 3);
+    CHECK(ampify::uirender::FittingColumns(915, 3, 300, 8) == 2);    // three columns and two gaps want 916
+    CHECK(ampify::uirender::FittingColumns(916, 3, 300, 8) == 3);
+    CHECK(ampify::uirender::FittingColumns(120, 3, 300, 8) == 1);
+    CHECK(ampify::uirender::FittingColumns(0, 3, 300, 8) == 3);      // not laid out yet
 }
 
 TEST_CASE(UiRender_TabsAndMenusHaveTheirButtonVariant) {

@@ -20,6 +20,8 @@ inline constexpr std::size_t kMaxText = 500;  // characters of one text attribut
 inline constexpr double kMaxTooltipDelayMs = 10000;
 inline constexpr double kMaxLength = 10000;  // width, height, minWidth, maxWidth, in pixels
 inline constexpr double kMaxCorner = 1000;
+inline constexpr double kMinRatio = 0.1;  // width over height
+inline constexpr double kMaxRatio = 10;
 inline constexpr double kMaxScale = 10;
 inline constexpr double kMinTextSize = 8;
 inline constexpr double kMaxTextSize = 120;
@@ -28,6 +30,7 @@ inline constexpr double kMaxPadding = 1000;  // each side
 inline constexpr double kMaxTransitionMs = 10000;
 inline constexpr int kMaxGridColumns = 12;
 inline constexpr double kMaxGridGap = 1000;  // the space between the cells of a grid, in pixels
+inline constexpr double kMinGridCell = 20;   // the least `minColumn` of a grid, in pixels
 inline constexpr int kMaxSubmenuEntries = 20;
 
 // Limits of the texts the natives take, in bytes: each is clipped at a character boundary (ClipUtf8).
@@ -38,18 +41,19 @@ inline constexpr std::size_t kMaxToastTitle = 120;
 inline constexpr std::size_t kMaxToastText = 500;
 
 // The style attributes of any node, and those of a box (stack, row, layer, card).
-inline constexpr std::array<std::string_view, 7> kCommonStyle = {"opacity", "scale",  "transition", "align",
-                                                                 "valign",  "grow",   "inert"};
-inline constexpr std::array<std::string_view, 7> kBoxStyle = {"background", "padding",   "cornerRadius", "width",
-                                                              "height",     "minWidth",  "maxWidth"};
+inline constexpr std::array<std::string_view, 9> kCommonStyle = {"opacity", "scale",  "transition", "enter", "align",
+                                                                 "valign",  "grow",   "inert",      "span"};
+inline constexpr std::array<std::string_view, 8> kBoxStyle = {"background", "padding",  "cornerRadius", "width",
+                                                              "height",     "minWidth", "maxWidth",     "ratio"};
 
 // Which style attributes beyond the common ones a primitive reads.
 enum class StyleKind {
     Plain,  // none
-    Box,    // background, padding, cornerRadius, sizes
-    Image,  // fit, cornerRadius, width, height
+    Box,    // background, padding, cornerRadius, sizes, ratio
+    Image,  // fit, cornerRadius, width, height, ratio
     Text,   // size, weight, color, wrap, maxLines
-    Grid,   // gap, columns
+    Grid,   // gap, columns, minColumn, maxRows
+    Icon,   // color
 };
 
 struct Primitive {
@@ -74,7 +78,7 @@ inline constexpr Primitive kPrimitives[] = {
     {.name = "slider", .change = true},
     {.name = "list", .children = true, .gap = 4},
     {.name = "image", .click = true, .style = StyleKind::Image},
-    {.name = "icon", .click = true},
+    {.name = "icon", .click = true, .style = StyleKind::Icon},
     {.name = "card", .children = true, .click = true, .style = StyleKind::Box},
     {.name = "textfield", .change = true},
     {.name = "dropdown", .children = true, .change = true, .onlyChild = "option"},

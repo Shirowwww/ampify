@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <string>
+#include <vector>
 
 #include "render_tree.hpp"
 #include "style_values.hpp"
@@ -26,12 +27,16 @@ Layout LayoutOf(const RenderNode& node);
 using uivocab::kMaxGridColumns;
 int GridColumns(const RenderNode& node);
 
-// The row and the column of the child at `index` in a grid of `columns` columns.
+// The columns a grid of that width shows: `most`, or fewer so that none is narrower than `least` pixels.
+int FittingColumns(double width, int most, double least, double gap);
+
+// The first row and column of each child of a grid of `columns` columns, filled row by row. A child takes `spans` cells
+// each way, never more columns than there are, and the next ones go around it.
 struct GridCell {
     int row = 0;
     int column = 0;
 };
-GridCell GridCellOf(std::size_t index, int columns);
+std::vector<GridCell> GridPlaces(const std::vector<int>& spans, int columns);
 
 // The variant of a button-like node: a tab is primary while it is on, tertiary while it is not; a menu's is secondary.
 std::string ButtonVariantOf(const RenderNode& node);

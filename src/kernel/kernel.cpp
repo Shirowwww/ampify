@@ -267,7 +267,7 @@ DWORD WINAPI KernelMain(LPVOID) {
                 if (reloadDue) reloadDue = !ServiceReloadRequests(kit, reload, loader, settings);
                 nextReload = std::chrono::steady_clock::now() + kReloadEvery;
             }
-            std::this_thread::sleep_for(ampify::kServiceTick);
+            loader.PumpUntil(std::chrono::steady_clock::now() + ampify::kServiceTick);
         }
     }).detach();
 

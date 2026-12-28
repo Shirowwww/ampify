@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <typeindex>
 #include <vector>
@@ -49,6 +50,9 @@ public:
 
     // Runs the queued tasks and the timers that are due. Call it regularly from the owner thread.
     void Pump();
+
+    // Owner thread: when its next timer is due. Nothing without one, or when it does not run.
+    std::optional<std::chrono::steady_clock::time_point> NextTimer() const;
 
     // Queues a player event for the next Pump. Dropped when the element is not running.
     void DeliverPlayer(const std::string& event, const PlayerSnapshot& snapshot);

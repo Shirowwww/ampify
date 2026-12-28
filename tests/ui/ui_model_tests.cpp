@@ -362,6 +362,32 @@ TEST_CASE(UiTree_RefusesBadStyleValuesWithTheAttributeName) {
     }
 }
 
+TEST_CASE(UiTree_ChecksProportionsColumnsAndIconColours) {
+    std::string error;
+    for (const char* tree : {R"({"type":"image","src":"a","ratio":1.78})", R"({"type":"stack","ratio":1})",
+                             R"({"type":"grid","columns":4,"minColumn":160,"maxRows":1})", R"({"type":"icon","icon":"A","color":"accent"})"}) {
+        CHECK(ampify::ValidateTree(Parse(tree), &error));
+    }
+    for (const auto& [tree, name] : std::vector<std::pair<const char*, const char*>>{
+             {R"({"type":"image","src":"a","ratio":0})", "ratio"},
+             {R"({"type":"stack","ratio":"wide"})", "ratio"},
+             {R"({"type":"grid","minColumn":2})", "minColumn"},
+             {R"({"type":"grid","maxRows":0})", "maxRows"},
+             {R"({"type":"card","span":0})", "span"},
+             {R"({"type":"icon","icon":"A","color":"red"})", "color"}}) {
+        error.clear();
+        CHECK(!ampify::ValidateTree(Parse(tree), &error));
+        CHECK(error.find(name) != std::string::npos);
+    }
+}
+
+TEST_CASE(UiTree_TakesAWholeDrawingAsAnIcon) {
+    std::string error;
+    const std::string drawing = "<svg viewBox='0 0 1 1'><path d='" + std::string(3000, ' ') + "M0 0'/></svg>";
+    CHECK(ampify::ValidateTree(Parse(R"({"type":"icon","icon":")" + drawing + "\"}"), &error));
+    CHECK(!ampify::ValidateTree(Parse(R"({"type":"text","text":")" + drawing + "\"}"), &error));
+}
+
 TEST_CASE(UiTree_StyleAttributesAreOnlyCheckedWhereTheyAreRead) {
     // Trees written before the style attributes keep working: a size on a button or a color on a slider was never
     // read, so it is still not refused.

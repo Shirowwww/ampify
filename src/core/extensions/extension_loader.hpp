@@ -1,5 +1,7 @@
 #pragma once
 
+#include <chrono>
+#include <condition_variable>
 #include <filesystem>
 #include <functional>
 #include <memory>
@@ -63,6 +65,11 @@ public:
     // Owner thread: runs the queued tasks and the timers of every element.
     void Pump();
 
+    // Owner thread: waits until `until`, and answers in the meantime a click, a key or a new value as it comes, and the
+    // timers as they fall due, kShortestPump apart at least.
+    void PumpUntil(std::chrono::steady_clock::time_point until);
+    static constexpr std::chrono::milliseconds kShortestPump{15};
+
     // Any thread: queues a player event for every running element.
     void DeliverPlayer(const std::string& event, const PlayerSnapshot& snapshot);
 
@@ -104,6 +111,10 @@ private:
     // Changed on the owner thread only (load, rescan, restart); the Deliver calls of other threads read it under
     // this lock.
     std::mutex m_elementsMutex;
+    void Wake();  // a person did something: PumpUntil serves it now
+    std::mutex m_wakeMutex;
+    std::condition_variable m_wake;
+    bool m_woken = false;
     std::vector<std::unique_ptr<ScriptExtension>> m_elements;
 };
 
