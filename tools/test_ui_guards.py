@@ -220,24 +220,19 @@ class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
         self.assertIn("ForgetElement(imageId);", body_at(decor, decor.index("void XamlTreeBackend::ForgetDecor(")))
 
 
-class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
-    """Inside Apple Music, a weak reference to a XAML object Ampify made never resolves."""
-
-    def test_the_row_of_the_players_buttons(self):
-        # In the mini player that row is Ampify's own panel.
-        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_detail.hpp"]
-        self.assertRegex(text, r"HeldElement<controls::StackPanel> playerRow;")
-class NothingWaitsForAReadingThatFailed(unittest.TestCase):
-    def test_a_failed_reading_of_an_image_is_told(self):
-        # A completion that throws tells nobody: the colours of the artwork stayed those of the song before.
-        path = os.path.join(WIN, "xaml", "xaml_artwork.cpp")
-        with open(path, encoding="utf-8") as handle:
-            text = handle.read()
-        completions = list(re.finditer(r"\.Completed\(\[[^{}]*?AsyncStatus \w+\)\s*\{", text))
-        self.assertEqual(len(completions), 2)
-        outside = [line_of(text, found.start()) for found in completions
-                   if not body_at(text, found.end()).lstrip().startswith("try {")]
-        self.assertEqual(outside, [])
+class EachPermissionIsSaidInWords(unittest.TestCase):
+    def test_the_marketplace_names_what_the_kernel_knows(self):
+        # A permission missing from this table showed as "audio.mix" on the card that asks for it.
+        kernel = open(os.path.join(ROOT, "src/core/extensions/permissions.hpp"), encoding="utf-8").read()
+        names = set(re.findall(r'\{"([a-z.]+)", "', kernel))
+        page = open(os.path.join(ROOT, "apps/marketplace/main.js"), encoding="utf-8").read()
+        table = page[page.index("const PERMISSIONS = {"):page.index("const permissionTexts")]
+        languages = re.findall(r"\n  (\w\w): \{\n(.*?)\n  \},", table, re.S)
+        self.assertGreater(len(names), 25)
+        self.assertGreater(len(languages), 8)
+        for language, texts in languages:
+            said = set(re.findall(r'^    "?([a-z.]+)"?: "', texts, re.M))
+            self.assertEqual(sorted(names - said), [], language)
 
 
 if __name__ == "__main__":

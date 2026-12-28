@@ -218,6 +218,12 @@ TEST_CASE(KitCommands_KitFolderOptionsStayOutOfAPage) {
     CHECK(!ampify::IsKitCommandAllowed({"list", "--install-dir=C:\\Other"}));
 }
 
+TEST_CASE(KitCommands_ATextSettingCanBeEmptied) {
+    CHECK(ampify::IsKitCommandAllowed({"settings", "extension", "discord-presence", "button-url", ""}));
+    CHECK(!ampify::IsKitCommandAllowed({"settings", "extension", "discord-presence", "", "x"}));
+    CHECK(!ampify::IsKitCommandAllowed({"config", "extensions.discord-presence.enabled", "", "", ""}));
+}
+
 TEST_CASE(KitCommands_SizeLimitsAreEnforced) {
     CHECK(ampify::IsKitCommandAllowed({"list", "a", "b", "c", "d", "e", "f", "g"}));       // 8 arguments: the most
     CHECK(!ampify::IsKitCommandAllowed({"list", "a", "b", "c", "d", "e", "f", "g", "h"}));  // 9: refused

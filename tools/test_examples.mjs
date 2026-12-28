@@ -2193,10 +2193,12 @@ const marketCopy = (id, kind, permissions = [], extra = {}) =>
 // The Marketplace against a fake ampify: each command changes the state `market --json` gives back, as the real one.
 // Its pages open as the kernel opens them: navigating mounts the page anew, and back() is the arrow of the page header.
 function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = {}, language = "en", readmes = {},
-                           fresh = [] } = {}) {
+                           fresh = [], bothPages = false, answer = null, held = null } = {}) {
   const react = fakeReact();
+  // answer: what `market --json` prints instead of the state. held: the commands wait there, each one a function that
+  // lets it end.
   const world = { state: { catalogOk: true, catalog, installed, theme, scheme: "", new: fresh }, commands: [], reads: [],
-                  marketError: "", route: "/marketplace", routes: [] };
+                  marketError: "", route: "/marketplace", routes: [], readings: 0, answer, held };
   const pages = {};
   const history = [];
   const show = (path) => {
@@ -2212,6 +2214,7 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
     snippet: ([action, id]) => { copyOf(id).enabled = action === "enable"; },
     app: ([action, id]) => { copyOf(id).enabled = action === "enable"; },
     theme: ([action, id, , scheme]) => Object.assign(world.state, { theme: action === "set" ? id : "", scheme: scheme || "" }),
+    settings: ([, id, key, value]) => { copyOf(id).settings.find((setting) => setting.key === key).value = value; },
   };
   const h = react.React.h;
   const ampify = {
@@ -2223,11 +2226,25 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
       ButtonTertiary: (props) => h("button", { ...props, variant: "tertiary" }),
       Dropdown: (props) => h("dropdown", props),
       Slider: (props) => h("slider", props),
+      Toggle: (props) => h("toggle", props),
       Text: (props) => h("text", { ...props, text: props.children.join("") }),
     },
     kit: {
       run: (args) => {
         const command = args.join(" ");
+        if (command === "market --json") {
+          world.readings += 1;
+          const printed = { code: 0, out: world.answer ?? JSON.stringify(world.state), err: world.marketError };
+          return world.held ? new Promise((resolve) => world.held.push({ command, end: () => resolve(printed) })) : Promise.resolve(printed);
+        }
+        if (world.held && args[0] !== "market") {
+          world.commands.push(command);
+          return new Promise((resolve) => world.held.push({ command, end: () => {
+            if (failures[command]) return resolve({ code: 1, out: "", err: `ampify: ${failures[command]}\n` });
+            apply[args[0]](args.slice(1));
+            return resolve({ code: 0, out: "", err: "" });
+          } }));
+        }
         if (args[0] === "market" && args[1] === "readme") {
           world.reads.push(command);
           if (world.offline) return Promise.resolve({ code: 1, out: "", err: "cannot reach the catalog" });
@@ -2238,7 +2255,6 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
           world.state.new = (world.state.new || []).filter((id) => id !== args[2]);
           return Promise.resolve({ code: 0, out: "", err: "" });
         }
-        if (args[0] === "market") return Promise.resolve({ code: 0, out: JSON.stringify(world.state), err: world.marketError });
         world.commands.push(command);
         if (failures[command]) return Promise.resolve({ code: 1, out: "", err: `ampify: ${failures[command]}\n` });
         apply[args[0]](args.slice(1));
@@ -2271,8 +2287,11 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
                     clearTimeout: (id) => timeouts.delete(id) };
   runIn(readFileSync(join(examples, "..", "apps", "marketplace", "main.js"), "utf-8"), context);
   pages["/marketplace"] = context.render;
-  show("/marketplace");
-  return { world, page: react.page, back: () => show(history.pop()) };
+  // The kernel mounts every page of an app when it starts, the one on screen or not.
+  if (bothPages) react.mount(() => h("stack", null, pages["/marketplace"](), pages["/marketplace/item"]()));
+  else show("/marketplace");
+  return { world, page: react.page, back: () => show(history.pop()),            // Opened again from the sidebar: the kernel mounts the page anew.
+           open: () => { react.mount(() => null); show("/marketplace"); } };
 }
 
 const allNodes = (node) => (typeof node === "object" ? [node, ...node.children.flatMap(allNodes)] : []);

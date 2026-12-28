@@ -525,6 +525,8 @@ const PERMISSIONS = {
     "audio.analyze": "analyze the sound (tempo, volume)",
     "audio.gain": "make the sound louder or quieter",
     "audio.eq": "set an equalizer",
+    "audio.mix": "mix each song into the next",
+    "audio.sing": "take the voices out of the music",
     storage: "keep its settings",
     notifications: "show notifications",
     "ipc.discord": "talk to Discord (status)",
@@ -556,6 +558,8 @@ const PERMISSIONS = {
     "audio.analyze": "analyser le son (tempo, volume)",
     "audio.gain": "rendre le son plus fort ou plus faible",
     "audio.eq": "régler un égaliseur",
+    "audio.mix": "enchaîner les morceaux en les mixant",
+    "audio.sing": "retirer les voix de la musique",
     storage: "garder ses réglages",
     notifications: "afficher des notifications",
     "ipc.discord": "parler à Discord (statut)",
@@ -587,6 +591,8 @@ const PERMISSIONS = {
     "audio.analyze": "den Klang analysieren (Tempo, Lautstärke)",
     "audio.gain": "den Klang lauter oder leiser machen",
     "audio.eq": "einen Equalizer einstellen",
+    "audio.mix": "Titel ineinander mischen",
+    "audio.sing": "die Stimmen aus der Musik entfernen",
     storage: "seine Einstellungen speichern",
     notifications: "Benachrichtigungen anzeigen",
     "ipc.discord": "mit Discord sprechen (Status)",
@@ -618,6 +624,8 @@ const PERMISSIONS = {
     "audio.analyze": "analizar el sonido (tempo, volumen)",
     "audio.gain": "subir o bajar el volumen del sonido",
     "audio.eq": "ajustar un ecualizador",
+    "audio.mix": "mezclar cada canción con la siguiente",
+    "audio.sing": "quitar las voces de la música",
     storage: "guardar sus ajustes",
     notifications: "mostrar notificaciones",
     "ipc.discord": "hablar con Discord (estado)",
@@ -649,6 +657,8 @@ const PERMISSIONS = {
     "audio.analyze": "analisar o som (tempo, volume)",
     "audio.gain": "deixar o som mais alto ou mais baixo",
     "audio.eq": "ajustar um equalizador",
+    "audio.mix": "mixar cada música com a seguinte",
+    "audio.sing": "tirar as vozes da música",
     storage: "guardar suas configurações",
     notifications: "mostrar notificações",
     "ipc.discord": "conversar com o Discord (status)",
@@ -680,6 +690,8 @@ const PERMISSIONS = {
     "audio.analyze": "анализировать звук (темп, громкость)",
     "audio.gain": "делать звук громче или тише",
     "audio.eq": "настраивать эквалайзер",
+    "audio.mix": "сводить песни одну с другой",
+    "audio.sing": "убирать голоса из музыки",
     storage: "сохранять свои настройки",
     notifications: "показывать уведомления",
     "ipc.discord": "общаться с Discord (статус)",
@@ -711,6 +723,8 @@ const PERMISSIONS = {
     "audio.analyze": "音を解析する（テンポ、音量）",
     "audio.gain": "音を大きくしたり小さくしたりする",
     "audio.eq": "イコライザーを設定する",
+    "audio.mix": "曲と曲をミックスしてつなぐ",
+    "audio.sing": "音楽からボーカルを消す",
     storage: "自分の設定を保存する",
     notifications: "通知を表示する",
     "ipc.discord": "Discord と連携する（ステータス）",
@@ -742,6 +756,8 @@ const PERMISSIONS = {
     "audio.analyze": "分析声音（节奏、音量）",
     "audio.gain": "调高或调低声音",
     "audio.eq": "设置均衡器",
+    "audio.mix": "将歌曲混音衔接",
+    "audio.sing": "去除音乐中的人声",
     storage: "保存自己的设置",
     notifications: "显示通知",
     "ipc.discord": "与 Discord 通信（状态）",
@@ -773,6 +789,8 @@ const PERMISSIONS = {
     "audio.analyze": "analizzare il suono (tempo, volume)",
     "audio.gain": "alzare o abbassare il volume del suono",
     "audio.eq": "impostare un equalizzatore",
+    "audio.mix": "mixare ogni brano con il successivo",
+    "audio.sing": "togliere le voci dalla musica",
     storage: "conservare le proprie impostazioni",
     notifications: "mostrare notifiche",
     "ipc.discord": "parlare con Discord (stato)",
@@ -804,6 +822,8 @@ const PERMISSIONS = {
     "audio.analyze": "소리 분석하기 (템포, 음량)",
     "audio.gain": "소리를 크게 또는 작게 하기",
     "audio.eq": "이퀄라이저 설정하기",
+    "audio.mix": "노래를 다음 노래와 믹스하기",
+    "audio.sing": "음악에서 보컬 제거하기",
     storage: "자체 설정 저장하기",
     notifications: "알림 표시하기",
     "ipc.discord": "Discord와 통신하기 (상태)",
@@ -1447,9 +1467,10 @@ let lastState = null;
 const view = { tab: "theme", search: "", page: 0, item: "", note: "", settingsFirst: false };
 const readers = new Set();  // each mounted page hears a new reading: the list is up to date when the arrow comes back
 
+const tell = (change) => readers.forEach((read) => read(change));
+
 function publish(state) {
   lastState = state;
-  readers.forEach((read) => read(state));
   tell({ state });
 }
 
@@ -1529,54 +1550,52 @@ const openSettings = () => goTo(SETTINGS_PAGE);
 // The state of the kit and the actions on it, for one page: what it shows, its status line and whether it waits on
 // ampify. The list reads the state when it mounts; the detail page (onItemPage) shows the list's reading.
 function useMarket(onItemPage) {
-  const [state, setState] = useState(lastState);
   const [note] = useState(takeNote);  // what the action that opened this page said, kept over the first reading
-  const [message, setMessage] = useState(note || (lastState ? "" : t("status.reading")));
-  const [busy, setBusy] = useState(false);
+  const [shown, setShown] = useState(() => ({
+    state: lastState, busy: waiting > 0,
+    message: note || (waiting > 0 ? t("status.working") : lastState ? "" : t("status.reading")),
+  }));
+  const { state, message, busy } = shown;
 
   useEffect(() => {
-    readers.add(setState);
-    return () => readers.delete(setState);
+    const read = (change) => setShown((before) => ({ ...before, ...change }));
+    readers.add(read);
+    return () => readers.delete(read);
   }, []);
+  const setMessage = (text) => setShown((before) => ({ ...before, message: text }));
 
   // Reads the state again. A reading the user asked for puts the catalog's warning on the status line, or clears it;
   // after an action, the line keeps what the action said.
-  const refresh = (reading) =>
-    Ampify.kit.run(["market", "--json"]).then((result) => {
-      try {
-        publish(JSON.parse(result.out));
-        if (reading) setMessage(lastLine(result.err));
-      } catch {
-        setMessage(t("status.unreadable", { error: lastLine(result.err) || t("status.unreadableReply") }));
-      }
-    }, (error) => setMessage(t("status.unreadable", { error: String(error) })));
+  const refresh = (asked) => readMarket(!asked).then(({ overtaken, said, error }) => {
+    if (overtaken || (asked && waiting > 0)) return;
+    if (error) setMessage(t("status.unreadable", { error }));
+    else if (asked) setMessage(said);
+  });
   const reread = () => {
     setMessage(t("status.reading"));
     return refresh(true);
   };
 
   // One action is one or more ampify commands, stopped at the first failure, then the state read again. The status
-  // line says what happened, or ampify's error as it is. Resolves to true when every command succeeded.
-  const run = (commands, success) => {
-    setBusy(true);
-    setMessage(t("status.working"));
+  // line of every page says what happened, or ampify's error as it is. Resolves to true when every command succeeded;
+  // `done` runs as soon as they have, before the state is read again.
+  const run = (commands, success, done) => {
+    tell({ message: t("status.working") });
     const step = (index) => index === commands.length
       ? Promise.resolve("")
       : Ampify.kit.run(commands[index]).then((result) => result.code === 0
           ? step(index + 1)
           : lastLine(result.err) || lastLine(result.out) || t("status.failedCode", { code: result.code }));
-    return step(0)
+    return inTurn(() => step(0)
       .catch((error) => t("status.failed", { error: String(error) }))
       .then((failure) => {
-        setMessage(failure || success);
-        return refresh().then(() => !failure);
-      })
-      .finally(() => setBusy(false));
         tell({ message: failure || success });
         if (!failure && done) done();
         return !failure;
       }), () => refresh(false));
   };
+  // A button's action, dropped while ampify works: a second click can come before the buttons grey.
+  const runOnce = (commands, success, done) => (waiting > 0 ? Promise.resolve(false) : run(commands, success, done));
 
   // Installing puts the element on: a theme in use, anything else turned on. One with permissions is installed from
   // its detail page, which lists what it may do (the card's button opens it).
@@ -1584,25 +1603,32 @@ function useMarket(onItemPage) {
     install: (item) => {
       const theme = item.kind === "theme";
       const turnOn = theme ? ["theme", "set", item.id] : [item.kind, "enable", item.id];
-      return run([["install", item.id, "--yes"], turnOn],
-                 t(theme ? "done.installedInUse" : "done.installedOn", { name: item.name }));
+      return runOnce([["install", item.id, "--yes"], turnOn],
+                     t(theme ? "done.installedInUse" : "done.installedOn", { name: item.name }));
     },
-    update: (item) => run([["update", item.id, "--yes"]], t("done.updated", { name: item.name, version: item.entry.version })),
-    use: (item, scheme) => run([["theme", "set", item.id].concat(scheme ? ["--scheme", scheme] : [])],
-                               scheme ? t("done.inUseScheme", { name: item.name, scheme }) : t("done.inUse", { name: item.name })),
-    clearTheme: () => run([["theme", "clear"]], t("done.appleLook")),
-    toggle: (item, on) => run([[item.kind, on ? "enable" : "disable", item.id]], t(on ? "done.on" : "done.off", { name: item.name })),
+    update: (item) => runOnce([["update", item.id, "--yes"]], t("done.updated", { name: item.name, version: item.entry.version })),
+    use: (item, scheme) => runOnce([["theme", "set", item.id].concat(scheme ? ["--scheme", scheme] : [])],
+                                   scheme ? t("done.inUseScheme", { name: item.name, scheme }) : t("done.inUse", { name: item.name })),
+    clearTheme: () => runOnce([["theme", "clear"]], t("done.appleLook")),
+    toggle: (item, on) => runOnce([[item.kind, on ? "enable" : "disable", item.id]], t(on ? "done.on" : "done.off", { name: item.name })),
     setting: (item, setting, label, value) => run([["settings", item.kind, item.id, setting.key, value]],
                                                   t("done.setting", { name: item.name, setting: label })),
     // Removed, the element has no detail page left: the list says so.
     remove: (item) => {
       const note = t("done.removed", { name: item.name });
-      return run([["remove", item.id, "--yes"]], note).then((ok) => ok && goTo(LIST_PAGE, note));
+      // Back as soon as ampify has removed it: the reading that follows asks the catalog, which can take long enough
+      // for the person to open another page, and going back then would pull them out of it.
+      return runOnce([["remove", item.id, "--yes"]], note, () => {
+        const installed = lastState.installed.filter((copy) => copy.kind !== item.kind || copy.id !== item.id);
+        publish({ ...lastState, installed });
+        goTo(LIST_PAGE, note);
+      });
     },
   };
 
   useEffect(() => {
-    if (!onItemPage || !lastState) refresh(!note);
+    // While an action runs, its own reading follows: one more would only run beside it.
+    if (!lastState || (!onItemPage && waiting === 0)) refresh(!note);
   }, []);
 
   // settings.txt may say "none" for no theme, as the kernel reads it.
@@ -1641,7 +1667,12 @@ function Marketplace() {
     setPage(0);
   };
 
-  if (!state) return h("stack", { gap: 12 }, h(Text, null, message));
+  // Still being read, or the first reading failed: Refresh asks again.
+  if (!state) {
+    return h("stack", { gap: 12 }, h(Text, null, message),
+      h("row", null, h(Button, { label: t("action.refresh"), disabled: busy || message === t("status.reading"),
+                                 onClick: reread }), h("stack", { grow: true })));
+  }
 
   const items = itemsOf(state);
   const current = TABS.includes(tab) ? tab : TABS[0];

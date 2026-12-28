@@ -22,8 +22,11 @@ bool IsKitCommandAllowed(const std::vector<std::string>& arguments) {
     if (!known) return false;
     // `update` alone updates the kit itself; with an id it updates one element, which is all the page needs.
     if (arguments.front() == "update" && (arguments.size() < 2 || arguments[1].starts_with("-"))) return false;
+    // `settings <kind> <id> <key> ""` empties a text setting. Nowhere else does an empty argument mean anything.
+    const bool emptiesSetting = arguments.front() == "settings" && arguments.size() == 5 && arguments.back().empty();
     for (const std::string& argument : arguments) {
-        if (argument.empty() || argument.size() > 200) return false;
+        if (argument.empty() && !(emptiesSetting && &argument == &arguments.back())) return false;
+        if (argument.size() > 200) return false;
         if (argument.starts_with("--") && argument != "--yes" && argument != "--json" && argument != "--scheme") {
             return false;  // --kit-dir, --catalog, --install-dir... stay out of a page's reach
         }
