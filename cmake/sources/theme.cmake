@@ -23,9 +23,11 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/replay.cpp
     src/core/theme/replay_contrast.cpp
     src/core/theme/retired.cpp
+    src/core/theme/rule_index.cpp
     src/core/theme/selector.cpp
     src/core/theme/setting_reach.cpp
     src/core/theme/session.cpp
+    src/core/theme/tree_part.cpp
     src/core/theme/theme.cpp
     src/core/theme/theme_colours.cpp
     src/core/theme/theme_derived.cpp

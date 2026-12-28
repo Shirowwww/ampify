@@ -46,6 +46,9 @@ public:
     // scrolling) between two ticks. Does nothing before the first tick or when nothing is applied.
     void Reapply(TreeBackend& tree);
 
+    // The same for the rows built since the last snapshot alone (TreeBackend::SnapshotRows). False when it takes Reapply.
+    bool ReapplyRows(TreeBackend& tree);
+
     bool Active() const { return m_engine.Active(); }
     // How many values the last Tick or Reapply wrote (0 when nothing is applied).
     int LastApplied() const { return m_lastApplied; }

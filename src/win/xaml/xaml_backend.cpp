@@ -245,12 +245,6 @@ bool PageBuilt(const xaml::DependencyObject& page) {
     return false;
 }
 
-// The header of a playlist's page, an album's or an editorial playlist's of Apple (.album-header in builtins.cpp).
-bool IsPageHeader(const std::string& name) {
-    return name == "ContainerDetailHeaderLockupRegularContent" || name == "AlbumDetailHeaderLockupContent" ||
-           name == "PlaylistDetailHeaderLockupContent";
-}
-
 }  // namespace
 
 // The system draws the caption buttons from the title bar's colours, not from the XAML tree, and Apple Music sets them
@@ -378,320 +372,9 @@ IInspectable XamlTreeBackend::Restore(const theme::Value& token) const {
     return it == m_kept.end() ? IInspectable{nullptr} : it->second;
 }
 
-std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
-    std::vector<theme::NodeInfo> nodes;
-    m_elements.clear();
-    m_held.clear();
-
-    if (WindowClosed()) return nodes;
-    xaml::Window window = m_window.get();  // the window of m_role, from AMP.Utils (Attach)
-    if (!window) window = AppWindowOf(m_role);
-    if (!window) return nodes;
-    xaml::UIElement content = window.Content();
-    if (!content) return nodes;
-    // A popup this pass finds first may still be filling in: it gets its passes as if the check had found it. A popup
-    // torn down meanwhile can throw: the walk of the window still runs.
-    try {
-        if (m_pass) WatchPopups(content);
-        if (LearnPopups(content.XamlRoot())) SchedulePass(1);
-    } catch (...) {
-    }
-
-    // Preorder walk with an explicit stack. A parent is added before its children, as the engine expects. The window's
-    // content comes first, then each popup as a root of its own.
-    struct Pending {
-        xaml::DependencyObject object;
-        int parent;
-        int depth;
-        int position;
-        int siblings;
-        bool player = false;        // in one of Apple's player windows
-        bool panelArtwork = false;  // the song's cover in a panel of Ampify's, alone: its panel is not a theme's
-    };
-    std::vector<Pending> stack;
-    if (m_role == WindowRole::Main) {
-        for (const controls::Border& frame : playing_views::PanelArtworks()) stack.push_back({frame, -1, 0, 0, 1, false, true});
-    }
-    for (auto it = m_popups.rbegin(); it != m_popups.rend(); ++it) {
-        if (primitives::Popup popup = it->get()) stack.push_back({popup, -1, 0, 0, 1});
-    }
-    // Apple's full-screen player is a window of its own on this same thread: its content is a root as well, so themes
-    // reach it. A window on another thread (the mini player) cannot be walked from here: it has a backend of its own.
-    for (WindowRole role : {WindowRole::Player, WindowRole::Mini}) {
-        if (m_role != WindowRole::Main) break;
-        try {
-            xaml::Window other = AppWindowOf(role);
-            if (!other || other == window || !other.DispatcherQueue().HasThreadAccess()) continue;
-            if (xaml::UIElement root = other.Content()) stack.push_back({root, -1, 0, 0, 1, true});
-        } catch (...) {
-            // A window of another thread, or one closing, is not walked.
-        }
-    }
-    // A player window's own content stays a player's tree: only selectors that name the player reach it, as above.
-    stack.push_back({content, -1, 0, 0, 1, m_role != WindowRole::Main});
-    std::set<void*> popupsSeen;  // a popup of the window's tree, reached there first, is not walked twice
-    std::set<theme::NodeId> decorPanels;  // their ::before and ::after images are left out, so no selector meets them
-    for (const auto& [key, decor] : m_decors) decorPanels.insert(key.first);
-    std::vector<int> playingBars;  // the visible Grid#NowPlayingIndicator of list rows (MarkPlayingRows)
-    std::vector<xaml::FrameworkElement> dancing;  // Apple's bars beside a song, on every row (SetPlayingBars)
-    std::vector<xaml::FrameworkElement> videos;   // what draws Apple's moving artworks (BlendVideos)
-    std::vector<int> litDots;      // the lit dots under Apple's mode buttons (MarkCheckedByDot)
-    int lcdDepth = -1;
-    xaml::FrameworkElement lcdArtwork{nullptr};  // the play bar's HoverGrid#ThumbnailHoverGrid (KeepArtworkPassthrough)
-    xaml::FrameworkElement paneRoot{nullptr};    // the sidebar's Grid#PaneRoot, for the same
-    int paneDepth = -1;                          // its depth while the walk is inside it
-    std::vector<xaml::FrameworkElement> paneButtons;  // Ampify's own buttons in it (header entry, pin), for the same
-    int headerDepth = -1;
-    media::ImageSource artwork{nullptr};
-    controls::Image artworkImage{nullptr};
-    controls::Image pageImage{nullptr};
-    // :idle. A first song changes the play bar, and that change asks for a pass, so the times come back with it.
-    m_idle = CurrentNowPlaying().trackKey.empty();
-    while (!stack.empty()) {
-        Pending item = stack.back();
-        stack.pop_back();
-        auto popup = item.object.try_as<primitives::Popup>();
-        if (popup && !popupsSeen.insert(winrt::get_abi(popup.as<winrt::Windows::Foundation::IUnknown>())).second) continue;
-        if (IsStandIn(item.object)) continue;  // it bears a moved element's name: no selector must meet it
-
-        theme::NodeInfo node;
-        node.id = reinterpret_cast<std::uint64_t>(winrt::get_abi(item.object));
-        node.fullType = Utf8(winrt::get_class_name(item.object));
-        node.type = ShortName(node.fullType);
-        if (auto element = item.object.try_as<xaml::FrameworkElement>()) node.name = Utf8(element.Name());
-        // Apple Music 1.1792 gives its sidebar entries no x:Name but a stable AutomationId (Sidebar_Home...): that
-        // stands for the name, so NavigationViewItem#Sidebar_Home and sidebar.json reach them in every language.
-        if (node.name.empty() && item.object.try_as<controls::NavigationViewItemBase>()) {
-            node.name = Utf8(xaml::Automation::AutomationProperties::GetAutomationId(item.object));
-        }
-        if (item.panelArtwork) node.name = uirender::kPanelArtworkName;
-        if (node.type == "BouncyBarControl") dancing.push_back(item.object.as<xaml::FrameworkElement>());
-        if (node.type == "MediaPlayerPresenter") videos.push_back(item.object.as<xaml::FrameworkElement>());
-        // Ampify's app pages sit beside Apple's frame but stay out of themes, as when they lived in a popup: the kit
-        // renderer owns their values.
-        if (node.name == "AMPIFY_PageHost" || node.name == kLargeArtworkLoaderName || node.name == kEffectHostName ||
-            node.name == kMixLayerName || node.name == kMixLabelName) {
-            continue;
-        }
-        if (auto text = item.object.try_as<controls::TextBlock>()) node.icon = IsIconText(text.Text());
-        if (auto panel = item.object.try_as<controls::Panel>()) node.panel = TakesDecor(panel);
-        if (m_watchStates) TakeStates(item.object, node);
-        node.parent = item.parent;
-        node.depth = item.depth;
-        node.position = item.position;
-        node.siblings = item.siblings;
-        node.player = item.player;
-        // The play bar's artwork: the first Image#StaticArtwork under NowPlayingControl#LCD.
-        if (lcdDepth >= 0 && item.depth <= lcdDepth) lcdDepth = -1;
-        if (node.name == "LCD" && node.type == "NowPlayingControl") lcdDepth = item.depth;
-        if (lcdDepth >= 0 && !lcdArtwork && !item.player && node.name == "ThumbnailHoverGrid") {
-            lcdArtwork = item.object.try_as<xaml::FrameworkElement>();
-        }
-        if (paneDepth >= 0 && item.depth <= paneDepth) paneDepth = -1;
-        if (!paneRoot && !item.player && node.name == "PaneRoot") {
-            paneRoot = item.object.try_as<xaml::FrameworkElement>();
-            if (paneRoot) paneDepth = item.depth;
-        } else if (paneDepth >= 0 && node.name.starts_with("AMPIFY_")) {
-            if (auto button = item.object.try_as<primitives::ButtonBase>()) paneButtons.push_back(button);
-        }
-        if (lcdDepth >= 0 && !artwork && node.name == "StaticArtwork") {
-            if (auto image = item.object.try_as<controls::Image>()) {
-                artwork = image.Source();
-                artworkImage = image;
-            }
-        }
-        // The artwork of the album or playlist on screen: the first Image#StaticArtwork of its page's header.
-        if (headerDepth >= 0 && item.depth <= headerDepth) headerDepth = -1;
-        if (node.type == "Grid" && IsPageHeader(node.name)) headerDepth = item.depth;
-        if (headerDepth >= 0 && !pageImage && node.name == "StaticArtwork") pageImage = item.object.try_as<controls::Image>();
-
-        int index = static_cast<int>(nodes.size());
-        if (node.name == "NowPlayingIndicator") {
-            auto element = item.object.try_as<xaml::UIElement>();
-            if (element && element.Visibility() == xaml::Visibility::Visible) playingBars.push_back(index);
-        }
-        if (m_watchStates && node.name.size() > 3 && node.name.ends_with("Dot")) {
-            if (auto dot = item.object.try_as<xaml::FrameworkElement>()) {
-                if (DotLit(dot)) {
-                    litDots.push_back(index);
-                    TintDot(dot);
-                }
-                WatchDot(dot, node.id);
-            }
-        }
-        nodes.push_back(node);
-        auto [kept, added] = m_elements.emplace(node.id, winrt::weak_ref<xaml::DependencyObject>(item.object));
-        if (added && !kept->second.get()) m_held.insert_or_assign(node.id, item.object);
-        if (m_pass) Watch(item.object, node.id, node.type);
-
-        if (item.panelArtwork) continue;
-        int count = media::VisualTreeHelper::GetChildrenCount(item.object);
-        if (decorPanels.count(node.id)) {
-            std::vector<xaml::DependencyObject> own;
-            for (int i = 0; i < count; i++) {
-                xaml::DependencyObject child = media::VisualTreeHelper::GetChild(item.object, i);
-                if (!IsDecor(child)) own.push_back(child);
-            }
-            const int shown = static_cast<int>(own.size());
-            for (int i = shown - 1; i >= 0; i--) {
-                stack.push_back({own[i], index, item.depth + 1, i, shown, item.player});
-            }
-        } else {
-            for (int i = count - 1; i >= 0; i--) {
-                stack.push_back(
-                    {media::VisualTreeHelper::GetChild(item.object, i), index, item.depth + 1, i, count, item.player});
-            }
-        }
-        // A popup's content is not one of its visual children.
-        if (popup && count == 0) {
-            if (xaml::UIElement child = popup.Child()) stack.push_back({child, index, item.depth + 1, 0, 1, item.player});
-        }
-    }
-
-    theme::MarkPlayingRows(nodes, playingBars);
-    if (m_watchStates) theme::MarkSelectedPresenters(nodes);
-    if (m_watchStates) theme::MarkCheckedByDot(nodes, litDots);
-    if (m_role == WindowRole::Main) {
-        KeepArtworkCaps();  // its map belongs to the main window's thread
-        KeepArtworkPassthrough(lcdArtwork, paneRoot, paneButtons);
-        KeepVeilOnArtwork(lcdArtwork);
-        SetPlayingBars(std::move(dancing));
-        BlendVideos(videos);
-    }
-
-    // What Ampify remembers of destroyed elements cannot be used any more: a long session stays small.
-    for (auto it = m_written.begin(); it != m_written.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        m_translations.erase(it->first.first);
-        m_clipSizes.erase(it->first.first);
-        it = m_written.erase(it);
-    }
-    // A part rebuilt by its template leaves its control behind: the keys it held there go back to Apple Music's.
-    std::vector<std::pair<theme::NodeId, std::string>> gone;
-    for (const auto& [entry, held] : m_heldStates) {
-        if (!held.element.get()) gone.push_back(entry);
-    }
-    for (const auto& [id, property] : gone) ReleaseStates(id, property);
-    std::erase_if(m_checked, [](const auto& entry) { return !entry.second.control.get(); });
-    FollowArtwork(artworkImage, artwork);
-    if (artworkImage) {
-        FollowArtworkImage(artworkImage);
-        SampleArtwork(artworkImage);
-    }
-    if (pageImage) SampleArtwork(pageImage, kPageArtworkPrefix);
-    std::erase_if(m_watched, [](const auto& entry) { return !entry.second.get(); });
-    std::erase_if(m_stateWatched, [](const auto& entry) { return !entry.second.get(); });
-    std::erase_if(m_touched, [](const auto& entry) { return !entry.second.get(); });
-    DropDeadHolds();
-    m_paneCorners.Sweep();
-    m_gradientFit.Sweep();
-    m_ownColours.Sweep();
-    m_blur.Sweep();
-    m_widthGlides.Sweep();
-    std::erase_if(m_decors, [this](const auto& entry) {
-        if (entry.second.panel.get()) return false;
-        m_bars.Drop(entry.second.picture);
-        m_animations.Forget(entry.second.imageId);
-        m_blur.Forget(entry.second.imageId);
-        m_mover.Forget(entry.second.imageId);
-        return true;
-    });
-    for (auto it = m_hoverHandlers.begin(); it != m_hoverHandlers.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        m_hover.Forget(it->first, *this);
-        it = m_hoverHandlers.erase(it);
-    }
-    m_animations.Sweep([this](theme::NodeId id) {
-        return std::any_of(m_decors.begin(), m_decors.end(), [id](const auto& entry) { return entry.second.imageId == id; });
-    });
-    return nodes;
-}
-
-// :checked, :selected and :disabled as the control says them. A change of toggle or selection asks for a pass at once;
-// a control that turns disabled is seen at the next pass (watching IsEnabled would put a handler on every control).
-void XamlTreeBackend::TakeStates(const xaml::DependencyObject& object, theme::NodeInfo& node) {
-    xaml::DependencyProperty watched{nullptr};
-    if (auto toggle = object.try_as<primitives::ToggleButton>()) {
-        auto checked = toggle.IsChecked();
-        node.checked = checked && checked.Value();
-        watched = primitives::ToggleButton::IsCheckedProperty();
-    } else if (auto toggleSwitch = object.try_as<controls::ToggleSwitch>()) {
-        node.checked = toggleSwitch.IsOn();
-        watched = controls::ToggleSwitch::IsOnProperty();
-    } else if (auto item = object.try_as<primitives::SelectorItem>()) {
-        node.selected = item.IsSelected();
-        watched = primitives::SelectorItem::IsSelectedProperty();
-    } else if (auto entry = object.try_as<controls::NavigationViewItemBase>()) {
-        node.selected = entry.IsSelected();
-        watched = controls::NavigationViewItemBase::IsSelectedProperty();
-    }
-    if (auto control = object.try_as<controls::Control>()) node.disabled = !control.IsEnabled();
-    node.idle = m_idle;
-    if (!watched) return;
-    if (auto known = m_stateWatched.find(node.id); known != m_stateWatched.end() && known->second.get() == object) return;
-    std::weak_ptr<bool> alive = m_alive;
-    try {
-        object.RegisterPropertyChangedCallback(watched, [this, alive](xaml::DependencyObject const&, xaml::DependencyProperty const&) {
-            // The handler runs inside Apple Music's XAML: SchedulePass lets nothing escape, and the weak pointer makes
-            // it do nothing once the backend is gone, as for the other watchers.
-            if (!alive.expired() && m_watchStates) SchedulePass(0);
-        });
-        m_stateWatched[node.id] = winrt::make_weak(object);
-    } catch (...) {
-        // A control being torn down refuses the callback: its state is read again at the next pass.
-    }
-}
-
-// A mode button's dot asks for a pass when Apple lights or clears it: its fill (replaced, or its colour changed),
-// opacity or visibility. Once per dot, as TakeStates.
-void XamlTreeBackend::WatchDot(const xaml::FrameworkElement& dot, theme::NodeId id) {
-    if (auto known = m_stateWatched.find(id); known != m_stateWatched.end() && known->second.get() == dot) return;
-    std::weak_ptr<bool> alive = m_alive;
-    auto changed = [this, alive](xaml::DependencyObject const&, xaml::DependencyProperty const&) {
-        if (!alive.expired() && m_watchStates) SchedulePass(0);
-    };
-    try {
-        dot.RegisterPropertyChangedCallback(xaml::UIElement::OpacityProperty(), changed);
-        dot.RegisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), changed);
-        if (auto shape = dot.try_as<xaml::Shapes::Shape>()) {
-            shape.RegisterPropertyChangedCallback(xaml::Shapes::Shape::FillProperty(), changed);
-            if (auto fill = shape.Fill().try_as<media::SolidColorBrush>()) {
-                fill.RegisterPropertyChangedCallback(media::SolidColorBrush::ColorProperty(), changed);
-            }
-        }
-        m_stateWatched[id] = winrt::make_weak(dot.as<xaml::DependencyObject>());
-    } catch (...) {
-        // A dot being torn down refuses the callback: it is read again at the next pass.
-    }
-}
-
-// A lit dot keeps the brush its visual state read before the theme's accent came. The brush itself takes the accent: a
-// Fill set on the dot would outlive the state and leave it lit once the mode is off.
-void XamlTreeBackend::TintDot(const xaml::FrameworkElement& dot) {
-    auto accent = m_ownBrushes.find(kAccentKey);
-    if (!m_addedKeys.count(kAccentKey) || accent == m_ownBrushes.end() || !accent->second) return;
-    auto shape = dot.try_as<xaml::Shapes::Shape>();
-    auto fill = shape ? shape.Fill().try_as<media::SolidColorBrush>() : nullptr;
-    if (!fill || fill == accent->second || fill.Color() == accent->second.Color()) return;
-    const bool known = std::any_of(m_dotBrushes.begin(), m_dotBrushes.end(), [&](const auto& kept) { return kept.first == fill; });
-    if (!known) m_dotBrushes.emplace_back(fill, fill.Color());
-    fill.Color(accent->second.Color());
-}
-
-// The theme's accent is gone: the dots' brushes take Apple's colour back.
-void XamlTreeBackend::GiveBackDots() {
-    for (const auto& [brush, colour] : m_dotBrushes) brush.Color(colour);
-    m_dotBrushes.clear();
-}
-
-void XamlTreeBackend::WatchChanges(std::function<void()> pass) {
+void XamlTreeBackend::WatchChanges(std::function<void()> pass, std::function<bool()> rows) {
     m_pass = std::move(pass);
+    m_rowsPass = std::move(rows);
 }
 
 void XamlTreeBackend::Watch(const xaml::DependencyObject& object, theme::NodeId id, const std::string& type) {
@@ -712,12 +395,22 @@ void XamlTreeBackend::Watch(const xaml::DependencyObject& object, theme::NodeId 
                 }
             });
         } else if (auto list = object.try_as<controls::ListViewBase>()) {
-            list.ContainerContentChanging([this, alive](auto const&, auto const&) noexcept {
-                if (!alive.expired()) SchedulePass(0);
+            list.ContainerContentChanging([this, alive](auto const&, auto const& args) noexcept {
+                if (alive.expired()) return;
+                try {
+                    if (!args.InRecycleQueue()) RowBuilt(args.ItemContainer());
+                } catch (...) {
+                    SchedulePass(0);
+                }
             });
         } else if (auto repeater = object.try_as<controls::ItemsRepeater>()) {
-            repeater.ElementPrepared([this, alive](auto const&, auto const&) noexcept {
-                if (!alive.expired()) SchedulePass(0);
+            repeater.ElementPrepared([this, alive](auto const&, auto const& args) noexcept {
+                if (alive.expired()) return;
+                try {
+                    RowBuilt(args.Element());
+                } catch (...) {
+                    SchedulePass(0);
+                }
             });
         } else {
             return;
@@ -771,41 +464,66 @@ void XamlTreeBackend::GaveBack(theme::NodeId id, std::string_view property) {
 }
 
 void XamlTreeBackend::SchedulePass(int followUps) noexcept {
-    // 60 ms groups the events of one scroll step or one page build; the follow-ups catch a page that fills in later
-    // (its data arrives after the navigation).
-    constexpr auto kSoon = std::chrono::milliseconds(60);
     try {
         if (WindowClosed() || !m_pass) return;
-        m_followUps = std::max(m_followUps, followUps);
-        if (!m_passTimer) {
-            xaml::Window window = m_window.get();
-            if (!window) return;
-            m_passTimer = window.DispatcherQueue().CreateTimer();
-            m_passTimer.IsRepeating(false);
-            std::weak_ptr<bool> alive = m_alive;
-            OnUiTick(m_passTimer, [this, alive](auto const&, auto const&) noexcept {
-                if (!alive.expired()) RunPass();
-            });
-        }
-        if (m_passTimer.IsRunning()) {
-            if (!m_followUpDue) return;  // a pass is already due: this change rides along
-            m_followUps++;               // it comes sooner, and the follow-up after it
-            m_passTimer.Stop();
-        }
-        m_followUpDue = false;
-        m_passTimer.Interval(kSoon);
-        m_passTimer.Start();
+        m_wholeDue = true;
+        StartPassTimer(followUps);
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }
+}
+
+// A row that scrolling builds or fills again. Only the rows are gone over while they keep coming; the follow-up goes
+// over the whole window once they stop.
+void XamlTreeBackend::RowBuilt(const xaml::DependencyObject& row) noexcept {
+    try {
+        if (!m_rowsPass || !row) {
+            SchedulePass(0);
+            return;
+        }
+        if (WindowClosed()) return;
+        m_changedRows.push_back(winrt::make_weak(row));
+        StartPassTimer(1);
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
+void XamlTreeBackend::StartPassTimer(int followUps) {
+    // 60 ms groups the events of one scroll step or one page build; the follow-ups catch a page that fills in later
+    // (its data arrives after the navigation).
+    constexpr auto kSoon = std::chrono::milliseconds(60);
+    m_followUps = std::max(m_followUps, followUps);
+    if (!m_passTimer) {
+        xaml::Window window = m_window.get();
+        if (!window) return;
+        m_passTimer = window.DispatcherQueue().CreateTimer();
+        m_passTimer.IsRepeating(false);
+        std::weak_ptr<bool> alive = m_alive;
+        OnUiTick(m_passTimer, [this, alive](auto const&, auto const&) noexcept {
+            if (!alive.expired()) RunPass();
+        });
+    }
+    if (m_passTimer.IsRunning()) {
+        if (!m_followUpDue) return;  // a pass is already due: this change rides along
+        m_followUps++;               // it comes sooner, and the follow-up after it
+        m_passTimer.Stop();
+    }
+    m_followUpDue = false;
+    m_passTimer.Interval(kSoon);
+    m_passTimer.Start();
 }
 
 void XamlTreeBackend::RunPass() noexcept {
     constexpr auto kFollowUp = std::chrono::milliseconds(450);
     try {
         if (WindowClosed() || !m_pass) return;
-        m_followUpDue = false;
-        ApplyPass();
+        const bool whole = std::exchange(m_followUpDue, false) || std::exchange(m_wholeDue, false);
+        if (whole || !PassOverRows()) {
+            m_wholeDue = false;
+            m_changedRows.clear();
+            ApplyPass();
+        }
         if (m_followUps > 0 && m_passTimer) {
             m_followUps--;
             m_followUpDue = true;
@@ -814,6 +532,16 @@ void XamlTreeBackend::RunPass() noexcept {
         }
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
+    }
+}
+
+bool XamlTreeBackend::PassOverRows() noexcept {
+    try {
+        if (m_inPass) return true;  // never while a timer runs: the follow-up comes all the same
+        Passing mark(*this);
+        return m_rowsPass();
+    } catch (...) {
+        return false;  // a row torn down meanwhile: the whole pass is due
     }
 }
 

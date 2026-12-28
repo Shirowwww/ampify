@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <deque>
 #include <iterator>
 #include <optional>
 #include <vector>
@@ -9,6 +10,7 @@
 #include "css_values.hpp"
 #include "pane.hpp"
 #include "properties.hpp"
+#include "rule_index.hpp"
 
 namespace ampify::theme {
 
@@ -78,43 +80,6 @@ std::string WatchedName(const NodeInfo& node, NodeId watch, const std::vector<No
     return "a sibling";
 }
 
-// The assignments grouped by the last compound of their selector (the element that receives them): by #name when it
-// has one, else by type, else in `any`. An element then only tries the groups of its own name and type, instead of
-// every rule of the theme: a pass over Apple Music's ~5000 elements stays short.
-struct RuleIndex {
-    std::map<std::string, std::vector<const Assignment*>, std::less<>> byName;
-    std::map<std::string, std::vector<const Assignment*>, std::less<>> byType;
-    std::vector<const Assignment*> any;
-
-    explicit RuleIndex(const std::vector<Assignment>& assignments) {
-        for (const Assignment& assignment : assignments) {
-            if (assignment.selector.parts.empty()) continue;
-            const Compound& last = assignment.selector.parts.back();
-            if (!last.name.empty()) {
-                byName[last.name].push_back(&assignment);
-            } else if (!last.type.empty()) {
-                byType[last.type].push_back(&assignment);
-            } else {
-                any.push_back(&assignment);
-            }
-        }
-    }
-
-    template <typename Visit>
-    void ForCandidates(const NodeInfo& node, Visit&& visit) const {
-        auto group = [&](const auto& map, const std::string& key) {
-            if (key.empty()) return;
-            if (auto it = map.find(key); it != map.end()) {
-                for (const Assignment* assignment : it->second) visit(*assignment);
-            }
-        };
-        group(byName, node.name);
-        group(byType, node.type);
-        if (node.fullType != node.type) group(byType, node.fullType);
-        for (const Assignment* assignment : any) visit(*assignment);
-    }
-};
-
 // Each @media condition of the theme once, for TreeBackend::WatchSize.
 std::vector<MediaQuery> MediaQueries(const Theme& theme) {
     std::vector<MediaQuery> queries;
@@ -165,14 +130,24 @@ ThemeEngine::Report ThemeEngine::Apply(const Theme& theme, TreeBackend& tree) {
 
     // What the engine must give back to an element stays while the element exists, in the interface or out of it (the
     // entries of a closed menu). The elements that are gone are forgotten, so a long session stays small.
-    std::set<NodeId> live;
-    for (const NodeInfo& node : nodes) live.insert(node.id);
-    std::map<NodeId, bool> absent;  // the elements missing from this snapshot, and whether they still exist
+    const std::vector<NodeId> remembered = Remembered();
+    std::vector<char> alive(remembered.size(), 0);
+    std::vector<char> known(nodes.size(), 0);  // per element of the snapshot: the engine remembers something of it
+    for (size_t position = 0; position < nodes.size(); position++) {
+        const auto found = std::lower_bound(remembered.begin(), remembered.end(), nodes[position].id);
+        if (found == remembered.end() || *found != nodes[position].id) continue;
+        if (nodes[position].reborn) {
+            ForgetElement(nodes[position].id, tree);
+            continue;
+        }
+        known[position] = 1;
+        alive[static_cast<size_t>(found - remembered.begin())] = 1;
+    }
+    for (size_t i = 0; i < remembered.size(); i++) {
+        if (!alive[i]) alive[i] = tree.Alive(remembered[i]) ? 1 : 0;
+    }
     auto kept = [&](NodeId id) {
-        if (live.count(id)) return true;
-        auto [it, fresh] = absent.try_emplace(id, false);
-        if (fresh) it->second = tree.Alive(id);
-        return it->second;
+        return alive[static_cast<size_t>(std::lower_bound(remembered.begin(), remembered.end(), id) - remembered.begin())] != 0;
     };
     for (auto it = m_originals.begin(); it != m_originals.end();) {
         it = kept(it->first.first) ? std::next(it) : m_originals.erase(it);
@@ -185,7 +160,7 @@ ThemeEngine::Report ThemeEngine::Apply(const Theme& theme, TreeBackend& tree) {
 
     ApplyDictionary(theme, tree, report);
     ApplyResources(theme, tree, report);
-    ApplyAssignments(theme, tree, nodes, report);
+    ApplyAssignments(theme, tree, nodes, known, nullptr, report);
     m_active = true;
 
     const bool summarised = report.applied > 0 && m_passes <= kSummarisedPasses;
@@ -197,22 +172,94 @@ ThemeEngine::Report ThemeEngine::Apply(const Theme& theme, TreeBackend& tree) {
     return report;
 }
 
-void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const std::vector<NodeInfo>& nodes,
-                                   Report& report) {
+std::optional<ThemeEngine::Report> ThemeEngine::ApplyRows(const Theme& theme, TreeBackend& tree, const TreePart& part) {
+    if (!m_active) return std::nullopt;
+    Report report;
+    m_detailed = false;
+    m_written.clear();
+    const std::vector<NodeInfo>& nodes = part.nodes;
+    const std::vector<NodeId> remembered = Remembered();
+    std::vector<Visit> visited(nodes.size(), Visit::No);
+    std::vector<char> known(nodes.size(), 0);
+    for (size_t position = 0; position < nodes.size(); position++) {
+        if (!part.fresh[position]) continue;
+        for (int at = static_cast<int>(position); at >= 0 && visited[at] == Visit::No; at = nodes[at].parent) {
+            visited[at] = part.fresh[at] ? Visit::Row : Visit::Above;
+            if (!std::binary_search(remembered.begin(), remembered.end(), nodes[at].id)) continue;
+            if (nodes[at].reborn && part.fresh[at]) {
+                ForgetElement(nodes[at].id, tree);
+            } else {
+                known[at] = 1;
+            }
+        }
+    }
+    if (!ApplyAssignments(theme, tree, nodes, known, &visited, report)) return std::nullopt;
+    return report;
+}
+
+// A new element took the address of one that is gone: the originals of that one are not its own to get back.
+void ThemeEngine::ForgetElement(NodeId id, TreeBackend& tree) {
+    const auto dropAll = [id](auto& byProperty) {
+        auto first = byProperty.lower_bound({id, std::string()});
+        auto last = first;
+        while (last != byProperty.end() && last->first.first == id) ++last;
+        byProperty.erase(first, last);
+    };
+    dropAll(m_originals);
+    dropAll(m_baseSizes);
+    std::erase_if(m_moves, [id](const Move& move) { return move.id == id; });
+    std::erase_if(m_reparents, [id](const Reparent& move) { return move.id == id; });
+    m_hovers.erase(id);
+    ForgetDecors([id](NodeId other) { return other != id; }, tree);
+}
+
+std::vector<NodeId> ThemeEngine::Remembered() const {
+    std::vector<NodeId> ids;
+    for (const auto& entry : m_originals) ids.push_back(entry.first.first);
+    for (const auto& entry : m_baseSizes) ids.push_back(entry.first.first);
+    for (const Move& move : m_moves) ids.push_back(move.id);
+    for (const Reparent& move : m_reparents) ids.push_back(move.id);
+    for (const auto& entry : m_hovers) ids.push_back(entry.first);
+    for (const auto& entry : m_decors) ids.push_back(entry.first.first);
+    std::sort(ids.begin(), ids.end());
+    ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+    return ids;
+}
+
+bool ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const std::vector<NodeInfo>& nodes,
+                                   const std::vector<char>& known, const std::vector<Visit>* visited, Report& report) {
     std::vector<PendingMove> pending;
     std::vector<PendingMove> reparents;
-    const RuleIndex index(theme.assignments);
     const std::optional<ViewSize> size = tree.WindowSize();
     const bool darkScheme = DarkScheme(theme, tree);
-    tree.WatchSize(MediaQueries(theme));
-    tree.WatchStates(std::any_of(theme.assignments.begin(), theme.assignments.end(), [](const Assignment& assignment) {
-        return UsesControlStates(assignment.selector.parts);
-    }));
-    std::vector<Winners> inherited(nodes.size());
+    RuleIndex index(theme.assignments, [&](const Assignment& assignment) {
+        if (!assignment.media) return true;
+        return size && assignment.media->Matches(size->width, size->height, size->sidebarFolded) &&
+               assignment.media->MatchesScheme(darkScheme);
+    });
+    index.Start(nodes.size());
+    std::vector<const Assignment*> matching;
+    if (!visited) {
+        tree.WatchSize(MediaQueries(theme));
+        tree.WatchStates(std::any_of(theme.assignments.begin(), theme.assignments.end(), [](const Assignment& assignment) {
+            return UsesControlStates(assignment.selector.parts);
+        }));
+    }
+    // What each element passes to those inside it: most pass on what came from above, one set for all of them.
+    std::vector<const Winners*> inherited(nodes.size(), nullptr);
+    std::deque<Winners> passedOn;
     bool sidebarDimmed = false;
     std::vector<Placement> placed;  // the elements a window inset places
     for (int position = 0; position < static_cast<int>(nodes.size()); position++) {
+        if (visited && (*visited)[position] == Visit::No) continue;
         const NodeInfo& node = nodes[position];
+        matching.clear();
+        index.Collect(nodes, position, matching);
+        const Winners* fromAbove = node.parent >= 0 ? inherited[node.parent] : nullptr;
+        if (matching.empty() && !known[position] && !(fromAbove && IsText(node))) {
+            inherited[position] = fromAbove;  // nothing to give this element, nothing to take back from it
+            continue;
+        }
 
         // The winning declaration for each property of this element, and apart from them those of its states and of
         // its ::before and ::after images.
@@ -224,13 +271,8 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
             auto [it, inserted] = target.try_emplace(key, &assignment);
             if (!inserted && Beats(assignment, *it->second)) it->second = &assignment;
         };
-        index.ForCandidates(node, [&](const Assignment& assignment) {
-            if (assignment.media && !(size && assignment.media->Matches(size->width, size->height, size->sidebarFolded))) {
-                return;
-            }
-            if (assignment.media && !assignment.media->MatchesScheme(darkScheme)) return;
-            if (!Matches(assignment.selector, nodes, position)) return;
-
+        for (const Assignment* matched : matching) {
+            const Assignment& assignment = *matched;
             const Selector& selector = assignment.selector;
             if (selector.pseudo != PseudoElement::None) {
                 keep(decorWinners, std::make_pair(selector.pseudo, assignment.property), assignment);
@@ -244,10 +286,10 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
                 const int watched = own ? -1 : MatchedElement(selector, nodes, position, selector.statePart);
                 keep(stateWinners, std::make_tuple(selector.trigger, assignment.property, watched), assignment);
             }
-        });
+        }
         std::optional<Assignment> fittedWidth;  // `winners` may point to it until the end of this element
         std::optional<Assignment> reachedMargin;  // the same
-        InheritTextValues(node, position, winners, inherited, tree);
+        inherited[position] = InheritTextValues(node, winners, fromAbove, passedOn, tree);
         // A winning `revert` takes its property off, as it came down to a text too: GiveBack puts Apple's value back
         // where the theme had written one.
         std::erase_if(winners, [](const auto& winner) { return winner.second->revert; });
@@ -284,35 +326,45 @@ void ThemeEngine::ApplyAssignments(const Theme& theme, TreeBackend& tree, const 
             ApplyDecors(node, decorWinners, themeDecorWinners, tree, report);
         }
     }
+    if (visited) {
+        const auto ofARow = [&](const PendingMove& move) { return (*visited)[move.node - nodes.data()] == Visit::Row; };
+        return std::none_of(pending.begin(), pending.end(), ofARow) && std::none_of(reparents.begin(), reparents.end(), ofARow);
+    }
     tree.WatchSidebarOverPages(sidebarDimmed);
     tree.WatchPlacement(placed);
     ApplyMoves(pending, tree, report);
     GiveBackReparents(reparents, nodes, tree, report);
     ApplyReparents(reparents, nodes, tree, report);
+    return true;
 }
 
 // A panel (a Grid, a StackPanel) has no colour or font of its own: a rule giving it one means the texts inside, as in
 // CSS. `.shelf-title` names the Grid that holds a shelf's title, so its font goes to the title's texts, while its
 // background and sizes stay on the Grid. A text's own rule wins, the nearest panel wins over those above it, and an
 // element that takes the property itself (a control with its own rule for it) stops what came from above.
-void ThemeEngine::InheritTextValues(const NodeInfo& node, int position, Winners& winners,
-                                    std::vector<Winners>& inherited, TreeBackend& tree) {
-    Winners passed = node.parent >= 0 ? inherited[node.parent] : Winners{};
+const ThemeEngine::Winners* ThemeEngine::InheritTextValues(const NodeInfo& node, Winners& winners, const Winners* fromAbove,
+                                                           std::deque<Winners>& passedOn, TreeBackend& tree) {
+    const Winners* passed = fromAbove;
+    Winners* own = nullptr;  // a set of this element's own, from the first text property it changes
+    auto change = [&]() -> Winners& {
+        if (!own) passed = own = &passedOn.emplace_back(fromAbove ? *fromAbove : Winners{});
+        return *own;
+    };
     for (auto it = winners.begin(); it != winners.end();) {
         if (!IsInheritedTextProperty(it->first)) {
             ++it;
         } else if (node.panel && !tree.Read(node.id, it->first)) {
-            passed[it->first] = it->second;
+            change()[it->first] = it->second;
             it = winners.erase(it);
         } else {
-            passed.erase(it->first);
+            if (passed && passed->count(it->first)) change().erase(it->first);
             ++it;
         }
     }
-    if (IsText(node)) {
-        for (const auto& [property, assignment] : passed) winners.try_emplace(property, assignment);
+    if (passed && IsText(node)) {
+        for (const auto& [property, assignment] : *passed) winners.try_emplace(property, assignment);
     }
-    inherited[position] = std::move(passed);
+    return passed;
 }
 
 // Moves back each element of the snapshot that a `move-to` rule no longer moves: a setting changed, an @media stopped

@@ -59,6 +59,15 @@ void ThemeSession::Reapply(TreeBackend& tree) {
     m_lastApplied = m_composed ? m_engine.Apply(*m_composed, tree).applied : 0;
 }
 
+bool ThemeSession::ReapplyRows(TreeBackend& tree) {
+    if (!m_composed) return true;
+    const TreePart* part = tree.SnapshotRows();
+    const std::optional<ThemeEngine::Report> report = part ? m_engine.ApplyRows(*m_composed, tree, *part) : std::nullopt;
+    if (!report) return false;
+    m_lastApplied = report->applied;
+    return true;
+}
+
 std::optional<Inspection> ThemeSession::Tick(TreeBackend& tree, const SessionRequest& request) {
     if (!m_hasGeneration || request.generation != m_generation || request.themeId != m_themeId) {
         bool sameTheme = m_hasGeneration && request.themeId == m_themeId;

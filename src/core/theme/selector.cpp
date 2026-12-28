@@ -7,9 +7,9 @@ namespace ampify::theme {
 
 namespace {
 
-bool HasInside(const std::vector<Compound>& parts, const std::vector<NodeInfo>& nodes, int index);
+bool HasInside(const std::vector<Compound>& parts, const std::vector<NodeInfo>& nodes, int index, HasAnswers* answers);
 
-bool CompoundMatches(const Compound& compound, const std::vector<NodeInfo>& nodes, int index) {
+bool CompoundMatches(const Compound& compound, const std::vector<NodeInfo>& nodes, int index, HasAnswers* answers) {
     const NodeInfo& node = nodes[index];
     if (!compound.type.empty() && compound.type != node.type && compound.type != node.fullType) return false;
     if (!compound.name.empty() && compound.name != node.name) return false;
@@ -23,10 +23,11 @@ bool CompoundMatches(const Compound& compound, const std::vector<NodeInfo>& node
     if (compound.disabled && !node.disabled) return false;
     if (compound.idle && !node.idle) return false;
     for (const Compound& negated : compound.negations) {
-        if (CompoundMatches(negated, nodes, index)) return false;
+        if (CompoundMatches(negated, nodes, index, answers)) return false;
     }
     for (const std::vector<Compound>& relative : compound.has) {
-        if (!HasInside(relative, nodes, index)) return false;
+        auto search = [&] { return HasInside(relative, nodes, index, answers); };
+        if (!(answers ? answers->Get(relative, index, search) : search())) return false;
     }
     return true;
 }
@@ -51,6 +52,7 @@ struct Match {
     // For :has(), the element the parts are relative to: the match stays inside it, its first part in it (or, for
     // `:has(> X)`, a child of it).
     int scope = -1;
+    HasAnswers* answers = nullptr;
 };
 
 bool MatchFrom(Match& match, size_t part, int index);
@@ -83,7 +85,7 @@ bool MatchBefore(Match& match, size_t part, int index) {
 // `part` is the index of the compound to match against `nodes[index]`. Every caller stops at the first success, so the
 // element recorded for `wanted` belongs to the match that is kept: the nearest one.
 bool MatchFrom(Match& match, size_t part, int index) {
-    if (!CompoundMatches(match.parts[part], match.nodes, index)) return false;
+    if (!CompoundMatches(match.parts[part], match.nodes, index, match.answers)) return false;
     if (part == 0 && match.scope >= 0 && match.parts[0].combinator == Combinator::Child &&
         match.nodes[index].parent != match.scope) {
         return false;
@@ -95,12 +97,13 @@ bool MatchFrom(Match& match, size_t part, int index) {
 
 // The elements inside `index` are those listed after it whose parent is it or one of them: the snapshot lists each
 // element's subtree right after it.
-bool HasInside(const std::vector<Compound>& parts, const std::vector<NodeInfo>& nodes, int index) {
+bool HasInside(const std::vector<Compound>& parts, const std::vector<NodeInfo>& nodes, int index, HasAnswers* answers) {
     if (parts.empty()) return false;
     const int count = static_cast<int>(nodes.size());
     for (int inside = index + 1; inside < count && nodes[inside].parent >= index; inside++) {
         Match match{parts, nodes};
         match.scope = index;
+        match.answers = answers;
         if (MatchFrom(match, parts.size() - 1, inside)) return true;
     }
     return false;
@@ -146,16 +149,30 @@ bool NamesAPlayer(const Selector& selector) {
     return false;
 }
 
-bool Matches(const Selector& selector, const std::vector<NodeInfo>& nodes, int index) {
-    if (selector.parts.empty()) return false;
-    return MatchedElement(selector, nodes, index, selector.parts.size() - 1) >= 0;
+size_t HasAnswers::ClauseOf(const std::vector<Compound>& relative) {
+    auto [clause, added] = m_clauses.try_emplace(&relative, 0);
+    if (!added) return clause->second;
+    size_t same = 0;
+    while (same < m_distinct.size() && *m_distinct[same] != relative) same++;
+    if (same == m_distinct.size()) {
+        m_distinct.push_back(&relative);
+        m_answers.emplace_back();
+    }
+    return clause->second = same;
 }
 
-int MatchedElement(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, size_t part) {
+bool Matches(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, HasAnswers* answers) {
+    if (selector.parts.empty()) return false;
+    return MatchedElement(selector, nodes, index, selector.parts.size() - 1, answers) >= 0;
+}
+
+int MatchedElement(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, size_t part,
+                   HasAnswers* answers) {
     if (selector.parts.empty() || part >= selector.parts.size()) return -1;
     if (index < 0 || index >= static_cast<int>(nodes.size())) return -1;
     if (nodes[index].player && !NamesAPlayer(selector)) return -1;
     Match match{selector.parts, nodes, part};
+    match.answers = answers;
     return MatchFrom(match, selector.parts.size() - 1, index) ? match.found : -1;
 }
 

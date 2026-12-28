@@ -1,5 +1,6 @@
 #include "css.hpp"
 
+#include <algorithm>
 #include <cctype>
 #include <charconv>
 #include <iterator>
@@ -35,13 +36,22 @@ std::string WithoutComments(std::string_view css) {
     return text;
 }
 
-int LineOf(std::string_view text, size_t offset) {
-    int line = 1;
-    for (size_t i = 0; i < offset && i < text.size(); i++) {
-        if (text[i] == '\n') line++;
+// A stylesheet and the places of its line breaks, found once: every declaration asks for its line.
+class Source {
+public:
+    explicit Source(std::string_view text) : m_text(text) {
+        for (size_t at = text.find('\n'); at != std::string_view::npos; at = text.find('\n', at + 1)) m_breaks.push_back(at);
     }
-    return line;
-}
+
+    std::string_view Text() const { return m_text; }
+    int LineOf(size_t offset) const {
+        return 1 + static_cast<int>(std::lower_bound(m_breaks.begin(), m_breaks.end(), offset) - m_breaks.begin());
+    }
+
+private:
+    std::string_view m_text;
+    std::vector<size_t> m_breaks;
+};
 
 
 std::optional<Trigger> StateOf(std::string_view pseudo) {
@@ -229,7 +239,7 @@ std::optional<Combinator> CombinatorOf(char c) {
     return std::nullopt;
 }
 
-std::vector<Declaration> ParseDeclarations(std::string_view body, size_t bodyOffset, const std::string& clean,
+std::vector<Declaration> ParseDeclarations(std::string_view body, size_t bodyOffset, const Source& source,
                                            std::vector<std::string>& problems) {
     std::vector<Declaration> declarations;
     for (std::string_view piece : SplitTopLevel(body, ';')) {
@@ -238,7 +248,7 @@ std::vector<Declaration> ParseDeclarations(std::string_view body, size_t bodyOff
 
         // The text is a view into `body`, so its distance from the start gives its exact offset in the file.
         size_t offset = bodyOffset + static_cast<size_t>(text.data() - body.data());
-        int line = LineOf(clean, offset);
+        int line = source.LineOf(offset);
         size_t colon = text.find(':');
         if (colon == std::string_view::npos) {
             problems.push_back("line " + std::to_string(line) + ": declaration without \":\" ignored");
@@ -365,12 +375,13 @@ std::optional<std::vector<double>> StopOffsets(std::string_view text) {
 // The stops of `@keyframes <name> { ... }`, between its braces at `open` and `close`. A stop it cannot read is reported
 // and skipped. Nothing without a name.
 std::optional<Keyframes> ParseKeyframes(std::string_view name, size_t open, size_t close, int line,
-                                        const std::string& clean, std::vector<std::string>& problems) {
+                                        const Source& source, std::vector<std::string>& problems) {
     name = Unquoted(TrimSpace(name));
     if (name.empty() || name.find_first_of(" \t\r\n\"'(),;") != std::string_view::npos) {
         problems.push_back("line " + std::to_string(line) + ": @keyframes needs a name, such as @keyframes spin, ignored");
         return std::nullopt;
     }
+    const std::string_view clean = source.Text();
     Keyframes block;
     block.name = std::string(name);
     block.line = line;
@@ -380,15 +391,15 @@ std::optional<Keyframes> ParseKeyframes(std::string_view name, size_t open, size
             pos++;
             continue;
         }
-        const std::string where = "line " + std::to_string(LineOf(clean, pos)) + ": ";
+        const std::string where = "line " + std::to_string(source.LineOf(pos)) + ": ";
         size_t brace = clean.find('{', pos);
         size_t end = brace < close ? clean.find('}', brace) : std::string::npos;  // a stop holds declarations only
         if (end == std::string::npos || end > close) {
             problems.push_back(where + "a stop of @keyframes " + block.name + " has no { }, ignored");
             break;
         }
-        std::string_view selector = TrimSpace(std::string_view(clean).substr(pos, brace - pos));
-        std::string_view body = std::string_view(clean).substr(brace + 1, end - brace - 1);
+        std::string_view selector = TrimSpace(clean.substr(pos, brace - pos));
+        std::string_view body = clean.substr(brace + 1, end - brace - 1);
         pos = end + 1;
         std::optional<std::vector<double>> offsets = StopOffsets(selector);
         if (!offsets) {
@@ -398,8 +409,8 @@ std::optional<Keyframes> ParseKeyframes(std::string_view name, size_t open, size
         }
         KeyframeStop stop;
         stop.offsets = std::move(*offsets);
-        stop.line = LineOf(clean, brace);
-        stop.declarations = ParseDeclarations(body, brace + 1, clean, problems);
+        stop.line = source.LineOf(brace);
+        stop.declarations = ParseDeclarations(body, brace + 1, source, problems);
         block.stops.push_back(std::move(stop));
     }
     return block;
@@ -461,13 +472,13 @@ size_t OpenSettingBlock(std::string_view head, size_t open, size_t close, const 
 
 // An at-rule with a block, its head read up to `open`: @media and @setting open a block of rules with a condition,
 // @keyframes adds to `keyframes`, any other is skipped whole. Returns where reading goes on.
-size_t ReadAtRule(std::string_view head, size_t open, int line, const std::string& clean, Scope& scope,
+size_t ReadAtRule(std::string_view head, size_t open, int line, const Source& source, Scope& scope,
                   std::vector<Keyframes>& keyframes, std::vector<std::string>& problems) {
     const std::string where = "line " + std::to_string(line) + ": ";
-    size_t close = MatchingBrace(clean, open);
+    size_t close = MatchingBrace(source.Text(), open);
     if (close == std::string_view::npos) {
         problems.push_back(where + "closing brace missing");
-        return clean.size();
+        return source.Text().size();
     }
     std::string lowered = ToLowerAscii(head);
     for (std::string_view keyword : {std::string_view("@keyframes"), std::string_view("@-webkit-keyframes")}) {
@@ -478,7 +489,7 @@ size_t ReadAtRule(std::string_view head, size_t open, int line, const std::strin
             problems.push_back(where + "@keyframes inside @" + (scope.media ? "media" : "setting") +
                                " is not supported, ignored");
         } else if (std::optional<Keyframes> block =
-                       ParseKeyframes(head.substr(keyword.size()), open, close, line, clean, problems)) {
+                       ParseKeyframes(head.substr(keyword.size()), open, close, line, source, problems)) {
             keyframes.push_back(std::move(*block));
         }
         return close + 1;
@@ -659,7 +670,9 @@ void ReadStatement(std::string_view statement, int line, const Scope& scope, con
 
 Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
     Stylesheet sheet;
-    std::string clean = WithoutComments(WithoutBom(css));
+    const std::string text = WithoutComments(WithoutBom(css));
+    const Source source(text);
+    const std::string_view clean = source.Text();
     size_t pos = 0;
     Scope scope;  // the @media and @setting blocks open here
 
@@ -677,12 +690,12 @@ Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
         }
 
         size_t open = clean.find('{', pos);
-        int line = LineOf(clean, pos);
+        int line = source.LineOf(pos);
 
         // A statement such as `@import url(a.css);` has no block: skip it, so it cannot swallow the rule after it.
         size_t semicolon = clean.find(';', pos);
         if (semicolon != std::string::npos && (open == std::string::npos || semicolon < open)) {
-            std::string_view statement = TrimSpace(std::string_view(clean).substr(pos, semicolon - pos));
+            std::string_view statement = TrimSpace(clean.substr(pos, semicolon - pos));
             pos = semicolon + 1;
             ReadStatement(statement, line, scope, names, sheet);
             continue;
@@ -692,9 +705,9 @@ Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
             sheet.problems.push_back("line " + std::to_string(line) + ": opening brace missing");
             break;
         }
-        std::string_view head = TrimSpace(std::string_view(clean).substr(pos, open - pos));
+        std::string_view head = TrimSpace(clean.substr(pos, open - pos));
         if (!head.empty() && head.front() == '@') {
-            pos = ReadAtRule(head, open, line, clean, scope, sheet.keyframes, sheet.problems);
+            pos = ReadAtRule(head, open, line, source, scope, sheet.keyframes, sheet.problems);
             continue;
         }
 
@@ -703,7 +716,7 @@ Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
             sheet.problems.push_back("line " + std::to_string(line) + ": closing brace missing");
             break;
         }
-        std::string_view body = std::string_view(clean).substr(open + 1, close - open - 1);
+        std::string_view body = clean.substr(open + 1, close - open - 1);
         pos = close + 1;
 
         Rule rule;
@@ -717,7 +730,7 @@ Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
                 continue;
             }
             rule.root = true;
-            rule.declarations = ParseDeclarations(body, open + 1, clean, sheet.problems);
+            rule.declarations = ParseDeclarations(body, open + 1, source, sheet.problems);
             sheet.rules.push_back(std::move(rule));
             continue;
         }
@@ -730,7 +743,7 @@ Stylesheet ParseStylesheet(std::string_view css, const StylesheetNames& names) {
         if (selectors->empty()) continue;
         rule.selectors = std::move(*selectors);
 
-        rule.declarations = ParseDeclarations(body, open + 1, clean, sheet.problems);
+        rule.declarations = ParseDeclarations(body, open + 1, source, sheet.problems);
         sheet.rules.push_back(std::move(rule));
     }
     return sheet;

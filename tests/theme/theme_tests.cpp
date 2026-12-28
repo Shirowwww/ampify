@@ -2550,6 +2550,89 @@ TEST_CASE(Engine_PassesAPanelsFontToTheTextsInside) {
     CHECK(tree.Shown(header, "Background").text == "#FF000000");
 }
 
+// The rows scrolling builds get what a whole pass gives them, from the panels above them too, and nothing else moves.
+TEST_CASE(Engine_GoesOverNewRowsAlone) {
+    MemoryFiles files;
+    files.files["user.css"] = "Grid#Page { color: #FF445566; }\n"
+                              "Grid#Page:has(ListView) Button { background: #FF112233; }\n"
+                              "ListViewItem:first-child { background: #FF778899; }\n";
+    th::Theme theme = Load(files);
+    FakeTree tree;
+    const std::map<std::string, th::Value> plain = {{"Background", Brush("#FF000000")}};
+    tree.Add(-1, "Grid", "Page");
+    tree.elements[0].info.panel = true;
+    tree.Add(0, "ListView", "");
+    th::NodeId first = tree.Add(1, "ListViewItem", "", plain);
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    CHECK(!engine.ApplyRows(theme, tree, {tree.Snapshot(), {0, 0, 1}}));  // the theme is not on yet
+    engine.Apply(theme, tree);
+    CHECK(tree.Shown(first, "Background").text == "#FF778899");
+
+    th::NodeId second = tree.Add(1, "ListViewItem", "", plain);
+    th::NodeId button = tree.Add(3, "Button", "", plain);
+    th::NodeId text = tree.Add(4, "TextBlock", "", {{"Foreground", Brush("#FFFFFFFF")}});
+    tree.elements[first - 1].properties["Background"] = Brush("#FF000000");  // Apple's again: the whole pass that follows sees it
+    std::optional<th::ThemeEngine::Report> report = engine.ApplyRows(theme, tree, {tree.Snapshot(), {0, 0, 0, 1, 1, 1}});
+    REQUIRE(report.has_value());
+    CHECK(report->applied == 2);
+    CHECK(tree.Shown(button, "Background").text == "#FF112233");
+    CHECK(tree.Shown(text, "Foreground").text == "#FF445566");
+    CHECK(tree.Shown(second, "Background").text == "#FF000000");
+    CHECK(tree.Shown(first, "Background").text == "#FF000000");
+    CHECK(engine.Apply(theme, tree).applied == 1);
+
+    engine.Restore(tree);
+    CHECK(tree.Shown(button, "Background").text == "#FF000000");
+    CHECK(tree.Shown(text, "Foreground").text == "#FFFFFFFF");
+}
+
+TEST_CASE(Engine_AsksForAWholePassWhenARuleMovesANewRow) {
+    MemoryFiles files;
+    files.files["user.css"] = "NavigationViewItem#Radio { order: 1; }\n";
+    th::Theme theme = Load(files);
+    FakeTree tree;
+    tree.Add(-1, "StackPanel", "Items");
+    tree.Add(0, "NavigationViewItem", "Home", {{"Order", {th::ValueKind::Number, "0"}}});
+    std::ostringstream log;
+    ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+    th::ThemeEngine engine(journal);
+    engine.Apply(theme, tree);
+    tree.Add(0, "NavigationViewItem", "Radio", {{"Order", {th::ValueKind::Number, "1"}}});
+    CHECK(!engine.ApplyRows(theme, tree, {tree.Snapshot(), {0, 0, 1}}));
+    CHECK(engine.ApplyRows(theme, tree, {tree.Snapshot(), {0, 1, 0}}).has_value());
+}
+
+// An id is an address, which a new element can take from one that is gone. It was given back the values of that one: a
+// row built while scrolling took the colour Apple Music had for another element.
+TEST_CASE(Engine_ForgetsAnElementWhoseIdWentToAnotherOne) {
+    MemoryFiles files;
+    files.files["user.css"] = "Grid#Card { background: #FF112233; }\n";
+    th::Theme theme = Load(files);
+    for (const bool rows : {false, true}) {
+        FakeTree tree;
+        th::NodeId id = tree.Add(-1, "Grid", "Card", {{"Background", Brush("#FFAA0000")}});
+        std::ostringstream log;
+        ampify::Journal journal(log, [] { return std::string("00:00:00.000"); });
+        th::ThemeEngine engine(journal);
+        engine.Apply(theme, tree);
+        CHECK(tree.Shown(id, "Background").text == "#FF112233");
+
+        tree.elements[id - 1].info.name = "Other";
+        tree.elements[id - 1].info.reborn = true;
+        tree.elements[id - 1].properties["Background"] = Brush("#FF00BB00");
+        if (rows) {
+            CHECK(engine.ApplyRows(theme, tree, {tree.Snapshot(), {1}}).has_value());
+        } else {
+            engine.Apply(theme, tree);
+        }
+        CHECK(tree.Shown(id, "Background").text == "#FF00BB00");
+        engine.Restore(tree);
+        CHECK(tree.Shown(id, "Background").text == "#FF00BB00");
+    }
+}
+
 // What the engine refuses on: a Grid has no TextWrapping, and Apple Music holds no value for the colour key.
 TEST_CASE(Engine_KeepsRefusedElementsOnlyWhenAskedTo) {
     MemoryFiles files;

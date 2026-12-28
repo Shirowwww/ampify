@@ -8,7 +8,7 @@ list(APPEND AMPIFY_WIN_SOURCES src/win/system/win_common.cpp src/win/system/pack
 
 list(APPEND AMPIFY_KERNEL_SOURCES src/kernel/kernel.cpp)
 
-list(APPEND AMPIFY_XAML_SOURCES src/win/xaml/xaml_backend.cpp src/win/xaml/xaml_artwork.cpp src/win/xaml/xaml_decor.cpp src/win/xaml/xaml_reparent.cpp
+list(APPEND AMPIFY_XAML_SOURCES src/win/xaml/xaml_backend.cpp src/win/xaml/xaml_snapshot.cpp src/win/xaml/xaml_artwork.cpp src/win/xaml/xaml_decor.cpp src/win/xaml/xaml_reparent.cpp
     src/win/xaml/xaml_resources.cpp src/win/xaml/xaml_properties.cpp src/win/xaml/xaml_read.cpp src/win/xaml/xaml_motion.cpp src/win/xaml/xaml_states.cpp src/win/theme/mini_player_theme.cpp
     src/win/xaml/xaml_values.cpp src/win/theme/theme_animations.cpp src/win/theme/artwork_mover.cpp src/win/theme/theme_service.cpp src/win/xaml/xaml_host.cpp src/win/xaml/xaml_chrome.cpp src/win/ui/ui_renderer.cpp src/win/ui/ui_renderer_build.cpp src/win/ui/ui_renderer_attributes.cpp src/win/ui/ui_renderer_style.cpp src/win/ui/ui_renderer_playing.cpp src/win/ui/ui_service.cpp
     src/win/ui/ui_service_settings.cpp src/win/ui/ui_service_settings_nav.cpp src/win/ui/ui_service_settings_reach.cpp src/win/ui/ui_motion.cpp src/win/ui/ui_service_mods.cpp src/win/ui/ui_service_settings_io.cpp src/win/ui/ui_service_panels.cpp src/win/ui/ui_service_pages.cpp

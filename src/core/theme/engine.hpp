@@ -1,5 +1,6 @@
 #pragma once
 
+#include <deque>
 #include <functional>
 #include <map>
 #include <optional>
@@ -48,6 +49,11 @@ public:
 
     Report Apply(const Theme& theme, TreeBackend& tree);
 
+    // Applies the theme to the rows of `part` alone, and to what holds them. Nothing when it takes a whole pass: the
+    // theme is not on yet, or a rule moves an element of these rows. What the rest of the window owes to new rows
+    // (`:has`, `:last-child`) waits for that pass, which must come once the rows have settled.
+    std::optional<Report> ApplyRows(const Theme& theme, TreeBackend& tree, const TreePart& part);
+
     // Puts back every original value and forgets them. Elements that no longer exist are skipped.
     // With `keepMoves`, the moved items stay where they are and a later Restore still undoes them: for a next set that
     // places the same items the same way.
@@ -87,14 +93,24 @@ public:
     const std::vector<std::string>& LastWritten() const { return m_written; }
 
 private:
-    void ApplyAssignments(const Theme& theme, TreeBackend& tree, const std::vector<NodeInfo>& nodes, Report& report);
+    // Every element the engine holds a value, a place, a state or an image of, in order.
+    std::vector<NodeId> Remembered() const;
+    // Drops all that is held under the id of an element that took it from another one.
+    void ForgetElement(NodeId id, TreeBackend& tree);
+    // Which elements a pass over new rows goes over: those rows, and every parent of theirs, whose values they inherit.
+    enum class Visit : char { No, Above, Row };
+    // Goes over the elements `visited` says, all of them when null. An
+    // element that is `known` (the engine remembers something of it) is visited without a rule too. False when a rule
+    // moves one of the elements of a part, which takes the whole tree.
+    bool ApplyAssignments(const Theme& theme, TreeBackend& tree, const std::vector<NodeInfo>& nodes,
+                          const std::vector<char>& known, const std::vector<Visit>* visited, Report& report);
     // The winning declaration of each property of one element.
     using Winners = std::map<std::string, const Assignment*>;
     // The text properties (colour, font) a panel cannot hold pass down to the texts inside it, as CSS inherits them.
-    // `inherited` holds, per snapshot index, what each element passes on; `winners` loses what goes down and a text
-    // gains what came from above when it has no rule of its own for it.
-    void InheritTextValues(const NodeInfo& node, int position, Winners& winners, std::vector<Winners>& inherited,
-                           TreeBackend& tree);
+    // Returns what the element passes on: `fromAbove` itself, or a set of its own added to `passedOn`. `winners` loses
+    // what goes down, and a text gains what came from above when it has no rule of its own for it.
+    static const Winners* InheritTextValues(const NodeInfo& node, Winners& winners, const Winners* fromAbove,
+                                            std::deque<Winners>& passedOn, TreeBackend& tree);
     void ApplyResources(const Theme& theme, TreeBackend& tree, Report& report);
     void ApplyDictionary(const Theme& theme, TreeBackend& tree, Report& report);
     void Refuse(const std::string& key, const std::string& message, Report& report, NodeId node = 0);

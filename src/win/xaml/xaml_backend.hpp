@@ -19,6 +19,8 @@
 #include <set>
 #include <string>
 #include <string_view>
+#include <unordered_map>
+#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -38,6 +40,7 @@
 
 #include "../../core/theme/hover.hpp"
 #include "../../core/theme/tree.hpp"
+#include "../../core/theme/tree_part.hpp"
 #include "../artwork/artwork_fade.hpp"
 #include "../artwork/artwork_large.hpp"
 #include "../artwork/moving_artwork.hpp"
@@ -82,6 +85,7 @@ public:
     bool SharesMainResources() const { return m_sharedResources; }
 
     std::vector<theme::NodeInfo> Snapshot() override;
+    const theme::TreePart* SnapshotRows() override;
     bool Alive(theme::NodeId id) override;
     bool DrawsDark(theme::NodeId id) override;
     bool Reparent(theme::NodeId id, theme::NodeId parent, int index) override;
@@ -143,7 +147,9 @@ public:
     // Runs `pass` on the interface thread soon after new elements may exist: a page navigated (Frame.Navigated, then
     // twice more as it fills in), rows realised while scrolling (ContainerContentChanging, ElementPrepared), a flyout,
     // menu or tooltip opening. A burst makes one pass, so a theme reaches new content without waiting for the tick.
-    void WatchChanges(std::function<void()> pass);
+    // With `rows`, new rows alone get that instead (a pass over them, SnapshotRows), then `pass` once they stop coming.
+    // `rows` returns false when it takes a whole pass.
+    void WatchChanges(std::function<void()> pass, std::function<bool()> rows = {});
     // While it lives, a layout the theme's own writes force asks for no pass: one is under way.
     class Passing {
     public:
@@ -272,6 +278,29 @@ private:
     void WriteDecor(const DecorImage& held, const winrt::Microsoft::UI::Xaml::Controls::Panel& panel);
     void BlurDecor(const DecorImage& held);
     void SchedulePass(int followUps) noexcept;
+    void RowBuilt(const winrt::Microsoft::UI::Xaml::DependencyObject& row) noexcept;
+    void StartPassTimer(int followUps);
+    bool PassOverRows() noexcept;
+    // The walk of the live tree (xaml_snapshot.cpp).
+    struct Walk;
+    Walk NewWalk() const;
+    void AddRoots(Walk& walk, const winrt::Microsoft::UI::Xaml::Window& window,
+                  const winrt::Microsoft::UI::Xaml::UIElement& content);
+    void WalkTree(Walk& walk);
+    struct Pending;
+    std::optional<theme::NodeInfo> ReadNode(Walk& walk, const Pending& item);
+    void LookFor(Walk& walk, const Pending& item, const theme::NodeInfo& node, int index);
+    void AddChildren(Walk& walk, const Pending& item, theme::NodeId id, int index,
+                     const winrt::Microsoft::UI::Xaml::Controls::Primitives::Popup& popup);
+    // What `panel` holds now: the rows of `changed`, and those that were not there before, read whole.
+    theme::PanelRows ReadRows(Walk& walk, const winrt::Microsoft::UI::Xaml::DependencyObject& panel,
+                              const std::unordered_set<theme::NodeId>& changed,
+                              const std::unordered_set<theme::NodeId>& before);
+    bool List(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object);
+    void ForgetElement(theme::NodeId id);
+    void ForgetMotion(theme::NodeId id);
+    void SweepFollowers();
+    void SweepGone();
     // Themes the page a frame has just opened as soon as it is built, before its first frame shows.
     void WatchPageBuild(const winrt::Microsoft::UI::Xaml::Controls::Frame& frame,
                         const winrt::Microsoft::UI::Xaml::DependencyObject& page);
@@ -335,7 +364,7 @@ private:
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Window> m_window;
     WindowRole m_role = WindowRole::Main;
     bool m_sharedResources = false;
-    std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_elements;
+    std::unordered_map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_elements;
     // Elements of the last snapshot whose weak reference is dead as soon as taken (the Rectangle of the veil over the
     // bar's artwork): held until the next snapshot, or no value ever reached them.
     std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::DependencyObject> m_held;
@@ -473,6 +502,10 @@ private:
     // WatchChanges: the pass to run, the elements followed (frames and lists), the timer that groups their events, and
     // the passes still due after a navigation.
     std::function<void()> m_pass;
+    std::function<bool()> m_rowsPass;
+    std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_changedRows;  // since the last pass
+    theme::TreePart m_last;  // the last snapshot, kept for SnapshotRows
+    bool m_wholeDue = false;  // something else than rows changed: the pass that is due goes over the whole tree
     std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_watched;
     struct RewriteFollow {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::TextBlock> text;  // Apple's: a weak reference resolves

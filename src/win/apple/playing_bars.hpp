@@ -17,6 +17,9 @@ namespace ampify::win {
 // Interface thread only.
 void SetPlayingBars(std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement> controls);
 
+// Those of rows built since: added to the ones above.
+void AddPlayingBars(const std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement>& controls);
+
 // Slows the loops that started since the last call. Called at each tick of the main window's tweaks.
 void KeepPlayingBars(Journal& journal) noexcept;
 

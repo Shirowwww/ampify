@@ -106,17 +106,21 @@ void Slow(const comp::AnimationController& loop) {
     loop.StartAnimation(kPlace, position);
 }
 
-void FindBars() {
-    std::vector<comp::CompositionGeometry> shapes;
-    for (const xaml::FrameworkElement& control : Controls()) AddShapes(control, kDepth, shapes);
+void KeepNew(const std::vector<comp::CompositionGeometry>& shapes) {
     std::vector<Bar>& bars = Bars();
-    std::erase_if(bars, [&](const Bar& bar) {
-        return std::find(shapes.begin(), shapes.end(), bar.shape) == shapes.end();
-    });
     for (const comp::CompositionGeometry& shape : shapes) {
         const bool known = std::any_of(bars.begin(), bars.end(), [&](const Bar& bar) { return bar.shape == shape; });
         if (!known) bars.push_back({shape});
     }
+}
+
+void FindBars() {
+    std::vector<comp::CompositionGeometry> shapes;
+    for (const xaml::FrameworkElement& control : Controls()) AddShapes(control, kDepth, shapes);
+    std::erase_if(Bars(), [&](const Bar& bar) {
+        return std::find(shapes.begin(), shapes.end(), bar.shape) == shapes.end();
+    });
+    KeepNew(shapes);
 }
 
 }  // namespace
@@ -125,6 +129,16 @@ void SetPlayingBars(std::vector<xaml::FrameworkElement> controls) {
     Controls() = std::move(controls);
     LastWalk() = std::chrono::steady_clock::now();
     FindBars();
+}
+
+void AddPlayingBars(const std::vector<xaml::FrameworkElement>& controls) {
+    std::vector<xaml::FrameworkElement>& all = Controls();
+    std::vector<comp::CompositionGeometry> shapes;
+    for (const xaml::FrameworkElement& control : controls) {
+        if (std::find(all.begin(), all.end(), control) == all.end()) all.push_back(control);
+        AddShapes(control, kDepth, shapes);
+    }
+    KeepNew(shapes);
 }
 
 namespace {

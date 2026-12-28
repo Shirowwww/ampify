@@ -399,22 +399,33 @@ void ThemeService::Run(HINSTANCE module) {
                         side->wake = true;
                     }
                 });
-                ui->backend.WatchChanges([weak, &journal] {
-                    std::shared_ptr<UiSide> side = weak.lock();
-                    if (!side || side->backend.WindowClosed()) return;
-                    ampify::ActivityScope activity("theme pass after a change");
-                    auto start = std::chrono::steady_clock::now();
-                    side->session.Reapply(side->backend);
-                    side->pace.PassedAfterChange(side->session.LastApplied());
-                    auto end = std::chrono::steady_clock::now();
-                    auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
-                    NoteMinute(*side, end, end - start, journal);
-                    bool worthLogging = side->timedPasses < kTimedPasses || ms.count() > kSlowPassMs;
-                    if (worthLogging && side->timedPasses < kMaxTimedPasses) {
-                        side->timedPasses++;
-                        journal.Write("Themes: pass after a change, " + std::to_string(ms.count()) + " ms");
-                    }
-                });
+                ui->backend.WatchChanges(
+                    [weak, &journal] {
+                        std::shared_ptr<UiSide> side = weak.lock();
+                        if (!side || side->backend.WindowClosed()) return;
+                        ampify::ActivityScope activity("theme pass after a change");
+                        auto start = std::chrono::steady_clock::now();
+                        side->session.Reapply(side->backend);
+                        side->pace.PassedAfterChange(side->session.LastApplied());
+                        auto end = std::chrono::steady_clock::now();
+                        auto ms = std::chrono::duration_cast<std::chrono::milliseconds>(end - start);
+                        NoteMinute(*side, end, end - start, journal);
+                        bool worthLogging = side->timedPasses < kTimedPasses || ms.count() > kSlowPassMs;
+                        if (worthLogging && side->timedPasses < kMaxTimedPasses) {
+                            side->timedPasses++;
+                            journal.Write("Themes: pass after a change, " + std::to_string(ms.count()) + " ms");
+                        }
+                    },
+                    [weak, &journal] {
+                        std::shared_ptr<UiSide> side = weak.lock();
+                        if (!side || side->backend.WindowClosed()) return true;
+                        ampify::ActivityScope activity("theme pass over new rows");
+                        auto start = std::chrono::steady_clock::now();
+                        const bool done = side->session.ReapplyRows(side->backend);
+                        auto end = std::chrono::steady_clock::now();
+                        if (done) NoteMinute(*side, end, end - start, journal);
+                        return done;
+                    });
                 // With xaml.watcher, every element WinUI adds asks for that pass too.
                 SetXamlWatcherListener([weak] {
                     if (std::shared_ptr<UiSide> side = weak.lock()) side->backend.ElementAdded();

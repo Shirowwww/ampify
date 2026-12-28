@@ -95,6 +95,16 @@ struct NodeInfo {
     bool disabled = false;
     // Nothing in the player (before the first song): the same for every element of a pass, read with the states above.
     bool idle = false;
+    // The id belonged to another element, which is gone: an id is an address. What is remembered under it is not this
+    // element's.
+    bool reborn = false;
+};
+
+// The last snapshot, brought up to date where rows were built since, for a pass over those rows alone. Scrolling builds
+// rows all the time, and reading the 7000 elements of a page again for each batch froze the scroll.
+struct TreePart {
+    std::vector<NodeInfo> nodes;  // the whole tree, in the order of a snapshot
+    std::vector<char> fresh;      // per element: read again, the pass goes over it
 };
 
 inline constexpr std::string_view kOrderProperty = "Order";
@@ -219,6 +229,10 @@ public:
 
     // Every element currently in the interface, parents before children.
     virtual std::vector<NodeInfo> Snapshot() = 0;
+
+    // The last snapshot with only the rows built since read again; null when it takes a whole snapshot. Valid until the
+    // next call of this or of Snapshot.
+    virtual const TreePart* SnapshotRows() { return nullptr; }
 
     // True for an element out of the interface that still exists: WinUI takes the entries of a menu out of its tree
     // when the menu closes, and puts the same ones back at the next opening. The engine keeps what it must give back

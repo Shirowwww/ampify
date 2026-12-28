@@ -97,6 +97,8 @@ struct Compound {
     std::vector<std::vector<Compound>> has;
     bool counted = true;  // a negation that weighs in the specificity; not the internal :except() of a built-in name
     Combinator combinator = Combinator::Descendant;  // relation to the compound before it; unused for the first
+
+    bool operator==(const Compound&) const = default;
 };
 
 // When the declarations of a rule show: always, or while an element of the selector is in a state: the one that

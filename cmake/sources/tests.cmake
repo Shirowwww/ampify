@@ -31,6 +31,8 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/player/presence_tests.cpp
     tests/theme/tick_pace_tests.cpp
     tests/ui/playbar_place_tests.cpp
+    tests/theme/rule_index_tests.cpp
+    tests/theme/tree_part_tests.cpp
     tests/theme/setting_reach_tests.cpp
     tests/ui/progress_mark_tests.cpp
     tests/ui/hover_readout_tests.cpp

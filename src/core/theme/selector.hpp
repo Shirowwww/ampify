@@ -1,6 +1,7 @@
 #pragma once
 
 #include <compare>
+#include <unordered_map>
 #include <vector>
 
 #include "css.hpp"
@@ -20,13 +21,37 @@ struct Specificity {
 
 Specificity SpecificityOf(const Selector& selector);
 
-// True when the element at `index` of `nodes` matches the selector. Combinators look at the visual parents.
-bool Matches(const Selector& selector, const std::vector<NodeInfo>& nodes, int index);
+// What each :has() of a theme answered on the elements of one snapshot. `.list-page .list-item` asks it of the page once
+// per row, and each answer reads the whole page: kept, a page of 300 rows is read once instead of 300 times.
+class HasAnswers {
+public:
+    // The answer kept for the element at `index`, or `fresh()`, kept from now on. `relative` must outlive this object.
+    template <typename Fresh>
+    bool Get(const std::vector<Compound>& relative, int index, Fresh&& fresh) {
+        const size_t clause = ClauseOf(relative);
+        if (auto known = m_answers[clause].find(index); known != m_answers[clause].end()) return known->second;
+        const bool answer = fresh();  // may ask for another clause, nested in this one: nothing above is held here
+        m_answers[clause].emplace(index, answer);
+        return answer;
+    }
+
+private:
+    size_t ClauseOf(const std::vector<Compound>& relative);
+
+    std::unordered_map<const void*, size_t> m_clauses;  // by address: the selectors that say the same share one
+    std::vector<const std::vector<Compound>*> m_distinct;
+    std::vector<std::unordered_map<int, bool>> m_answers;  // per distinct clause, by element
+};
+
+// True when the element at `index` of `nodes` matches the selector. Combinators look at the visual parents. `answers`,
+// for a caller that tries many selectors on one snapshot.
+bool Matches(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, HasAnswers* answers = nullptr);
 
 // The index in `nodes` of the element that matched the compound `part` of the selector, when the element at `index`
 // matches it (`part` of the last compound gives `index`); the nearest one when several would do. -1 when the selector
 // does not match.
-int MatchedElement(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, size_t part);
+int MatchedElement(const Selector& selector, const std::vector<NodeInfo>& nodes, int index, size_t part,
+                   HasAnswers* answers = nullptr);
 
 // Sets NodeInfo::playing on the list row (ListViewItemPresenter or GridViewItemPresenter) that holds each of `bars`, the
 // indexes of Apple's visible "now playing" bars, and on every element between the row and the bars. Bars outside a
