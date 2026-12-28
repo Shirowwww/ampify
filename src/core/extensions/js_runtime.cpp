@@ -100,7 +100,17 @@ int Runtime::InterruptHandler(JSContext* ctx, void* opaque) {
 
 bool Runtime::Eval(std::string_view source, const std::string& name, std::string* error, JSValue* result) {
     StartBudget();
-    JSValue value = JS_Eval(m_ctx, source.data(), source.size(), name.c_str(), JS_EVAL_TYPE_GLOBAL);
+    return Finish(JS_Eval(m_ctx, source.data(), source.size(), name.c_str(), JS_EVAL_TYPE_GLOBAL), error, result);
+}
+
+bool Runtime::Run(std::string_view bytecode, std::string* error, JSValue* result) {
+    StartBudget();
+    JSValue script = JS_ReadObject(m_ctx, reinterpret_cast<const uint8_t*>(bytecode.data()), bytecode.size(),
+                                   JS_READ_OBJ_BYTECODE);
+    return Finish(JS_IsException(script) ? script : JS_EvalFunction(m_ctx, script), error, result);
+}
+
+bool Runtime::Finish(JSValue value, std::string* error, JSValue* result) {
     bool ok = !JS_IsException(value);
     if (!ok) {
         if (error) *error = TakeException(m_ctx);
@@ -198,6 +208,23 @@ void Runtime::Free(JSValue value) { JS_FreeValue(m_ctx, value); }
 
 Runtime* Runtime::FromContext(JSContext* ctx) {
     return static_cast<Runtime*>(JS_GetRuntimeOpaque(JS_GetRuntime(ctx)));
+}
+
+std::string Compile(std::string_view source, const std::string& name) {
+    Runtime runtime;
+    JSContext* ctx = runtime.context();
+    JSValue script = JS_Eval(ctx, source.data(), source.size(), name.c_str(),
+                             JS_EVAL_TYPE_GLOBAL | JS_EVAL_FLAG_COMPILE_ONLY);
+    std::string bytecode;
+    if (!JS_IsException(script)) {
+        size_t size = 0;
+        // The line numbers stay, for the errors; the source text would only take memory in every element.
+        uint8_t* bytes = JS_WriteObject(ctx, &size, script, JS_WRITE_OBJ_BYTECODE | JS_WRITE_OBJ_STRIP_SOURCE);
+        if (bytes) bytecode.assign(reinterpret_cast<const char*>(bytes), size);
+        js_free(ctx, bytes);
+    }
+    runtime.Free(script);
+    return bytecode;
 }
 
 std::optional<std::string> ReadModuleFile(const std::filesystem::path& root, const std::string& name,

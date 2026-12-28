@@ -13,7 +13,6 @@
 #include <shobjidl.h>
 
 #include <cstdlib>
-#include <fstream>
 #include <iterator>
 #include <string>
 #include <system_error>
@@ -206,17 +205,7 @@ std::optional<std::filesystem::path> CrashDumpsFolder() {
 }
 
 bool IsProcessRunning(const std::string& imageName) {
-    std::filesystem::path listing = TemporaryFile("ampify-tasklist");
-    int code = Run({"tasklist.exe", "/FI", "IMAGENAME eq " + imageName, "/NH"}, listing);
-    bool running = false;
-    if (code == 0) {
-        std::ifstream in(listing, std::ios::binary);
-        std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        running = text.find(imageName) != std::string::npos;
-    }
-    std::error_code ec;
-    std::filesystem::remove(listing, ec);
-    return running;
+    return !win::ProcessIdsNamed(FromUtf8(imageName).c_str()).empty();
 }
 
 bool CursorPosition(int& x, int& y) {

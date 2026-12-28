@@ -155,6 +155,11 @@ const std::string& Prelude() {
     return text;
 }
 
+const std::string& CompiledPrelude() {
+    static const std::string bytecode = js::Compile(Prelude(), "ampify-prelude.js");
+    return bytecode;
+}
+
 JSValue MakeNatives(JSContext* ctx, ScriptExtension& extension) {
     JSValue natives = JS_NewObject(ctx);
     NativeScope scope(ctx, natives, extension);

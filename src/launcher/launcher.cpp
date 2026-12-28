@@ -545,7 +545,7 @@ private:
         }
         std::wstring command = L"\"" + cli.wstring() + L"\" update --auto";
         PROCESS_INFORMATION started{};
-        // A console of its own without a window: curl and tasklist, which ampify runs, inherit it and stay hidden.
+        // A console of its own without a window: curl and tar, which ampify runs, inherit it and stay hidden.
         if (CreateProcessW(cli.c_str(), command.data(), nullptr, nullptr, log != INVALID_HANDLE_VALUE, CREATE_NO_WINDOW,
                            nullptr, cli.parent_path().c_str(), &startup, &started)) {
             CloseHandle(started.hThread);

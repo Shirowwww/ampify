@@ -80,7 +80,7 @@ std::optional<std::filesystem::file_time_type> WriteTime(const std::filesystem::
 // The running kernel reads settings.txt at each pass (about 3 s) and only in the default Ampify folder, so the tree
 // comes back live when Apple Music is open there. Elsewhere there is nothing to wait for.
 // `before` is the file's time read before the request that makes Apple Music write it: read later, an answer that came in
-// between would look like no answer at all (starting tasklist alone takes longer than a pass of the kernel's).
+// between would look like no answer at all.
 bool WaitForInspectorTree(Context& ctx, const std::filesystem::path& file,
                           const std::optional<std::filesystem::file_time_type>& before,
                           const char* what = "the interface tree") {

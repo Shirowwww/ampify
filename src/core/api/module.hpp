@@ -64,6 +64,10 @@ std::span<const ApiModule> Modules();
 // The whole prelude: a function expression that takes the natives and returns the dispatch object. Built once.
 const std::string& Prelude();
 
+// The prelude as bytecode, for js::Runtime::Run: compiled once, then read by every element. Parsing it was two thirds
+// of the time an element takes to start.
+const std::string& CompiledPrelude();
+
 // The `native` object passed to the prelude, with the natives of every module. The caller frees it.
 JSValue MakeNatives(JSContext* ctx, ScriptExtension& extension);
 

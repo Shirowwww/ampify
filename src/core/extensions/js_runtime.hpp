@@ -42,6 +42,9 @@ public:
     // of the relative paths given to import(): use the file's path inside the module root, such as "main.js".
     bool Eval(std::string_view source, const std::string& name, std::string* error, JSValue* result = nullptr);
 
+    // Runs a script from Compile, as Eval runs its source.
+    bool Run(std::string_view bytecode, std::string* error, JSValue* result = nullptr);
+
     // Runs an ES module named `name`, its path inside the module root. Its imports are loaded first, then it runs,
     // then the queued promise jobs. A module that throws, or whose top-level await rejects, returns false.
     bool EvalModule(std::string_view source, const std::string& name, std::string* error);
@@ -62,6 +65,7 @@ public:
 
 private:
     void StartBudget();
+    bool Finish(JSValue value, std::string* error, JSValue* result);
     static int InterruptHandler(JSContext* ctx, void* opaque);
     static char* NormalizeModule(JSContext* ctx, const char* base, const char* name, void* opaque);
     static JSModuleDef* LoadModule(JSContext* ctx, const char* name, void* opaque);
@@ -73,6 +77,11 @@ private:
     void* m_userData = nullptr;
     std::filesystem::path m_moduleRoot;
 };
+
+// Compiles a classic script to QuickJS bytecode, for Runtime::Run: a script that every element runs is then parsed only
+// once. Empty when the source does not compile. The bytecode is only for the process that made it: QuickJS does not
+// check it, so it never comes from a file.
+std::string Compile(std::string_view source, const std::string& name);
 
 // The path, inside the element's folder, of the module that `specifier` names when the module `base` imports it.
 // Accepted: "./x.js", "../x.mjs" and the like, made of names of letters, digits, '.', '_' and '-' that do not start

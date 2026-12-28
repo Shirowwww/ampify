@@ -1353,6 +1353,12 @@ class Report(AmpifyTestCase):
         with zipfile.ZipFile(out) as bundle:
             freezes = bundle.read("freezes.txt").decode("utf-8")
             doctor = bundle.read("doctor.txt").decode("utf-8")
+            system = bundle.read("system.txt").decode("utf-8")
+            crashes = bundle.read("crashes.txt").decode("utf-8") if os.name == "nt" else ""
+        if os.name == "nt":
+            self.assertRegex(system, r"(?m)^Windows: Windows \d+ .*, build \d+\.\d+$")
+            self.assertRegex(system, r"(?m)^Language: [a-z]{2,3}\b.*, interface [a-z]{2,3}\b")
+            self.assertRegex(crashes, r"^(No crash of Apple Music|== \d{4}-\d\d-\d\d \d\d:\d\d:\d\d Application (Error|Hang)\n)")
         self.assertIn("AppleMusic.log: 1 stall(s), the longest 640 ms", freezes)
         self.assertIn("UI thread stalled 640 ms, while: theme tick", freezes)
         self.assertIn("freeze log: on", doctor)

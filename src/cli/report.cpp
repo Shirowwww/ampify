@@ -9,6 +9,9 @@
 #include "internal.hpp"
 #include "platform.hpp"
 #include "release_facts.hpp"
+#ifdef _WIN32
+#include "report_win.hpp"
+#endif
 
 namespace ampify::cli {
 
@@ -36,16 +39,6 @@ constexpr std::string_view kReadme =
     "crashes.txt      recent crashes of Apple Music or Ampify reported by Windows (last 14 days)\n"
     "inspector.txt    the last interface tree (only with --tree)\n";
 
-// The output of a program, or an empty text when it cannot run.
-std::string Captured(const std::vector<std::string>& command) {
-    std::filesystem::path file = platform::TemporaryFile("ampify-report");
-    std::string text;
-    if (platform::Run(command, file) == 0) ReadWholeFile(file, text);
-    std::error_code ec;
-    std::filesystem::remove(file, ec);
-    return text;
-}
-
 std::string Tail(std::string text) {
     if (text.size() <= kMaxLogBytes) return text;
     size_t start = text.find('\n', text.size() - kMaxLogBytes);
@@ -53,41 +46,13 @@ std::string Tail(std::string text) {
     return "(beginning cut: the log is " + std::to_string(text.size()) + " bytes)\n" + text.substr(start);
 }
 
-#ifdef _WIN32
-// PowerShell prints UTF-8 here, so French or German Windows texts keep their accents. Single quotes only: the
-// command line is quoted by platform::Run.
-constexpr std::string_view kWindowsVersion =
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-    "$v = Get-ItemProperty 'HKLM:/SOFTWARE/Microsoft/Windows NT/CurrentVersion'; "
-    "$name = $v.ProductName; if ([int]$v.CurrentBuild -ge 22000) { $name = $name -replace 'Windows 10', 'Windows 11' }; "
-    "'Windows: ' + $name + ' ' + $v.DisplayVersion + ', build ' + $v.CurrentBuild + '.' + $v.UBR; "
-    "'Language: ' + (Get-Culture).Name + ', interface ' + (Get-UICulture).Name; "
-    "foreach ($c in Get-CimInstance Win32_VideoController) { if ($c.CurrentHorizontalResolution) { "
-    "'Display: ' + $c.CurrentHorizontalResolution + ' x ' + $c.CurrentVerticalResolution + ', ' + $c.Name } }; "
-    "$dpi = (Get-ItemProperty 'HKCU:/Control Panel/Desktop/WindowMetrics' -ErrorAction SilentlyContinue).AppliedDPI; "
-    "if ($dpi) { 'Scale: ' + [math]::Round($dpi * 100 / 96) + '%' }";
-
-constexpr std::string_view kCrashes =
-    "[Console]::OutputEncoding = [Text.Encoding]::UTF8; "
-    "$events = Get-WinEvent -ErrorAction SilentlyContinue -FilterHashtable @{LogName = 'Application'; "
-    "ProviderName = 'Application Error', 'Application Hang'; StartTime = (Get-Date).AddDays(-14)} | "
-    "Where-Object { $_.Message -match 'AppleMusic|AMPLibraryAgent|ampify' } | Select-Object -First 30; "
-    "if (-not $events) { 'No crash of Apple Music or Ampify in the last 14 days.' } "
-    "foreach ($e in $events) { '== ' + $e.TimeCreated.ToString('yyyy-MM-dd HH:mm:ss') + ' ' + $e.ProviderName; "
-    "$e.Message; '' }";
-
-std::string PowerShell(std::string_view script) {
-    return Captured({"powershell.exe", "-NoProfile", "-NonInteractive", "-Command", std::string(script)});
-}
-#endif
-
 std::string SystemText(const Context& ctx) {
     std::string text = "Ampify " + std::string(kKitVersion) + "\n";
     text += "Report written: " + LocalTimeText("%Y-%m-%d %H:%M:%S") + "\n";
     text += "Ampify folder: " + Utf8(ctx.kit.Root()) + "\n";
     text += "ampify.exe folder: " + Utf8(platform::ExecutableDirectory()) + "\n";
 #ifdef _WIN32
-    text += PowerShell(kWindowsVersion);
+    text += WindowsText();
 #endif
     std::optional<std::filesystem::path> package = platform::AppPackageFolder();
     text += "Apple Music package: " + (package ? Utf8(package->filename()) : std::string("not found")) + "\n";
@@ -162,7 +127,7 @@ int CmdReport(Context& ctx) {
     for (const std::filesystem::path& log : JournalFiles(ctx.kit)) addFile("logs/" + Utf8(log.filename()), log, false);
     add("freezes.txt", FreezesText(ctx));
 #ifdef _WIN32
-    add("crashes.txt", PowerShell(kCrashes));
+    add("crashes.txt", CrashesText());
 #endif
     if (ctx.options.tree) addFile("inspector.txt", ctx.kit.Journal() / "inspector.txt", false);
 

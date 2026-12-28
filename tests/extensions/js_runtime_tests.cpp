@@ -32,6 +32,40 @@ TEST_CASE(Runtime_EvalReturnsTheCompletionValue) {
     CHECK(EvalText(runtime, "'a' + 'b'") == "ab");
 }
 
+TEST_CASE(Runtime_RunsACompiledScriptInAnyRuntime) {
+    const std::string script = ampify::js::Compile("(function (n) {\n  if (n < 0) throw new Error('negative');\n"
+                                                   "  return n * 2;\n})", "double.js");
+    for (int run = 0; run < 2; run++) {
+        ampify::js::Runtime runtime;
+        std::string error;
+        JSValue function = JS_UNDEFINED;
+        CHECK(runtime.Run(script, &error, &function));
+        JSValue four = JS_NewInt32(runtime.context(), 4);
+        JSValue result = JS_UNDEFINED;
+        CHECK(runtime.Call(function, 1, &four, &result, &error));
+        CHECK(JS_VALUE_GET_INT(result) == 8);
+
+        JSValue below = JS_NewInt32(runtime.context(), -1);
+        JSValue thrown = JS_Call(runtime.context(), function, JS_UNDEFINED, 1, &below);
+        CHECK(JS_IsException(thrown));
+        JSValue exception = JS_GetException(runtime.context());
+        JSValue stack = JS_GetPropertyStr(runtime.context(), exception, "stack");
+        // The line numbers are kept: they are all an error in the prelude has to tell where it is.
+        CHECK(ampify::js::ToUtf8(runtime.context(), stack).find("double.js:2") != std::string::npos);
+        for (JSValue value : {stack, exception, function}) runtime.Free(value);
+    }
+}
+
+TEST_CASE(Runtime_RefusesAScriptThatDoesNotCompile) {
+    const std::string script = ampify::js::Compile("function (", "broken.js");
+    CHECK(script.empty());
+    ampify::js::Runtime runtime;
+    std::string error;
+    CHECK(!runtime.Run(script, &error));
+    CHECK(!error.empty());
+    CHECK(runtime.Eval("1", "after.js", &error));  // the runtime still works
+}
+
 TEST_CASE(Runtime_DescribesExceptionsInOneLine) {
     ampify::js::Runtime runtime;
     std::string text = EvalText(runtime, "null.x");

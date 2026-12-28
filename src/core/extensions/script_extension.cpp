@@ -59,7 +59,7 @@ bool ScriptExtension::Start() {
     std::string error;
     JSContext* ctx = m_runtime->context();
     JSValue prelude = JS_UNDEFINED;
-    if (!m_runtime->Eval(api::Prelude(), "ampify-prelude.js", &error, &prelude)) return fail("Ampify API: " + error);
+    if (!m_runtime->Run(api::CompiledPrelude(), &error, &prelude)) return fail("Ampify API: " + error);
 
     JSValue natives = api::MakeNatives(ctx, *this);
     JSValue dispatch = JS_UNDEFINED;

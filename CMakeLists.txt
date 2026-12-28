@@ -212,7 +212,7 @@ target_link_libraries(ampify PRIVATE ampify_cli_portable ampify_theme ampify_cor
 target_compile_options(ampify PRIVATE ${AMPIFY_WARNINGS})
 ampify_version_resource(ampify cli "Ampify command line")
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_link_libraries(ampify PRIVATE shell32 ampify_win)
+    target_link_libraries(ampify PRIVATE shell32 wevtapi ampify_win)  # wevtapi: the crashes in `ampify report`
 endif()
 
 if(AMPIFY_BUILD_TESTS)
