@@ -55,6 +55,7 @@
 #include "../../core/ui/caption_clearance.hpp"
 #include "../../core/extensions/element_settings.hpp"
 #include "../../core/base/i18n.hpp"
+#include "../../core/ui/page_history.hpp"
 #include "../../core/ui/panel_radius.hpp"
 #include "../../core/base/json.hpp"
 #include "../../core/base/settings.hpp"
@@ -394,10 +395,10 @@ struct WindowContext : std::enable_shared_from_this<WindowContext> {
     winrt::event_token sidebarScrollSize{};
     double sidebarEntryCut = 0;
     std::set<std::string> closedPanels;
-    std::optional<std::pair<std::string, std::string>> route;
+    std::optional<PageRoute> route;
     bool pageClosed = false;
     // The pages the host's arrow goes back to, oldest first, within one visit: Apple Music's navigation ends it.
-    std::vector<std::pair<std::string, std::string>> routeHistory;
+    std::vector<PageRoute> routeHistory;
     bool backPending = false;          // the arrow was clicked with a page to go back to
     controls::StackPanel ampifyPage{nullptr};  // strong, like the hosts; built again each time it is opened
     bool ampifyPageStale = true;
@@ -673,6 +674,7 @@ bool EnsurePageHost(UiService::Shared& shared, const std::shared_ptr<WindowConte
                     const xaml::DependencyObject& content);
 bool ShowPageHost(WindowContext& context, bool visible, Selection selection = Selection::GiveBack);
 void PlacePageHost(WindowContext& context, const xaml::XamlRoot& root);
+bool PageIsThere(const WindowContext& context, const PageRoute& route);
 void ShowHeader(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner);
 PageView EnterPage(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner);
 

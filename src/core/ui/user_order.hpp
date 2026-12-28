@@ -1,40 +1,59 @@
 #pragma once
 
 // The order the user gives to the entries of Apple Music's sidebar and to the buttons at the right of the playback
-// bar (apple.order.sidebar, apple.order.playbar): the entries' keys, joined by '|'. Apple's entries have no x:Name in
-// Apple Music 1.1792, so an entry's key is what it says (its label), and a button's its name or its type. Pure
-// arithmetic, for src/win/sidebar/user_order.cpp and its tests.
+// bar (apple.order.sidebar, apple.order.playbar): the entries' keys, joined by '|', with a backslash before a '|' or a
+// backslash that is part of a key. Apple's entries have no x:Name in Apple Music 1.1792, so an entry's key is what it
+// says (its label), and a button's its name or its type. Pure arithmetic, for src/win/sidebar/user_order.cpp and its
+// tests.
 
 #include <algorithm>
+#include <cctype>
 #include <cstddef>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace ampify {
 
 inline constexpr char kOrderSeparator = '|';
+inline constexpr char kOrderEscape = '\\';
 
-// The keys of a setting, in order; empty ones are dropped, so an empty setting is Apple's own order.
+// The keys of a setting, in order; empty ones are dropped, so an empty setting is Apple's own order. A backslash
+// before anything else is the key's own, as in the settings written before keys were escaped.
 inline std::vector<std::string> ParseOrder(std::string_view text) {
     std::vector<std::string> keys;
-    std::size_t start = 0;
-    while (start <= text.size()) {
-        std::size_t end = text.find(kOrderSeparator, start);
-        if (end == std::string_view::npos) end = text.size();
-        if (end > start) keys.emplace_back(text.substr(start, end - start));
-        start = end + 1;
+    std::string key;
+    for (std::size_t i = 0; i < text.size(); i++) {
+        const char next = i + 1 < text.size() ? text[i + 1] : '\0';
+        if (text[i] == kOrderEscape && (next == kOrderSeparator || next == kOrderEscape)) {
+            key += next;
+            i++;
+        } else if (text[i] != kOrderSeparator) {
+            key += text[i];
+        } else if (!key.empty()) {
+            keys.push_back(std::exchange(key, {}));
+        }
     }
+    if (!key.empty()) keys.push_back(std::move(key));
     return keys;
 }
 
+// A key on two lines is left out: settings.txt would refuse the whole order for it.
 inline std::string JoinOrder(const std::vector<std::string>& keys) {
     std::string text;
     for (const std::string& key : keys) {
-        if (key.empty() || key.find(kOrderSeparator) != std::string::npos) continue;
+        if (key.empty() || key.find_first_of("\r\n") != std::string::npos) continue;
         if (!text.empty()) text += kOrderSeparator;
-        text += key;
+        for (char c : key) {
+            if (c == kOrderSeparator || c == kOrderEscape) text += kOrderEscape;
+            text += c;
+        }
     }
+    // settings.txt trims its values: a separator, which adds no key, keeps the space at the edge of a name.
+    auto space = [](char c) { return std::isspace(static_cast<unsigned char>(c)) != 0; };
+    if (!text.empty() && space(text.back())) text += kOrderSeparator;
+    if (!text.empty() && space(text.front())) text.insert(text.begin(), kOrderSeparator);
     return text;
 }
 

@@ -5,6 +5,7 @@
 
 #include "ui_service_detail.hpp"
 
+#include "../sidebar/sidebar_selection.hpp"
 #include "../xaml/xaml_ending.hpp"
 
 #include <chrono>
@@ -41,7 +42,7 @@ void UncoverApplePage(WindowContext& context, Selection selection) noexcept {
         if (auto sidebar = std::exchange(context.coveredSidebar, nullptr)) {
             sidebar.ItemInvoked(context.coveredInvoked);
             if (selection == Selection::GiveBack && context.coveredSelection && !sidebar.SelectedItem()) {
-                sidebar.SelectedItem(context.coveredSelection);
+                SelectWithoutNavigating(sidebar, context.coveredSelection);
             }
         }
         if (selection != Selection::Keep) context.coveredSelection = nullptr;
@@ -270,12 +271,16 @@ void ClosePage(const std::shared_ptr<WindowContext>& context) {
 }
 
 // The app page's own back: to the page shown before in this visit (a detail view of the Marketplace to its list), or,
-// from the first page of the visit, the host closes on Apple Music's page under it.
+// from the first page of the visit, the host closes on Apple Music's page under it. A page whose element was uninstalled
+// or turned off since is passed over.
 void GoBackInPage(const WeakShared& weakShared, const std::shared_ptr<WindowContext>& context) {
-    if (context->routeHistory.empty()) {
+    const std::vector<std::size_t> steps = ReachableSteps(
+        context->routeHistory, [&context](const PageRoute& route) { return PageIsThere(*context, route); });
+    if (steps.empty()) {
         ClosePage(context);
         return;
     }
+    context->routeHistory.resize(steps.back() + 1);
     context->backPending = true;
     QueueRefresh(weakShared, context);
 }
@@ -302,7 +307,15 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
                     std::optional<PageMotion> leaveAs) {
     WindowContext& context = *owner;
     controls::Frame frame = ContentFrame(context);
-    if (!frame || !context.pageHost || frame == context.coveredFrame) return;
+    if (!frame || !context.pageHost) return;
+    if (frame == context.coveredFrame) {
+        // Apple Music lights its page's entry again as it builds its sidebar again, after a song that changed the
+        // library: put out once more, and the new entry is the one to give back.
+        if (context.coveredSidebar && context.coveredSidebar.SelectedItem()) {
+            ClearSidebarSelection(owner, context.coveredSidebar);
+        }
+        return;
+    }
     UncoverApplePage(context, Selection::Keep);
     WeakContext weakContext = owner;
     WeakShared weakShared = shared.weak_from_this();
@@ -336,6 +349,9 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
     if (std::optional<int> nav = uirender::FindByName(context.probe, "NavView");
         nav && *nav < static_cast<int>(context.probeObjects.size())) {
         if (auto sidebar = context.probeObjects[*nav].get().try_as<controls::NavigationView>()) {
+            // Cleared before Ampify listens: after a click on the item already selected, WinUI holds back an ItemInvoked
+            // until the next change of selection. Taken for a way out, it closed the app page over Apple's hidden one.
+            ClearSidebarSelection(owner, sidebar);
             // A folder of the sidebar that only opens or closes leaves the page where it is.
             using InvokedArgs = controls::NavigationViewItemInvokedEventArgs;
             context.coveredInvoked = sidebar.ItemInvoked([leave](IInspectable const&, InvokedArgs const& args) noexcept {
@@ -347,7 +363,6 @@ void CoverApplePage(UiService::Shared& shared, const std::shared_ptr<WindowConte
                 }
             });
             context.coveredSidebar = sidebar;
-            ClearSidebarSelection(owner, sidebar);
         }
     }
     HidePageTint(context);

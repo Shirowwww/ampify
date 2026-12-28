@@ -39,6 +39,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/theme/merged_snippets_tests.cpp
     tests/ui/lyrics_window_tests.cpp
     tests/ui/user_order_tests.cpp
+    tests/ui/page_history_tests.cpp
     tests/ui/caption_clearance_tests.cpp
     tests/ui/sidebar_groups_tests.cpp
     tests/ui/sidebar_entry_tests.cpp

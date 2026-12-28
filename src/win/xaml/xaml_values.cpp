@@ -42,6 +42,7 @@
 #include "../theme/glass_brush.hpp"
 #include "../theme/gradient_brush.hpp"
 #include "../theme/hosted_text_align.hpp"
+#include "../sidebar/sidebar_selection.hpp"
 #include "../sidebar/user_order.hpp"
 #include "xaml_ending.hpp"
 #include "xaml_host.hpp"
@@ -487,31 +488,52 @@ using Inspectables = winrt::Windows::Foundation::Collections::IVector<winrt::Win
 
 using Groups = std::vector<controls::NavigationViewItem>;
 
-// The open groups among a list's entries, which are the groups themselves or what the sidebar makes them from.
-void CollectOpen(const controls::NavigationView& navigation, const Inspectables& items, Groups& groups) {
+// The entry as the sidebar shows it: itself, or what the sidebar made from it.
+controls::NavigationViewItemBase ShownEntry(const controls::NavigationView& navigation,
+                                            const winrt::Windows::Foundation::IInspectable& entry) {
+    auto shown = entry.try_as<controls::NavigationViewItemBase>();
+    return shown ? shown : navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItemBase>();
+}
+
+// The entry's name, which outlives Apple Music building its sidebar again. Empty when it has none.
+std::string EntryKey(const controls::NavigationViewItemBase& shown) {
+    if (!shown) return {};
+    std::string key = winrt::to_string(shown.Name());
+    return key.empty() ? winrt::to_string(xaml::Automation::AutomationProperties::GetAutomationId(shown)) : key;
+}
+
+// The entries of a list that are open, or closed.
+void CollectGroups(const controls::NavigationView& navigation, const Inspectables& items, bool open, Groups& groups) {
     if (!items) return;
     for (const auto& entry : items) {
-        auto group = entry.try_as<controls::NavigationViewItem>();
-        if (!group) group = navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItem>();
-        if (group && group.IsExpanded()) groups.push_back(group);
+        auto group = ShownEntry(navigation, entry).try_as<controls::NavigationViewItem>();
+        if (group && group.IsExpanded() == open) groups.push_back(group);
     }
 }
 
-// The sidebar's open groups (Library, Playlists), or with `inner` the open ones inside them (Library's pins).
-Groups OpenGroups(const controls::NavigationView& navigation, bool inner) noexcept {
+// The sidebar's own groups (Library, Playlists): the open ones, or the closed ones.
+Groups OuterGroups(const controls::NavigationView& navigation, bool open) noexcept {
     try {
-        Groups outer;
-        CollectOpen(navigation, navigation.MenuItems(), outer);
-        CollectOpen(navigation, navigation.MenuItemsSource().try_as<Inspectables>(), outer);
-        if (!inner) return outer;
         Groups groups;
-        for (const auto& group : outer) {
-            CollectOpen(navigation, group.MenuItems(), groups);
-            CollectOpen(navigation, group.MenuItemsSource().try_as<Inspectables>(), groups);
-        }
+        CollectGroups(navigation, navigation.MenuItems(), open, groups);
+        CollectGroups(navigation, navigation.MenuItemsSource().try_as<Inspectables>(), open, groups);
         return groups;
     } catch (...) {
         return {};  // the sidebar left the window meanwhile
+    }
+}
+
+// The groups inside `outer` (Library's pins): the open ones, or the closed ones.
+Groups InnerGroups(const controls::NavigationView& navigation, const Groups& outer, bool open) noexcept {
+    try {
+        Groups groups;
+        for (const auto& group : outer) {
+            CollectGroups(navigation, group.MenuItems(), open, groups);
+            CollectGroups(navigation, group.MenuItemsSource().try_as<Inspectables>(), open, groups);
+        }
+        return groups;
+    } catch (...) {
+        return {};
     }
 }
 
@@ -520,43 +542,123 @@ void ExpandAll(const Groups& groups, bool open) {
         try {
             group.IsExpanded(open);
         } catch (...) {
-            // The sidebar was built again meanwhile: its new groups come filled, the others still go on.
+            // The sidebar was built again meanwhile: the others still go on.
         }
     }
 }
 
-// After the layout, or now when the interface takes nothing more.
+// The groups are closed and opened again after the moves of a pass. Interface thread only.
+struct MoveRound {
+    bool waiting = false;
+    int turn = 0;  // a move ends the round under way: the next one takes over what it left closed
+    std::set<std::string> toOpen;  // by name: Apple Music may build its sidebar again before they open
+    winrt::Windows::Foundation::IInspectable selected;  // taken off by the first move, given back at the end
+};
+
+MoveRound& Round() {
+    static auto& round = *new MoveRound();  // never destroyed: XAML is gone when the process ends
+    return round;
+}
+
+// `step` after the layout, or now when the interface takes nothing more; not at all once another round took over.
 template <typename Step>
-void AfterLayout(const controls::NavigationView& navigation, Step step) {
+void NextInRound(const controls::NavigationView& navigation, Step step) {
+    auto next = [turn = Round().turn, step] {
+        if (turn == Round().turn) step();
+    };
     if (!TryEnqueueUi(navigation.DispatcherQueue(), winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low,
-                      step)) {
-        step();
+                      next)) {
+        next();
+    }
+}
+
+void CloseForNow(const Groups& groups) {
+    for (const auto& group : groups) {
+        if (const std::string key = EntryKey(group); !key.empty()) Round().toOpen.insert(key);
+    }
+    ExpandAll(groups, false);
+}
+
+void OpenAgain(Groups groups) {
+    std::erase_if(groups, [](const auto& group) { return !Round().toOpen.contains(EntryKey(group)); });
+    ExpandAll(groups, true);
+}
+
+// The open groups inside `outer()`, closed and opened again, then `done`.
+template <typename Outer, typename Step>
+void RefillInnerGroups(const controls::NavigationView& navigation, Outer outer, Step done) {
+    CloseForNow(InnerGroups(navigation, outer(), true));
+    NextInRound(navigation, [navigation, outer, done] {
+        OpenAgain(InnerGroups(navigation, outer(), false));
+        NextInRound(navigation, [done] {
+            Round().toOpen.clear();
+            done();
+        });
+    });
+}
+
+// A group closed when the sidebar moved empties the open ones inside it as the user opens it, however long after:
+// they are filled again then, once. Known by address alone, so the sidebar's own event does not keep its items.
+void RefillClosedGroupsOnceOpened(const controls::NavigationView& navigation) {
+    // Never destroyed: XAML is gone when the process ends. One sidebar, so a new move takes the place of the last.
+    static auto& watch = *new controls::NavigationView::Expanding_revoker();
+    auto closed = std::make_shared<std::set<void*>>();
+    for (const auto& group : OuterGroups(navigation, false)) closed->insert(winrt::get_abi(group));
+    using ExpandingArgs = controls::NavigationViewItemExpandingEventArgs;
+    watch = navigation.Expanding(
+        winrt::auto_revoke, [closed](controls::NavigationView const& sender, ExpandingArgs const& args) noexcept {
+            try {
+                auto group = args.ExpandingItemContainer().try_as<controls::NavigationViewItem>();
+                if (!group || closed->erase(winrt::get_abi(group)) == 0) return;
+                NextInRound(sender, [sender, group] {
+                    RefillInnerGroups(sender, [group] { return Groups{group}; }, [] {});
+                });
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        });
+}
+
+// The page selected before the moves, unless another was chosen meanwhile. WinUI finds it only once its group is
+// filled, and opens the group that holds it: those the user had closed close again.
+void GiveSelectionBack(const controls::NavigationView& navigation) noexcept {
+    try {
+        const auto selected = std::exchange(Round().selected, nullptr);
+        if (!selected || navigation.SelectedItem()) return;
+        const Groups closed = OuterGroups(navigation, false);
+        const Groups closedInside = InnerGroups(navigation, OuterGroups(navigation, true), false);
+        SelectWithoutNavigating(navigation, selected);
+        ExpandAll(closedInside, false);
+        ExpandAll(closed, false);
+    } catch (...) {
+        // The sidebar left the window meanwhile: there is no selection to give back.
     }
 }
 
 // WinUI shows a moved group open but without its entries until it is closed and opened again. Each step waits for the
 // layout of the one before. Opening a group empties the ones inside it the same way: they go second, once it is open.
 void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
-    static bool waiting = false;  // interface thread only: one round serves all the moves of a pass
-    if (waiting) return;
-    waiting = TryEnqueueUi(
+    ++Round().turn;
+    if (Round().waiting) return;
+    Round().waiting = TryEnqueueUi(
         navigation.DispatcherQueue(), winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [navigation] {
-            waiting = false;
-            const Groups outer = OpenGroups(navigation, false);
-            ExpandAll(outer, false);
-            AfterLayout(navigation, [navigation, outer] {
-                ExpandAll(outer, true);
-                AfterLayout(navigation, [navigation] {
-                    const Groups inner = OpenGroups(navigation, true);
-                    ExpandAll(inner, false);
-                    AfterLayout(navigation, [inner] { ExpandAll(inner, true); });
+            Round().waiting = false;
+            CloseForNow(OuterGroups(navigation, true));
+            NextInRound(navigation, [navigation] {
+                OpenAgain(OuterGroups(navigation, false));
+                NextInRound(navigation, [navigation] {
+                    RefillInnerGroups(navigation, [navigation] { return OuterGroups(navigation, true); }, [navigation] {
+                        GiveSelectionBack(navigation);
+                        RefillClosedGroupsOnceOpened(navigation);
+                    });
                 });
             });
         });
+    if (!Round().waiting) GiveSelectionBack(navigation);
 }
 
-// Reads where `item` sits in `items`, or moves it to `target` first. The selection is put back when it was the
-// moved entry, so moving it does not leave the sidebar without a selected page.
+// Reads where `item` sits in `items`, or moves it to `target` first. WinUI knows the page selected by its position: left
+// in place, the selection went to the entry that came there. It is taken off for the move (GiveSelectionBack).
 std::optional<std::uint32_t> MoveMenuItem(const controls::NavigationView& navigation, const Inspectables& items,
                                           const winrt::Windows::Foundation::IInspectable& item,
                                           std::optional<std::uint32_t> target) {
@@ -566,14 +668,13 @@ std::optional<std::uint32_t> MoveMenuItem(const controls::NavigationView& naviga
     if (*target >= items.Size()) return std::nullopt;
     std::vector<std::string> keys;  // Apple's order, for "Apple's order" on the settings page
     for (const auto& entry : items) {
-        auto shown = entry.try_as<controls::NavigationViewItemBase>();
-        if (!shown) shown = navigation.ContainerFromMenuItem(entry).try_as<controls::NavigationViewItemBase>();
-        std::string key = shown ? winrt::to_string(shown.Name()) : std::string();
-        if (key.empty() && shown) key = winrt::to_string(xaml::Automation::AutomationProperties::GetAutomationId(shown));
-        if (!key.empty()) keys.push_back(key);
+        if (std::string key = EntryKey(ShownEntry(navigation, entry)); !key.empty()) keys.push_back(key);
     }
     NoteSidebarOrder(keys);
-    const bool selected = winrt::get_abi(navigation.SelectedItem()) == winrt::get_abi(item);
+    if (auto selected = navigation.SelectedItem()) {
+        Round().selected = selected;
+        navigation.SelectedItem(nullptr);
+    }
     items.RemoveAt(index);
     items.InsertAt(*target, item);
     // A source that does not tell the list it changed is given again, so the sidebar shows the new order.
@@ -584,7 +685,6 @@ std::optional<std::uint32_t> MoveMenuItem(const controls::NavigationView& naviga
         navigation.MenuItemsSource(nullptr);
         navigation.MenuItemsSource(source);
     }
-    if (selected) navigation.SelectedItem(item);
     RefillGroupsAfterMove(navigation);
     return *target;
 }

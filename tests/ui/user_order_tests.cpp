@@ -1,3 +1,4 @@
+#include "../../src/core/base/settings.hpp"
 #include "../../src/core/ui/sidebar_width.hpp"
 #include "../../src/core/ui/user_order.hpp"
 
@@ -16,7 +17,33 @@ TEST_CASE(UserOrder_ASettingReadsAsItsKeysAndBack) {
     CHECK(ParseOrder("").empty());
     CHECK((ParseOrder("|Radio||Home|") == Keys{"Radio", "Home"}));
     CHECK(JoinOrder({"Radio", "Home"}) == "Radio|Home");
-    CHECK(JoinOrder({"Radio", "", "A|B", "Home"}) == "Radio|Home");  // a key that would split is left out
+    CHECK(JoinOrder({"Radio", "", "Home"}) == "Radio|Home");
+}
+
+// A playlist's key is its name, which holds whatever its owner typed.
+TEST_CASE(UserOrder_AnyPlaylistNameComesBackAsItWas) {
+    for (const Keys& names : {Keys{"Rock | Metal", "Chill"}, Keys{"|", "||", "a|"}, Keys{"AC\\DC", "end\\", "\\|"},
+                              Keys{"Soir\xC3\xA9" "e \xF0\x9F\x8E\xB5", "50 % = half"}}) {
+        CHECK(ParseOrder(JoinOrder(names)) == names);
+    }
+}
+
+TEST_CASE(UserOrder_ASettingWrittenBeforeReadsABackslashAsItIs) {
+    CHECK((ParseOrder("AC\\DC|Home") == Keys{"AC\\DC", "Home"}));
+}
+
+// settings.txt trims a value: a name starting with a space, first of the order, came back without it.
+TEST_CASE(UserOrder_ASpaceAtTheEdgeOfTheOrderIsKept) {
+    for (const Keys& names : {Keys{" Top", "Chill"}, Keys{"Chill", "Late "}, Keys{" "}}) {
+        const std::string text = JoinOrder(names);
+        CHECK(ampify::KeepsItsValue(text));
+        CHECK(ParseOrder(text) == names);
+    }
+}
+
+// settings.txt refuses a value on two lines: one such name would lose the whole order.
+TEST_CASE(UserOrder_ANameOnTwoLinesIsLeftOut) {
+    CHECK((ParseOrder(JoinOrder({"Radio", "two\nlines", "Home"})) == Keys{"Radio", "Home"}));
 }
 
 TEST_CASE(UserOrder_NoChoiceKeepsApplesOrder) {
@@ -48,6 +75,12 @@ TEST_CASE(SidebarWidth_ADragMovesTheEdgeWithinTheBounds) {
     CHECK(ampify::DraggedSidebarWidth(290, -500) == ampify::kSidebarWidthMin);
     CHECK(ampify::DraggedSidebarWidth(290, 900) == ampify::kSidebarWidthMax);
     CHECK(ampify::DraggedSidebarWidth(290, std::numeric_limits<double>::quiet_NaN()) == 290);
+}
+
+// Mirrored by a theme (flow-direction: rtl), the pane stands on the right and its free edge is the left one.
+TEST_CASE(SidebarWidth_AMirroredSidebarWidensToTheLeft) {
+    CHECK(ampify::DraggedSidebarWidth(290, -60, -1) == 350);
+    CHECK(ampify::DraggedSidebarWidth(290, 60, -1) == 230);
 }
 
 TEST_CASE(SidebarWidth_AStoredValueAsksForApplesWidthOrOneWithinTheBounds) {

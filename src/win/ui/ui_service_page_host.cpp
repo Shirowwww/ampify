@@ -163,30 +163,34 @@ bool ShowPageHost(WindowContext& context, bool visible, Selection selection) {
 
 namespace {
 
-// The title of a page of the host.
-winrt::hstring TitleOf(const WindowContext& context, const std::pair<std::string, std::string>& route) {
-    if (route.second == kAmpifyPagePath) return kAmpifyPageTitle;
+// The page an element registered for a route; nullptr once the element is off or uninstalled.
+const Surface* PageOf(const WindowContext& context, const PageRoute& route) {
     for (const auto& [key, mounted] : context.surfaces) {
         const Surface& surface = mounted.surface;
-        if (surface.kind != SurfaceKind::Page || surface.elementId != route.first || surface.id != route.second) continue;
-        if (!surface.title.empty()) return Wide(surface.title);
+        if (surface.kind == SurfaceKind::Page && surface.elementId == route.first && surface.id == route.second) {
+            return &surface;
+        }
     }
-    return Wide(route.second);
+    return nullptr;
+}
+
+// The title of a page of the host.
+winrt::hstring TitleOf(const WindowContext& context, const PageRoute& route) {
+    if (route.second == kAmpifyPagePath) return kAmpifyPageTitle;
+    const Surface* page = PageOf(context, route);
+    return Wide(page && !page->title.empty() ? page->title : route.second);
 }
 
 constexpr std::size_t kToSettings = static_cast<std::size_t>(-1);  // PathStep::page of Apple's Settings
 
 // The places the page on screen was opened from, then its own title: Apple's Settings when the visit began with
-// Ampify's page there, then each app once, for the last of its pages. The pages of one app share its title, and the
-// arrow leads back between them.
+// Ampify's page there, then those TrailSteps names.
 std::vector<PathStep> PathOf(const WindowContext& context) {
     std::vector<PathStep> path;
     if (!context.pageFrom.empty()) path.push_back({context.pageFrom, kToSettings});
     const auto& history = context.routeHistory;
-    for (std::size_t i = 0; i < history.size(); i++) {
-        const auto& next = i + 1 < history.size() ? history[i + 1] : *context.route;
-        if (next.first != history[i].first) path.push_back({TitleOf(context, history[i]), i});
-    }
+    auto isThere = [&context](const PageRoute& route) { return PageIsThere(context, route); };
+    for (std::size_t i : TrailSteps(history, *context.route, isThere)) path.push_back({TitleOf(context, history[i]), i});
     path.push_back({TitleOf(context, *context.route), history.size()});
     return path;
 }
@@ -204,13 +208,20 @@ void GoBackTo(const WeakShared& weakShared, const std::shared_ptr<WindowContext>
 
 }  // namespace
 
+// Whether a route still leads to a page: Ampify's own always does.
+bool PageIsThere(const WindowContext& context, const PageRoute& route) {
+    return route.second == kAmpifyPagePath || PageOf(context, route) != nullptr;
+}
+
 // The header of the page on screen, as Apple's Settings has it: its title after the places it was opened from, whose
 // names go back there ("Settings > Ampify", "Marketplace > Ampify"), and an arrow when the same app has a page to go
 // back to. Called at each refresh: an app may change its title while its page shows.
 void ShowHeader(UiService::Shared& shared, const std::shared_ptr<WindowContext>& owner) {
     WindowContext& context = *owner;
     if (!context.route || !context.pageHeader) return;
-    const bool arrow = !context.routeHistory.empty() && context.routeHistory.back().first == context.route->first;
+    const std::vector<std::size_t> steps =
+        ReachableSteps(context.routeHistory, [&context](const PageRoute& route) { return PageIsThere(context, route); });
+    const bool arrow = !steps.empty() && context.routeHistory[steps.back()].first == context.route->first;
     context.pageBack.Visibility(arrow ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
     std::vector<PathStep> path = PathOf(context);
     if (context.pageTrail && context.pagePath == path) return;

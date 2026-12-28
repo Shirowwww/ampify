@@ -42,7 +42,7 @@ or a wrong value. The default is in bold.
 | `apple.albumClick` | **`expand`** opens an album's songs in the grid, `colors` does it in the cover's colors, `page` opens the album's page |
 | `apple.libraryStatus` | **`hover`** or `always`: the add and downloaded marks of a song |
 | `apple.marquee` | **`hover`** scrolls a cut text under the pointer; `off` |
-| `apple.order.playbar`, `.sidebarEntries`, `.playlists` | The order chosen on the settings page, names joined by `\|` |
+| `apple.order.playbar`, `.sidebarEntries`, `.playlists` | The order chosen on the settings page, names joined by `\|`, with a `\` before one that is part of a name |
 
 ## Full screen and lyrics
 

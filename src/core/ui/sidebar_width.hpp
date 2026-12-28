@@ -14,7 +14,9 @@ inline constexpr int kSidebarWidthMin = 180;
 inline constexpr int kSidebarWidthMax = 480;
 
 // The width a drag gives: where the pane started plus how far the pointer went, kept within the bounds and rounded.
-inline int DraggedSidebarWidth(double startWidth, double moved) {
+// `outwards` is negative when the pane widens to the left (a sidebar mirrored by a theme's flow-direction: rtl).
+inline int DraggedSidebarWidth(double startWidth, double moved, double outwards = 1) {
+    if (outwards < 0) moved = -moved;
     const double width = std::isfinite(startWidth + moved) ? startWidth + moved : startWidth;
     return static_cast<int>(std::lround(std::clamp(width, double(kSidebarWidthMin), double(kSidebarWidthMax))));
 }

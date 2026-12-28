@@ -77,6 +77,85 @@ class NoPassInsideALayout(unittest.TestCase):
         self.assertIn("CompositionTarget::Rendering(", handler)
 
 
+class AWaitHasAnEnd(unittest.TestCase):
+    def test_the_players_row_is_found_before_its_tries_start_again(self):
+        # Counted from zero with the row but no place for the buttons yet, the tries never ended: two looks a second.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_player.cpp"]
+        body = body_at(text, text.index("void FollowPlayerRow("))
+        self.assertGreater(body.index("playerTries = 0"), body.index("has no display yet"))
+
+
+class AResetIsTheLastWord(unittest.TestCase):
+    def test_a_slider_at_rest_writes_nothing_after_a_reset(self):
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
+        slider = body_at(text, text.index("xaml::FrameworkElement SettingSlider("))
+        self.assertRegex(slider, r"if \(\*wasReset \|\| next == \*last\) return;")
+        self.assertEqual(text.count("*wasReset = true;"), text.count("ResetElementValues("))
+
+    def test_the_sliders_made_after_a_reset_write_again(self):
+        # They shared the mark of those it replaced: no slider of the card saved anything until the page was built again.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
+        filling = body_at(text, text.index("void FillSettings("))
+        self.assertIn("card->wasReset = std::make_shared<bool>(false);", filling)
+
+    def test_a_settings_slider_has_the_name_of_its_setting(self):
+        # The name was on the panel around it, which a screen reader passes over.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
+        self.assertRegex(text, r"try_as<controls::Slider>\(\)\) automation::AutomationProperties::SetName\(part, ")
+
+
+class AnAppPageStaysOverApples(unittest.TestCase):
+    def test_the_sidebar_is_cleared_before_its_clicks_are_watched(self):
+        # Clearing it lets out the ItemInvoked of a click on the page already open, which closed the page just opened.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_page_cover.cpp"]
+        cover = body_at(text, text.index("{", text.index("void CoverApplePage(")) + 1)
+        self.assertLess(cover.index("ClearSidebarSelection(owner, sidebar);"), cover.index("sidebar.ItemInvoked("))
+
+    def test_the_sidebar_stays_cleared_once_built_again(self):
+        # Apple Music lights its page's entry again at the song changes that build its sidebar again.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_page_cover.cpp"]
+        again = body_at(text, text.index("{", text.index("if (frame == context.coveredFrame) {")) + 1)
+        self.assertIn("ClearSidebarSelection(owner, context.coveredSidebar);", again)
+
+
+class AMovedSidebarKeepsItsPageAndItsEntries(unittest.TestCase):
+    """WinUI follows the selected entry by its position, and empties the groups inside a moved one."""
+
+    def body(self, name):
+        text = dict((os.path.basename(path), text) for path, text in sources())["xaml_values.cpp"]
+        return body_at(text, text.index("{", text.index(name)) + 1)
+
+    def test_the_selection_is_off_while_an_entry_moves(self):
+        # Left on, it went to the entry that took the position: Radio lit up under the Albums page.
+        move = self.body("MoveMenuItem(const controls::NavigationView& navigation,")
+        self.assertLess(move.index("navigation.SelectedItem(nullptr)"), move.index("items.RemoveAt("))
+        last_step = re.search(r"RefillInnerGroups\(navigation, .*?\}, \[navigation\] \{(.*?)\}\);",
+                              self.body("void RefillGroupsAfterMove("), re.S)
+        self.assertIn("GiveSelectionBack(navigation);", last_step.group(1))
+
+    def test_the_selection_comes_back_without_a_navigation(self):
+        # Set as it is, Apple Music read its page again at each song and closed the page of Ampify over it.
+        found = offences(re.compile(r"\b(navigation|sidebar)\.SelectedItem\((?!nullptr\))[^)]"))
+        self.assertEqual(["sidebar_selection.cpp" in line for line in found], [True], found)
+        text = dict((os.path.basename(path), text) for path, text in sources())["sidebar_selection.cpp"]
+        body = body_at(text, text.index("{", text.index("void SelectWithoutNavigating(")) + 1)
+        self.assertLess(body.index("args.Cancel(true)"), body.index("sidebar.SelectedItem(item)"))
+
+    def test_a_round_cut_short_leaves_its_groups_to_the_next(self):
+        # Two moves in a row, as at most starts: the second took the groups the first had closed for the user's own
+        # choice, and Library and Playlists stayed closed.
+        refill = self.body("void RefillGroupsAfterMove(")
+        self.assertLess(refill.index("++Round().turn;"), refill.index("if (Round().waiting) return;"))
+        self.assertNotIn("ExpandAll(", refill)
+        self.assertIn("Round().toOpen.insert(key)", self.body("void CloseForNow("))
+        self.assertIn("Round().toOpen.contains(", self.body("void OpenAgain("))
+        self.assertIn("if (turn == Round().turn) step();", self.body("void NextInRound("))
+
+    def test_a_closed_group_is_filled_when_it_opens(self):
+        # Library moved while closed opened on its pinned items' title alone.
+        self.assertIn("RefillClosedGroupsOnceOpened(navigation);", self.body("void RefillGroupsAfterMove("))
+
+
 class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
     """Inside Apple Music, a weak reference to a XAML object Ampify made never resolves."""
 

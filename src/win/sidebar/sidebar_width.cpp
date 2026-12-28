@@ -60,6 +60,7 @@ struct State {
     bool moved = false;  // a click alone on the edge keeps the width as it is, Apple's or the user's
     double startX = 0;
     double startWidth = 0;
+    double outwards = 1;  // the way the pane widens in the window: negative once mirrored
     bool told = false;
     bool foldStale = false;  // the width changed: the folded pane's clip is worked out again (FoldAgain)
     // The page area, held at its width while the edge is dragged (HoldPages), and its own values to give back.
@@ -144,7 +145,7 @@ void EndDrag(const controls::Border& grip, const xaml::Input::PointerRoutedEvent
     if (!navigation) return;
     // The steps Apple Music was too busy to take come together here: the edge lands where the pointer was let go.
     const double x = args.GetCurrentPoint(nullptr).Position().X;
-    navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX));
+    navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX, state.outwards));
     Store(static_cast<int>(std::lround(navigation.OpenPaneLength())));
 }
 
@@ -219,6 +220,8 @@ controls::Border MakeGrip() {
             state.moved = false;
             state.startX = args.GetCurrentPoint(nullptr).Position().X;
             state.startWidth = navigation.OpenPaneLength();
+            media::GeneralTransform toWindow = band.TransformToVisual(nullptr);
+            state.outwards = toWindow.TransformPoint({1, 0}).X - toWindow.TransformPoint({0, 0}).X;
             args.Handled(true);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
@@ -234,7 +237,7 @@ controls::Border MakeGrip() {
             if (!state.moved) HoldPages(state, navigation);  // the first step: a click alone holds nothing
             state.moved = true;
             const double x = moved.GetCurrentPoint(nullptr).Position().X;
-            navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX));
+            navigation.OpenPaneLength(DraggedSidebarWidth(state.startWidth, x - state.startX, state.outwards));
             moved.Handled(true);
         });
     });
