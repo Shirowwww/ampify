@@ -218,6 +218,18 @@ TEST_CASE(Keyboard_TheWindowsHostReadsEveryKeyNameThePreludeWrites) {
     CHECK(!written.empty() && written == read);
 }
 
+TEST_CASE(Ui_AMisspeltAttributeIsNamedOnceInTheLog) {
+    Fixture f;
+    auto element = f.Make("typo", R"(
+        const tree = () => ({ type: "stack", children: [{ type: "button", label: "Go", onclick: 1 }] });
+        Ampify.ui.panel.register("main", tree());
+        Ampify.ui.panel.register("main", tree());)", R"("ui.panel")");
+    CHECK(element->Start());
+    const std::string line = "[typo] ui: unknown attribute, ignored: onclick on button";
+    CHECK(f.Logged(line));
+    CHECK(f.out.str().find(line) == f.out.str().rfind(line));
+}
+
 TEST_CASE(Element_DeliverEventCallsTheNamedDispatchEntry) {
     Fixture f;
     auto element = f.Make("events", R"(Ampify.keyboard.bind("ctrl+alt+right", () => Ampify.log("next"));)",

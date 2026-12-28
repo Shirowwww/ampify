@@ -194,6 +194,8 @@ A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 n
 | `size`, `weight`, `color` | `text` | 8 to 120 px; 100 to 900; `#RRGGBB` |
 | `wrap`, `maxLines` | `text` | `false` for one line; 0 to 100 |
 
+An attribute no node reads, such as `onclick` for `onClick`, is ignored; the log names it once (since 1.9.8).
+
 `tooltipDelay` is checked but changes nothing on screen: Windows sets the delay of every tooltip itself.
 
 ## React and components

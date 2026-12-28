@@ -234,6 +234,22 @@ bool CheckNode(const Json& node, const Primitive* parent, int depth, int& nodes,
     return true;
 }
 
+void CollectUnknown(const Json& node, std::vector<std::string>& found) {
+    const Json::Object* attributes = node.AsObject();
+    if (!attributes) return;
+    const Json* type = node.Find("type");
+    const std::string* name = type ? type->AsString() : nullptr;
+    for (const auto& [key, value] : *attributes) {
+        if (uivocab::IsAttribute(key)) continue;
+        std::string entry = key + " on " + (name ? *name : std::string("a node"));
+        if (std::find(found.begin(), found.end(), entry) == found.end()) found.push_back(std::move(entry));
+    }
+    const Json* children = node.Find("children");
+    const Json::Array* items = children ? children->AsArray() : nullptr;
+    if (!items) return;
+    for (const Json& child : *items) CollectUnknown(child, found);
+}
+
 // The slot of an element with this id, in a list of panels, pages or popups.
 template <typename Slots>
 auto* FindSlot(Slots& slots, const std::string& elementId, const std::string& id) {
@@ -667,6 +683,12 @@ std::uint64_t UiModel::ApplePlayerRequests() const {
 bool ValidateTree(const Json& tree, std::string* error) {
     int nodes = 0;
     return CheckNode(tree, nullptr, 1, nodes, error);
+}
+
+std::vector<std::string> UnknownAttributes(const Json& tree) {
+    std::vector<std::string> found;
+    CollectUnknown(tree, found);
+    return found;
 }
 
 bool IsPlacement(std::string_view placement) { return uivocab::FindPlacement(placement) != nullptr; }

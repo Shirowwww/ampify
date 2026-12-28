@@ -301,6 +301,10 @@ private:
 // by the style kind of the primitive.
 bool ValidateTree(const Json& tree, std::string* error);
 
+// The attributes of a valid tree that no node of any type reads, a misspelt one for instance: "onclick on button", each
+// once. One that another type reads is not named: it is ignored where it does nothing, as it always was.
+std::vector<std::string> UnknownAttributes(const Json& tree);
+
 // True for the placements of ui_vocab.cpp.
 bool IsPlacement(std::string_view placement);
 

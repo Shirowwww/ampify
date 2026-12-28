@@ -16,6 +16,14 @@ constexpr Placement kPlacements[] = {
     {"menu-app", "ui.menu", Slot::Menu},
 };
 
+// Every attribute a node may carry beyond the common and box styles. A new one goes here too, or the journal calls it
+// unknown.
+constexpr std::string_view kOtherAttributes[] = {
+    "type",     "children", "key",      "id",       "text",    "label",       "title",   "subtitle", "variant",
+    "icon",     "src",      "fit",      "value",    "min",     "max",         "step",    "unit",     "checked",
+    "selected", "disabled", "size",     "weight",   "color",   "wrap",        "maxLines", "gap",     "columns",
+    "onClick",  "onChange", "tooltip",  "tooltipPlacement",    "tooltipDelay", "placeholder"};
+
 Json NamesOf(std::span<const std::string_view> names) {
     Json::Array list;
     for (std::string_view name : names) list.emplace_back(std::string(name));
@@ -28,6 +36,11 @@ const Primitive* FindPrimitive(std::string_view name) {
     auto found = std::find_if(std::begin(kPrimitives), std::end(kPrimitives),
                               [&](const Primitive& primitive) { return primitive.name == name; });
     return found == std::end(kPrimitives) ? nullptr : &*found;
+}
+
+bool IsAttribute(std::string_view name) {
+    const auto among = [name](const auto& names) { return std::find(std::begin(names), std::end(names), name) != std::end(names); };
+    return among(kCommonStyle) || among(kBoxStyle) || among(kOtherAttributes);
 }
 
 std::span<const Placement> Placements() { return kPlacements; }

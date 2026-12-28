@@ -7,6 +7,7 @@
 #include "../api/module.hpp"
 #include "../base/json.hpp"
 #include "../ui/ui_model.hpp"
+#include "ui_tree.hpp"
 
 namespace ampify::natives {
 
@@ -21,7 +22,7 @@ bool ValidPopupName(const std::string& name) {
                        [](char c) { return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '-'; });
 }
 
-struct ReactNatives : ScriptBridge {
+struct ReactNatives : UiTreeBridge {
     // native.reactHandlerId(): a callback id for onClick or onChange, unique among the ids of the interface.
     AMPIFY_NATIVE(HandlerId) {
         return JS_NewInt32(ctx, HostOf(Owner(ctx)).Ui().ReserveId());
@@ -34,9 +35,8 @@ struct ReactNatives : ScriptBridge {
         if (!Require(ctx, ext, "ui.popup", &failure)) return failure;
         std::string name = String(ctx, argc, argv, 0).value_or("");
         if (!ValidPopupName(name)) return Throw(ctx, "TypeError", "invalid popup name: " + name);
-        std::string error;
-        std::optional<Json> tree = Json::Parse(String(ctx, argc, argv, 1).value_or(""), &error);
-        if (!tree || !ValidateTree(*tree, &error)) return Throw(ctx, "TypeError", "interface refused: " + error);
+        std::optional<Json> tree = TreeOf(ctx, String(ctx, argc, argv, 1).value_or(""), &failure);
+        if (!tree) return failure;
         HostOf(ext).Ui().SetPopup(ext->id(), name, std::move(*tree));
         return JS_UNDEFINED;
     }

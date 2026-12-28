@@ -15,6 +15,7 @@
 #include "../ui_render/probe.hpp"
 #include "../ui/ui_model.hpp"
 #include "../ui/ui_vocab.hpp"
+#include "ui_tree.hpp"
 
 namespace ampify::natives {
 
@@ -47,17 +48,7 @@ std::string Clipped(const std::optional<std::string>& text, size_t limit) {
     return std::string(ClipUtf8(text.value_or(""), limit));
 }
 
-struct UiNatives : ScriptBridge {
-    // Parses the tree that the element built with JSON.stringify, and checks its shape. On failure, `failure`
-    // holds the exception to return.
-    static std::optional<Json> TreeOf(JSContext* ctx, const std::string& text, JSValue* failure) {
-        std::string error;
-        std::optional<Json> tree = Json::Parse(text, &error);
-        if (tree && ValidateTree(*tree, &error)) return tree;
-        *failure = Throw(ctx, "TypeError", "interface refused: " + error);
-        return std::nullopt;
-    }
-
+struct UiNatives : UiTreeBridge {
     AMPIFY_NATIVE(UiControl) {
         ScriptExtension* ext = Owner(ctx);
         std::string placement = String(ctx, argc, argv, 0).value_or("");

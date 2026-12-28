@@ -371,6 +371,13 @@ TEST_CASE(UiTree_StyleAttributesAreOnlyCheckedWhereTheyAreRead) {
     CHECK(ampify::ValidateTree(Parse(R"({"type":"icon","size":24})"), &error));
 }
 
+TEST_CASE(UiTree_NamesTheAttributesNoNodeReads) {
+    const std::vector<std::string> unknown = ampify::UnknownAttributes(Parse(
+        R"({"type":"stack","gap":8,"width":200,"children":[{"type":"button","label":"x","onclick":1,"width":3},)"
+        R"({"type":"button","label":"y","onclick":2},{"type":"text","key":"a","text":"z","colour":"#FFFFFF"}]})"));
+    CHECK(unknown == (std::vector<std::string>{"onclick on button", "colour on text"}));
+}
+
 TEST_CASE(UiTree_InertIsABooleanOnAnyNode) {
     std::string error;
     CHECK(ampify::ValidateTree(Parse(R"({"type":"stack","inert":true,"children":[{"type":"button","label":"x","inert":false}]})"), &error));

@@ -111,6 +111,9 @@ consteval bool CoversPrimitives(const Row (&rows)[Count]) {
 
 const Primitive* FindPrimitive(std::string_view name);
 
+// Whether a node of some type reads the attribute `name` (docs/extensions/api-interface.md, "Nodes").
+bool IsAttribute(std::string_view name);
+
 // Where a placement shows: the top bar or the play bar, the sidebar, or a menu.
 enum class Slot { Bar, Sidebar, Menu };
 
