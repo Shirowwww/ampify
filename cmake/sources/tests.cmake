@@ -48,6 +48,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/ui/topbar_tests.cpp
     tests/ui/artwork_shade_tests.cpp
     tests/theme/value_codec_tests.cpp
+    tests/theme/element_table_tests.cpp
     tests/player/player_watch_tests.cpp
     tests/ui/ui_model_tests.cpp
     tests/ui/ui_element_tests.cpp

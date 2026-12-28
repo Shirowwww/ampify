@@ -38,6 +38,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
+#include "../../core/theme/element_table.hpp"
 #include "../../core/theme/hover.hpp"
 #include "../../core/theme/kept_objects.hpp"
 #include "../../core/theme/tree.hpp"
@@ -268,11 +269,13 @@ private:
                                 const theme::Value& value);
     // The theme's transform-origin of the element: RenderTransformOrigin, or the origin it refused (m_facadeOrigins).
     winrt::Windows::Foundation::Point OriginOf(theme::NodeId id, const winrt::Microsoft::UI::Xaml::UIElement& element) const;
+    struct DecorImage;
     theme::DecorChange PlaceDecor(theme::NodeId id, theme::PseudoElement slot, const theme::Decor& decor);
     theme::DecorChange RemoveDecor(theme::NodeId id, theme::PseudoElement slot);
     void ForgetDecor(theme::NodeId imageId);
+    void LetGoOfDecor(const DecorImage& held);
+    bool IsDecorId(theme::NodeId id) const;
     double FilterTransition(theme::NodeId id) const;
-    struct DecorImage;
     std::optional<DecorImage> MakeDecor(const winrt::Microsoft::UI::Xaml::Controls::Panel& panel,
                                         theme::PseudoElement slot, const theme::Decor& decor);
     void WriteDecor(const DecorImage& held, const winrt::Microsoft::UI::Xaml::Controls::Panel& panel);
@@ -297,10 +300,6 @@ private:
                               const std::unordered_set<theme::NodeId>& changed,
                               const std::unordered_set<theme::NodeId>& before);
     bool List(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object);
-    void ForgetElement(theme::NodeId id);
-    void ForgetMotion(theme::NodeId id);
-    void SweepFollowers();
-    void SweepGone();
     // Themes the page a frame has just opened as soon as it is built, before its first frame shows.
     void WatchPageBuild(const winrt::Microsoft::UI::Xaml::Controls::Frame& frame,
                         const winrt::Microsoft::UI::Xaml::DependencyObject& page);
@@ -335,6 +334,9 @@ private:
                            const winrt::Windows::Foundation::IInspectable& pressed,
                            const winrt::Windows::Foundation::IInspectable& plain) noexcept;
     void ReleaseStates(theme::NodeId id, std::string_view property) noexcept;
+    using Property = std::pair<theme::NodeId, std::string>;  // of an element
+    struct HeldStates;
+    void GiveStatesBack(const Property& entry, const HeldStates& held) noexcept;
     // A moved element leaves the visual states of the template it came from, and finds them again back in place.
     void HandStatesOver(const winrt::Microsoft::UI::Xaml::UIElement& element,
                         const winrt::Microsoft::UI::Xaml::Controls::Panel& from, std::uint32_t at,
@@ -345,16 +347,18 @@ private:
     bool IsStandIn(const winrt::Microsoft::UI::Xaml::DependencyObject& object) const;
     // `visibility: visible` held over Apple's own value, binding and visual states (xaml_states.cpp); ReleaseVisible lets
     // them decide again, and says whether a hold was there on `element` (any element when null): an id is an address,
-    // so a new element may get the id of one that died holding. DropDeadHolds lets go of elements gone from the tree.
+    // so a new element may get the id of one that died holding. HoldGone: the element is dead or out of the tree.
     void HoldVisible(theme::NodeId id, const winrt::Microsoft::UI::Xaml::UIElement& element, bool restart = true) noexcept;
     void OnHeldVisibility(theme::NodeId id) noexcept;
     void OnHeldStateChanged(theme::NodeId id) noexcept;
     bool ReleaseVisible(theme::NodeId id, const winrt::Microsoft::UI::Xaml::UIElement& element = nullptr) noexcept;
-    void DropDeadHolds() noexcept;
+    struct VisibleHold;
+    static bool HoldGone(theme::NodeId id, const VisibleHold& hold) noexcept;
+    static bool StopHold(const VisibleHold& hold) noexcept;
     void UpdateStates(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                       std::string_view property, winrt::Windows::Foundation::IInspectable shown) noexcept;
     std::optional<winrt::Windows::Foundation::IInspectable> KeyOriginal(
-        void* holder, const std::wstring& key, const std::pair<theme::NodeId, std::string>& except) const;
+        void* holder, const std::wstring& key, const Property& except) const;
     void MarkResourcesDirty(std::string why);
     // The window's caption buttons in the mode of the theme; nullopt gives them back the app's own colours.
     void SetCaptionMode(std::optional<bool> dark);
@@ -362,24 +366,21 @@ private:
     static void WriteCaption(const winrt::Microsoft::UI::Windowing::AppWindowTitleBar& bar, const CaptionColours& wanted);
     CaptionColours Restored(const winrt::Microsoft::UI::Windowing::AppWindowTitleBar& bar) const;
 
+    theme::ElementTables m_tables;  // first: the tables below register with it, and are swept in the order they stand
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::Window> m_window;
     WindowRole m_role = WindowRole::Main;
     bool m_sharedResources = false;
+    // The elements of the last snapshot. No table, as m_held: each snapshot starts them again.
     std::unordered_map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_elements;
     // Elements of the last snapshot whose weak reference is dead as soon as taken (the Rectangle of the veil over the
     // bar's artwork): held until the next snapshot, or no value ever reached them.
     std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::DependencyObject> m_held;
-    std::map<theme::NodeId, std::string> m_templates;  // the XAML text of the template last written to each element
     theme::KeptObjects<winrt::Windows::Foundation::IInspectable> m_kept;
     struct Written {
         theme::Value value;
         winrt::Windows::Foundation::IInspectable object;  // may be null: box-shadow: none writes no shadow
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject> element;  // to forget the entry once it is gone
     };
-    std::map<std::pair<theme::NodeId, std::string>, Written> m_written;
-    std::map<theme::NodeId, float> m_translations;  // the Z of UIElement.Translation before box-shadow raised it
-    // `overflow` and `clip-path`: the handler that keeps each clip rectangle the size of its element.
-    std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker> m_clipSizes;
     // `checked-color`: the colour written to each control, and what its ToggleButtonForegroundChecked keys held before
     // (null: no such key of its own), given back when the theme goes.
     struct CheckedKeys {
@@ -389,7 +390,6 @@ private:
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Control> control;
     };
     CheckedKeys* LiveChecked(theme::NodeId id, const winrt::Microsoft::UI::Xaml::Controls::Control& control);
-    std::map<theme::NodeId, CheckedKeys> m_checked;
     bool WriteCheckedForeground(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                                 const theme::Value& value);
     theme::HoverTracker m_hover;
@@ -415,7 +415,6 @@ private:
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::VisualStateGroup> currentGroup;
         winrt::event_token currentChanged;
     };
-    std::map<theme::NodeId, HoverHandlers> m_hoverHandlers;
     struct HeldStates {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject> element;  // to forget the entry once it is gone
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::Control> control;  // whose Resources hold the keys
@@ -423,7 +422,6 @@ private:
         // Each key written to the control's own resources, with the value it had there (null when it had none).
         std::vector<std::pair<std::wstring, winrt::Windows::Foundation::IInspectable>> keys;
     };
-    std::map<std::pair<theme::NodeId, std::string>, HeldStates> m_heldStates;
     struct VisibleHold {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> element;  // Apple's: a weak reference resolves
         winrt::Microsoft::UI::Xaml::Media::Animation::Storyboard story{nullptr};  // Ampify's: held strongly
@@ -432,7 +430,6 @@ private:
         // The state groups above it whose storyboards fade or collapse it: each change of theirs begins the hold again.
         std::vector<winrt::Microsoft::UI::Xaml::VisualStateGroup::CurrentStateChanged_revoker> stateChanges;
     };
-    std::map<theme::NodeId, VisibleHold> m_visibleHolds;
     std::size_t m_refusedStates = 0;
     std::string m_firstRefusal;
     std::vector<theme::MediaQuery> m_mediaQueries;  // the theme's @media conditions (WatchSize)
@@ -443,8 +440,6 @@ private:
     std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker> m_placementSizes;
     bool m_watchStates = false;                     // WatchStates: the theme has :checked, :selected or :disabled
     bool m_idle = false;                            // :idle on this pass: nothing in the player
-    // The controls whose IsChecked, IsOn or IsSelected asks for a pass when it changes (TakeStates).
-    std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_stateWatched;
     void TakeStates(const winrt::Microsoft::UI::Xaml::DependencyObject& object, theme::NodeInfo& node);
     void WatchDot(const winrt::Microsoft::UI::Xaml::FrameworkElement& dot, theme::NodeId id);
     static constexpr const char* kAccentKey = "AccentFillColorDefaultBrush";
@@ -505,12 +500,10 @@ private:
     std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_changedRows;  // since the last pass
     theme::TreePart m_last;  // the last snapshot, kept for SnapshotRows
     bool m_wholeDue = false;  // something else than rows changed: the pass that is due goes over the whole tree
-    std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_watched;
     struct RewriteFollow {
         winrt::weak_ref<winrt::Microsoft::UI::Xaml::Controls::TextBlock> text;  // Apple's: a weak reference resolves
         std::int64_t token = 0;  // the TextAlignment callback, removed by token
     };
-    std::map<theme::NodeId, RewriteFollow> m_rewritesFollowed;
     void StopFollowingRewrites(theme::NodeId id) noexcept;
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_passTimer{nullptr};
     int m_followUps = 0;
@@ -530,12 +523,7 @@ private:
     std::vector<void*> m_openPopups;
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::UIElement> m_inputRoot;
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_popupTimer{nullptr};
-    // Every element written to, found again out of the snapshot (Alive): a menu's entries leave its tree when it
-    // closes, and get their originals back when the theme comes off then.
-    std::map<theme::NodeId, winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>> m_touched;
-    // `transition`: the text written to each element, the transitions it had before (put back when the text goes
-    // empty), and, for an element whose transform animates, the transform shown through UIElement.Scale, Rotation and
-    // Translation (which XAML animates by itself) instead of RenderTransform.
+    // The transitions an element had before `transition`, put back when its text goes empty.
     struct TransitionOriginals {
         winrt::Microsoft::UI::Xaml::ScalarTransition opacity{nullptr};
         winrt::Microsoft::UI::Xaml::BrushTransition background{nullptr};
@@ -543,18 +531,6 @@ private:
         winrt::Microsoft::UI::Xaml::ScalarTransition rotation{nullptr};
         winrt::Microsoft::UI::Xaml::Vector3Transition translation{nullptr};
     };
-    std::map<theme::NodeId, std::string> m_transitions;
-    std::map<theme::NodeId, TransitionOriginals> m_transitionOriginals;
-    std::map<theme::NodeId, std::string> m_facadeTransforms;
-    // The origins an element refused because its transform goes through Scale and Translation: the facade turns
-    // around them instead (WriteAnimatedTransform).
-    std::map<theme::NodeId, winrt::Windows::Foundation::Point> m_facadeOrigins;
-    // Elements Apple Music animates itself refuse the facade: their transform transition (ms) eases the element's
-    // CompositeTransform instead, through a Storyboard (WriteStoryTransform). Both objects are Ampify's, held strongly.
-    std::map<theme::NodeId, double> m_storyDurations;
-    std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::Media::CompositeTransform> m_storyTransforms;
-    std::map<theme::NodeId, winrt::Microsoft::UI::Xaml::Media::Animation::Storyboard> m_stories;
-    ThemeAnimations m_animations;  // `animation`
     // The ::before and ::after images, by panel and place. The panel is Apple Music's (a weak reference resolves), the
     // image Ampify's: held strongly, and released here, on the interface thread.
     struct DecorImage {
@@ -567,14 +543,71 @@ private:
         theme::NodeId imageId = 0;  // what Resolve answers to, so WriteRaw sets the image's size, place and animation
         theme::Decor decor;
     };
-    std::map<std::pair<theme::NodeId, theme::PseudoElement>, DecorImage> m_decors;
     AudioBars m_bars;  // the decors made by `content: bars(n)`, moved with the music
-    PaneCorners m_paneCorners;  // what a rounded SplitView pane holds, clipped to its corners
-    OwnColours m_ownColours;    // the backgrounds in Apple Music's own colour (`own()`)
-    GradientFit m_gradientFit;  // the theme's gradients, fitted to the shape of what they paint
-    ArtworkMover m_mover;       // the artwork layers a theme's script moves
-    ElementBlur m_blur;         // the elements a theme blurs (`filter: blur()`)
-    WidthGlides m_widthGlides;  // the elements whose widths glide (`transition: width`)
+
+    // What Ampify keeps by element, each table with its life (element_table.hpp). Their order is that of a sweep, and
+    // the other way round when an id is taken: the hover's end writes values, so it comes after the rest of a sweep and
+    // before the rest of a taken id.
+    theme::ElementTable<Written, Property> m_written{m_tables, theme::WhenDead(&Written::element)};
+    // The Z of UIElement.Translation before box-shadow raised it.
+    theme::ElementTable<float> m_translations{m_tables, theme::GoesWith{m_written}};
+    // `overflow` and `clip-path`: the handler that keeps each clip rectangle the size of its element.
+    theme::ElementTable<winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker> m_clipSizes{
+        m_tables, theme::GoesWith{m_written}};
+    // A part rebuilt by its template leaves its control behind: the keys it held there go back to Apple Music's.
+    theme::ElementTable<HeldStates, Property> m_heldStates{
+        m_tables, theme::WhenDead(&HeldStates::element),
+        {.release = [this](const Property& entry, HeldStates& held) { GiveStatesBack(entry, held); },
+         .whenTaken = theme::WhenTaken::Keep}};
+    // Nothing to give back once swept: the keys were those of the control that is gone.
+    theme::ElementTable<CheckedKeys> m_checked{
+        m_tables, theme::WhenDead(&CheckedKeys::control), {.whenTaken = theme::WhenTaken::Keep}};
+    // The frames and lists followed (Watch), and the controls whose IsChecked, IsOn or IsSelected asks for a pass when
+    // it changes (TakeStates). Kept under a taken id: forgotten, a live element would be followed twice.
+    using Reference = winrt::weak_ref<winrt::Microsoft::UI::Xaml::DependencyObject>;
+    theme::ElementTable<Reference> m_watched{m_tables, theme::WhenDead(), {.whenTaken = theme::WhenTaken::Keep}};
+    theme::ElementTable<Reference> m_stateWatched{m_tables, theme::WhenDead(), {.whenTaken = theme::WhenTaken::Keep}};
+    theme::ElementTable<RewriteFollow> m_rewritesFollowed{
+        m_tables, theme::WhenDead(&RewriteFollow::text), {.whenTaken = theme::WhenTaken::Keep}};
+    // Every element written to, found again out of the snapshot (Alive): a menu's entries leave its tree when it
+    // closes, and get their originals back when the theme comes off then.
+    theme::ElementTable<Reference> m_touched{m_tables, theme::WhenDead()};
+    // The life of the values kept without a reference to their element. One still listed stays: its references are dead
+    // as soon as taken (List).
+    const theme::GoesWith m_withTouched{m_touched, [this](theme::NodeId id) { return !m_elements.count(id); }};
+    theme::ElementTable<std::string> m_templates{m_tables, m_withTouched};  // the XAML text of the last one written
+    // `transition`: the text written, the transitions there before, and, for an element whose transform animates, the
+    // transform shown through UIElement.Scale, Rotation and Translation (which XAML animates by itself) instead of
+    // RenderTransform.
+    theme::ElementTable<std::string> m_transitions{m_tables, m_withTouched};
+    theme::ElementTable<TransitionOriginals> m_transitionOriginals{m_tables, m_withTouched};
+    theme::ElementTable<std::string> m_facadeTransforms{m_tables, m_withTouched};
+    // The origins an element refused because its transform goes through Scale and Translation: the facade turns
+    // around them instead (WriteAnimatedTransform).
+    theme::ElementTable<winrt::Windows::Foundation::Point> m_facadeOrigins{m_tables, m_withTouched};
+    // Elements Apple Music animates itself refuse the facade: their transform transition (ms) eases the element's
+    // CompositeTransform instead, through a Storyboard (WriteStoryTransform). Both objects are Ampify's, held strongly.
+    theme::ElementTable<double> m_storyDurations{m_tables, m_withTouched};
+    theme::ElementTable<winrt::Microsoft::UI::Xaml::Media::CompositeTransform> m_storyTransforms{
+        m_tables, m_withTouched};
+    theme::ElementTable<winrt::Microsoft::UI::Xaml::Media::Animation::Storyboard> m_stories{m_tables, m_withTouched};
+    theme::ElementTable<VisibleHold> m_visibleHolds{
+        m_tables, HoldGone,
+        {.release = [](theme::NodeId, VisibleHold& hold) { StopHold(hold); }, .whenTaken = theme::WhenTaken::Keep}};
+    PaneCorners m_paneCorners{m_tables};  // what a rounded SplitView pane holds, clipped to its corners
+    OwnColours m_ownColours{m_tables};    // the backgrounds in Apple Music's own colour (`own()`)
+    GradientFit m_gradientFit{m_tables};  // the theme's gradients, fitted to the shape of what they paint
+    ArtworkMover m_mover;                 // the artwork layers a theme's script moves
+    ElementBlur m_blur{m_tables};         // the elements a theme blurs (`filter: blur()`)
+    WidthGlides m_widthGlides{m_tables};  // the elements whose widths glide (`transition: width`)
+    theme::ElementTable<DecorImage, std::pair<theme::NodeId, theme::PseudoElement>> m_decors{
+        m_tables, theme::WhenDead(&DecorImage::panel),
+        {.release = [this](const auto&, DecorImage& held) { LetGoOfDecor(held); },
+         .whenTaken = theme::WhenTaken::Keep}};
+    theme::ElementTable<HoverHandlers> m_hoverHandlers{
+        m_tables, theme::WhenDead(&HoverHandlers::element),
+        {.release = [this](theme::NodeId id, HoverHandlers&) { m_hover.Forget(id, *this); }}};
+    ThemeAnimations m_animations{m_tables, [this](theme::NodeId id) { return IsDecorId(id); }};  // `animation`
 };
 
 }  // namespace ampify::win

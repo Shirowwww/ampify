@@ -417,7 +417,6 @@ void XamlTreeBackend::FollowAppleRewrites(theme::NodeId id, const xaml::Dependen
         if (known->second.text.get() == text) return;
         StopFollowingRewrites(id);
     }
-    std::erase_if(m_rewritesFollowed, [](const auto& entry) { return !entry.second.text.get(); });
     std::weak_ptr<bool> alive = m_alive;
     RewriteFollow follow{winrt::make_weak(text)};
     try {

@@ -1,5 +1,7 @@
 #include "color.hpp"
 
+#include "../ui/color_extract.hpp"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -70,11 +72,7 @@ std::string ToXamlColor(Argb color) {
 }
 
 double RelativeLuminance(Argb color) {
-    auto linear = [](std::uint8_t channel) {
-        double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+    return ampify::RelativeLuminance(Rgb{color.r, color.g, color.b});
 }
 
 double ContrastRatio(Argb a, Argb b) {

@@ -180,31 +180,15 @@ std::optional<Insertion> AfterToggleButtons(const std::vector<ProbeNode>& nodes)
     return insertion;
 }
 
-namespace {
-
-// The play bar buttons a control can stand beside, and the element of Apple's toggles each one is.
-constexpr std::pair<std::string_view, std::string_view> kPlaybarNeighbours[] = {
-    {"volume", apple_ui::kVolume},
-};
-
-std::string_view NeighbourName(std::string_view beside) {
-    for (const auto& [name, element] : kPlaybarNeighbours) {
-        if (name == beside) return element;
-    }
-    return {};
-}
-
-}  // namespace
-
 bool IsPlaybarNeighbour(std::string_view beside) {
-    return !NeighbourName(beside).empty();
+    return beside == kBesideVolume;
 }
 
 std::optional<Insertion> ChoosePlaybarInsertion(const std::vector<ProbeNode>& nodes, std::string_view beside) {
     if (std::optional<Insertion> toggles = AfterToggleButtons(nodes)) {
-        if (std::string_view element = NeighbourName(beside); !element.empty()) {
+        if (IsPlaybarNeighbour(beside)) {
             for (int index = 0; index < static_cast<int>(nodes.size()); index++) {
-                if (nodes[index].parent == toggles->parent && nodes[index].name == element) {
+                if (nodes[index].parent == toggles->parent && nodes[index].name == apple_ui::kVolume) {
                     toggles->after = index;
                     break;
                 }

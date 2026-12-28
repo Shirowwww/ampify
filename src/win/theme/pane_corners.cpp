@@ -52,18 +52,13 @@ float2 Ellipse(const theme::CornerEllipse& corner) {
 
 }  // namespace
 
-PaneCorners::~PaneCorners() {
-    for (auto& [id, entry] : m_entries) Drop(entry);
-}
-
 void PaneCorners::Follow(theme::NodeId id, const xaml::DependencyObject& object) noexcept {
     try {
         auto pane = object.try_as<controls::Grid>();
         if (!pane || !OwnerOf(pane)) return;
         auto known = m_entries.find(id);
         if (known != m_entries.end() && known->second.pane.get() != pane) {  // a new pane at a gone one's address
-            Drop(known->second);
-            m_entries.erase(known);
+            m_entries.Drop(id);
             known = m_entries.end();
         }
         if (known == m_entries.end() && !Start(id, pane)) return;
@@ -131,7 +126,7 @@ void PaneCorners::OnChange(theme::NodeId id) noexcept {
     }
 }
 
-void PaneCorners::Drop(Entry& entry) noexcept {
+void PaneCorners::GiveBack(Entry& entry) noexcept {
     try {
         entry.sized.revoke();
         if (controls::SplitView split = entry.split.get()) {
@@ -140,17 +135,6 @@ void PaneCorners::Drop(Entry& entry) noexcept {
         if (entry.visual && entry.visual.Clip() == entry.clip) entry.visual.Clip(entry.before);
     } catch (...) {
         // The element may be torn down already: nothing is left to put back.
-    }
-}
-
-void PaneCorners::Sweep() noexcept {
-    for (auto it = m_entries.begin(); it != m_entries.end();) {
-        if (it->second.host.get()) {
-            ++it;
-            continue;
-        }
-        Drop(it->second);
-        it = m_entries.erase(it);
     }
 }
 

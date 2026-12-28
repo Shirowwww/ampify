@@ -113,7 +113,8 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
         SetPlayingBars(std::move(walk.dancing));
         BlendVideos(walk.videos);
     }
-    SweepGone();
+    // What Ampify remembers of destroyed elements cannot be used any more: a long session stays small.
+    m_tables.Sweep();
     FollowArtwork(walk.artworkImage, walk.artwork);
     if (walk.artworkImage) {
         FollowArtworkImage(walk.artworkImage);
@@ -364,86 +365,8 @@ bool XamlTreeBackend::List(theme::NodeId id, const xaml::DependencyObject& objec
         (hovered == m_hoverHandlers.end() || hovered->second.element.get() == object)) {
         return false;
     }
-    ForgetElement(id);
+    m_tables.Forget(id);
     return true;
-}
-
-void XamlTreeBackend::ForgetElement(theme::NodeId id) {
-    m_touched.erase(id);
-    if (m_hoverHandlers.erase(id)) m_hover.Forget(id, *this);
-    for (auto it = m_written.lower_bound({id, std::string()}); it != m_written.end() && it->first.first == id;) {
-        it = m_written.erase(it);
-    }
-    m_translations.erase(id);
-    m_clipSizes.erase(id);
-    ForgetMotion(id);
-    SweepFollowers();
-}
-
-// The values Ampify keeps by element without a reference to it.
-void XamlTreeBackend::ForgetMotion(theme::NodeId id) {
-    m_templates.erase(id);
-    m_transitions.erase(id);
-    m_transitionOriginals.erase(id);
-    m_facadeTransforms.erase(id);
-    m_facadeOrigins.erase(id);
-    m_storyDurations.erase(id);
-    m_storyTransforms.erase(id);
-    m_stories.erase(id);
-}
-
-void XamlTreeBackend::SweepFollowers() {
-    m_paneCorners.Sweep();
-    m_gradientFit.Sweep();
-    m_ownColours.Sweep();
-    m_blur.Sweep();
-    m_widthGlides.Sweep();
-}
-
-// What Ampify remembers of destroyed elements cannot be used any more: a long session stays small.
-void XamlTreeBackend::SweepGone() {
-    for (auto it = m_written.begin(); it != m_written.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        m_translations.erase(it->first.first);
-        m_clipSizes.erase(it->first.first);
-        it = m_written.erase(it);
-    }
-    // A part rebuilt by its template leaves its control behind: the keys it held there go back to Apple Music's.
-    std::vector<std::pair<theme::NodeId, std::string>> gone;
-    for (const auto& [entry, held] : m_heldStates) {
-        if (!held.element.get()) gone.push_back(entry);
-    }
-    for (const auto& [id, property] : gone) ReleaseStates(id, property);
-    std::erase_if(m_checked, [](const auto& entry) { return !entry.second.control.get(); });
-    std::erase_if(m_watched, [](const auto& entry) { return !entry.second.get(); });
-    std::erase_if(m_stateWatched, [](const auto& entry) { return !entry.second.get(); });
-    std::erase_if(m_touched, [this](const auto& entry) {
-        if (entry.second.get()) return false;
-        if (!m_elements.count(entry.first)) ForgetMotion(entry.first);
-        return true;
-    });
-    DropDeadHolds();
-    SweepFollowers();
-    std::erase_if(m_decors, [this](const auto& entry) {
-        if (entry.second.panel.get()) return false;
-        m_bars.Drop(entry.second.picture);
-        ForgetDecor(entry.second.imageId);
-        return true;
-    });
-    for (auto it = m_hoverHandlers.begin(); it != m_hoverHandlers.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        m_hover.Forget(it->first, *this);
-        it = m_hoverHandlers.erase(it);
-    }
-    m_animations.Sweep([this](theme::NodeId id) {
-        return std::any_of(m_decors.begin(), m_decors.end(), [id](const auto& entry) { return entry.second.imageId == id; });
-    });
 }
 
 // :checked, :selected and :disabled as the control says them. A change of toggle or selection asks for a pass at once;

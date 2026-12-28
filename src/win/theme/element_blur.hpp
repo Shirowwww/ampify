@@ -22,7 +22,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 #include "../../core/theme/color_matrix.hpp"
-#include "../../core/theme/tree.hpp"
+#include "../../core/theme/element_table.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
 namespace ampify::win {
@@ -50,10 +50,10 @@ struct ImageFilter {
 
 class ElementBlur {
 public:
-    ElementBlur() = default;
+    explicit ElementBlur(theme::ElementTables& tables);
     ElementBlur(const ElementBlur&) = delete;
     ElementBlur& operator=(const ElementBlur&) = delete;
-    ~ElementBlur();
+    ~ElementBlur() { m_entries.DropAll(); }
 
     // Filters `element` as `text` (a ValueKind::Blur value) says, easing for `ms` from what it shows now (0: at
     // once); "0" shows the element as before. When the parent already holds a child visual (Apple's, around the play
@@ -67,11 +67,8 @@ public:
     std::string Read(theme::NodeId id) const;
 
     // Gives back and forgets the element of `id`: one Ampify made (a ::before or ::after layer) is held strongly, so
-    // Sweep never sees it go. Interface thread only.
+    // the sweep never sees it go. Interface thread only.
     void Forget(theme::NodeId id) noexcept;
-
-    // Forgets the elements that are gone. Interface thread only.
-    void Sweep() noexcept;
 
 private:
     // One way of drawing the content: its colours, blurred or not. A change of colours fades a new look in over the
@@ -154,11 +151,14 @@ private:
     void Settle(theme::NodeId id, Entry& entry);
     winrt::Microsoft::UI::Composition::CompositionEffectFactory Factory(const std::string& key,
                                                                          const ImageFilter& filter, bool blurs);
-    void Drop(Entry& entry) noexcept;
+    static bool Gone(theme::NodeId id, const Entry& entry);
+    static void GiveBack(Entry& entry) noexcept;
 
-    std::map<theme::NodeId, Entry> m_entries;
-    std::map<theme::NodeId, Pending> m_pending;
-    std::set<theme::NodeId> m_seen;  // filtered before: a filter coming back fades in, as the hover's end
+    theme::ElementTable<Pending> m_pending;
+    theme::ElementTable<Entry> m_entries;
+    // Filtered before: a filter coming back fades in, as the hover's end. No table: it outlives the element's entry,
+    // and only Forget takes an id out.
+    std::set<theme::NodeId> m_seen;
     std::uint64_t m_writes = 0;  // numbers every write across entries: a finished easing ends only its own entry
     winrt::Microsoft::UI::Composition::Compositor m_compositor{nullptr};
     // Compiled once per compositor and kind of look: "blur" or "sharp", then the colours.

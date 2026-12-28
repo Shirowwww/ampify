@@ -24,7 +24,7 @@
 
 #include "../../core/audio/beat_pulse.hpp"
 #include "../../core/theme/animation.hpp"
-#include "../../core/theme/tree.hpp"
+#include "../../core/theme/element_table.hpp"
 #include "../player/presence_watch.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
@@ -35,7 +35,8 @@ namespace ampify::win {
 // second, and not at all while the window is hidden or minimized. A beat goes to the compositor, one hit at a time.
 class ThemeAnimations {
 public:
-    ThemeAnimations() = default;
+    // `isDecor`: whether the element of an id is a decor in place.
+    ThemeAnimations(theme::ElementTables& tables, std::function<bool(theme::NodeId)> isDecor);
     ~ThemeAnimations();
     ThemeAnimations(const ThemeAnimations&) = delete;
     ThemeAnimations& operator=(const ThemeAnimations&) = delete;
@@ -58,10 +59,8 @@ public:
     // write it again at every pass; nothing when no colour animation draws this element's background.
     void WantBackground(theme::NodeId id, const theme::Value& value);
     std::optional<theme::Value> WantedBackground(theme::NodeId id) const;
-    // Forgets the elements that were destroyed, and those of Ampify's out of the tree that are not decors.
-    void Sweep(const std::function<bool(theme::NodeId)>& isDecor);
     // Stops and forgets the animations of an element Ampify made (a ::before or ::after decor) that leaves the tree:
-    // such an element is held strongly, so Sweep never sees it go.
+    // such an element is held strongly, so the sweep never sees it go.
     void Forget(theme::NodeId id);
 
 private:
@@ -100,6 +99,7 @@ private:
     };
 
     static winrt::Microsoft::UI::Xaml::UIElement Target(const Running& running);
+    static bool Gone(theme::NodeId id, const Running& running, const std::function<bool(theme::NodeId)>& isDecor);
     static void Stop(Running& running);
     static void Center(Running& running, const winrt::Microsoft::UI::Composition::Compositor& compositor,
                        const winrt::Microsoft::UI::Xaml::UIElement& element, winrt::Windows::Foundation::Point origin);
@@ -133,7 +133,7 @@ private:
                    const std::set<BeatKey>& moved) const;
     std::map<BeatKey, audio::BeatPath> m_beats;
     std::int64_t m_beatAtMs = 0;  // when they were read, on the clock of the shared sound
-    std::map<theme::NodeId, Running> m_running;
+    theme::ElementTable<Running> m_running;
     std::function<bool()> m_shown;
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_frames;
     std::chrono::steady_clock::time_point m_stepAt{};

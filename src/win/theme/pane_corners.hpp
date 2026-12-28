@@ -8,30 +8,29 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include <cstdint>
-#include <map>
 #include <memory>
 
 #include <winrt/Microsoft.UI.Composition.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 
-#include "../../core/theme/tree.hpp"
+#include "../../core/theme/element_table.hpp"
 
 namespace ampify::win {
 
 class PaneCorners {
 public:
-    PaneCorners() = default;
+    explicit PaneCorners(theme::ElementTables& tables)
+        : m_entries(tables, theme::WhenDead(&Entry::host),
+                    {.release = [](theme::NodeId, Entry& entry) { GiveBack(entry); },
+                     .whenTaken = theme::WhenTaken::Sweep}) {}
     PaneCorners(const PaneCorners&) = delete;
     PaneCorners& operator=(const PaneCorners&) = delete;
-    ~PaneCorners();
+    ~PaneCorners() { m_entries.DropAll(); }
 
     // After a theme writes or gives back the corners or the border of `object`: follows it when it is a SplitView's
     // Grid#PaneRoot, and clips its content again (or no more, once its corners are square). Interface thread only.
     void Follow(theme::NodeId id, const winrt::Microsoft::UI::Xaml::DependencyObject& object) noexcept;
-
-    // Forgets the panes that are gone. Interface thread only.
-    void Sweep() noexcept;
 
 private:
     struct Entry {
@@ -47,10 +46,10 @@ private:
 
     bool Start(theme::NodeId id, const winrt::Microsoft::UI::Xaml::Controls::Grid& pane);
     void Update(Entry& entry);
-    void Drop(Entry& entry) noexcept;
+    static void GiveBack(Entry& entry) noexcept;
     void OnChange(theme::NodeId id) noexcept;
 
-    std::map<theme::NodeId, Entry> m_entries;
+    theme::ElementTable<Entry> m_entries;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);  // the handlers do nothing once this is gone
 };
 

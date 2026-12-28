@@ -754,30 +754,31 @@ void XamlTreeBackend::UpdateStates(theme::NodeId id, const xaml::DependencyObjec
 }
 
 void XamlTreeBackend::ReleaseStates(theme::NodeId id, std::string_view property) noexcept {
-    auto it = m_heldStates.find(std::make_pair(id, std::string(property)));
-    if (it == m_heldStates.end()) return;
-    if (auto control = it->second.control.get()) {
-        for (const auto& [key, original] : it->second.keys) {
-            if (KeyOriginal(it->second.holder, key, it->first)) continue;  // another part holds it: the last gives it back
-            try {
-                GiveBackKey(control.Resources(), winrt::box_value(winrt::hstring(key)), original);
-            } catch (...) {
-                // The element may be torn down already: nothing is left to put back.
-            }
-        }
+    m_heldStates.Drop({id, std::string(property)});
+}
+
+void XamlTreeBackend::GiveStatesBack(const Property& entry, const HeldStates& held) noexcept {
+    auto control = held.control.get();
+    if (!control) return;
+    for (const auto& [key, original] : held.keys) {
+        if (KeyOriginal(held.holder, key, entry)) continue;  // another part holds it: the last gives it back
         try {
-            ReadThemeAgain(control);
+            GiveBackKey(control.Resources(), winrt::box_value(winrt::hstring(key)), original);
         } catch (...) {
             // The element may be torn down already: nothing is left to put back.
         }
     }
-    m_heldStates.erase(it);
+    try {
+        ReadThemeAgain(control);
+    } catch (...) {
+        // The element may be torn down already: nothing is left to put back.
+    }
 }
 
 // Two parts of one control can hold the same keys of its resources (a slider's two thumbs). The first records what the
 // key held before the theme; the others take that record, never the theme's value they find there.
 std::optional<IInspectable> XamlTreeBackend::KeyOriginal(void* holder, const std::wstring& key,
-                                                         const std::pair<theme::NodeId, std::string>& except) const {
+                                                         const Property& except) const {
     for (const auto& [entry, held] : m_heldStates) {
         if (entry == except || held.holder != holder) continue;
         for (const auto& [kept, original] : held.keys) {
@@ -932,33 +933,39 @@ void XamlTreeBackend::OnHeldVisibility(theme::NodeId id) noexcept {
 bool XamlTreeBackend::ReleaseVisible(theme::NodeId id, const xaml::UIElement& element) noexcept {
     auto known = m_visibleHolds.find(id);
     if (known == m_visibleHolds.end()) return false;
-    bool same = true;
-    try {
-        known->second.story.Stop();  // Apple's own value shows again: its state, or the local value under it
-        xaml::UIElement held = known->second.element.get();
-        same = !element || held == element;
-        if (held) held.UnregisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), known->second.token);
-    } catch (...) {
-        // The element may be torn down already: nothing is left to put back.
-    }
+    const bool stopped = StopHold(known->second);
+    const bool same = !stopped || !element || known->second.element.get() == element;
     m_visibleHolds.erase(known);
     return same;
 }
 
-// A row Apple rebuilt or recycled away: its hold would keep Ampify's storyboard, and perhaps the row, for good.
-void XamlTreeBackend::DropDeadHolds() noexcept {
-    std::vector<theme::NodeId> gone;
-    for (const auto& [id, hold] : m_visibleHolds) {
-        try {
-            xaml::UIElement held = hold.element.get();
-            auto element = held ? held.try_as<xaml::FrameworkElement>() : nullptr;
-            bool detached = element && !element.IsLoaded() && !media::VisualTreeHelper::GetParent(element);
-            if (!held || detached) gone.push_back(id);
-        } catch (...) {
-            gone.push_back(id);
-        }
+// Apple's own value shows again: its state, or the local value under it. False when the storyboard could not stop.
+bool XamlTreeBackend::StopHold(const VisibleHold& hold) noexcept {
+    try {
+        hold.story.Stop();
+    } catch (...) {
+        return false;  // torn down already: nothing is left to put back
     }
-    for (theme::NodeId id : gone) ReleaseVisible(id);
+    try {
+        if (xaml::UIElement held = hold.element.get()) {
+            held.UnregisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), hold.token);
+        }
+    } catch (...) {
+        // As above.
+    }
+    return true;
+}
+
+// A row Apple rebuilt or recycled away: its hold would keep Ampify's storyboard, and perhaps the row, for good.
+bool XamlTreeBackend::HoldGone(theme::NodeId, const VisibleHold& hold) noexcept {
+    try {
+        xaml::UIElement held = hold.element.get();
+        if (!held) return true;
+        auto element = held.try_as<xaml::FrameworkElement>();
+        return element && !element.IsLoaded() && !media::VisualTreeHelper::GetParent(element);
+    } catch (...) {
+        return true;
+    }
 }
 
 }  // namespace ampify::win

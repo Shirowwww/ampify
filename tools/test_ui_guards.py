@@ -213,11 +213,10 @@ class ElementsAmpifyMadeAreHeldStrongly(unittest.TestCase):
     def test_a_decor_takes_all_it_was_given_with_it(self):
         # Its transforms and storyboards stayed for the session, and a new decor at the same address took them over.
         texts = dict((os.path.basename(path), text) for path, text in sources())
-        snapshot = texts["xaml_snapshot.cpp"]
-        sweep = body_at(snapshot, snapshot.index("void XamlTreeBackend::SweepGone("))
-        self.assertIn("ForgetDecor(entry.second.imageId);", sweep)
+        self.assertIn("DecorImage& held) { LetGoOfDecor(held); }", texts["xaml_backend.hpp"])
         decor = texts["xaml_decor.cpp"]
-        self.assertIn("ForgetElement(imageId);", body_at(decor, decor.index("void XamlTreeBackend::ForgetDecor(")))
+        self.assertIn("ForgetDecor(held.imageId);", body_at(decor, decor.index("void XamlTreeBackend::LetGoOfDecor(")))
+        self.assertIn("m_tables.Forget(imageId);", body_at(decor, decor.index("void XamlTreeBackend::ForgetDecor(")))
 
 
 class EachPermissionIsSaidInWords(unittest.TestCase):

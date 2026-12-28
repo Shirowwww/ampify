@@ -91,13 +91,16 @@ struct UiNatives : ScriptBridge {
         return JS_NewBool(ctx, HostOf(ext).Ui().SetControlActive(ext->id(), id, active));
     }
 
-    // Where a play bar button goes: right after one of Apple Music's buttons ("volume"). An unknown name is refused, so
+    // Where a play bar button goes: right after one of Apple Music's buttons. An unknown name is refused, so
     // a typo shows at once rather than as a button at the end of the bar.
     AMPIFY_NATIVE(UiControlBeside) {
         ScriptExtension* ext = Owner(ctx);
         int id = static_cast<int>(Number(ctx, argc, argv, 0));
         std::string beside = String(ctx, argc, argv, 1).value_or("");
-        if (!uirender::IsPlaybarNeighbour(beside)) return Throw(ctx, "TypeError", "ui: beside expects \"volume\"");
+        if (!uirender::IsPlaybarNeighbour(beside)) {
+            std::string expected(uirender::kBesideVolume);
+            return Throw(ctx, "TypeError", "ui: beside expects \"" + expected + "\"");
+        }
         return JS_NewBool(ctx, HostOf(ext).Ui().SetControlBeside(ext->id(), id, beside));
     }
 

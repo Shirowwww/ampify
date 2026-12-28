@@ -52,10 +52,6 @@ theme::Argb ColourOf(const media::Brush& brush) {
 
 }  // namespace
 
-OwnColours::~OwnColours() {
-    for (auto& [id, entry] : m_entries) Stop(entry);
-}
-
 void OwnColours::Stop(Entry& entry) noexcept {
     try {
         if (entry.cleared) entry.cleared.Stop();
@@ -96,8 +92,7 @@ bool OwnColours::Follow(theme::NodeId id, const xaml::DependencyObject& object, 
     if (!background) return false;
     auto known = m_entries.find(id);
     if (known != m_entries.end() && known->second.element.get() != element) {  // an address used again
-        Stop(known->second);
-        m_entries.erase(known);
+        m_entries.Drop(id);
         known = m_entries.end();
     }
     if (known == m_entries.end()) {
@@ -171,20 +166,7 @@ bool OwnColours::Drop(theme::NodeId id, Brush& apple) {
     auto known = m_entries.find(id);
     if (known == m_entries.end()) return false;
     apple = known->second.apple;
-    Stop(known->second);
-    m_entries.erase(known);
-    return true;
-}
-
-void OwnColours::Sweep() noexcept {
-    for (auto it = m_entries.begin(); it != m_entries.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        Stop(it->second);
-        it = m_entries.erase(it);
-    }
+    return m_entries.Drop(id);
 }
 
 }  // namespace ampify::win

@@ -279,6 +279,14 @@ std::optional<ExtractedColors> ExtractColorsFromBgra(const uint8_t* bgra, size_t
     return ExtractColors(rgba.data(), rgba.size(), width, height, maxColors);
 }
 
+double RelativeLuminance(const Rgb& color) {
+    auto linear = [](uint8_t channel) {
+        double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
+    };
+    return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
+}
+
 namespace {
 
 // Relative luminance under which white text has a contrast of 7:1: (1 + 0.05) / (L + 0.05) >= 7.
@@ -286,18 +294,9 @@ constexpr double kDarkestForWhiteText = 0.1;
 // The contrast an artwork's own colour needs to be an album panel's text: its dimmed lines still read.
 constexpr double kPanelTextContrast = 7.0;
 
-// Relative luminance (WCAG): above the middle grey, black text reads better than white.
-double LuminanceOf(const Rgb& c) {
-    auto linear = [](uint8_t channel) {
-        double v = channel / 255.0;
-        return v <= 0.03928 ? v / 12.92 : std::pow((v + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * linear(c.r) + 0.7152 * linear(c.g) + 0.0722 * linear(c.b);
-}
-
 // WCAG contrast ratio, from 1 (the same) to 21 (black on white).
 double ContrastOf(const Rgb& a, const Rgb& b) {
-    const double x = LuminanceOf(a), y = LuminanceOf(b);
+    const double x = RelativeLuminance(a), y = RelativeLuminance(b);
     return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
 }
 
@@ -321,10 +320,10 @@ AlbumColors AlbumPanelColors(const ExtractedColors& colors) {
 
 std::map<std::string, std::string> ArtworkVariables(const ExtractedColors& colors) {
     const Rgb& base = colors.prominent;
-    double luminance = LuminanceOf(base);
+    double luminance = RelativeLuminance(base);
     // art-3 sits under white text: darkened until white reads on it at 7:1 or more, whatever the artwork.
     Rgb dark = colors.darkVibrant;
-    while (LuminanceOf(dark) > kDarkestForWhiteText) {
+    while (RelativeLuminance(dark) > kDarkestForWhiteText) {
         dark = {static_cast<uint8_t>(dark.r * 9 / 10), static_cast<uint8_t>(dark.g * 9 / 10), static_cast<uint8_t>(dark.b * 9 / 10)};
     }
     std::map<std::string, std::string> variables = {{"art-1", base.Hex()},

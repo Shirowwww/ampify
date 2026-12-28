@@ -277,9 +277,20 @@ void XamlTreeBackend::WriteDecor(const DecorImage& held, const controls::Panel& 
 // What a decor was given goes with it: a new element at the same address must not ease a transform it never asked to.
 void XamlTreeBackend::ForgetDecor(theme::NodeId imageId) {
     m_animations.Forget(imageId);
-    ForgetElement(imageId);
+    m_tables.Forget(imageId);
     m_blur.Forget(imageId);
     m_mover.Forget(imageId);
+}
+
+bool XamlTreeBackend::IsDecorId(theme::NodeId id) const {
+    return std::any_of(m_decors.begin(), m_decors.end(),
+                       [id](const auto& entry) { return entry.second.imageId == id; });
+}
+
+// Out of its panel, or gone with it.
+void XamlTreeBackend::LetGoOfDecor(const DecorImage& held) {
+    m_bars.Drop(held.picture);
+    ForgetDecor(held.imageId);
 }
 
 theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoElement slot) {
@@ -287,8 +298,7 @@ theme::DecorChange XamlTreeBackend::RemoveDecor(theme::NodeId id, theme::PseudoE
     if (known == m_decors.end()) return theme::DecorChange::Unchanged;
     DecorImage held = std::move(known->second);  // released at the end of this call, on the interface thread
     m_decors.erase(known);
-    m_bars.Drop(held.picture);
-    ForgetDecor(held.imageId);
+    LetGoOfDecor(held);
     controls::Panel panel = held.panel.get();
     if (!panel) return theme::DecorChange::Refused;
     controls::UIElementCollection children = panel.Children();

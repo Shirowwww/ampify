@@ -6,7 +6,6 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
-#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -14,6 +13,7 @@
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../../core/theme/element_table.hpp"
 #include "../../core/theme/properties.hpp"
 #include "../../core/theme/tree.hpp"
 
@@ -21,18 +21,15 @@ namespace ampify::win {
 
 class GradientFit {
 public:
-    GradientFit() = default;
+    explicit GradientFit(theme::ElementTables& tables)
+        : m_entries(tables, theme::WhenDead(&Entry::element), {.whenTaken = theme::WhenTaken::Sweep}) {}
     GradientFit(const GradientFit&) = delete;
     GradientFit& operator=(const GradientFit&) = delete;
-    ~GradientFit();
 
     // After `brush` went into `property` of `object`: a linear gradient of the theme (`made`) is fitted to the
     // element now and at each of its size changes; anything else ends what the property followed. Interface thread.
     void Follow(theme::NodeId id, const std::string& property, const winrt::Microsoft::UI::Xaml::DependencyObject& object,
                 const winrt::Microsoft::UI::Xaml::Media::Brush& brush, bool made) noexcept;
-
-    // Forgets the elements that are gone. Interface thread only.
-    void Sweep() noexcept;
 
 private:
     struct Entry {
@@ -45,7 +42,7 @@ private:
 
     static void Fit(const Entry& entry, double width, double height);
 
-    std::map<Key, Entry> m_entries;
+    theme::ElementTable<Entry, Key> m_entries;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);  // the handlers do nothing once this is gone
 };
 

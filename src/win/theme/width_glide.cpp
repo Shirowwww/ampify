@@ -2,8 +2,6 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
-#include <vector>
-
 #include <winrt/Windows.Foundation.h>
 
 namespace xaml = winrt::Microsoft::UI::Xaml;
@@ -18,22 +16,22 @@ constexpr double kLeastPixels = 0.5;
 
 }  // namespace
 
-WidthGlides::WidthGlides() : m_presence([this](bool seen) {
-                                 if (!seen) Settle();
-                             }) {}
-
-WidthGlides::~WidthGlides() {
-    for (auto& [id, glide] : m_glides) Release(glide);
-}
+WidthGlides::WidthGlides(theme::ElementTables& tables)
+    : m_glides(tables, theme::WhenDead(&Glide::element),
+               {.release = [this](theme::NodeId, Glide& glide) {
+                    GiveBack(glide);
+                    if (m_glides.size() == 1) m_frames.revoke();  // the last one goes
+                },
+                .whenTaken = theme::WhenTaken::Sweep}),
+      m_presence([this](bool seen) {
+          if (!seen) Settle();
+      }) {}
 
 void WidthGlides::Write(theme::NodeId id, const xaml::FrameworkElement& element, double ms) noexcept {
     try {
         auto known = m_glides.find(id);
         if (ms <= 0) {
-            if (known != m_glides.end()) {
-                Release(known->second);
-                m_glides.erase(known);
-            }
+            m_glides.Drop(id);
             return;
         }
         if (known != m_glides.end()) {
@@ -116,7 +114,7 @@ void WidthGlides::Show(Glide& glide, std::optional<double> width) noexcept {
 }
 
 // Apple's last width back in place, and the callback gone.
-void WidthGlides::Release(Glide& glide) noexcept {
+void WidthGlides::GiveBack(Glide& glide) noexcept {
     xaml::FrameworkElement element = glide.element.get();
     if (!element) return;
     try {
@@ -124,15 +122,6 @@ void WidthGlides::Release(Glide& glide) noexcept {
         if (auto apple = glide.ease.Apple()) element.Width(*apple);
     } catch (...) {
     }
-}
-
-void WidthGlides::Sweep() noexcept {
-    std::vector<theme::NodeId> gone;
-    for (const auto& [id, glide] : m_glides) {
-        if (!glide.element.get()) gone.push_back(id);
-    }
-    for (theme::NodeId id : gone) m_glides.erase(id);
-    if (m_glides.empty()) m_frames.revoke();
 }
 
 }  // namespace ampify::win

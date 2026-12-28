@@ -244,12 +244,18 @@ bool Turns(const std::vector<th::Animation>& animations) {
 
 }  // namespace
 
+// Kept under a taken id: the sweep that ends the snapshot takes what the gone element ran.
+ThemeAnimations::ThemeAnimations(theme::ElementTables& tables, std::function<bool(theme::NodeId)> isDecor)
+    : m_running(tables,
+                [isDecor = std::move(isDecor)](theme::NodeId id, const Running& running) {
+                    return Gone(id, running, isDecor);
+                },
+                {.release = [](theme::NodeId, Running& running) { Stop(running); },
+                 .whenTaken = theme::WhenTaken::Keep}) {}
+
 bool ThemeAnimations::Write(theme::NodeId id, const xaml::UIElement& element, const std::string& text,
                             winrt::Windows::Foundation::Point origin) {
-    if (auto known = m_running.find(id); known != m_running.end()) {
-        Stop(known->second);
-        m_running.erase(known);
-    }
+    m_running.Drop(id);
     if (text.empty()) return true;
     std::optional<std::vector<th::Animation>> animations = th::DecodeAnimations(text);
     if (!animations) return false;
@@ -610,32 +616,20 @@ std::string ThemeAnimations::Read(theme::NodeId id) const {
 // An element of Ampify's is held strongly, so it never dies here: one out of the tree (a sidebar entry or a kit node
 // rebuilt) is let go too, or its loops would step a detached copy for the rest of the session. A decor is not: Apple
 // may take it out between passes and the pass puts it back, still turning; Forget lets it go.
-void ThemeAnimations::Sweep(const std::function<bool(theme::NodeId)>& isDecor) {
-    for (auto it = m_running.begin(); it != m_running.end();) {
-        bool gone = !Target(it->second);
-        if (!gone && it->second.element.OwnedByAmpify() && !isDecor(it->first)) {
-            try {
-                auto element = it->second.element.get().try_as<xaml::FrameworkElement>();
-                gone = element && !element.IsLoaded() && !xaml::Media::VisualTreeHelper::GetParent(element);
-            } catch (...) {
-                // A property read on an element being torn down: kept, and looked at again at the next sweep.
-            }
-        }
-        if (!gone) {
-            ++it;
-            continue;
-        }
-        if (it->second.element.OwnedByAmpify()) Stop(it->second);
-        for (const auto& timer : it->second.ends) timer.Stop();
-        it = m_running.erase(it);
+bool ThemeAnimations::Gone(theme::NodeId id, const Running& running,
+                           const std::function<bool(theme::NodeId)>& isDecor) {
+    if (!Target(running)) return true;
+    if (!running.element.OwnedByAmpify() || isDecor(id)) return false;
+    try {
+        auto element = running.element.get().try_as<xaml::FrameworkElement>();
+        return element && !element.IsLoaded() && !xaml::Media::VisualTreeHelper::GetParent(element);
+    } catch (...) {
+        return false;  // an element being torn down: looked at again at the next sweep
     }
 }
 
 void ThemeAnimations::Forget(theme::NodeId id) {
-    auto known = m_running.find(id);
-    if (known == m_running.end()) return;
-    Stop(known->second);
-    m_running.erase(known);
+    m_running.Drop(id);
 }
 
 xaml::UIElement ThemeAnimations::Target(const Running& running) {

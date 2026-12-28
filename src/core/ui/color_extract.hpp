@@ -20,6 +20,9 @@ struct Rgb {
     std::string Hex() const;
 };
 
+// WCAG relative luminance, 0 (black) to 1 (white).
+double RelativeLuminance(const Rgb& color);
+
 struct Swatch {
     Rgb color;
     size_t population = 0;  // pixels the colour stands for, among those sampled

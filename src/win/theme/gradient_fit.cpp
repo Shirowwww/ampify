@@ -12,10 +12,6 @@ namespace xaml = winrt::Microsoft::UI::Xaml;
 namespace media = winrt::Microsoft::UI::Xaml::Media;
 using winrt::Windows::Foundation::Point;
 
-GradientFit::~GradientFit() {
-    for (auto& [key, entry] : m_entries) entry.sized.revoke();
-}
-
 void GradientFit::Fit(const Entry& entry, double width, double height) {
     const theme::GradientLine line = theme::FitGradient(entry.square, width, height);
     if (auto gradient = entry.brush.try_as<media::LinearGradientBrush>()) {
@@ -32,10 +28,7 @@ void GradientFit::Follow(theme::NodeId id, const std::string& property, const xa
                          const media::Brush& brush, bool made) noexcept {
     try {
         Key key{id, property};
-        if (auto known = m_entries.find(key); known != m_entries.end()) {
-            known->second.sized.revoke();
-            m_entries.erase(known);
-        }
+        m_entries.erase(key);  // its revoker stops the following
         auto gradient = made ? brush.try_as<media::LinearGradientBrush>() : nullptr;
         auto element = object.try_as<xaml::FrameworkElement>();
         const std::optional<theme::GradientLine> smooth = made ? SmoothGradientLine(brush) : std::nullopt;
@@ -65,17 +58,6 @@ void GradientFit::Follow(theme::NodeId id, const std::string& property, const xa
         m_entries.emplace(std::move(key), std::move(entry));
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
-    }
-}
-
-void GradientFit::Sweep() noexcept {
-    for (auto it = m_entries.begin(); it != m_entries.end();) {
-        if (it->second.element.get()) {
-            ++it;
-            continue;
-        }
-        it->second.sized.revoke();
-        it = m_entries.erase(it);
     }
 }
 

@@ -6,13 +6,13 @@
 
 #include <cstdint>
 #include <functional>
-#include <map>
 #include <memory>
 
 #include <winrt/Microsoft.UI.Dispatching.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../../core/theme/element_table.hpp"
 #include "../../core/theme/properties.hpp"
 #include "../../core/theme/tree.hpp"
 
@@ -22,10 +22,13 @@ class OwnColours {
 public:
     using Brush = winrt::Microsoft::UI::Xaml::Media::Brush;
 
-    OwnColours() = default;
+    explicit OwnColours(theme::ElementTables& tables)
+        : m_entries(tables, theme::WhenDead(&Entry::element),
+                    {.release = [](theme::NodeId, Entry& entry) { Stop(entry); },
+                     .whenTaken = theme::WhenTaken::Sweep}) {}
     OwnColours(const OwnColours&) = delete;
     OwnColours& operator=(const OwnColours&) = delete;
-    ~OwnColours();
+    ~OwnColours() { m_entries.DropAll(); }
 
     // Paints the background of `object` (a Panel or a Border, else false) with `value` (theme::FollowsOwnColour) and
     // follows it. `painted` gets each brush put there, this first one too. Interface thread, as everything here.
@@ -37,9 +40,6 @@ public:
 
     // Stops following. True when it did follow: `apple` is then the last brush Apple Music gave the element.
     bool Drop(theme::NodeId id, Brush& apple);
-
-    // Forgets the elements that are gone.
-    void Sweep() noexcept;
 
 private:
     struct Entry {
@@ -59,7 +59,7 @@ private:
     static void Paint(Entry& entry, const winrt::Microsoft::UI::Xaml::FrameworkElement& element);
     static void Stop(Entry& entry) noexcept;
 
-    std::map<theme::NodeId, Entry> m_entries;
+    theme::ElementTable<Entry> m_entries;
     std::shared_ptr<bool> m_alive = std::make_shared<bool>(true);  // the handlers do nothing once this is gone
 };
 

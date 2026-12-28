@@ -9,31 +9,27 @@
 
 #include <chrono>
 #include <cstdint>
-#include <map>
 #include <optional>
 
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.h>
 
 #include "../player/presence_watch.hpp"
-#include "../../core/theme/tree.hpp"
+#include "../../core/theme/element_table.hpp"
 #include "../../core/theme/width_ease.hpp"
 
 namespace ampify::win {
 
 class WidthGlides {
 public:
-    WidthGlides();
+    explicit WidthGlides(theme::ElementTables& tables);
     WidthGlides(const WidthGlides&) = delete;
     WidthGlides& operator=(const WidthGlides&) = delete;
-    ~WidthGlides();
+    ~WidthGlides() { m_glides.DropAll(); }
 
     // Makes the widths written to `element` glide for at most `ms`; 0 lets them jump again, the last width Apple
     // wrote back in place. Interface thread only.
     void Write(theme::NodeId id, const winrt::Microsoft::UI::Xaml::FrameworkElement& element, double ms) noexcept;
-
-    // Forgets the elements that are gone. Interface thread only.
-    void Sweep() noexcept;
 
 private:
     using Clock = std::chrono::steady_clock;
@@ -48,11 +44,11 @@ private:
     void OnWidth(theme::NodeId id) noexcept;
     void Step() noexcept;
     void Show(Glide& glide, std::optional<double> width) noexcept;
-    void Release(Glide& glide) noexcept;
+    static void GiveBack(Glide& glide) noexcept;
     void Listen() noexcept;
     void Settle() noexcept;
 
-    std::map<theme::NodeId, Glide> m_glides;
+    theme::ElementTable<Glide> m_glides;
     bool m_writing = false;  // Ampify's own write, not Apple's
     winrt::Microsoft::UI::Xaml::Media::CompositionTarget::Rendering_revoker m_frames;
     SeenListener m_presence;  // hidden, the lines stand at Apple's width: no frame is drawn for nobody

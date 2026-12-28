@@ -210,9 +210,11 @@ std::optional<ImageFilter> ImageFilter::Parse(const std::string& text) {
     return filter;
 }
 
-ElementBlur::~ElementBlur() {
-    for (auto& item : m_entries) Drop(item.second);
-}
+ElementBlur::ElementBlur(theme::ElementTables& tables)
+    : m_pending(tables, theme::WhenDead(&Pending::element), {.whenTaken = theme::WhenTaken::Sweep}),
+      m_entries(tables, Gone,
+                {.release = [](theme::NodeId, Entry& entry) { GiveBack(entry); },
+                 .whenTaken = theme::WhenTaken::Sweep}) {}
 
 bool ElementBlur::Write(theme::NodeId id, const xaml::UIElement& element, const std::string& text, double ms) noexcept {
     try {
@@ -224,8 +226,7 @@ bool ElementBlur::Write(theme::NodeId id, const xaml::UIElement& element, const 
         auto parent = media::VisualTreeHelper::GetParent(framework).try_as<xaml::UIElement>();
         if (found != m_entries.end() &&
             (found->second.element.get() != framework || found->second.parent.get() != parent)) {
-            Drop(found->second);
-            m_entries.erase(found);
+            m_entries.Drop(id);
             found = m_entries.end();
         }
         m_pending.erase(id);  // the newest write wins
@@ -296,7 +297,7 @@ void ElementBlur::Retry(theme::NodeId id, const xaml::FrameworkElement& element,
             const bool written = Write(id, target, text, ms);
             if (!written) NoteArtworkFilter(std::to_string(id % 100000) + " refused after waiting");
         } catch (...) {
-            // Out of the tree for a moment: Sweep drops it.
+            // Out of the tree for a moment: the sweep drops it.
         }
     });
 }
@@ -349,23 +350,14 @@ void ElementBlur::ClipAway(Entry& entry) {
 void ElementBlur::Forget(theme::NodeId id) noexcept {
     m_pending.erase(id);
     m_seen.erase(id);
-    auto found = m_entries.find(id);
-    if (found == m_entries.end()) return;
-    Drop(found->second);
-    m_entries.erase(found);
+    m_entries.Drop(id);
 }
 
-void ElementBlur::Sweep() noexcept {
-    std::erase_if(m_pending, [](const auto& item) { return !item.second.element.get(); });
-    for (auto it = m_entries.begin(); it != m_entries.end();) {
-        if (it->second.element.get() && it->second.content.get() && it->second.parent.get() && it->second.host.get()) {
-            ++it;
-            continue;
-        }
-        NoteArtworkFilter(std::to_string(it->first % 100000) + " dropped, its element gone");
-        Drop(it->second);
-        it = m_entries.erase(it);
-    }
+// Asked once per entry at each sweep, which drops it on a yes.
+bool ElementBlur::Gone(theme::NodeId id, const Entry& entry) {
+    if (entry.element.get() && entry.content.get() && entry.parent.get() && entry.host.get()) return false;
+    NoteArtworkFilter(std::to_string(id % 100000) + " dropped, its element gone");
+    return true;
 }
 
 // The element Ampify clips away on screen and the one it draws into the surface: the element and its only child. An
@@ -481,7 +473,7 @@ ElementBlur::Entry* ElementBlur::Start(theme::NodeId id, const xaml::FrameworkEl
         try {
             if (auto found = m_entries.find(id); found != m_entries.end()) Place(found->second);
         } catch (...) {
-            // Out of the parent's tree for a moment: the next pass places it, or Sweep drops it.
+            // Out of the parent's tree for a moment: the next pass places it, or the sweep drops it.
         }
     });
     return &kept;
@@ -693,7 +685,7 @@ void ElementBlur::Animate(theme::NodeId id, Entry& entry, const ImageFilter& fil
         try {
             Settle(id, found->second);
         } catch (...) {
-            // Torn down meanwhile: Sweep drops it.
+            // Torn down meanwhile: the sweep drops it.
         }
     });
 }
@@ -703,8 +695,7 @@ void ElementBlur::Animate(theme::NodeId id, Entry& entry, const ImageFilter& fil
 void ElementBlur::Settle(theme::NodeId id, Entry& entry) {
     if (ShowsNothing(entry.filter)) {
         NoteArtworkFilter(std::to_string(id % 100000) + " given back");
-        Drop(entry);
-        m_entries.erase(id);
+        m_entries.Drop(id);
         return;
     }
     ClipAway(entry);  // the copies cover the element now, or the filter's edges moved
@@ -720,7 +711,7 @@ void ElementBlur::Settle(theme::NodeId id, Entry& entry) {
 }
 
 // Each step on its own: one that fails (an element already torn down) leaves the others to run.
-void ElementBlur::Drop(Entry& entry) noexcept {
+void ElementBlur::GiveBack(Entry& entry) noexcept {
     try {
         if (auto element = entry.element.get()) element.LayoutUpdated(entry.laidOut);
     } catch (...) {
