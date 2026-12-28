@@ -1,8 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.9.8 (2026-12-28)
 
-Over a hundred fixes, and themes that keep up with scrolling.
+Dolby Atmos or stereo on each audio output, themes that keep up with scrolling, and over a hundred fixes.
 
 ### Themes
 
