@@ -28,7 +28,9 @@ FolderFiles::FolderFiles(std::filesystem::path folder) : m_folder(std::move(fold
 
 std::optional<std::string> FolderFiles::Read(std::string_view path) {
     if (!IsSafeRelativePath(path)) return std::nullopt;
-    return ReadWholeFile(Resolve(path));
+    std::optional<std::string> bytes = ReadWholeFile(Resolve(path));
+    if (!bytes) return std::nullopt;
+    return TextAsUtf8(std::move(*bytes));  // Notepad's "UTF-16 LE" and PowerShell 5's `>`
 }
 
 bool FolderFiles::Exists(std::string_view path) {

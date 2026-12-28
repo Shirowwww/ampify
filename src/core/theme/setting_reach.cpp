@@ -180,8 +180,9 @@ std::optional<Layer> ReadLayer(const std::filesystem::path& folder, const Theme&
     layer.id = loaded.id;
     layer.values = loaded.settings;
     layer.scripted = std::filesystem::exists(folder / "main.js");
-    if (std::optional<std::string> css = ReadWholeFile(folder / "user.css")) layer.sheet = ParseThemeStylesheet(*css);
-    if (std::optional<std::string> manifest = ReadWholeFile(folder / "manifest.json")) {
+    FolderFiles files(folder);
+    if (std::optional<std::string> css = files.Read("user.css")) layer.sheet = ParseThemeStylesheet(*css);
+    if (std::optional<std::string> manifest = files.Read("manifest.json")) {
         layer.specs = DeclaredSettings(*manifest);
     }
     return layer;

@@ -36,7 +36,7 @@ std::shared_ptr<const Theme> LoadLayout(const std::optional<std::string>& sideba
 // True when the user.css of this folder uses the artwork's colours: var(--art-1) and the others, or those of the page
 // on screen, var(--page-art-1)...
 bool NamesArtwork(const std::filesystem::path& folder) {
-    std::optional<std::string> css = ReadWholeFile(folder / "user.css");
+    std::optional<std::string> css = FolderFiles(folder).Read("user.css");
     return css && (css->find("--art-") != std::string::npos || css->find("--page-art-") != std::string::npos);
 }
 

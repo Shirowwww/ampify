@@ -1232,6 +1232,15 @@ TEST_CASE(Properties_AFileNameBeyondUtf8IsRefusedNotThrown) {
     CHECK(!onDisk.Read("caf\xE9.png"));
 }
 
+// Notepad's "UTF-16 LE" and PowerShell 5's `>`: none of the theme's rules were read.
+TEST_CASE(Properties_AThemeFileSavedAsUtf16IsRead) {
+    ampify::test::ScratchDir scratch("theme-utf16");
+    std::string bytes = "\xFF\xFE";
+    for (char letter : std::string_view("a { }\r\n")) (bytes += letter) += '\0';
+    ampify::test::WriteFile(scratch.path() / "user.css", bytes);
+    CHECK(th::FolderFiles(scratch.path()).Read("user.css").value_or("") == "a { }\r\n");
+}
+
 TEST_CASE(Properties_ContentIsAnImageOfTheThemeOrNone) {
     th::Palette palette;
     MemoryFiles files;
