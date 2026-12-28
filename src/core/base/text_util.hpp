@@ -33,6 +33,9 @@ enum class WriteResult { Written, CannotWrite, CannotReplace };
 enum class Flush { Later, OnDisk };
 WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_view bytes, Flush flush = Flush::Later);
 
+// WriteFileAtomically for a text of the kit: creates the folder, and says in `error` what failed.
+bool WriteTextFile(const std::filesystem::path& file, const std::string& text, std::string& error);
+
 // True for well-formed UTF-8: no overlong form, surrogate, stray continuation byte or value above U+10FFFF.
 bool IsUtf8(std::string_view text);
 

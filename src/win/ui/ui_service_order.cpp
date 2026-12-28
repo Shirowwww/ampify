@@ -18,6 +18,7 @@
 #include "../../core/theme/layout.hpp"
 #include "../../core/base/shared_file.hpp"
 #include "../../core/base/text_util.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/ui_render/mods.hpp"
 #include "../../core/ui/user_order.hpp"
 #include "../sidebar/playlist_order.hpp"
@@ -142,7 +143,7 @@ void Save(OrderList& order, bool reset) {
         // Apple's order is written out when Ampify moved the entries, so the sidebar takes it back now.
         written = WriteSidebar(shared, keys, !reset || !AppleSidebarOrder().empty(), error);
     } else {
-        written = Settings::UpdateFile(shared.kit / "settings.txt", order.kind->setting,
+        written = Settings::UpdateFile(shared.kit / kSettingsFile, order.kind->setting,
                                        reset ? std::string() : JoinOrder(keys), error);
     }
     shared.journal.Write(std::string("Settings: order of the ") + order.kind->journal +

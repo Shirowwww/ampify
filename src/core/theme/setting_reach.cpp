@@ -10,6 +10,7 @@
 #include "theme.hpp"
 #include "theme_settings.hpp"
 #include "../extensions/manifest.hpp"
+#include "../kit/kit_layout.hpp"
 #include "../base/settings.hpp"
 #include "../base/settings_catalog.hpp"
 #include "../base/text_util.hpp"
@@ -222,7 +223,7 @@ bool VariableReaches(const Stylesheet& sheet, std::string_view variable,
 
 KitSettingReach ReadSettingReach(const std::filesystem::path& kit) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     ThemeSettings wanted = ReadThemeSettings(settings);
     LoadOptions options;
     options.playbar = ChoiceOf(settings, kPlaybarKey);

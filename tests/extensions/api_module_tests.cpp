@@ -4,6 +4,7 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -194,6 +195,26 @@ TEST_CASE(ApiModules_HaveUniqueNamesAndNatives) {
     }
     CHECK(modules.count("core") == 1 && modules.count("ui") == 1);
     CHECK(natives.count("log") == 1 && natives.count("uiTitle") == 1 && natives.count("locale") == 1);
+}
+
+TEST_CASE(Keyboard_TheWindowsHostReadsEveryKeyNameThePreludeWrites) {
+    auto names = [](const char* file, const std::regex& block, const std::regex& name) {
+        std::ifstream in(fs::path(AMPIFY_SOURCE_DIR) / file, std::ios::binary);
+        std::stringstream text;
+        text << in.rdbuf();
+        const std::string source = text.str();
+        std::smatch found;
+        std::set<std::string> read;
+        if (!std::regex_search(source, found, block)) return read;
+        const std::string body = found[1];
+        for (std::sregex_iterator it(body.begin(), body.end(), name), end; it != end; ++it) read.insert((*it)[1]);
+        return read;
+    };
+    const std::set<std::string> written = names("src/core/prelude/keyboard.cpp",
+                                                std::regex(R"(KEY_NAMES = \[([^\]]*)\])"), std::regex(R"re("(\w+)")re"));
+    const std::set<std::string> read = names("src/win/system/win_host.cpp", std::regex(R"(named = \{([\s\S]*?)\};)"),
+                                             std::regex(R"re(\{"(\w+)", VK_)re"));
+    CHECK(!written.empty() && written == read);
 }
 
 TEST_CASE(Element_DeliverEventCallsTheNamedDispatchEntry) {

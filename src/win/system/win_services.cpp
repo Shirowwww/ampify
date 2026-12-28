@@ -9,6 +9,7 @@
 
 #include "../../core/api/dispatch_names.hpp"
 #include "../../core/base/json.hpp"
+#include "../../core/base/settings_catalog.hpp"
 #include "../../core/player/player_state.hpp"
 #include "../../core/ui/ui_model.hpp"
 #include "../../core/natives/service_flags.hpp"
@@ -173,7 +174,7 @@ void Services::ClearActivity(const std::string& elementId) {
 
 void Services::StartMidi() {
     std::string error;
-    if (std::optional<std::string> map = m_host.ReadSetting("midi.map"); map && !map->empty()) {
+    if (std::optional<std::string> map = m_host.ReadSetting(kMidiMapKey); map && !map->empty()) {
         if (!m_midiMap.Parse(*map, &error)) m_journal.Write(i18n::Text("midi.mapRefused", {{"error", error}}));
     }
     std::vector<std::string> devices = MidiInput::Devices();

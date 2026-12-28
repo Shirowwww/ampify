@@ -38,8 +38,6 @@ public:
     bool Active() override;
     void Run(const void* key, float* interleaved, size_t frames, int channels) override;
 
-    size_t Processors() const { return m_streams.size(); }
-
 private:
     struct Stream {
         std::unique_ptr<EqProcessor> processor;

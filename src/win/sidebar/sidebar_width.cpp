@@ -12,6 +12,7 @@
 #include "../../core/base/journal.hpp"
 #include "../../core/base/settings.hpp"
 #include "../../core/base/settings_catalog.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/ui/sidebar_width.hpp"
 #include "../xaml/tree_search.hpp"
 #include "../../core/ui/apple_names.hpp"
@@ -80,7 +81,7 @@ void Store(int width) {
     State& state = TheState();
     std::string error;
     const std::string value = width == kSidebarWidthApple ? std::string() : std::to_string(width);
-    const bool written = Settings::UpdateFile(KitDirectory() / "settings.txt", kSidebarWidthKey, value, error);
+    const bool written = Settings::UpdateFile(KitDirectory() / kSettingsFile, kSidebarWidthKey, value, error);
     g_width.store(width);
     if (state.journal) {
         state.journal->Write("Sidebar: width " + (value.empty() ? std::string("given back to Apple") : value) +

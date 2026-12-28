@@ -5,6 +5,7 @@
 
 #include "release_facts.hpp"
 #include "../integrations/remote_http.hpp"
+#include "../kit/launch_flags.hpp"
 #include "../ui/sidebar_width.hpp"
 #include "text_util.hpp"
 
@@ -13,12 +14,16 @@ namespace ampify {
 namespace {
 
 using K = SettingKind;
+using F = SettingFormat;
 
 KitSetting Toggle(std::string_view key, std::string_view fallback) {
     return {.key = key, .kind = K::Toggle, .fallback = fallback};
 }
 
-KitSetting Text(std::string_view key, std::string_view note) { return {.key = key, .note = note}; }
+// Every text names its format, so a new one cannot go unchecked by oversight.
+KitSetting Text(std::string_view key, std::string_view note, SettingFormat format) {
+    return {.key = key, .note = note, .format = format};
+}
 
 KitSetting Choice(std::string_view key, std::string_view label, std::string_view help,
                   std::vector<SettingOption> options) {
@@ -46,17 +51,17 @@ std::vector<SettingOption> LyricLineOptions() {
 
 const std::vector<KitSetting>& Fixed() {
     static const std::vector<KitSetting> rows{
-        Text(kThemeActiveKey, "no theme"),
-        Text("theme.scheme", "the theme's default scheme"),
-        Text("theme.schedule", "no schedule"),
-        Text(kThemeAccentKey, "the theme's own accent"),
+        Text(kThemeActiveKey, "no theme", F::ElementId),
+        Text(kThemeSchemeKey, "the theme's default scheme", F::SchemeName),
+        Text(kThemeScheduleKey, "no schedule", F::Schedule),
+        Text(kThemeAccentKey, "the theme's own accent", F::Accent),
         Choice(kGlassChoiceKey, "glass.title", "glass.help",
                     {{"full", "glass.full"}, {"balanced", "glass.balanced"}, {"eco", "glass.eco"}}),
         Toggle(kLiveReloadKey, "1"),
         Toggle(kInspectKey, "0"),
         Toggle(kXamlWatcherKey, "0"),
-        {.key = "catalog.url", .fallback = kDefaultCatalogUrl},
-        Text("app_launch_flags", "no argument"),
+        {.key = kCatalogUrlKey, .fallback = kDefaultCatalogUrl, .format = F::CatalogAddress},
+        Text(kLaunchFlagsKey, "no argument", F::LaunchFlags),
         Toggle(kCheckKitUpdateKey, "0"),
         Choice(kKitUpdateKey, "update.title", "update.help",
                     {{"auto", "update.auto"}, {"ask", "update.ask"}, {"off", "update.off"}}),
@@ -65,13 +70,16 @@ const std::vector<KitSetting>& Fixed() {
         Toggle(kTrayKey, "0"),
         Toggle(kRemoteKey, "0"),
         {.key = kRemotePortKey, .kind = K::Integer, .fallback = "8974", .low = 1024, .high = 65535},
-        {.key = kRemoteTokenKey, .note = "created when the remote is turned on", .secret = true},
+        {.key = kRemoteTokenKey,
+         .note = "created when the remote is turned on",
+         .secret = true,
+         .format = F::RemoteToken},
         Toggle(kMidiKey, "0"),
         {.key = kMidiDeviceKey, .kind = K::Integer, .fallback = "0", .low = 0, .high = 255},
-        Text("midi.map", "no key linked"),
-        Text(kPlaybarOrderKey, "Apple's order"),
-        Text(kSidebarEntriesOrderKey, "the order the entries were added in"),
-        Text(kPlaylistOrderKey, "Apple's order (by name)"),
+        Text(kMidiMapKey, "no key linked", F::MidiMap),
+        Text(kPlaybarOrderKey, "Apple's order", F::Any),
+        Text(kSidebarEntriesOrderKey, "the order the entries were added in", F::Any),
+        Text(kPlaylistOrderKey, "Apple's order (by name)", F::Any),
         {.key = kSidebarWidthKey, .kind = K::Integer, .fallback = "0", .low = 0, .high = kSidebarWidthMax},
         Toggle(kPlayerAppleKey, "1"),
         Toggle(kPlayerAppleCommandsKey, "0"),
@@ -144,7 +152,7 @@ const std::vector<KitSetting>& Fixed() {
                      {{"hover", "tweaks.libraryStatus.hover"}, {"always", "tweaks.libraryStatus.always"}}),
               "1.6.9"),
         Choice(kEntryKey, "entry.title", "entry.help", {{"sidebar", "entry.sidebar"}, {"header", "entry.header"}}),
-        Text("language", "the Windows language"),
+        Text(kLanguageKey, "the Windows language", F::Language),
     };
     return rows;
 }
@@ -153,10 +161,10 @@ const std::vector<KitSetting>& Fixed() {
 const std::vector<KitSetting>& Families() {
     static const std::vector<KitSetting> rows{
         Toggle("theme.parts.", "1"),
-        Text("extensions.", "off, or the extension's own default"),
-        Text("apps.", "off, or the app's own default"),
-        Text("snippets.", "off"),
-        Text("themes.", "the theme's own default"),
+        Text("extensions.", "off, or the extension's own default", F::Any),
+        Text("apps.", "off, or the app's own default", F::Any),
+        Text("snippets.", "off", F::Any),
+        Text("themes.", "the theme's own default", F::Any),
     };
     return rows;
 }

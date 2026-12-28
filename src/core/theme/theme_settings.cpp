@@ -9,9 +9,9 @@ namespace ampify::theme {
 ThemeSettings ReadThemeSettings(const Settings& settings) {
     ThemeSettings value;
     value.active = ActiveThemeId(settings);
-    value.scheme = settings.GetString("theme.scheme", "");
-    value.schedule = settings.GetString("theme.schedule", "");
-    value.accent = settings.GetString("theme.accent", "");
+    value.scheme = settings.GetString(kThemeSchemeKey, "");
+    value.schedule = settings.GetString(kThemeScheduleKey, "");
+    value.accent = settings.GetString(kThemeAccentKey, "");
     value.glass = settings.GetString(kGlassChoiceKey, "");
     value.liveReload = ToggleOf(settings, kLiveReloadKey);
     value.inspect = ToggleOf(settings, kInspectKey);
@@ -24,17 +24,17 @@ ThemeSettings ReadThemeSettings(const Settings& settings) {
 
 void WriteThemeSettings(Settings& settings, const ThemeSettings& value) {
     settings.Set(kThemeActiveKey, value.active.empty() ? "none" : value.active);
-    settings.Set("theme.scheme", value.scheme);
+    settings.Set(kThemeSchemeKey, value.scheme);
     // Written only when set, so the settings of someone who never uses it do not grow a key.
     if (value.schedule.empty()) {
-        settings.Remove("theme.schedule");
+        settings.Remove(kThemeScheduleKey);
     } else {
-        settings.Set("theme.schedule", value.schedule);
+        settings.Set(kThemeScheduleKey, value.schedule);
     }
     if (value.accent.empty()) {
-        settings.Remove("theme.accent");
+        settings.Remove(kThemeAccentKey);
     } else {
-        settings.Set("theme.accent", value.accent);
+        settings.Set(kThemeAccentKey, value.accent);
     }
     if (value.glass.empty()) {
         settings.Remove(kGlassChoiceKey);

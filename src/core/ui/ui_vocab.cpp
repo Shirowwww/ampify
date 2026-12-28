@@ -8,36 +8,6 @@ namespace ampify::uivocab {
 
 namespace {
 
-constexpr Primitive kPrimitives[] = {
-    {.name = "stack", .children = true, .style = StyleKind::Box, .gap = 8},
-    {.name = "row", .children = true, .style = StyleKind::Box, .gap = 12},
-    {.name = "text", .click = true, .style = StyleKind::Text, .textAlign = true, .textAttribute = "text"},
-    {.name = "button", .click = true, .textAttribute = "label"},
-    {.name = "toggle", .change = true, .textAttribute = "label"},
-    {.name = "slider", .change = true},
-    {.name = "list", .children = true, .gap = 4},
-    {.name = "image", .click = true, .style = StyleKind::Image},
-    {.name = "icon", .click = true},
-    {.name = "card", .children = true, .click = true, .style = StyleKind::Box},
-    {.name = "textfield", .change = true},
-    {.name = "dropdown", .children = true, .change = true, .onlyChild = "option"},
-    {.name = "option", .container = "dropdown", .textAttribute = "label"},
-    {.name = "layer", .children = true, .style = StyleKind::Box},
-    // A lyrics node reports the start of the line the user picked, in ms.
-    {.name = "lyrics", .change = true, .style = StyleKind::Text},
-    {.name = "grid", .children = true, .style = StyleKind::Grid},
-    {.name = "tabs", .children = true, .onlyChild = "tab", .gap = 4},
-    {.name = "tab", .click = true, .container = "tabs"},
-    {.name = "menu", .children = true, .onlyChild = "item"},
-    {.name = "item", .click = true, .container = "menu"},
-    // A bar filled to `value` out of `max`; without a value it moves on its own, for a wait of unknown length.
-    {.name = "progress"},
-    {.name = "checkbox", .change = true, .textAttribute = "label"},
-    {.name = "divider"},
-    // Apple's spinning ring, for a wait of unknown length.
-    {.name = "spinner"},
-};
-
 constexpr Placement kPlacements[] = {
     {"topbar", "ui.topbar", Slot::Bar},
     {"playbar", "ui.playbar", Slot::Bar},
@@ -53,8 +23,6 @@ Json NamesOf(std::span<const std::string_view> names) {
 }
 
 }  // namespace
-
-std::span<const Primitive> Primitives() { return kPrimitives; }
 
 const Primitive* FindPrimitive(std::string_view name) {
     auto found = std::find_if(std::begin(kPrimitives), std::end(kPrimitives),

@@ -177,7 +177,6 @@ constexpr MovedSwitch kMovedSwitches[] = {
 
 // 1.3.0: catalog.json stays as Ampify 1.2.1 reads it, and 1.3.0 reads its own file. The old default, saved as it was,
 // follows the new one; any other address was chosen and stays.
-constexpr std::string_view kCatalogUrlKey = "catalog.url";
 constexpr std::string_view kOldCatalogUrl =
     "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/catalog.json";
 

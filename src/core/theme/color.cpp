@@ -1,11 +1,10 @@
 #include "color.hpp"
 
-#include "../ui/color_extract.hpp"
-
 #include <algorithm>
 #include <cctype>
 #include <cmath>
 
+#include "../base/luminance.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify::theme {
@@ -72,13 +71,11 @@ std::string ToXamlColor(Argb color) {
 }
 
 double RelativeLuminance(Argb color) {
-    return ampify::RelativeLuminance(Rgb{color.r, color.g, color.b});
+    return LuminanceOf(color.r, color.g, color.b);
 }
 
 double ContrastRatio(Argb a, Argb b) {
-    double first = RelativeLuminance(a);
-    double second = RelativeLuminance(b);
-    return (std::max(first, second) + 0.05) / (std::min(first, second) + 0.05);
+    return ContrastOfLuminances(RelativeLuminance(a), RelativeLuminance(b));
 }
 
 Argb Blend(Argb under, Argb top, double alpha) {

@@ -29,6 +29,7 @@
 #include "../../core/base/json.hpp"
 #include "../../core/base/shared_file.hpp"
 #include "../../core/base/text_util.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/theme/artwork_motion.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../audio/audio_sharing.hpp"
@@ -298,7 +299,7 @@ std::string WinHost::Process() const { return m_process; }
 
 std::string WinHost::Locale() const {
     // "language = de" in settings.txt shows Ampify in German whatever the Windows language.
-    if (std::optional<std::string> chosen = m_settings.Get("language"); chosen && !chosen->empty()) return *chosen;
+    if (std::optional<std::string> chosen = m_settings.Get(kLanguageKey); chosen && !chosen->empty()) return *chosen;
     return i18n::PreferredLocale("", win::UserLocaleName());
 }
 
@@ -309,7 +310,7 @@ std::optional<std::string> WinHost::ReadSetting(const std::string& key) {
 void WinHost::WriteSetting(const std::string& key, const std::string& value) {
     m_settings.Set(key, value);
     std::string error;
-    if (!Settings::UpdateFile(m_kit / "settings.txt", key, value, error)) {
+    if (!Settings::UpdateFile(m_kit / kSettingsFile, key, value, error)) {
         m_journal.Write("Settings: " + key + " kept for this run only, " + error);
     }
 }

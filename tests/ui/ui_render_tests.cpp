@@ -717,8 +717,8 @@ TEST_CASE(UiRender_ModsSettingIsWrittenAndRestartsTheExtension) {
     WriteFile(kit / "settings.txt", "extensions.clock.enabled = true\n");
     WriteFile(kit / "reload.txt", "");
     std::string error;
-    CHECK(SetModSetting(kit, "clock", "side", "Right", error));
-    CHECK(SetModSetting(kit, "clock", "greeting", "two\nlines", error));
+    CHECK(SetElementSetting(kit, {ampify::ElementKind::Extension, "clock"}, "side", "Right", error));
+    CHECK(SetElementSetting(kit, {ampify::ElementKind::Extension, "clock"}, "greeting", "two\nlines", error));
     CHECK(error.empty());
     std::string settings = ReadFile(kit / "settings.txt");
     CHECK(settings.find("extensions.clock.side = Right") != std::string::npos);
@@ -726,10 +726,10 @@ TEST_CASE(UiRender_ModsSettingIsWrittenAndRestartsTheExtension) {
     CHECK(settings.find("extensions.clock.enabled = true") != std::string::npos);
     CHECK(ReadFile(kit / "reload.txt") == "restart clock\nrestart clock\n");
 
-    CHECK(!SetModSetting(kit, "clock", "enabled", "false", error));
-    CHECK(!SetModSetting(kit, "clock", "a.b", "1", error));
-    CHECK(!SetModSetting(kit, "app:clock", "side", "Left", error));
-    CHECK(!SetModSetting(kit, "../x", "side", "Left", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Extension, "clock"}, "enabled", "false", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Extension, "clock"}, "a.b", "1", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Extension, "app:clock"}, "side", "Left", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Extension, "../x"}, "side", "Left", error));
     CHECK(ReadFile(kit / "settings.txt").find("extensions.clock.enabled = true") != std::string::npos);
 }
 
@@ -737,7 +737,7 @@ TEST_CASE(UiRender_ModsSettingLeavesAnUnreadableSettingsFileAlone) {
     ampify::test::ScratchDir kit("mods-unreadable");
     fs::create_directories(kit / "settings.txt");  // exists, but cannot be read as a file
     std::string error;
-    CHECK(!SetModSetting(kit, "clock", "side", "Right", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Extension, "clock"}, "side", "Right", error));
     CHECK(error.rfind("cannot read: ", 0) == 0);
     error.clear();
     CHECK(!SwitchMod(kit, "clock", true, error));
@@ -787,13 +787,13 @@ TEST_CASE(UiRender_AThemeSettingIsWrittenWithoutAReloadRequest) {
     ampify::test::ScratchDir kit("theme-setting");
     WriteFile(kit / "settings.txt", "theme.active = night\n");
     std::string error;
-    CHECK(SetThemeSetting(kit, "night", "radius", "12", error));
+    CHECK(SetElementSetting(kit, {ampify::ElementKind::Theme, "night"}, "radius", "12", error));
     CHECK(error.empty());
     CHECK(ReadFile(kit / "settings.txt").find("themes.night.radius = 12") != std::string::npos);
     CHECK(ReadFile(kit / "settings.txt").find("theme.active = night") != std::string::npos);
     CHECK(!fs::exists(kit / "reload.txt"));
-    CHECK(!SetThemeSetting(kit, "../x", "radius", "1", error));
-    CHECK(!SetThemeSetting(kit, "night", "a.b", "1", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Theme, "../x"}, "radius", "1", error));
+    CHECK(!SetElementSetting(kit, {ampify::ElementKind::Theme, "night"}, "a.b", "1", error));
 }
 
 TEST_CASE(UiRender_ThemesAreListedByNameWithTheirTranslation) {

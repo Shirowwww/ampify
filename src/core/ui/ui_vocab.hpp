@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstddef>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
@@ -64,7 +65,50 @@ struct Primitive {
     double gap = -1;                       // spacing between children when the tree gives no `gap`; -1: none
 };
 
-std::span<const Primitive> Primitives();
+inline constexpr Primitive kPrimitives[] = {
+    {.name = "stack", .children = true, .style = StyleKind::Box, .gap = 8},
+    {.name = "row", .children = true, .style = StyleKind::Box, .gap = 12},
+    {.name = "text", .click = true, .style = StyleKind::Text, .textAlign = true, .textAttribute = "text"},
+    {.name = "button", .click = true, .textAttribute = "label"},
+    {.name = "toggle", .change = true, .textAttribute = "label"},
+    {.name = "slider", .change = true},
+    {.name = "list", .children = true, .gap = 4},
+    {.name = "image", .click = true, .style = StyleKind::Image},
+    {.name = "icon", .click = true},
+    {.name = "card", .children = true, .click = true, .style = StyleKind::Box},
+    {.name = "textfield", .change = true},
+    {.name = "dropdown", .children = true, .change = true, .onlyChild = "option"},
+    {.name = "option", .container = "dropdown", .textAttribute = "label"},
+    {.name = "layer", .children = true, .style = StyleKind::Box},
+    // A lyrics node reports the start of the line the user picked, in ms.
+    {.name = "lyrics", .change = true, .style = StyleKind::Text},
+    {.name = "grid", .children = true, .style = StyleKind::Grid},
+    {.name = "tabs", .children = true, .onlyChild = "tab", .gap = 4},
+    {.name = "tab", .click = true, .container = "tabs"},
+    {.name = "menu", .children = true, .onlyChild = "item"},
+    {.name = "item", .click = true, .container = "menu"},
+    // A bar filled to `value` out of `max`; without a value it moves on its own, for a wait of unknown length.
+    {.name = "progress"},
+    {.name = "checkbox", .change = true, .textAttribute = "label"},
+    {.name = "divider"},
+    // Apple's spinning ring, for a wait of unknown length.
+    {.name = "spinner"},
+};
+
+constexpr std::span<const Primitive> Primitives() { return kPrimitives; }
+
+// Whether a renderer's table, one row per node type, names every primitive once and nothing else: checked while
+// compiling, so a primitive added above does not build until each table says what it does with it.
+template <typename Row, std::size_t Count>
+consteval bool CoversPrimitives(const Row (&rows)[Count]) {
+    for (const Primitive& primitive : kPrimitives) {
+        int found = 0;
+        for (const Row& row : rows) found += row.type == primitive.name;
+        if (found != 1) return false;
+    }
+    return Count == std::size(kPrimitives);
+}
+
 const Primitive* FindPrimitive(std::string_view name);
 
 // Where a placement shows: the top bar or the play bar, the sidebar, or a menu.

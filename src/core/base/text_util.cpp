@@ -100,6 +100,22 @@ WriteResult WriteFileAtomically(const std::filesystem::path& file, std::string_v
     return WriteResult::CannotReplace;
 }
 
+bool WriteTextFile(const std::filesystem::path& file, const std::string& text, std::string& error) {
+    std::error_code ec;
+    std::filesystem::create_directories(file.parent_path(), ec);
+    if (ec) {
+        error = "cannot create folder: " + PathToUtf8(file.parent_path());
+        return false;
+    }
+
+    switch (WriteFileAtomically(file, text)) {
+        case WriteResult::CannotWrite: error = "cannot write: " + PathToUtf8(file); return false;
+        case WriteResult::CannotReplace: error = "cannot replace: " + PathToUtf8(file); return false;
+        case WriteResult::Written: break;
+    }
+    return true;
+}
+
 namespace {
 
 // The length of the well-formed UTF-8 character at `at`, or 0 when the bytes there are not one.

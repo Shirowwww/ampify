@@ -82,7 +82,9 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
     if (kept) *kept = false;
     Settings settings;
     settings.Load(ctx.kit.Settings());
-    std::string source = ctx.options.catalog ? *ctx.options.catalog : settings.GetString("catalog.url", std::string(kDefaultCatalogUrl));
+    std::string source = ctx.options.catalog
+                             ? *ctx.options.catalog
+                             : settings.GetString(kCatalogUrlKey, std::string(kDefaultCatalogUrl));
 
     std::vector<std::string> errors;
     std::string text;
@@ -253,7 +255,10 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
     RemoveQuietly(staging);
     if (!replaced) return Failure(ctx, error);
     // A running kernel loads the new folder at once (installed disabled), or restarts the updated element.
-    RequestReload(ctx, {isUpdate ? "restart " + ReloadTarget(ToString(entry.kind), entry.id) : std::string("rescan")});
+    const ReloadRequest request =
+        isUpdate ? ReloadRequest{ReloadRequest::Action::Restart, ReloadTarget(ToString(entry.kind), entry.id)}
+                 : ReloadRequest{ReloadRequest::Action::Rescan, ""};
+    RequestReload(ctx, {ReloadLine(request)});
 
     ctx.out << entry.id << " " << entry.version << (isUpdate ? " updated" : " installed") << ". ";
     if (entry.kind == ElementKind::Theme) {
@@ -362,10 +367,6 @@ std::optional<ReleaseInfo> FetchRelease(Context& ctx, const std::string& source,
 
 namespace {
 
-}  // namespace
-
-namespace {
-
 // Downloads the release's archive, checks it against its SHA-256, and unpacks it in `staged`. Returns the reason it
 // stopped, or an empty text.
 std::string StageRelease(Context& ctx, const ReleaseInfo& release, const std::filesystem::path& staged) {
@@ -416,10 +417,6 @@ std::vector<ProgramFile> StagedFiles(const std::filesystem::path& staged, const 
     }
     return files;
 }
-
-}  // namespace
-
-namespace {
 
 constexpr const char* kCloseAppleMusic = "close Apple Music before installing the update";
 
@@ -582,7 +579,7 @@ std::string SchemeInUse(Context& ctx, const Settings& settings) {
     theme::FolderFiles files(ctx.kit.Element("theme", active));
     std::vector<std::string> schemes = theme::ReadSchemes(files);
     theme::SchemeChoice choice =
-        theme::ChooseScheme(settings.GetString("theme.scheme", ""), settings.GetString("theme.schedule", ""), schemes,
+        theme::ChooseScheme(settings.GetString(kThemeSchemeKey, ""), settings.GetString(kThemeScheduleKey, ""), schemes,
                             {platform::SystemUsesDarkMode(), platform::LocalMinute()}, theme::ReadDefaultScheme(files));
     if (std::find(schemes.begin(), schemes.end(), choice.scheme) != schemes.end()) return choice.scheme;
     return schemes.empty() ? std::string() : schemes.front();
@@ -659,7 +656,7 @@ int PrintMarketJson(Context& ctx) {
                                {"new", TextList(NewCatalogIds(ctx, catalog, catalogOk))},
                                {"installed", std::move(installed)},
                                {"theme", ActiveThemeId(settings)},
-                               {"scheme", settings.GetString("theme.scheme", "")},
+                               {"scheme", settings.GetString(kThemeSchemeKey, "")},
                                {"schemeInUse", SchemeInUse(ctx, settings)}};
     ctx.out << result.Dump() << "\n";
     return 0;
@@ -803,7 +800,8 @@ int CmdRemove(Context& ctx) {
         settings.Remove(ElementRef{KindNamed(kind).value_or(ElementKind::Extension), id}.EnabledKey());
     }
     if (!SaveSettings(ctx, settings, error)) return Failure(ctx, error);
-    RequestReload(ctx, {"stop " + ReloadTarget(kind, id), "rescan"});
+    RequestReload(ctx, {ReloadLine({ReloadRequest::Action::Stop, ReloadTarget(kind, id)}),
+                        ReloadLine({ReloadRequest::Action::Rescan, ""})});
 
     ctx.out << id << " removed. Backup made first: " << *snapshot << " (ampify restore --backup " << *snapshot
             << " to go back).\n";

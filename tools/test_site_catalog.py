@@ -8,6 +8,8 @@ from pathlib import Path
 
 import site_catalog
 
+ROOT = Path(__file__).resolve().parent.parent
+
 
 class SiteCatalogTests(unittest.TestCase):
     def test_newest_version_wins_but_keeps_id_and_kind(self):
@@ -30,6 +32,11 @@ class SiteCatalogTests(unittest.TestCase):
     def test_retired_ids_are_read_from_site_js(self):
         js = 'const RETIRED = new Set([\n  "ember", "dark-lyrics",\n]);'
         self.assertEqual(site_catalog.retired_ids(js), {"ember", "dark-lyrics"})
+
+    def test_the_site_hides_what_ampify_retires(self):
+        table = (ROOT / "src/core/theme/retired.cpp").read_text(encoding="utf-8").split("kRetired[] = {")[1].split("\n};")[0]
+        site = (ROOT / "docs/assets/site.js").read_text(encoding="utf-8")
+        self.assertEqual(site_catalog.retired_ids(site), set(re.findall(r'\.id = "([a-z0-9-]+)"', table)))
 
     def test_readme_loses_its_heading_and_is_kept_from_liquid(self):
         body = site_catalog.readme_body("# Name\r\n\r\nUses {{ braces }}.\r\n")

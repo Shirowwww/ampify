@@ -160,7 +160,8 @@ struct XamlRenderer::Setters {
     static void Accessibility(const xaml::FrameworkElement& control, const RenderNode& node);
 };
 
-// A type with no row (layer, grid, image: SetImage) has no values of its own here.
+// A type without a setter has no values of its own here: an image's are SetImage's, an option's and an item's are read
+// by FillOptions and FillMenu.
 XamlRenderer::Setters::Setter XamlRenderer::Setters::For(const std::string& type) {
     struct Row {
         std::string_view type;
@@ -172,7 +173,10 @@ XamlRenderer::Setters::Setter XamlRenderer::Setters::For(const std::string& type
         {"tab", Button},      {"menu", Button},      {"toggle", Toggle},    {"slider", Slider},
         {"textfield", TextField}, {"dropdown", Dropdown}, {"icon", Icon},
         {"progress", Progress},   {"checkbox", Checkbox}, {"spinner", Spinner},
+        {"layer", nullptr},   {"grid", nullptr},     {"image", nullptr},    {"divider", nullptr},
+        {"option", nullptr},  {"item", nullptr},
     };
+    static_assert(uivocab::CoversPrimitives(kRows), "a primitive of ui_vocab.hpp has no row here");
     for (const Row& row : kRows) {
         if (row.type == type) return row.setter;
     }

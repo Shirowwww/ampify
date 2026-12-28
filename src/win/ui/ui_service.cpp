@@ -10,6 +10,7 @@
 #include "../apple/apple_tweak.hpp"
 #include "../lyrics/lyrics_window.hpp"
 #include "../theme/mini_player_theme.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/player/presence.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 
@@ -529,10 +530,10 @@ void DiscoverWindows(UiService::Shared& shared) {
 // once, the player mode at the next opening of the full-screen player.
 void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::file_time_type>& stamp) {
     std::error_code error;
-    auto written = std::filesystem::last_write_time(shared.kit / "settings.txt", error);
+    auto written = std::filesystem::last_write_time(shared.kit / kSettingsFile, error);
     if (error || (stamp && *stamp == written)) return;
     Settings settings;
-    if (!settings.Load(shared.kit / "settings.txt")) return;  // unreadable for now: asked again at the next pass
+    if (!settings.Load(shared.kit / kSettingsFile)) return;  // unreadable for now: asked again at the next pass
     stamp = written;
     uirender::AppleTweaks tweaks = uirender::ReadAppleTweaks(settings);
     bool closeChanged = false;

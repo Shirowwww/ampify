@@ -2,11 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <cstdint>
-#include <fstream>
 #include <sstream>
 
 #include "../kit/kit_layout.hpp"
+#include "../kit/reload.hpp"
 #include "../extensions/manifest.hpp"
 #include "../extensions/permissions.hpp"
 #include "../base/settings.hpp"
@@ -19,24 +18,6 @@ namespace fs = std::filesystem;
 
 namespace {
 
-constexpr std::uintmax_t kReloadLimit = 64 * 1024;  // rewritten past this size, as ampify does
-
-// One write per call, so the kernel sees a whole line; a file that grew too big starts again.
-bool AppendReload(const fs::path& kit, const std::string& line, std::string& error) {
-    fs::path reload = kit / "reload.txt";
-    std::error_code ec;
-    std::uintmax_t size = fs::file_size(reload, ec);
-    std::ios::openmode mode = std::ios::binary | (ec || size > kReloadLimit ? std::ios::trunc : std::ios::app);
-    std::ofstream out(reload, mode);
-    out << line << "\n";
-    out.flush();
-    if (!out) {
-        error = "cannot write: " + PathToUtf8(reload);
-        return false;
-    }
-    return true;
-}
-
 bool IsIdOf(ElementKind kind, const std::string& id, std::string& error) {
     if (IsElementId(id)) return true;
     error = "invalid " + std::string(ToString(kind)) + " id: " + id;
@@ -47,6 +28,10 @@ bool IsDeclaredKey(const std::string& key, std::string& error) {
     bool valid = IsDeclarableSettingKey(key);
     if (!valid) error = "invalid setting key: " + key;
     return valid;
+}
+
+bool RequestRestart(const fs::path& kit, const std::string& id, std::string& error) {
+    return AppendReloadRequests(kit, {ReloadLine({ReloadRequest::Action::Restart, id})}, error);
 }
 
 // settings.txt holds one value per line.
@@ -104,7 +89,7 @@ const std::string& ModEntry::DescriptionIn(const std::string& language) const {
 std::vector<ModEntry> ListMods(const fs::path& kit) {
     std::vector<ModEntry> mods;
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
 
     for (const Manifest& manifest : ReadManifests(kit / "extensions", ElementKind::Extension)) {
         ModEntry mod = EntryOf(manifest);
@@ -121,7 +106,7 @@ std::vector<ModEntry> ListMods(const fs::path& kit) {
 
 bool IsModOn(const fs::path& kit, const std::string& id) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     return IsElementOn(settings, {ElementKind::Extension, id});
 }
 
@@ -134,17 +119,15 @@ std::vector<ModEntry> ListThemes(const fs::path& kit) {
 
 bool ChooseTheme(const fs::path& kit, const std::string& id, std::string& error) {
     if (!id.empty() && !IsIdOf(ElementKind::Theme, id, error)) return false;
-    return Settings::UpdateFile(kit / "settings.txt", [&id](Settings& settings) {
-        std::string scheme = settings.GetString("theme.scheme", "");
+    return Settings::UpdateFile(kit / kSettingsFile, [&id](Settings& settings) {
+        std::string scheme = settings.GetString(kThemeSchemeKey, "");
         bool keep = scheme == "auto" || (!id.empty() && ActiveThemeId(settings) == id);
         settings.Set(kThemeActiveKey, id.empty() ? "none" : id);
-        if (!keep) settings.Remove("theme.scheme");
+        if (!keep) settings.Remove(kThemeSchemeKey);
     }, error);
 }
 
 namespace {
-
-constexpr char kAccentKey[] = "theme.accent";
 
 // The same rule as theme::ParseAccent, which this library cannot call: ampify_theme links ampify_core, not the reverse.
 std::optional<std::string> NormalizeAccent(std::string_view text) {
@@ -162,8 +145,8 @@ std::optional<std::string> NormalizeAccent(std::string_view text) {
 
 std::string ChosenAccent(const fs::path& kit) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
-    std::string value = settings.GetString(kAccentKey, "");
+    settings.Load(kit / kSettingsFile);
+    std::string value = settings.GetString(kThemeAccentKey, "");
     if (value == kArtworkAccent) return value;
     return NormalizeAccent(value).value_or("");
 }
@@ -180,11 +163,11 @@ bool ChooseAccent(const fs::path& kit, const std::string& accent, std::string& e
         error = "accent expects RRGGBB or #RRGGBB: " + accent;
         return false;
     }
-    return Settings::UpdateFile(kit / "settings.txt", [&digits](Settings& settings) {
+    return Settings::UpdateFile(kit / kSettingsFile, [&digits](Settings& settings) {
         if (digits->empty()) {
-            settings.Remove(kAccentKey);
+            settings.Remove(kThemeAccentKey);
         } else {
-            settings.Set(kAccentKey, *digits);
+            settings.Set(kThemeAccentKey, *digits);
         }
     }, error);
 }
@@ -198,25 +181,21 @@ const std::vector<AccentPreset>& AccentPresets() {
 }
 
 bool WriteSetting(const fs::path& kit, const std::string& key, const std::string& value, std::string& error) {
-    return Settings::UpdateFile(kit / "settings.txt", key, value, error);
+    return Settings::UpdateFile(kit / kSettingsFile, key, value, error);
 }
 
 bool SwitchMod(const fs::path& kit, const std::string& id, bool enabled, std::string& error) {
     if (!IsIdOf(ElementKind::Extension, id, error)) return false;
-    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
         settings.Set(ElementRef{ElementKind::Extension, id}.EnabledKey(), enabled ? "1" : "0");
         if (!enabled) return;
-        // The user switched on an element whose permissions ask for a service: the service goes on with it, so
-        // that the element works at once. An element still cannot turn a service on by itself.
         for (const Manifest& manifest : ReadManifests(kit / "extensions", ElementKind::Extension)) {
-            if (manifest.id != id) continue;
-            for (const std::string& permission : manifest.permissions) {
-                if (const char* key = ServiceSettingOf(permission)) settings.Set(key, "1");
-            }
+            if (manifest.id == id) SwitchOnServices(settings, manifest.permissions);
         }
     }, error);
     if (!written) return false;
-    return AppendReload(kit, (enabled ? "start " : "stop ") + id, error);
+    const auto action = enabled ? ReloadRequest::Action::Start : ReloadRequest::Action::Stop;
+    return AppendReloadRequests(kit, {ReloadLine({action, id})}, error);
 }
 
 // An extension restarts with its new value; the theme service sees settings.txt change and applies the theme and the
@@ -225,23 +204,18 @@ bool SetElementSetting(const fs::path& kit, const ElementRef& element, const std
                        std::string& error) {
     if (!IsIdOf(element.kind, element.id, error) || !IsDeclaredKey(key, error)) return false;
     if (!WriteSetting(kit, element.SettingsPrefix() + key, OneLine(value), error)) return false;
-    return element.kind != ElementKind::Extension || AppendReload(kit, "restart " + element.id, error);
-}
-
-bool SetModSetting(const fs::path& kit, const std::string& id, const std::string& key, const std::string& value,
-                   std::string& error) {
-    return SetElementSetting(kit, {ElementKind::Extension, id}, key, value, error);
+    return element.kind != ElementKind::Extension || RequestRestart(kit, element.id, error);
 }
 
 std::string ActiveThemeId(const fs::path& kit) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     return ampify::ActiveThemeId(settings);
 }
 
 std::optional<ModEntry> ActiveThemeSettings(const fs::path& kit) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     std::string id = ActiveThemeId(kit);
     if (id.empty() || !IsElementId(id)) return std::nullopt;
     std::optional<std::string> text = ReadWholeFile(kit / "themes" / id / "manifest.json");
@@ -263,7 +237,7 @@ std::optional<ModEntry> ActiveThemeSettings(const fs::path& kit) {
 
 std::vector<ModEntry> EnabledSnippetSettings(const fs::path& kit) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     std::vector<ModEntry> snippets;
     for (const Manifest& manifest : ReadManifests(kit / "snippets", ElementKind::Snippet)) {
         if (manifest.settings.empty() || !IsElementOn(settings, manifest.Ref())) continue;
@@ -277,16 +251,6 @@ std::vector<ModEntry> EnabledSnippetSettings(const fs::path& kit) {
     }
     SortByName(snippets);
     return snippets;
-}
-
-bool SetSnippetSetting(const fs::path& kit, const std::string& id, const std::string& key, const std::string& value,
-                       std::string& error) {
-    return SetElementSetting(kit, {ElementKind::Snippet, id}, key, value, error);
-}
-
-bool SetThemeSetting(const fs::path& kit, const std::string& id, const std::string& key, const std::string& value,
-                     std::string& error) {
-    return SetElementSetting(kit, {ElementKind::Theme, id}, key, value, error);
 }
 
 namespace {
@@ -317,7 +281,7 @@ std::optional<ModEntry> ElementSettings(const fs::path& kit, std::string_view ki
     for (const Manifest& manifest : ReadManifests(kit / TraitsOf(*element).folder, *element)) {
         if (manifest.id != id || manifest.settings.empty()) continue;
         Settings settings;
-        settings.Load(kit / "settings.txt");
+        settings.Load(kit / kSettingsFile);
         ModEntry entry = EntryOf(manifest);
         entry.settings = manifest.settings;
         std::string prefix = entry.Ref().SettingsPrefix();
@@ -376,11 +340,11 @@ bool ChangeElementValues(const fs::path& kit, std::string_view kind, const std::
     }
     // One write for all of them, so an extension restarts once and a theme applies once.
     std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
         for (const auto& [key, value] : accepted) settings.Set(prefix + key, OneLine(value));
     }, error);
     if (!written || element->kind != ElementKind::Extension) return written;
-    return AppendReload(kit, "restart " + id, error);
+    return RequestRestart(kit, id, error);
 }
 
 bool ResetElementValues(const fs::path& kit, std::string_view kind, const std::string& id,
@@ -403,11 +367,11 @@ bool ResetElementValues(const fs::path& kit, std::string_view kind, const std::s
         }
     }
     std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile(kit / "settings.txt", [&](Settings& settings) {
+    bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
         for (const std::string& key : removed) settings.Remove(prefix + key);
     }, error);
     if (!written || element->kind != ElementKind::Extension) return written;
-    return AppendReload(kit, "restart " + id, error);
+    return RequestRestart(kit, id, error);
 }
 
 }  // namespace ampify::uirender

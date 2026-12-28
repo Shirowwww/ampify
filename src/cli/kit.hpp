@@ -7,6 +7,8 @@
 
 #include "../core/base/settings.hpp"
 #include "../core/base/text_util.hpp"
+#include "../core/kit/kit_layout.hpp"
+#include "../core/kit/reload.hpp"
 #include "element.hpp"
 
 namespace ampify {
@@ -18,29 +20,26 @@ std::string_view FolderOfKind(std::string_view kind);
 // How reload.txt names an element in its requests: ElementRef::HostId.
 std::string ReloadTarget(std::string_view kind, std::string_view id);
 
-// Above this size, AppendReloadRequests starts reload.txt again with only the new lines.
-inline constexpr size_t kReloadFileLimit = 64 * 1024;
-
 // The folders of the kit, under %USERPROFILE%\Ampify (docs/cli.md, "Ampify files").
 class KitLayout {
 public:
     explicit KitLayout(std::filesystem::path root) : m_root(std::move(root)) {}
 
     const std::filesystem::path& Root() const { return m_root; }
-    std::filesystem::path Settings() const { return m_root / "settings.txt"; }
+    std::filesystem::path Settings() const { return m_root / kSettingsFile; }
     std::filesystem::path Folder(std::string_view kind) const { return m_root / FolderOfKind(kind); }
     std::filesystem::path Element(std::string_view kind, std::string_view id) const {
         return Folder(kind) / Utf8ToPath(id);
     }
     std::filesystem::path Active() const { return m_root / "active.txt"; }
-    std::filesystem::path Reload() const { return m_root / "reload.txt"; }
+    std::filesystem::path Reload() const { return m_root / kReloadFile; }
     std::filesystem::path Backups() const { return m_root / "backups"; }
     std::filesystem::path Downloads() const { return m_root / "downloads"; }
     std::filesystem::path Cache() const { return m_root / "cache"; }
     std::filesystem::path Updates() const { return m_root / "updates"; }
     std::filesystem::path Journal() const { return m_root / "logs"; }
     std::filesystem::path Profiles() const { return m_root / "profiles"; }
-    std::filesystem::path SafeModeState() const { return m_root / "state.txt"; }
+    std::filesystem::path SafeModeState() const { return m_root / kStateFile; }
 
 private:
     std::filesystem::path m_root;
@@ -80,12 +79,5 @@ ActiveReport ComputeActive(const KitLayout& kit, const Settings& settings);
 
 // The content of active.txt: one line per item, `kind id version [scheme=...]`, after a comment header.
 std::string FormatActive(const ActiveReport& report);
-
-// Writes through a temporary file, so a crash mid-write never leaves a half-written file. Creates the folder.
-bool WriteTextFile(const std::filesystem::path& file, const std::string& text, std::string& error);
-
-// Adds lines to reload.txt, such as "start demo" or "rescan". The kernel reads only the lines added since its last
-// pass, so a request is never lost by a later write, unless the file was over kReloadFileLimit and starts again.
-bool AppendReloadRequests(const KitLayout& kit, const std::vector<std::string>& lines, std::string& error);
 
 }  // namespace ampify

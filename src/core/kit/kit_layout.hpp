@@ -12,6 +12,11 @@
 
 namespace ampify {
 
+// The user's settings, in the data folder (core/base/settings.hpp).
+inline constexpr std::string_view kSettingsFile = "settings.txt";
+// What Ampify remembers by itself between two starts, beside it: safe mode, first steps, versions seen.
+inline constexpr std::string_view kStateFile = "state.txt";
+
 // The Start menu shortcut of versions up to 1.0.2, which started Apple Music through the launcher. Removed on install.
 inline constexpr std::string_view kShortcutFile = "Apple Music with Ampify.lnk";
 
@@ -26,8 +31,8 @@ std::vector<std::string_view> InstalledFiles();
 std::vector<std::string_view> PackageTextFiles();
 
 // True for a file of the install folder besides InstalledFiles(): the old copy of a program an update replaced
-// (name.old, name.1.old, name.last.old), a new one it had no time to put in place (name.new), and PackageTextFiles(). The uninstaller removes them, and nothing else it did
-// not put there.
+// (name.old, name.1.old, name.last.old), a new one it had no time to put in place (name.new), and PackageTextFiles().
+// The uninstaller removes them, and nothing else it did not put there.
 bool IsUpdateLeftover(std::string_view fileName);
 
 // True for the user's data folder, such as C:\Users\User\Ampify. The uninstaller only deletes a
@@ -62,7 +67,8 @@ constexpr bool IsBuiltInExtension(std::string_view id) {
 }
 
 // Copies the bundled elements from <package>\examples into the data folder `kit`, each in place of the copy already
-// there, which stays when the new one cannot be copied whole. Returns one line per element left as it was, such as one missing from the package.
+// there, which stays when the new one cannot be copied whole. Returns one line per element left as it was, such as one
+// missing from the package.
 std::vector<std::string> InstallBundledElements(const std::filesystem::path& package, const std::filesystem::path& kit);
 
 // The user's Path (entries separated by ';') with `folder` added at the end, so `ampify` works in any terminal. A Path

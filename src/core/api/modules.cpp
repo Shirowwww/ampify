@@ -44,7 +44,8 @@ namespace natives {
 void DefineCore(api::NativeScope& scope);
 void DefineConfig(api::NativeScope& scope);
 void DefineStorage(api::NativeScope& scope);
-void StartStorage(ScriptExtension& extension); void StopStorage(ScriptExtension& extension);
+void StartStorage(ScriptExtension& extension);
+void StopStorage(ScriptExtension& extension);
 void DefinePlayer(api::NativeScope& scope);
 void DefineAudio(api::NativeScope& scope);
 void StopAudio(ScriptExtension& extension);

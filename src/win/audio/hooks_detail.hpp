@@ -8,6 +8,8 @@
 #include <string>
 
 #include "../../core/base/journal.hpp"
+#include "../system/win_common.hpp"
+#include "apple_facts.hpp"
 
 namespace ampify::audio {
 class StreamSpeed;
@@ -18,6 +20,12 @@ namespace ampify::win::audio_hooks::detail {
 
 void SetJournal(Journal& journal);
 void Note(const std::string& message);  // with kJournalPrefix; nothing before SetJournal
+
+// kPlayerDllName (facts/apple.json) as GetModuleHandleW takes it.
+inline const wchar_t* PlayerDllWide() {
+    static const std::wstring name = ampify::win::FromUtf8(kPlayerDllName);
+    return name.c_str();
+}
 
 // A number for the log, with a fixed number of decimals.
 std::string Fixed(double value, int decimals);
@@ -48,7 +56,6 @@ float SpeedFor(float rate);  // what AVCFPlayerSetRate's hook passes on for Appl
 // A new stream followed, from GetService: allocates. `next`: it is the one AutoMix armed its next song for.
 void PrepareStreamSpeed(int sampleRate, unsigned bufferFrames, bool next);
 audio::StreamSpeed* StreamSpeedNow();  // null at the normal speed or without one for the stream; audio thread
-bool StreamSpeedReady();               // the followed stream has one
 double StreamSpeedValue();
 unsigned StreamSpeedAsks(unsigned space, unsigned most);  // Apple's frames wanted for that much room; audio thread
 // Apple's frames just played at it, the seconds of the song still held back and those waiting in Windows' buffer; audio
@@ -159,7 +166,6 @@ bool SpatialTailPass(const SpatialRole& role, const audio::ObjectBuffer* objects
 // starts, pauses or jumps; JumpInPlace makes it jump to where it is. automix.cpp holds the player, so both live there.
 void HoldClockBack(double seconds);  // 0: Apple's own time again
 bool JumpInPlace(double back);       // to `back` seconds before where it is; false when the player is not known yet
-bool InAtmosNow();                   // the song playing goes out as Dolby Atmos objects
 const void* CurrentSong();           // the item Apple's queue plays, only to compare; null when not known
 // That item and its time (Apple's own, not held back), for Sing's voice gate; with `identify`, who it is too (a copy of
 // its asset's options: only when the song changed). False when Apple's player is not known or plays nothing.

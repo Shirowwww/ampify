@@ -7,6 +7,7 @@
 #include "internal.hpp"
 #include "../core/base/shared_file.hpp"
 #include "../core/base/text_util.hpp"
+#include "../core/kit/kit_layout.hpp"
 
 namespace ampify {
 
@@ -80,7 +81,8 @@ std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error
     std::error_code made;
     std::filesystem::create_directories(target, made);
     const std::optional<std::string> settings = ReadWholeFile(kit.Settings());
-    if (settings ? WriteFileAtomically(target / "settings.txt", *settings) != WriteResult::Written : !IsMissing(kit.Settings())) {
+    if (settings ? WriteFileAtomically(target / kSettingsFile, *settings) != WriteResult::Written
+                 : !IsMissing(kit.Settings())) {
         error = "cannot copy: " + PathToUtf8(kit.Settings());
         return std::nullopt;
     }
@@ -123,8 +125,8 @@ bool RestoreBackup(const KitLayout& kit, std::string_view name, std::string& err
     if (!CreateBackup(kit, error)) return false;
 
     if (!ClearConfiguration(kit, error)) return false;
-    if (std::filesystem::exists(source / "settings.txt") &&
-        !CopyTree(source / "settings.txt", kit.Settings(), error)) {
+    if (std::filesystem::exists(source / kSettingsFile) &&
+        !CopyTree(source / kSettingsFile, kit.Settings(), error)) {
         return false;
     }
     for (std::string_view folder : kElementKindFolders) {

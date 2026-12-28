@@ -128,9 +128,6 @@ TweakChoice SidebarChoice(const std::filesystem::path& kit);
 // How the sidebar's selection bar goes to the entry chosen (apple.sidebarSelection), for every theme.
 TweakChoice SidebarSelectionChoice(const std::filesystem::path& kit);
 
-// True when the card offers `value` for `key` (stored values, such as "auto" for kit_update).
-bool IsAppleTweakValue(const std::string& key, const std::string& value);
-
 // The values the card offers for `key`, joined as "a, b, c"; empty when the card has no such key.
 std::string AppleTweakValues(const std::string& key);
 

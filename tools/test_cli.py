@@ -215,6 +215,20 @@ class Basics(AmpifyTestCase):
         self.assertEqual(result.returncode, 1)
         self.assertIn("gone", result.stderr)
 
+    def test_help_lists_the_names_that_path_takes(self):
+        help_text = self.ampify("help").stdout
+        listed = re.search(r"one path only: (.*?)\n  list ", help_text, re.S).group(1)
+        refused = self.ampify("path", "nope").stderr
+        taken = re.search(r"unknown name for path: nope \((.*?)\)", refused).group(1)
+        self.assertEqual(re.findall(r"\w+", re.sub(r"\([^)]*\)", "", listed)), taken.split(", "))
+
+    def test_help_lists_the_commands_that_chain(self):
+        with open(os.path.join(ROOT, "src", "cli", "commands.cpp"), encoding="utf-8") as handle:
+            chaining = re.findall(r'\{"([a-z]+)", \w+, [^}]*\bkChain\b', handle.read())
+        help_text = self.ampify("help").stdout
+        listed = re.search(r"stops at the first failure\):(.*?)\n\n", help_text, re.S).group(1)
+        self.assertEqual(sorted(re.findall(r"\w+", listed)), sorted(chaining))
+
     def test_version_help_and_an_unknown_command(self):
         result = self.ampify("version")
         self.assertEqual(result.returncode, 0)
@@ -1347,6 +1361,15 @@ class Inspection(AmpifyTestCase):
         missing = [name for name in api_members()
                    if not re.search(r"\b%s\s*[(<:?]" % re.escape(name), declared)]
         self.assertEqual(missing, [])
+
+    def test_types_names_every_kind_of_node(self):
+        with open(os.path.join(ROOT, "src", "core", "ui", "ui_vocab.hpp"), encoding="utf-8") as handle:
+            table = handle.read().split("kPrimitives[] = {")[1].split("\n};")[0]
+        path = os.path.join(self.tmp, "ampify.d.ts")
+        self.assertEqual(self.ampify("types", path).returncode, 0)
+        with open(path, encoding="utf-8") as handle:
+            kinds = re.search(r'^  type: ("stack".*);$', handle.read(), re.MULTILINE).group(1)
+        self.assertEqual(set(re.findall(r'"(\w+)"', kinds)), set(re.findall(r'\.name = "(\w+)"', table)))
 
     def test_types_refuses_to_overwrite_without_yes(self):
         path = os.path.join(self.tmp, "ampify.d.ts")

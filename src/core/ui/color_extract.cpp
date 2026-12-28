@@ -1,5 +1,7 @@
 #include "color_extract.hpp"
 
+#include "../base/luminance.hpp"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -279,25 +281,17 @@ std::optional<ExtractedColors> ExtractColorsFromBgra(const uint8_t* bgra, size_t
     return ExtractColors(rgba.data(), rgba.size(), width, height, maxColors);
 }
 
-double RelativeLuminance(const Rgb& color) {
-    auto linear = [](uint8_t channel) {
-        double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : std::pow((value + 0.055) / 1.055, 2.4);
-    };
-    return 0.2126 * linear(color.r) + 0.7152 * linear(color.g) + 0.0722 * linear(color.b);
-}
-
 namespace {
 
-// Relative luminance under which white text has a contrast of 7:1: (1 + 0.05) / (L + 0.05) >= 7.
-constexpr double kDarkestForWhiteText = 0.1;
 // The contrast an artwork's own colour needs to be an album panel's text: its dimmed lines still read.
 constexpr double kPanelTextContrast = 7.0;
 
-// WCAG contrast ratio, from 1 (the same) to 21 (black on white).
-double ContrastOf(const Rgb& a, const Rgb& b) {
-    const double x = RelativeLuminance(a), y = RelativeLuminance(b);
-    return (std::max(x, y) + 0.05) / (std::min(x, y) + 0.05);
+double RelativeLuminance(const Rgb& color) {
+    return LuminanceOf(color.r, color.g, color.b);
+}
+
+double ContrastRatio(const Rgb& a, const Rgb& b) {
+    return ContrastOfLuminances(RelativeLuminance(a), RelativeLuminance(b));
 }
 
 }  // namespace
@@ -305,12 +299,12 @@ double ContrastOf(const Rgb& a, const Rgb& b) {
 AlbumColors AlbumPanelColors(const ExtractedColors& colors) {
     const Rgb black{0, 0, 0}, white{255, 255, 255};
     AlbumColors out{colors.prominent, black};
-    if (ContrastOf(white, out.background) > ContrastOf(black, out.background)) out.text = white;
+    if (ContrastRatio(white, out.background) > ContrastRatio(black, out.background)) out.text = white;
     std::vector<Rgb> candidates;
     for (const Swatch& swatch : colors.palette) candidates.push_back(swatch.color);
     for (const Rgb& named : {colors.lightVibrant, colors.vibrant, colors.darkVibrant}) candidates.push_back(named);
     for (const Rgb& candidate : candidates) {
-        if (ContrastOf(candidate, out.background) >= kPanelTextContrast) {
+        if (ContrastRatio(candidate, out.background) >= kPanelTextContrast) {
             out.text = candidate;
             break;
         }

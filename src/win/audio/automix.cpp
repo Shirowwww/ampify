@@ -42,6 +42,7 @@ namespace {
 using detail::AddressOf;
 using detail::FromAddress;
 using detail::Note;
+using detail::PlayerDllWide;
 
 constexpr unsigned kUtf8 = 0x08000100;
 // Apple's stream for the next song is looked for from this long before the switch is due: the mix thread may read the
@@ -112,7 +113,7 @@ struct Api {
 const Api& A() {
     static const Api api = [] {
         Api a;
-        HMODULE av = GetModuleHandleW(L"AVFoundationCF.dll");
+        HMODULE av = GetModuleHandleW(PlayerDllWide());
         HMODULE cf = GetModuleHandleW(L"CoreFoundation.dll");
         if (!av || !cf) return a;
         auto get = [](HMODULE module, const char* name) { return reinterpret_cast<void*>(GetProcAddress(module, name)); };
@@ -213,7 +214,7 @@ void* NotifyQueue() {
 void* OptionsLikeApples() {
     if (void* apples = g_options.load()) return apples;
     static void* const own = []() -> void* {
-        HMODULE av = GetModuleHandleW(L"AVFoundationCF.dll");
+        HMODULE av = GetModuleHandleW(PlayerDllWide());
         HMODULE cf = GetModuleHandleW(L"CoreFoundation.dll");
         if (!av || !cf) return nullptr;
         auto get = [](HMODULE module, const char* name) { return reinterpret_cast<void*>(GetProcAddress(module, name)); };
@@ -302,7 +303,7 @@ SongIdentity IdentityOf(void* item) {
     };
     static const Keys keys = [] {
         Keys k;
-        HMODULE av = GetModuleHandleW(L"AVFoundationCF.dll");
+        HMODULE av = GetModuleHandleW(PlayerDllWide());
         HMODULE cf = GetModuleHandleW(L"CoreFoundation.dll");
         if (!av || !cf) return k;
         auto constant = [av](const char* name) {
@@ -1602,7 +1603,7 @@ void StartProbeWatch() {
 
 template <typename Fn>
 size_t Hook(const char* function, Fn replacement, Fn& original) {
-    return HookImportFromNowOn("AVFoundationCF.dll", function, AddressOf(replacement),
+    return HookImportFromNowOn(kPlayerDllName.data(), function, AddressOf(replacement),
                                reinterpret_cast<void**>(&original));
 }
 
@@ -1706,13 +1707,6 @@ bool JumpInPlace(double back) {
         Instance().UserMoved(false);
     }
     return true;
-}
-
-bool InAtmosNow() {
-    void* queue = g_queue.load();
-    if (!A().ready || !queue) return false;
-    Ref item(A().copyCurrentItem(queue));
-    return item && InAtmosRemembered(item.item()).value_or(false);
 }
 
 const void* CurrentSong() {

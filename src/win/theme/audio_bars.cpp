@@ -47,6 +47,8 @@ controls::Border NewBar(const media::Brush& brush) {
 
 }  // namespace
 
+static_assert(audio::BarMeter::kMaxBars >= static_cast<size_t>(theme::kMaxBars), "a theme may ask for more bars than are metered");
+
 controls::Grid AudioBars::Make(const theme::BarsContent& content, const wchar_t* name) {
     controls::Grid grid;
     grid.Name(name);

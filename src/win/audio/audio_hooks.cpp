@@ -50,6 +50,7 @@ using detail::AddressOf;
 using detail::Fixed;
 using detail::FromAddress;
 using detail::Note;
+using detail::PlayerDllWide;
 
 // Vtable positions in the Windows SDK interfaces.
 constexpr size_t kInitialize = 3;               // IAudioClient::Initialize
@@ -1034,8 +1035,10 @@ StartResult Refused() {
 
 // Under g_startLock, when the hooks are not in place yet. `why`, when given, is logged first.
 StartResult PlaceHooks(const char* why) {
-    if (!WaitForModules({L"AVFoundationCF.dll", L"CoreFoundation.dll"})) {
-        if (!g_waitingToStart.exchange(true)) Note("AVFoundationCF.dll or CoreFoundation.dll missing after 60 s: tried again");
+    if (!WaitForModules({PlayerDllWide(), L"CoreFoundation.dll"})) {
+        if (!g_waitingToStart.exchange(true)) {
+            Note(std::string(kPlayerDllName) + " or CoreFoundation.dll missing after 60 s: tried again");
+        }
         return StartResult::Waiting;
     }
     if (!detail::ResolvePlayerApi()) return Refused();

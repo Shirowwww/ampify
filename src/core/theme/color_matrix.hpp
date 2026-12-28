@@ -4,6 +4,7 @@
 // colour matrix effect applies in one pass (src/win/artwork/image_effects.*). Built and composed here, where it is tested.
 
 #include <array>
+#include <cstddef>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -36,6 +37,11 @@ ColorMatrix HueRotateMatrix(double degrees);
 // `duotone` maps the luminance from `dark` (black) to `light` (white), as a two-ink print.
 ColorMatrix TintMatrix(Argb color, double amount);
 ColorMatrix DuotoneMatrix(Argb dark, Argb light);
+
+// How many numbers a value of ValueKind::Blur has: its amount, then its two edges, then a colour matrix.
+inline constexpr std::size_t kBlurAmountOnly = 1;
+inline constexpr std::size_t kBlurWithEdges = kBlurAmountOnly + 2;
+inline constexpr std::size_t kBlurWithColours = kBlurWithEdges + std::tuple_size_v<ColorMatrix>;
 
 // The matrix as the 20 numbers of ValueKind::Blur, comma-separated; and back (nothing unless exactly 20 numbers).
 std::string FormatMatrix(const ColorMatrix& matrix);

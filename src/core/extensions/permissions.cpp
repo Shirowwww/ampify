@@ -2,6 +2,8 @@
 
 #include <algorithm>
 
+#include "../base/settings.hpp"
+
 namespace ampify {
 
 namespace {
@@ -29,9 +31,11 @@ bool IsKnownPermission(std::string_view permission) {
            IsHostName(permission.substr(kNetworkPermissionPrefix.size()));
 }
 
-const char* ServiceSettingOf(std::string_view permission) {
-    const PermissionInfo* found = FindPermission(permission);
-    return found && !found->serviceSetting.empty() ? found->serviceSetting.data() : nullptr;
+void SwitchOnServices(Settings& settings, const std::vector<std::string>& permissions) {
+    for (const std::string& permission : permissions) {
+        const PermissionInfo* found = FindPermission(permission);
+        if (found && !found->serviceSetting.empty()) settings.Set(std::string(found->serviceSetting), "1");
+    }
 }
 
 }  // namespace ampify

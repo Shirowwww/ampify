@@ -37,8 +37,10 @@ int ApplyNow(Context& ctx, const std::vector<std::string>& restarts) {
         auto stamp =
             std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::system_clock::now().time_since_epoch());
         std::vector<std::string> requests = {std::to_string(stamp.count())};
-        for (const std::string& target : restarts) requests.push_back("restart " + target);
-        if (!AppendReloadRequests(ctx.kit, requests, error)) return Failure(ctx, error);
+        for (const std::string& target : restarts) {
+            requests.push_back(ReloadLine({ReloadRequest::Action::Restart, target}));
+        }
+        if (!AppendReloadRequests(ctx.kit.Root(), requests, error)) return Failure(ctx, error);
     }
 
     for (const ActiveItem& item : report.items) {
@@ -53,7 +55,7 @@ int ApplyNow(Context& ctx, const std::vector<std::string>& restarts) {
 
 void RequestReload(Context& ctx, const std::vector<std::string>& lines) {
     std::string error;
-    if (!AppendReloadRequests(ctx.kit, lines, error)) ctx.err << "ampify: " << error << "\n";
+    if (!AppendReloadRequests(ctx.kit.Root(), lines, error)) ctx.err << "ampify: " << error << "\n";
 }
 
 namespace {

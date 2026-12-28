@@ -71,9 +71,9 @@ bool IsEnabled(const Settings& settings, std::string_view kind, std::string_view
 void SetEnabled(Settings& settings, std::string_view kind, std::string_view id, bool enabled) {
     if (kind == "theme") {
         if (enabled) {
-            settings.Set("theme.active", std::string(id));
+            settings.Set(kThemeActiveKey, std::string(id));
         } else if (ActiveThemeId(settings) == id) {
-            settings.Set("theme.active", "");
+            settings.Set(kThemeActiveKey, "");
         }
         return;
     }
@@ -84,25 +84,6 @@ void SetEnabled(Settings& settings, std::string_view kind, std::string_view id, 
 
 std::string ReloadTarget(std::string_view kind, std::string_view id) {
     return ElementRef{KindNamed(kind).value_or(ElementKind::Extension), std::string(id)}.HostId();
-}
-
-bool AppendReloadRequests(const KitLayout& kit, const std::vector<std::string>& lines, std::string& error) {
-    std::string text;
-    for (const std::string& line : lines) text += line + "\n";
-
-    std::error_code ec;
-    uintmax_t size = std::filesystem::file_size(kit.Reload(), ec);
-    if (ec || size > kReloadFileLimit) return WriteTextFile(kit.Reload(), text, error);
-
-    // One write per call, so the kernel sees whole lines; a line it reads half-written waits for its newline.
-    std::ofstream out(kit.Reload(), std::ios::binary | std::ios::app);
-    out << text;
-    out.flush();
-    if (!out) {
-        error = "cannot write: " + PathToUtf8(kit.Reload());
-        return false;
-    }
-    return true;
 }
 
 ActiveReport ComputeActive(const KitLayout& kit, const Settings& settings) {
@@ -125,7 +106,7 @@ ActiveReport ComputeActive(const KitLayout& kit, const Settings& settings) {
         }
         ActiveItem item{element.kind, element.id, element.manifest->version, ""};
         if (element.kind == "theme") {
-            item.scheme = settings.GetString("theme.scheme", element.manifest->defaultScheme.value_or(""));
+            item.scheme = settings.GetString(kThemeSchemeKey, element.manifest->defaultScheme.value_or(""));
         }
         report.items.push_back(std::move(item));
     }
@@ -156,22 +137,6 @@ std::string FormatActive(const ActiveReport& report) {
         text += "\n";
     }
     return text;
-}
-
-bool WriteTextFile(const std::filesystem::path& file, const std::string& text, std::string& error) {
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    if (ec) {
-        error = "cannot create folder: " + PathToUtf8(file.parent_path());
-        return false;
-    }
-
-    switch (WriteFileAtomically(file, text)) {
-        case WriteResult::CannotWrite: error = "cannot write: " + PathToUtf8(file); return false;
-        case WriteResult::CannotReplace: error = "cannot replace: " + PathToUtf8(file); return false;
-        case WriteResult::Written: break;
-    }
-    return true;
 }
 
 }  // namespace ampify

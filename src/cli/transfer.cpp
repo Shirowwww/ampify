@@ -15,6 +15,7 @@
 #include "internal.hpp"
 #include "platform.hpp"
 #include "zip_writer.hpp"
+#include "../core/kit/kit_layout.hpp"
 
 namespace ampify::cli {
 
@@ -26,7 +27,7 @@ constexpr std::string_view kExportFormat = "format 1\n";
 
 // Names an import accepts: the marker, settings.txt, and the four element folders. Anything else is refused.
 bool IsExportEntry(const std::string& entry) {
-    if (entry == kExportMarker || entry == "settings.txt") return true;
+    if (entry == kExportMarker || entry == kSettingsFile) return true;
     for (std::string_view kind : kElementKindNames) {
         std::string prefix = std::string(FolderOfKind(kind)) + "/";
         if (entry.compare(0, prefix.size(), prefix) == 0) return true;
@@ -89,7 +90,7 @@ int ProfileList(Context& ctx) {
     std::error_code ec;
     for (const auto& entry : std::filesystem::directory_iterator(ctx.kit.Profiles(), ec)) {
         if (!entry.is_directory(ec)) continue;
-        if (!std::filesystem::is_regular_file(entry.path() / "settings.txt", ec)) continue;
+        if (!std::filesystem::is_regular_file(entry.path() / kSettingsFile, ec)) continue;
         names.push_back(Utf8(entry.path().filename()));
     }
     std::sort(names.begin(), names.end());
@@ -124,14 +125,16 @@ int ProfileSave(Context& ctx, const std::string& name) {
         return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
     }
     std::string error;
-    if (!WriteTextFile(ctx.kit.Profiles() / name / "settings.txt", WithoutSecrets(TextAsUtf8(text)), error)) return Failure(ctx, error);
+    const std::filesystem::path profile = ctx.kit.Profiles() / name / kSettingsFile;
+    if (!WriteTextFile(profile, WithoutSecrets(TextAsUtf8(text)), error)) return Failure(ctx, error);
     ctx.out << "Profile " << name << " saved. It only holds the settings, not the elements.\n";
     return 0;
 }
 
 int ProfileUse(Context& ctx, const std::string& name) {
     std::string text;
-    if (!ReadWholeFile(ctx.kit.Profiles() / name / "settings.txt", text)) return Failure(ctx, "profile not found: " + name);
+    const std::filesystem::path profile = ctx.kit.Profiles() / name / kSettingsFile;
+    if (!ReadWholeFile(profile, text)) return Failure(ctx, "profile not found: " + name);
 
     // The settings being replaced are saved first, so the switch can be undone with ampify restore --backup.
     std::string error;
@@ -187,7 +190,7 @@ int CmdExport(Context& ctx) {
     if (!IsMissing(ctx.kit.Settings())) {
         std::string text;
         if (!ReadWholeFile(ctx.kit.Settings(), text)) return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
-        files.push_back({"settings.txt", {}, WithoutSecrets(TextAsUtf8(text))});
+        files.push_back({std::string(kSettingsFile), {}, WithoutSecrets(TextAsUtf8(text))});
     }
     for (std::string_view kind : kElementKindNames) {
         std::vector<ZipSource> part = FilesUnder(ctx.kit.Folder(kind), std::string(FolderOfKind(kind)));
@@ -258,10 +261,10 @@ int CmdImport(Context& ctx) {
         }
     }
 
-    const bool hasSettings = std::filesystem::is_regular_file(staging / "settings.txt", ec);
+    const bool hasSettings = std::filesystem::is_regular_file(staging / kSettingsFile, ec);
     if (hasSettings) {
         Settings probe;
-        if (!probe.Load(staging / "settings.txt")) problems.push_back("unreadable settings.txt");
+        if (!probe.Load(staging / kSettingsFile)) problems.push_back("unreadable settings.txt");
     }
     if (!problems.empty()) {
         std::filesystem::remove_all(staging, ec);
@@ -306,7 +309,7 @@ int CmdImport(Context& ctx) {
     }
     if (hasSettings) {
         std::string text;
-        if (!ReadWholeFile(staging / "settings.txt", text) || !ReplaceSettings(ctx, text, error)) {
+        if (!ReadWholeFile(staging / kSettingsFile, text) || !ReplaceSettings(ctx, text, error)) {
             std::filesystem::remove_all(staging, ec);
             return Failure(ctx, "settings not imported (previous state backed up: " + *snapshot + ")");
         }

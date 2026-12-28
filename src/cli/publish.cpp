@@ -144,7 +144,7 @@ bool PrepareFork(Context& ctx, Remote& remote) {
         remote.fork = std::string(kCatalogRepository);
         return true;
     }
-    remote.fork = remote.login + "/" + std::string(kCatalogRepository.substr(kProjectOwner.size() + 1));
+    remote.fork = remote.login + "/" + std::string(kCatalogRepository.substr(kCatalogRepository.find('/') + 1));
     if (!Gh({"repo", "fork", std::string(kCatalogRepository), "--clone=false", "--remote=false"})) return false;
     if (!Gh({"repo", "sync", remote.fork, "--branch", std::string(kBaseBranch)})) {
         ctx.out << "Your fork could not be brought up to date; going on with it as it is.\n";

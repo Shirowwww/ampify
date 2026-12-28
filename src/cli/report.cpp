@@ -120,9 +120,9 @@ int CmdReport(Context& ctx) {
     files.push_back({"README.txt", {}, std::string(kReadme)});
     add("system.txt", SystemText(ctx));
     add("doctor.txt", DoctorText(ctx));
-    addFile("settings.txt", ctx.kit.Settings(), true);
+    addFile(std::string(kSettingsFile), ctx.kit.Settings(), true);
     addFile("active.txt", ctx.kit.Active(), false);
-    addFile("state.txt", ctx.kit.SafeModeState(), true);
+    addFile(std::string(kStateFile), ctx.kit.SafeModeState(), true);
     addFile("versions.txt", ctx.kit.Root() / "versions.txt", false);
     for (const std::filesystem::path& log : JournalFiles(ctx.kit)) addFile("logs/" + Utf8(log.filename()), log, false);
     add("freezes.txt", FreezesText(ctx));

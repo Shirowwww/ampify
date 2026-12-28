@@ -464,7 +464,7 @@ declare const Ampify: {
 
   // 5.6 Services [provisional]
   notify(options: { title: string; text: string }): void;
-  keyboard: { bind(shortcut: string, fn: () => void): void; unbind(shortcut: string): boolean };
+  keyboard: { bind(shortcut: string, fn: () => void): string; unbind(shortcut: string): boolean };
   // copy: permission clipboard.write; paste: permission clipboard.read, null when the clipboard holds no text
   clipboard: { copy(text: string): boolean; paste(): string | null };
   http: {

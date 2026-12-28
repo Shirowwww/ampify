@@ -4,6 +4,7 @@
 #include <cctype>
 #include <initializer_list>
 
+#include "../base/settings_catalog.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify::theme {
@@ -156,7 +157,7 @@ SchemeChoice ChooseScheme(const std::string& scheme, const std::string& schedule
     // An unknown name goes on as it is: LoadTheme alone decides what an unknown scheme gives (the first one, with a
     // problem). Only the schedule knows where the name came from, so it says so too.
     choice.scheme = FindScheme(schemes, wanted);
-    if (choice.reason.empty()) choice.reason = "theme.scheme";
+    if (choice.reason.empty()) choice.reason = kThemeSchemeKey;
     if (choice.scheme.empty()) {
         if (!parsed.entries.empty()) choice.problems.push_back("theme.schedule: scheme \"" + wanted + "\" not found in colors.ini");
         choice.scheme = wanted;

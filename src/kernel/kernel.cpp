@@ -19,6 +19,7 @@
 #include "../core/extensions/extension_loader.hpp"
 #include "../core/base/i18n.hpp"
 #include "../core/kit/injection_policy.hpp"
+#include "../core/kit/kit_layout.hpp"
 #include "../core/player/player_watch.hpp"
 #include "../core/base/journal.hpp"
 #include "../core/kit/reload.hpp"
@@ -70,11 +71,11 @@ constexpr DWORD kLaterProcessWaitMs = 5000;  // a later AppleMusic.exe that only
 // requests wait for the next pass.
 bool ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatcher& watcher, ampify::ExtensionLoader& loader,
                            ampify::Settings& settings) {
-    const std::filesystem::path file = kit / "reload.txt";
+    const std::filesystem::path file = kit / ampify::kReloadFile;
     const std::optional<std::string> text = ampify::ReadWholeFile(file);
     if (!text && !ampify::IsMissing(file)) return false;  // taken for empty, its requests would all run again
     ampify::Settings now;
-    if (!now.Load(kit / "settings.txt")) return false;
+    if (!now.Load(kit / ampify::kSettingsFile)) return false;
 
     std::vector<ampify::ReloadRequest> requests = watcher.Requests(text.value_or(""));
     loader.FollowTheme(settings, now);
@@ -93,7 +94,7 @@ HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
     std::string error;
-    bool written = ampify::Settings::UpdateFile(kit / "state.txt", [&due](ampify::Settings& state) {
+    bool written = ampify::Settings::UpdateFile(kit / ampify::kStateFile, [&due](ampify::Settings& state) {
         ampify::NoteReleaseStart(state, ampify::kKitVersion);
         due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
         if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
@@ -200,7 +201,7 @@ DWORD WINAPI KernelMain(LPVOID) {
 
     std::filesystem::path kit = ampify::win::KitDirectory();
     static ampify::Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / ampify::kSettingsFile);
     // Before anything connects: the songs stuck at 0:00 where a server's IPv6 does not answer, the proxy detection
     // that waits for the network, and the timing of both for the freeze log.
     ampify::uirender::AppleTweaks tweaks = ampify::uirender::ReadAppleTweaks(settings);
@@ -270,7 +271,7 @@ DWORD WINAPI KernelMain(LPVOID) {
         // hang never ends the interface thread. Two quick closes in a row used to leave the next start without Ampify.
         ampify::win::OnXamlEnding([]() noexcept {
             try {
-                ampify::SafeMode safeMode(ampify::win::KitDirectory() / "state.txt");
+                ampify::SafeMode safeMode(ampify::win::KitDirectory() / ampify::kStateFile);
                 if (safeMode.UnhealthyLaunches() == 0) return;
                 journal.Write(std::string("Apple Music closed normally: ") +
                               (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
@@ -298,7 +299,7 @@ DWORD WINAPI KernelMain(LPVOID) {
             std::this_thread::sleep_for(kHealthyRetry);
         }
 
-        ampify::SafeMode safeMode(kit / "state.txt");
+        ampify::SafeMode safeMode(kit / ampify::kStateFile);
         journal.Write(std::string("Healthy after 8 s: ") +
                       (safeMode.MarkHealthy() ? "safe mode count reset" : "state.txt not written"));
     }

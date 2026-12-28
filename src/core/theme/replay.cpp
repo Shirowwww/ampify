@@ -10,6 +10,7 @@
 #include "../base/json.hpp"
 #include "animation.hpp"
 #include "color.hpp"
+#include "color_matrix.hpp"
 #include "inspector.hpp"
 #include "properties.hpp"
 #include "selector.hpp"
@@ -228,9 +229,9 @@ std::string KindRefusal(std::string_view property, const Value& value) {
     } else if (property == "Shadow") {
         if (kind != ValueKind::Shadow || !Number(value.text)) return where + ": not a depth";
     } else if (property == "Blur") {
-        constexpr size_t kWithColours = 23;  // amount, edges, the 20 numbers of a colour matrix
         if (kind != ValueKind::Blur ||
-            (!Numbers(value.text, 1) && !Numbers(value.text, 3) && !Numbers(value.text, kWithColours))) {
+            (!Numbers(value.text, kBlurAmountOnly) && !Numbers(value.text, kBlurWithEdges) &&
+             !Numbers(value.text, kBlurWithColours))) {
             return where + ": not a filter";
         }
     } else if (property == "Clip") {

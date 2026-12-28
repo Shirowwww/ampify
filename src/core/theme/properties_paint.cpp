@@ -1,6 +1,7 @@
 // The CSS values that paint: colours, gradients, images, the song's artwork and backdrops.
 
 #include "properties.hpp"
+#include "../base/luminance.hpp"
 #include "properties_detail.hpp"
 #include "glass_edge.hpp"
 
@@ -322,7 +323,6 @@ bool FollowsOwnColour(const Value& value) {
 }
 
 Argb ShowOwnColour(Argb apple, const OwnColour& own) {
-    constexpr double kDarkestForWhiteText = 0.1;  // as --art-3 (color_extract.cpp)
     while (own.dark && RelativeLuminance(apple) > kDarkestForWhiteText) {
         for (std::uint8_t* channel : {&apple.r, &apple.g, &apple.b}) *channel = static_cast<std::uint8_t>(*channel * 9 / 10);
     }

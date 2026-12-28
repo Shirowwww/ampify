@@ -66,8 +66,9 @@ controls::Panel MakeContainer(const RenderNode& node, Layout layout) {
 
 }  // namespace
 
-// Every node type of Ampify.ui and its maker. An option outside a dropdown is refused by ValidateTree and drawn empty,
-// as an icon frame, like any type this table does not know.
+// Every node type of Ampify.ui and its maker. An option and an item have none: their dropdown and their menu draw them
+// (FillOptions, FillMenu). Outside one, ValidateTree refuses them; they would be drawn empty, as an icon frame, like
+// any type this table does not know.
 XamlRenderer::Makers::Maker XamlRenderer::Makers::For(const std::string& type) {
     struct Row {
         std::string_view type;
@@ -79,10 +80,11 @@ XamlRenderer::Makers::Maker XamlRenderer::Makers::For(const std::string& type) {
         {"button", Button},   {"tab", Button},        {"menu", Button},         {"toggle", Toggle},
         {"slider", Slider},   {"textfield", TextField}, {"dropdown", Dropdown}, {"image", Image},
         {"lyrics", Lyrics},   {"icon", Icon},         {"progress", Progress},   {"checkbox", Checkbox},
-        {"divider", Divider}, {"spinner", Spinner},
+        {"divider", Divider}, {"spinner", Spinner},   {"option", nullptr},      {"item", nullptr},
     };
+    static_assert(uivocab::CoversPrimitives(kRows), "a primitive of ui_vocab.hpp has no maker here");
     for (const Row& row : kRows) {
-        if (row.type == type) return row.maker;
+        if (row.type == type && row.maker) return row.maker;
     }
     return Icon;
 }

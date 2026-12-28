@@ -91,7 +91,6 @@ bool SetPlaybackRate(double rate);
 double PlaybackRate();
 // Whether the pitch follows that speed, as a record played faster, or stays (the default).
 void SetPitchFollowsRate(bool follows);
-bool PitchFollowsRate();
 // Called every 100 ms or so: Apple's clock stands still when a song starts at another speed, until the rate changes.
 void KeepClockMoving();
 

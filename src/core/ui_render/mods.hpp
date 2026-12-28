@@ -44,11 +44,6 @@ bool IsModOn(const std::filesystem::path& kit, const std::string& id);
 // JavaScript thread reads every 500 ms. False with an English line in `error` when a file cannot be written.
 bool SwitchMod(const std::filesystem::path& kit, const std::string& id, bool enabled, std::string& error);
 
-// What a change of a declared setting in the card does: writes extensions.<id>.<key> = value in settings.txt, then
-// appends `restart <id>` to reload.txt, so the extension starts again with it. The value is put on one line.
-bool SetModSetting(const std::filesystem::path& kit, const std::string& id, const std::string& key,
-                   const std::string& value, std::string& error);
-
 // The themes of <ampify>\themes whose manifest is valid, sorted by name, for the card's theme list. Only id, name,
 // translations and theme are filled.
 std::vector<ModEntry> ListThemes(const std::filesystem::path& kit);
@@ -85,22 +80,14 @@ std::string ActiveThemeId(const std::filesystem::path& kit);
 // theme is active, or when it declares no setting.
 std::optional<ModEntry> ActiveThemeSettings(const std::filesystem::path& kit);
 
-// What a change of a theme's setting in the card does: writes themes.<id>.<key> = value in settings.txt. The theme
-// service watches that file and applies the theme again, so no reload request is needed.
-bool SetThemeSetting(const std::filesystem::path& kit, const std::string& id, const std::string& key,
-                     const std::string& value, std::string& error);
-
-// One declared setting of any kind: SetModSetting for an extension, SetThemeSetting for a theme, SetSnippetSetting for
-// a snippet.
+// What a change of a declared setting in the card does: writes its key in settings.txt, on one line. An extension then
+// restarts with it (`restart <id>` in reload.txt); a theme or a snippet is applied again by the theme service, which
+// watches settings.txt. False with an English line in `error` when a file cannot be written.
 bool SetElementSetting(const std::filesystem::path& kit, const ElementRef& element, const std::string& key,
                        const std::string& value, std::string& error);
 
 // The snippets switched on whose manifest declares settings, with their values now, sorted by name.
 std::vector<ModEntry> EnabledSnippetSettings(const std::filesystem::path& kit);
-
-// Writes snippets.<id>.<key> = value in settings.txt; the theme service applies the snippets again, as for a theme.
-bool SetSnippetSetting(const std::filesystem::path& kit, const std::string& id, const std::string& key,
-                       const std::string& value, std::string& error);
 
 // The settings an installed extension, theme or snippet declares, with their values now, whether it is on or not.
 // Nothing when it is not installed under that kind, its manifest is not valid, or it declares no setting.

@@ -148,7 +148,6 @@ audio::StreamSpeed* StreamSpeedNow() {
     return speed;
 }
 
-bool StreamSpeedReady() { return g_streamSpeed.load(std::memory_order_relaxed) != nullptr; }
 double StreamSpeedValue() { return g_speed.load(std::memory_order_relaxed) * GlideSpeed(); }
 
 unsigned StreamSpeedAsks(unsigned space, unsigned most) {
@@ -252,7 +251,6 @@ bool SetPlaybackRate(double rate) {
 double PlaybackRate() { return g_speed.load(); }
 
 void SetPitchFollowsRate(bool follows) { g_pitchFollows.store(follows); }
-bool PitchFollowsRate() { return g_pitchFollows.load(); }
 
 namespace {
 

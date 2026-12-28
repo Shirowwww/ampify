@@ -234,8 +234,8 @@ std::string ElementSetProblem(std::string_view key, const std::string& value,
 // misspelt key would otherwise pass for a setting that changes nothing.
 std::vector<std::string> SetProblems(const ReplayRequest& request) {
     static const std::set<std::string, std::less<>> kThemeKeys = {
-        "theme.scheme", "theme.schedule", "theme.accent", "theme.glass", "theme.parts.colors", "theme.parts.resources",
-        "theme.parts.assets", "theme.parts.script"};
+        kThemeSchemeKey, kThemeScheduleKey, kThemeAccentKey,    kGlassChoiceKey,
+        kThemeColorsKey, kThemeResourcesKey, kThemeAssetsKey,   kThemeScriptKey};
     std::map<std::string, fs::path> themes;
     std::map<std::string, fs::path> snippets;
     if (!request.theme.empty()) themes[FolderId(request.theme)] = request.theme;
@@ -247,7 +247,7 @@ std::vector<std::string> SetProblems(const ReplayRequest& request) {
         std::string why;
         if (key.starts_with("themes.") || key.starts_with("snippets.")) {
             why = ElementSetProblem(key, value, themes, snippets);
-        } else if (key == "theme.active") {
+        } else if (key == kThemeActiveKey) {
             why = "the replayed theme is the first argument";
         } else if (key == kInspectKey || key == kLiveReloadKey) {
             why = "the bench sets it itself";
@@ -256,7 +256,7 @@ std::vector<std::string> SetProblems(const ReplayRequest& request) {
         } else if (!kThemeKeys.count(key)) {
             why = key.starts_with("theme.") ? "not a key of the theme service"
                                             : "the bench reads theme.*, apple.playbar, themes.<id>.* and snippets.<id>.* only";
-        } else if (key == "theme.accent" && !value.empty() && !IsArtworkAccent(value) && !ParseAccent(value)) {
+        } else if (key == kThemeAccentKey && !value.empty() && !IsArtworkAccent(value) && !ParseAccent(value)) {
             why = "\"" + value + "\" is not RRGGBB, #RRGGBB or artwork";
         }
         if (!why.empty()) problems.push_back("--set " + key + "=" + value + ": " + why);

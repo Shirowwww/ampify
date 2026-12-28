@@ -4,9 +4,15 @@
 // same names, and schemas/catalog.schema.json all but the firstPartyOnly ones: tests/extensions/manifest_tests.cpp reads both
 // and compares them to this table.
 
+#include <string>
 #include <string_view>
+#include <vector>
+
+#include "../base/settings_keys.hpp"
 
 namespace ampify {
+
+class Settings;
 
 struct PermissionInfo {
     std::string_view name;
@@ -23,9 +29,9 @@ inline constexpr PermissionInfo kPermissions[] = {
     {"audio.sing", "", false, false},
     {"clipboard.read", "", false, false},
     {"clipboard.write", "", false, false}, {"fs.output", "", false, false},
-    {"ipc.discord", "discord.enabled", false, false},
+    {"ipc.discord", kDiscordKey, false, false},
     {"kit.manage", "", false, true},      {"library.read", "", false, false},
-    {"library.write", "", true, false},   {"midi.input", "midi.enabled", false, false},
+    {"library.write", "", true, false},   {"midi.input", kMidiKey, false, false},
     {"notifications", "", false, false},  {"player.control", "", false, false},
     {"player.read", "", false, false},    {"services.read", "", true, false},
     {"storage", "", false, false},        {"ui.fullscreen", "", false, false},
@@ -33,7 +39,7 @@ inline constexpr PermissionInfo kPermissions[] = {
     {"ui.page", "", false, false},        {"ui.panel", "", false, false},
     {"ui.playbar", "", false, false},     {"ui.popup", "", false, false},
     {"ui.sidebar", "", false, false},     {"ui.topbar", "", false, false},
-    {"ui.tray", "tray.enabled", false, false},
+    {"ui.tray", kTrayKey, false, false},
     {"ui.window", "", false, false},
 };
 
@@ -46,7 +52,8 @@ const PermissionInfo* FindPermission(std::string_view name);
 // A name of kPermissions, or network:<host> with a lowercase host name.
 bool IsKnownPermission(std::string_view permission);
 
-// The service setting a permission needs, or null. Remote control has no permission: it is the user's alone.
-const char* ServiceSettingOf(std::string_view permission);
+// The user switched an element on, their consent to the services its permissions need: they are turned on with it.
+// An element cannot turn one on by itself, and remote control has no permission: it is the user's alone.
+void SwitchOnServices(Settings& settings, const std::vector<std::string>& permissions);
 
 }  // namespace ampify

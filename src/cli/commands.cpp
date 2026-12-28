@@ -57,38 +57,44 @@ std::string KnownSettingNames() {
     return names;
 }
 
-// The keys whose value has a format of its own (an id, a colour, an address...); nothing for the others.
-std::optional<bool> CheckOwnFormat(const std::string& key, const std::string& value, std::string& problem) {
+// Checks a value against the format of its row. Nothing for SettingFormat::Any: the kind alone decides then.
+std::optional<bool> CheckFormat(SettingFormat format, const std::string& value, std::string& problem) {
     auto refuse = [&problem](std::string text) {
         problem = std::move(text);
         return false;
     };
-    if (key == kThemeActiveKey) return value.empty() || IsElementId(value) || refuse("invalid theme id: " + value);
-    if (key == "theme.scheme") return value.empty() || IsSchemeName(value) || refuse("invalid scheme name: " + value);
-    if (key == "theme.schedule") {
-        theme::Schedule schedule = theme::ParseSchedule(value);
-        return schedule.problems.empty() || refuse(schedule.problems.front() + " (empty: no schedule)");
+    switch (format) {
+        case SettingFormat::Any: break;
+        case SettingFormat::ElementId:
+            return value.empty() || IsElementId(value) || refuse("invalid theme id: " + value);
+        case SettingFormat::SchemeName:
+            return value.empty() || IsSchemeName(value) || refuse("invalid scheme name: " + value);
+        case SettingFormat::Schedule: {
+            theme::Schedule schedule = theme::ParseSchedule(value);
+            return schedule.problems.empty() || refuse(schedule.problems.front() + " (empty: no schedule)");
+        }
+        case SettingFormat::Accent:
+            return value.empty() || theme::ParseAccent(value) || theme::IsArtworkAccent(value) ||
+                   refuse("theme.accent expects a colour as RRGGBB or #RRGGBB, such as FA2D48, or artwork "
+                          "(empty: the theme's own accent)");
+        case SettingFormat::CatalogAddress:
+            return IsHttpsAddress(value, kMaxAddressLength) || value.rfind("file://", 0) == 0 ||
+                   refuse("catalog.url must start with https:// (or file:// for a local catalog)");
+        case SettingFormat::Language: {
+            // Two letters, then optional subtags of 2 to 8 letters or digits: de, pt-BR, zh-Hant-TW. Empty follows
+            // Windows.
+            static const std::regex kLanguage("[A-Za-z]{2}([-_][A-Za-z0-9]{2,8})*");
+            return value.empty() || std::regex_match(value, kLanguage) ||
+                   refuse("language expects a language code such as de, pt-BR or zh-Hant "
+                          "(empty: the Windows language)");
+        }
+        case SettingFormat::LaunchFlags: return SplitLaunchFlags(value, &problem).has_value();
+        case SettingFormat::RemoteToken:
+            return value.empty() || remote::IsValidToken(value) ||
+                   refuse("remote.token expects 32 to 128 characters among A-Z a-z 0-9 - _ "
+                          "(empty: a token is created)");
+        case SettingFormat::MidiMap: return midi::Map().Parse(value, &problem);
     }
-    if (key == "theme.accent") {
-        return value.empty() || theme::ParseAccent(value) || theme::IsArtworkAccent(value) ||
-               refuse("theme.accent expects a colour as RRGGBB or #RRGGBB, such as FA2D48, or artwork (empty: the theme's own accent)");
-    }
-    if (key == "catalog.url") {
-        return IsHttpsAddress(value, kMaxAddressLength) || value.rfind("file://", 0) == 0 ||
-               refuse("catalog.url must start with https:// (or file:// for a local catalog)");
-    }
-    if (key == "language") {
-        // Two letters, then optional subtags of 2 to 8 letters or digits: de, pt-BR, zh-Hant-TW. Empty follows Windows.
-        static const std::regex kLanguage("[A-Za-z]{2}([-_][A-Za-z0-9]{2,8})*");
-        return value.empty() || std::regex_match(value, kLanguage) ||
-               refuse("language expects a language code such as de, pt-BR or zh-Hant (empty: the Windows language)");
-    }
-    if (key == kLaunchFlagsKey) return SplitLaunchFlags(value, &problem).has_value();
-    if (key == kRemoteTokenKey) {
-        return value.empty() || remote::IsValidToken(value) ||
-               refuse("remote.token expects 32 to 128 characters among A-Z a-z 0-9 - _ (empty: a token is created)");
-    }
-    if (key == "midi.map") return midi::Map().Parse(value, &problem);
     return std::nullopt;
 }
 
@@ -121,7 +127,8 @@ bool CheckSetting(const std::string& key, const std::string& value, std::string&
         problem = "unknown setting: " + key + " (known: " + KnownSettingNames() + ")";
         return false;
     }
-    if (std::optional<bool> checked = CheckOwnFormat(key, value, problem)) return *checked;
+    const SettingFormat format = FindKitSetting(key)->format;
+    if (std::optional<bool> checked = CheckFormat(format, value, problem)) return *checked;
     switch (*kind) {
         case SettingKind::Toggle: {
             std::optional<bool> on = ParseToggle(value);
@@ -147,7 +154,8 @@ int AnnounceSwitch(Context& ctx, std::string_view kind, const std::string& id, b
         ctx.out << Tr("applyHint") << "\n";
         return 0;
     }
-    RequestReload(ctx, {std::string(enable ? "start " : "stop ") + ReloadTarget(kind, id)});
+    const auto action = enable ? ReloadRequest::Action::Start : ReloadRequest::Action::Stop;
+    RequestReload(ctx, {ReloadLine({action, ReloadTarget(kind, id)})});
     ctx.out << "If Apple Music is running with the kernel, the change applies right away. Otherwise, at the next start.\n";
     return 0;
 }
@@ -256,9 +264,8 @@ int SetElementState(Context& ctx, std::string_view kind, const std::string& id, 
             if (!found->Valid()) return Failure(ctx, Tr("element.invalid", {{"error", found->errors.front()}}));
             for (const std::string& permission : found->manifest->permissions) {
                 permissions += (permissions.empty() ? "" : ", ") + permission;
-                // Switching the element on is the user's consent to the service it needs, as on Ampify's settings page.
-                if (const char* key = ServiceSettingOf(permission)) settings.Set(key, "1");
             }
+            SwitchOnServices(settings, found->manifest->permissions);
         }
     }
 
@@ -290,7 +297,7 @@ int CmdThemeSet(Context& ctx) {
     if (!LoadSettings(ctx, settings, error)) return Failure(ctx, error);
     // A scheme belongs to the theme it was chosen for: kept, the Dark of one theme opened the next one on its Dark.
     // Setting the same theme again keeps it, and so does "auto", which follows Windows whatever the theme.
-    std::string stored = settings.GetString("theme.scheme", "");
+    std::string stored = settings.GetString(kThemeSchemeKey, "");
     bool keep = !ctx.options.scheme && !stored.empty() &&
                 (stored == "auto" || ActiveThemeId(settings) == id);
 
@@ -311,9 +318,9 @@ int CmdThemeSet(Context& ctx) {
     settings.Set(kThemeActiveKey, id);
     if (ctx.options.scheme) {
         if (!IsSchemeName(*ctx.options.scheme)) return Failure(ctx, "invalid scheme name: " + *ctx.options.scheme);
-        settings.Set("theme.scheme", *ctx.options.scheme);
+        settings.Set(kThemeSchemeKey, *ctx.options.scheme);
     } else if (!keep) {
-        settings.Remove("theme.scheme");
+        settings.Remove(kThemeSchemeKey);
     }
     if (!SaveSettings(ctx, settings, error)) return Failure(ctx, error);
 
@@ -611,6 +618,15 @@ std::optional<std::filesystem::path> NamedPath(Context& ctx, std::string_view na
 constexpr std::string_view kPathNames[] = {"kit", "settings", "extensions", "themes", "apps", "snippets",
                                            "logs", "backups", "app", "prefs"};
 
+std::string PathNames(std::string_view separator) {
+    std::string names;
+    for (std::string_view each : kPathNames) {
+        if (!names.empty()) names += separator;
+        names += each;
+    }
+    return names;
+}
+
 }  // namespace
 
 int CmdPath(Context& ctx) {
@@ -620,9 +636,7 @@ int CmdPath(Context& ctx) {
         const std::string& name = args[1];
         bool known = std::find(std::begin(kPathNames), std::end(kPathNames), std::string_view(name)) != std::end(kPathNames);
         if (!known) {
-            std::string names;
-            for (std::string_view each : kPathNames) names += (names.empty() ? "" : ", ") + std::string(each);
-            return Usage(ctx, "unknown name for path: " + name + " (" + names + ")");
+            return Usage(ctx, "unknown name for path: " + name + " (" + PathNames(", ") + ")");
         }
         std::optional<std::filesystem::path> path = NamedPath(ctx, name);
         if (!path) {
@@ -648,7 +662,7 @@ int CmdPath(Context& ctx) {
             << "Apple Music      : " << kAppUserModelId << "\n"
             << "App package      : " << (app ? Utf8(*app) : std::string("not found on this system")) << "\n"
             << "Preferences      : " << (prefs ? Utf8(*prefs) : std::string("not found on this system")) << "\n"
-            << "One path only    : ampify path <kit|settings|extensions|themes|apps|snippets|logs|backups|app|prefs>\n";
+            << "One path only    : ampify path <" << PathNames("|") << ">\n";
     return 0;
 }
 
@@ -733,7 +747,7 @@ int CmdTheme(Context& ctx) {
         std::string error;
         if (!LoadSettings(ctx, settings, error)) return Failure(ctx, error);
         settings.Set(kThemeActiveKey, "");
-        settings.Remove("theme.scheme");
+        settings.Remove(kThemeSchemeKey);
         if (!SaveSettings(ctx, settings, error)) return Failure(ctx, error);
         ctx.out << "No active theme. " << Tr("applyHint") << "\n";
         return 0;

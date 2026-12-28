@@ -46,9 +46,6 @@ namespace {
 constexpr wchar_t kSource[] = L"source";
 constexpr wchar_t kOpacity[] = L"Opacity";
 constexpr size_t kMaxFactories = 64;  // a theme uses a handful of colour filters; past this, the cache starts again
-constexpr size_t kAmountOnly = 1;
-constexpr size_t kWithEdges = 3;
-constexpr size_t kWithColours = 23;
 
 // Apple's footers under the lines of a scroller (the writers of the lyrics, at the end of their column). A filter on
 // the scroller never blurs them, wherever its edges fall: they are read, not sung, and blurred they cannot be.
@@ -196,15 +193,15 @@ std::optional<ImageFilter> ImageFilter::Parse(const std::string& text) {
         numbers.push_back(std::strtod(copy.c_str(), &end));
         if (copy.empty() || *end != '\0') return std::nullopt;
     }
-    if (numbers.size() != kAmountOnly && numbers.size() != kWithEdges && numbers.size() != kWithColours) {
+    if (numbers.size() != theme::kBlurAmountOnly && numbers.size() != theme::kBlurWithEdges && numbers.size() != theme::kBlurWithColours) {
         return std::nullopt;
     }
     ImageFilter filter;
     filter.amount = static_cast<float>(numbers[0]);
-    if (numbers.size() >= kWithEdges) filter.edges = {static_cast<float>(numbers[1]), static_cast<float>(numbers[2])};
-    if (numbers.size() == kWithColours) {
+    if (numbers.size() >= theme::kBlurWithEdges) filter.edges = {static_cast<float>(numbers[1]), static_cast<float>(numbers[2])};
+    if (numbers.size() == theme::kBlurWithColours) {
         theme::ColorMatrix matrix{};
-        for (size_t i = 0; i < matrix.size(); i++) matrix[i] = static_cast<float>(numbers[kWithEdges + i]);
+        for (size_t i = 0; i < matrix.size(); i++) matrix[i] = static_cast<float>(numbers[theme::kBlurWithEdges + i]);
         if (!theme::IsIdentity(matrix)) filter.colours = matrix;
     }
     return filter;

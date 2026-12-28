@@ -73,16 +73,6 @@ bool Query(const Ref& object, const GUID& iid, Ref& out);
 // "34D100F9-0F0A-5980-8F04-7AF57FDB29B0", with or without braces; for constants known to be well formed. Zero when not.
 GUID GuidOf(const char* text);
 
-// The first of `iids` that `object` answers to: Apple changes an interface's identifier between versions and keeps
-// its methods (core/player/amp_abi.hpp lists one per version, newest first).
-template <size_t N>
-bool QueryAny(const Ref& object, const char* const (&iids)[N], Ref& out) {
-    for (const char* iid : iids) {
-        if (Query(object, GuidOf(iid), out)) return true;
-    }
-    return false;
-}
-
 // The first of `layouts` (each with an `iid`, newest Apple Music first) that `object` answers to, with `out` set to
 // that interface; null when none. A layout holds the slots of its version (core/player/amp_abi.hpp).
 template <class Layout, size_t N>
@@ -149,7 +139,7 @@ const Layout* FactoryLayout(std::wstring_view className, const Layout (&layouts)
     }
     return nullptr;
 }
-// The same with identifiers alone, for an interface whose slots did not move (see QueryAny).
+// The same with identifiers alone, for an interface whose slots did not move: Apple changed its identifier alone.
 template <size_t N>
 bool FactoryAny(std::wstring_view className, const char* const (&iids)[N], Ref& factory) {
     for (const char* iid : iids) {

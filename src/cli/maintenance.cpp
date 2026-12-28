@@ -316,7 +316,7 @@ namespace {
 
 // The texts of the notices follow the `language` setting, or else the Windows display language.
 void UseUserLanguage(const Settings& settings) {
-    std::string language = settings.GetString("language", "");
+    std::string language = settings.GetString(kLanguageKey, "");
     i18n::SetLanguage(i18n::LanguageCode(i18n::PreferredLocale(language, platform::UserLocale())));
 }
 

@@ -143,7 +143,7 @@ std::optional<KitIds> PrepareKit(const ReplayRequest& request, const fs::path& k
 // The settings of one state: its theme, its snippets on and every other snippet of the kit off.
 Settings StateSettings(Settings settings, const std::string& theme, const std::vector<std::string>& on,
                        const KitIds& ids) {
-    settings.Set("theme.active", theme.empty() ? std::string("none") : theme);
+    settings.Set(kThemeActiveKey, theme.empty() ? std::string("none") : theme);
     for (const auto* list : {&ids.snippets, &ids.thenSnippets}) {
         for (const std::string& id : *list) settings.Set("snippets." + id + ".enabled", "0");
     }
@@ -161,7 +161,7 @@ Settings ReplaySettings(const ReplayRequest& request, std::string* problem, bool
     // The bench never asks for a dump and never watches files: one generation for the whole replay.
     settings.Set(kInspectKey, "0");
     settings.Set(kLiveReloadKey, "0");
-    if (!request.scheme.empty()) settings.Set("theme.scheme", request.scheme);
+    if (!request.scheme.empty()) settings.Set(kThemeSchemeKey, request.scheme);
     for (const auto& [key, value] : request.values) settings.Set(key, value);
     return settings;
 }
@@ -773,7 +773,7 @@ std::optional<ReplayOutcome> Replay(const ReplayRequest& request, std::string* p
     const Settings settings = StateSettings(base, ids->theme, ids->snippets, *ids);
 
     std::vector<std::string> own;
-    const bool artworkAccent = IsArtworkAccent(settings.Get("theme.accent").value_or(""));
+    const bool artworkAccent = IsArtworkAccent(settings.Get(kThemeAccentKey).value_or(""));
     if (request.artwork.empty() && (artworkAccent || KitNamesArtwork(kit))) {
         own.push_back("no artwork given: what reads its colours (var(--art-1)..., theme.accent = artwork) takes its "
                       "fallback, as before the first song (give --artwork)");

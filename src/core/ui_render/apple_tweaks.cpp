@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <span>
 
+#include "../kit/kit_layout.hpp"
 #include "../ui/lyrics_window.hpp"
 #include "../ui/sidebar_width.hpp"
 #include "../ui/user_order.hpp"
@@ -41,7 +42,7 @@ TweakChoice ChoiceFrom(const Settings& settings, std::string_view key) {
 
 TweakChoice ChoiceIn(const fs::path& kit, std::string_view key) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     return ChoiceFrom(settings, key);
 }
 
@@ -82,7 +83,7 @@ AppleTweaks ReadAppleTweaks(const Settings& settings) {
 
 std::vector<TweakChoice> AppleTweakChoices(const fs::path& kit, TweakGroup group) {
     Settings settings;
-    settings.Load(kit / "settings.txt");
+    settings.Load(kit / kSettingsFile);
     std::vector<TweakChoice> choices;
     for (const char* key : KeysOf(group)) choices.push_back(ChoiceFrom(settings, key));
     return choices;
@@ -113,8 +114,6 @@ TweakChoice SidebarChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarKe
 
 TweakChoice SidebarSelectionChoice(const fs::path& kit) { return ChoiceIn(kit, kSidebarSelectionKey); }
 
-bool IsAppleTweakValue(const std::string& key, const std::string& value) { return IsOfferedValue(key, value); }
-
 std::string AppleTweakValues(const std::string& key) { return OfferedValues(key); }
 
 bool SetAppleTweak(const fs::path& kit, const std::string& key, const std::string& value, std::string& error) {
@@ -126,7 +125,7 @@ bool SetAppleTweak(const fs::path& kit, const std::string& key, const std::strin
         error = "invalid value for " + key + ": " + value;
         return false;
     }
-    return Settings::UpdateFile(kit / "settings.txt", key, value, error);
+    return Settings::UpdateFile(kit / kSettingsFile, key, value, error);
 }
 
 }  // namespace ampify::uirender
