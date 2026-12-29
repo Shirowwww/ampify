@@ -234,6 +234,8 @@ Option VariantChip(const std::string& id, const std::string& name, const xaml::F
     return option;
 }
 
+constexpr double kLeastVariant = 170;  // "Catppuccin Latte" with its disc
+
 // The variants of the theme in use, and Windows' own mode when it has a dark and a light one. False with one or none.
 bool FillVariants(UiService::Shared& shared, const std::shared_ptr<LookTab>& tab, const controls::Panel& host) {
     host.Children().Clear();
@@ -271,7 +273,7 @@ bool FillVariants(UiService::Shared& shared, const std::shared_ptr<LookTab>& tab
         options.push_back(VariantChip("auto", i18n::Text("look.likeWindows"), VariantDisc(kLight, kDark)));
         options.back().change = change("auto");
     }
-    for (const Option& option : options) host.Children().Append(option.button);
+    host.Children().Append(TileGrid(options, 4, kLeastVariant));
     tab->Ask("variant", {std::move(options), [schemes, byDefault](const Settings& settings) {
         const std::string wanted = settings.GetString(kThemeSchemeKey, "");
         if (wanted == "auto" && settings.GetString(kThemeScheduleKey, "").empty()) return schemes.size();
@@ -665,15 +667,7 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     for (const uirender::ModEntry& entry : uirender::ListThemes(shared.kit)) names += " " + entry.NameIn(i18n::Language());
     AddSettingsRow(*nav, theme, ThemeTiles(shared, look), {i18n::Text("mods.theme"), names});
     hosts->variants = controls::StackPanel();
-    hosts->variants.Orientation(controls::Orientation::Horizontal);
-    hosts->variants.Spacing(4);
-    controls::ScrollViewer chips;  // a theme with many of them, in a narrow page
-    chips.HorizontalScrollMode(controls::ScrollMode::Auto);
-    chips.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
-    chips.VerticalScrollMode(controls::ScrollMode::Disabled);
-    chips.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
-    chips.Content(hosts->variants);
-    hosts->variantRow = AddSettingsRow(*nav, theme, chips, {});
+    hosts->variantRow = AddSettingsRow(*nav, theme, hosts->variants, {});
     hosts->theme = controls::StackPanel();
     hosts->themeRow = AddSettingsRow(*nav, theme, hosts->theme, {});
 

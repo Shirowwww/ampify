@@ -10,7 +10,7 @@ listening in a new way.
 - The Look tab shows your choices instead of naming them: the themes by their picture, the playback bar, the sidebar, the
   corners and the gaps as small drawings. A small Apple Music beside them takes each one on as the pointer passes over it.
 - A click keeps a choice, and Undo gives the last one back.
-- A theme's variants are chosen there too, or follow Windows' light and dark mode.
+- A theme's variants are chosen there too, all in view, or follow Windows' light and dark mode.
 - Three ideas made with your theme, each taken in one click.
 - Back up everything to one file, and put it back in one click: settings, themes and extensions, and now your play
   history, statistics and bookmarks too. It is in the Advanced tab, with an Undo. Sign-ins and tokens stay on your PC.
