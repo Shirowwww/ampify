@@ -127,6 +127,7 @@ listening in a new way.
 - The extensions that only change what is shown (Hi-Res Lossless badge, volume percentage, time under the pointer,
   animated cover) are listed with the snippets. They are still extensions, and still say what they may do.
 - Its cards no longer show keywords in English.
+- The switches keep the theme's color while an element is being turned on or off, instead of Windows blue.
 - The search ignores accents, an element with an update waiting can still be turned off, and a trial can be undone after a
   restart.
 
