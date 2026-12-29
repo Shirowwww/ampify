@@ -1563,23 +1563,31 @@ function controlOf({ item, setting, label, texts, value, setValue, act }) {
 // control shows the new value at once; ampify writes it to settings.txt, the file both places read.
 function SettingControl({ item, setting, texts, act }) {
   const [value, setValue] = useState(String(setting.value));
+  const [before, setBefore] = useState(null);  // what Reset took, until the control is moved again
   const label = texts.label(setting);
   const description = texts.description(setting);
   const fallback = setting.default === undefined ? null : String(setting.default);
   const changed = fallback !== null && value !== fallback;
-  const reset = () => {
+  const undoable = !changed && before !== null;
+  const move = (next) => {
+    setValue(next);
+    setBefore(null);
+  };
+  const put = (next, kept) => {
     // A slider or a field moved just before has not been written yet: it must not be written after this.
     clearTimeout(pendingSettings.get(settingKey(item, setting)));
-    setValue(fallback);
-    act.setting(item, setting, label, fallback);
+    setValue(next);
+    setBefore(kept);
+    act.setting(item, setting, label, next);
   };
+  const [name, press] = undoable ? [t("action.undo"), () => put(before, null)] : [t("detail.reset"), () => put(fallback, value)];
   return h("row", { gap: 12 },
     h("stack", { gap: 4, grow: true },
-      controlOf({ item, setting, label, texts, value, setValue, act }),
+      controlOf({ item, setting, label, texts, value, setValue: move, act }),
       description ? h(Text, { key: "help", variant: "caption" }, description) : null),
     // Kept in place and faded, so the row does not move when the value comes back to its default.
-    h("stack", { valign: "end", opacity: changed ? 1 : 0, inert: !changed, transition: "opacity 150ms" },
-      h(ButtonTertiary, { label: t("detail.reset"), tooltip: t("detail.reset") + " " + label, onClick: reset })));
+    h("stack", { valign: "end", opacity: changed || undoable ? 1 : 0, inert: !changed && !undoable, transition: "opacity 150ms" },
+      h(ButtonTertiary, { label: name, tooltip: name + " " + label, onClick: press })));
 }
 
 // The element's settings on its own page, changed in place: the same ones, grouped the same way, as on Ampify's

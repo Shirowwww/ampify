@@ -2430,7 +2430,12 @@ test("play-history shows a page of 22 lines under their day, under 300 nodes, an
   assert.equal(fake.stored.get("entries").length, 1000, "the first click only asks");
   button("Click again to clear").props.onClick();
   assert.deepEqual(fake.stored.get("entries"), []);
-  assert.ok(historyTexts(fake.draw()).some((text) => text.startsWith("Nothing yet")));
+  page = fake.draw();
+  assert.ok(historyTexts(page).some((text) => text.startsWith("Nothing yet")));
+  button("Undo").props.onClick();
+  assert.deepEqual(fake.stored.get("entries"), entries);
+  page = fake.draw();
+  assert.ok(button("Clear the history") && !button("Undo"));
 });
 
 // ---- Sleep timer and keyboard shortcuts ---------------------------------------------------------------------------
@@ -4807,12 +4812,16 @@ test("bookmarks' list has a sidebar entry, unless switched off, and a search onc
   assert.equal(bookmarked(list, { config: { sidebar: false } }).world.sidebar.length, 0);
 });
 
-test("bookmarks removes an entry", () => {
+test("bookmarks removes an entry, and puts it back where it was", () => {
   const fake = bookmarked([{ title: "A", added: 1 }, { title: "B", added: 2 }]);
   openAppMenu(fake);
   removeOn(lineOf(fake, "B")).onClick();
   assert.deepEqual(withoutDate(fake.storage.get("bookmarks")), [{ title: "A" }]);
-  assert.deepEqual(textsOf(fake.react.page.tree), ["A"]);
+  assert.deepEqual(textsOf(fake.react.page.tree), ["Removed: B", "A"]);
+
+  buttonIn(fake.react.page.tree, "Undo").onClick();
+  assert.deepEqual(withoutDate(fake.storage.get("bookmarks")), [{ title: "A" }, { title: "B" }]);
+  assert.deepEqual(textsOf(fake.react.page.tree), ["B", "A"]);
 });
 
 test("bookmarks' panel stays under 300 nodes, speaks French, and declares exactly the permissions it uses", () => {
@@ -6309,6 +6318,9 @@ test("Reset in the Marketplace wins over a slider change not written yet", async
   world.runTimeouts();
   await settle();
   assert.deepEqual(world.commands, ["settings extension demo radius 8"], "the dragged value is not written after");
+  buttonIn(page.tree, "Undo").onClick();
+  await settle();
+  assert.deepEqual(world.commands.slice(1), ["settings extension demo radius 20"], "what the person had set");
 });
 
 test("new-releases does not take a check where most artists got no answer for a whole one", async () => {

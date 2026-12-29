@@ -9,61 +9,61 @@ Ampify.i18n.define({
   en: {
     search: "Search your bookmarks", noMatch: "No bookmark by that name.", playFrom: "Play from {time}",
     "kind.song": "Song", "kind.album": "Album", "kind.artist": "Artist", "kind.playlist": "Playlist", "kind.station": "Station", newer: "Newer", older: "Older", page: "{from}–{to} of {count}",
-    menu: "Bookmark", button: "Bookmark this moment", list: "Bookmarks", open: "Open", remove: "Remove",
+    menu: "Bookmark", button: "Bookmark this moment", list: "Bookmarks", open: "Open", undo: "Undo", removed: "Removed: {title}", remove: "Remove",
     empty: "Nothing is bookmarked yet. Use \"Bookmark\" in a menu, or the button in the playback bar.",
   },
   fr: {
     search: "Chercher dans les signets", noMatch: "Aucun signet de ce nom.", playFrom: "Lire à partir de {time}",
     "kind.song": "Morceau", "kind.album": "Album", "kind.artist": "Artiste", "kind.playlist": "Playlist", "kind.station": "Station", newer: "Plus récents", older: "Plus anciens", page: "{from}–{to} sur {count}",
-    menu: "Ajouter un signet", button: "Marquer cet instant", list: "Signets", open: "Ouvrir", remove: "Retirer",
+    menu: "Ajouter un signet", button: "Marquer cet instant", list: "Signets", open: "Ouvrir", undo: "Annuler", removed: "Retiré : {title}", remove: "Retirer",
     empty: "Aucun signet pour l'instant. Utilisez « Ajouter un signet » dans un menu, ou le bouton de la barre de lecture.",
   },
   de: {
     search: "Lesezeichen durchsuchen", noMatch: "Kein Lesezeichen mit diesem Namen.", playFrom: "Ab {time} abspielen",
     "kind.song": "Titel", "kind.album": "Album", "kind.artist": "Künstler", "kind.playlist": "Playlist", "kind.station": "Sender", newer: "Neuere", older: "Ältere", page: "{from}–{to} von {count}",
-    menu: "Lesezeichen setzen", button: "Diesen Moment merken", list: "Lesezeichen", open: "Öffnen", remove: "Entfernen",
+    menu: "Lesezeichen setzen", button: "Diesen Moment merken", list: "Lesezeichen", open: "Öffnen", undo: "Rückgängig", removed: "Entfernt: {title}", remove: "Entfernen",
     empty: "Noch keine Lesezeichen. Nutzen Sie „Lesezeichen setzen“ in einem Menü oder die Schaltfläche in der Wiedergabeleiste.",
   },
   es: {
     search: "Buscar en los marcadores", noMatch: "Ningún marcador con ese nombre.", playFrom: "Reproducir desde {time}",
     "kind.song": "Canción", "kind.album": "Álbum", "kind.artist": "Artista", "kind.playlist": "Lista", "kind.station": "Emisora", newer: "Más recientes", older: "Más antiguas", page: "{from}–{to} de {count}",
-    menu: "Añadir marcador", button: "Marcar este momento", list: "Marcadores", open: "Abrir", remove: "Quitar",
+    menu: "Añadir marcador", button: "Marcar este momento", list: "Marcadores", open: "Abrir", undo: "Deshacer", removed: "Quitado: {title}", remove: "Quitar",
     empty: "Todavía no hay marcadores. Usa «Añadir marcador» en un menú o el botón de la barra de reproducción.",
   },
   pt: {
     search: "Buscar nos marcadores", noMatch: "Nenhum marcador com esse nome.", playFrom: "Tocar a partir de {time}",
     "kind.song": "Música", "kind.album": "Álbum", "kind.artist": "Artista", "kind.playlist": "Playlist", "kind.station": "Estação", newer: "Mais recentes", older: "Mais antigos", page: "{from}–{to} de {count}",
-    menu: "Adicionar marcador", button: "Marcar este momento", list: "Marcadores", open: "Abrir", remove: "Remover",
+    menu: "Adicionar marcador", button: "Marcar este momento", list: "Marcadores", open: "Abrir", undo: "Anular", removed: "Removido: {title}", remove: "Remover",
     empty: "Ainda não há marcadores. Use «Adicionar marcador» em um menu ou o botão da barra de reprodução.",
   },
   ru: {
     search: "Поиск по закладкам", noMatch: "Закладок с таким названием нет.", playFrom: "Воспроизвести с {time}",
     "kind.song": "Песня", "kind.album": "Альбом", "kind.artist": "Исполнитель", "kind.playlist": "Плейлист", "kind.station": "Станция", newer: "Новее", older: "Старее", page: "{from}–{to} из {count}",
-    menu: "Добавить закладку", button: "Отметить этот момент", list: "Закладки", open: "Открыть", remove: "Убрать",
+    menu: "Добавить закладку", button: "Отметить этот момент", list: "Закладки", open: "Открыть", undo: "Отменить", removed: "Убрано: {title}", remove: "Убрать",
     empty: "Закладок пока нет. Используйте «Добавить закладку» в меню или кнопку на панели воспроизведения.",
   },
   ja: {
     search: "ブックマークを検索", noMatch: "該当するブックマークはありません。", playFrom: "{time}から再生",
     "kind.song": "曲", "kind.album": "アルバム", "kind.artist": "アーティスト", "kind.playlist": "プレイリスト", "kind.station": "ステーション", newer: "新しい", older: "古い", page: "{count}件中{from}–{to}",
-    menu: "ブックマークに追加", button: "この瞬間をブックマーク", list: "ブックマーク", open: "開く", remove: "削除",
+    menu: "ブックマークに追加", button: "この瞬間をブックマーク", list: "ブックマーク", open: "開く", undo: "元に戻す", removed: "削除しました: {title}", remove: "削除",
     empty: "ブックマークはまだありません。メニューの「ブックマークに追加」か、再生バーのボタンを使ってください。",
   },
   zh: {
     search: "搜索书签", noMatch: "没有找到这个名称的书签。", playFrom: "从 {time} 开始播放",
     "kind.song": "歌曲", "kind.album": "专辑", "kind.artist": "艺人", "kind.playlist": "播放列表", "kind.station": "电台", newer: "较新", older: "较早", page: "{from}–{to}，共 {count}",
-    menu: "添加书签", button: "为此刻添加书签", list: "书签", open: "打开", remove: "移除",
+    menu: "添加书签", button: "为此刻添加书签", list: "书签", open: "打开", undo: "撤销", removed: "已移除：{title}", remove: "移除",
     empty: "还没有书签。请在菜单中使用“添加书签”，或使用播放栏中的按钮。",
   },
   it: {
     search: "Cerca nei segnalibri", noMatch: "Nessun segnalibro con questo nome.", playFrom: "Riproduci da {time}",
     "kind.song": "Brano", "kind.album": "Album", "kind.artist": "Artista", "kind.playlist": "Playlist", "kind.station": "Stazione", newer: "Più recenti", older: "Meno recenti", page: "{from}–{to} di {count}",
-    menu: "Aggiungi ai segnalibri", button: "Segna questo istante", list: "Segnalibri", open: "Apri", remove: "Rimuovi",
+    menu: "Aggiungi ai segnalibri", button: "Segna questo istante", list: "Segnalibri", open: "Apri", undo: "Annulla", removed: "Rimosso: {title}", remove: "Rimuovi",
     empty: "Ancora nessun segnalibro. Usa «Aggiungi ai segnalibri» in un menu, o il pulsante nella barra di riproduzione.",
   },
   ko: {
     search: "북마크 검색", noMatch: "해당 이름의 북마크가 없습니다.", playFrom: "{time}부터 재생",
     "kind.song": "곡", "kind.album": "앨범", "kind.artist": "아티스트", "kind.playlist": "플레이리스트", "kind.station": "스테이션", newer: "최신", older: "이전", page: "{count}개 중 {from}–{to}",
-    menu: "북마크에 추가", button: "이 시점을 북마크", list: "북마크", open: "열기", remove: "삭제",
+    menu: "북마크에 추가", button: "이 시점을 북마크", list: "북마크", open: "열기", undo: "실행 취소", removed: "삭제됨: {title}", remove: "삭제",
     empty: "아직 북마크가 없습니다. 메뉴의 \"북마크에 추가\"나 재생 바의 버튼을 사용하세요.",
   },
 });
@@ -216,8 +216,17 @@ function open(bookmark) {
   else if (bookmark.kind && bookmark.id) Ampify.http.open(linkOf(bookmark.kind, bookmark.id));
 }
 
+let removed = null;  // { bookmark, index }: the last one taken out, while the panel stays open
+
 function removeAt(index) {
+  removed = { bookmark: bookmarks[index], index };
   save(bookmarks.filter((bookmark, i) => i !== index));
+}
+
+function putBack() {
+  const { bookmark, index } = removed;
+  removed = null;
+  save([...bookmarks.slice(0, index), bookmark, ...bookmarks.slice(index)]);
 }
 
 function clock(ms) {
@@ -278,7 +287,10 @@ function Panel() {
   useEffect(() => {
     const watcher = () => setStamp((n) => n + 1);
     watchers.add(watcher);
-    return () => watchers.delete(watcher);
+    return () => {
+      watchers.delete(watcher);
+      removed = null;
+    };
   }, []);
   const wanted = plain(words).split(" ").filter(Boolean);
   const found = bookmarks.map((bookmark, index) => ({ bookmark, index })).reverse()
@@ -290,7 +302,10 @@ function Panel() {
     findCovers(shown.map(({ bookmark }) => bookmark)).catch((error) => Ampify.log("no cover: " + (error && error.message)));
   }, [first, bookmarks.length, words]);
 
-  if (bookmarks.length === 0) return h("stack", { width: WIDTH }, h(Text, { wrap: true }, t("empty")));
+  const undo = removed ? h("row", { key: "undo", gap: 12, padding: "0,0,8,0" },
+    h(Text, { variant: "caption", grow: true, valign: "center", maxLines: 1 }, t("removed", { title: removed.bookmark.title })),
+    h(Button, { label: t("undo"), onClick: putBack })) : null;
+  if (bookmarks.length === 0) return h("stack", { width: WIDTH }, undo, h(Text, { key: "empty", wrap: true }, t("empty")));
   const track = Ampify.player.state().track;
   const catalogId = playingCatalogId(track);
   const search = (value) => {
@@ -299,6 +314,7 @@ function Panel() {
   };
   return h("stack", { width: WIDTH, gap: 2 },
     bookmarks.length > SEARCH_FROM ? h("stack", { key: "search", padding: "0,0,8,0" }, h(TextField, { placeholder: t("search"), value: words, onChange: search })) : null,
+    undo,
     found.length === 0 ? h(Text, { key: "none" }, t("noMatch")) : null,
     ...shown.map(({ bookmark, index }, order) => h(Line, {
       key: bookmark.added + ":" + bookmark.title, bookmark, index, order, openable: canOpen(bookmark, track, catalogId) })),

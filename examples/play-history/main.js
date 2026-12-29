@@ -12,7 +12,7 @@ Ampify.i18n.define({
     title: "Play history", empty: "Nothing yet: songs show here once they have played for a few seconds.",
     note: "Every song played on this device, stations included.", today: "Today", yesterday: "Yesterday",
     newer: "Newer", older: "Older", page: "{from}–{to} of {count}", clear: "Clear the history",
-    confirm: "Click again to clear", open: "Open in Apple Music",
+    undo: "Undo", confirm: "Click again to clear", open: "Open in Apple Music",
   },
   fr: {
     next: "Lire ensuite", queued: "Sera lu ensuite", refused: "Apple Music n'a pas pris ce morceau",
@@ -20,7 +20,7 @@ Ampify.i18n.define({
     title: "Historique d'écoute", empty: "Rien pour l'instant : un morceau s'affiche ici après quelques secondes d'écoute.",
     note: "Tous les morceaux écoutés sur cet appareil, stations comprises.", today: "Aujourd'hui", yesterday: "Hier",
     newer: "Plus récents", older: "Plus anciens", page: "{from}–{to} sur {count}", clear: "Effacer l'historique",
-    confirm: "Cliquez encore pour effacer", open: "Ouvrir dans Apple Music",
+    undo: "Annuler", confirm: "Cliquez encore pour effacer", open: "Ouvrir dans Apple Music",
   },
   de: {
     next: "Als Nächstes spielen", queued: "Läuft als Nächstes", refused: "Apple Music hat diesen Titel nicht angenommen",
@@ -28,7 +28,7 @@ Ampify.i18n.define({
     title: "Wiedergabeverlauf", empty: "Noch nichts: Titel erscheinen hier, sobald sie einige Sekunden gelaufen sind.",
     note: "Alle Titel, die auf diesem Gerät liefen, Sender eingeschlossen.", today: "Heute", yesterday: "Gestern",
     newer: "Neuere", older: "Ältere", page: "{from}–{to} von {count}", clear: "Verlauf löschen",
-    confirm: "Zum Löschen erneut klicken", open: "In Apple Music öffnen",
+    undo: "Rückgängig", confirm: "Zum Löschen erneut klicken", open: "In Apple Music öffnen",
   },
   es: {
     next: "Reproducir a continuación", queued: "Sonará a continuación", refused: "Apple Music no aceptó esta canción",
@@ -36,7 +36,7 @@ Ampify.i18n.define({
     title: "Historial de reproducción", empty: "Nada todavía: las canciones aparecen aquí tras sonar unos segundos.",
     note: "Todas las canciones que sonaron en este dispositivo, emisoras incluidas.", today: "Hoy", yesterday: "Ayer",
     newer: "Más recientes", older: "Más antiguas", page: "{from}–{to} de {count}", clear: "Borrar el historial",
-    confirm: "Haz clic otra vez para borrar", open: "Abrir en Apple Music",
+    undo: "Deshacer", confirm: "Haz clic otra vez para borrar", open: "Abrir en Apple Music",
   },
   pt: {
     next: "Tocar a seguir", queued: "Tocará a seguir", refused: "O Apple Music não aceitou esta música",
@@ -44,7 +44,7 @@ Ampify.i18n.define({
     title: "Histórico de reprodução", empty: "Nada ainda: as músicas aparecem aqui depois de tocar alguns segundos.",
     note: "Todas as músicas tocadas neste aparelho, estações incluídas.", today: "Hoje", yesterday: "Ontem",
     newer: "Mais recentes", older: "Mais antigas", page: "{from}–{to} de {count}", clear: "Limpar o histórico",
-    confirm: "Clique de novo para limpar", open: "Abrir no Apple Music",
+    undo: "Anular", confirm: "Clique de novo para limpar", open: "Abrir no Apple Music",
   },
   ru: {
     next: "Воспроизвести следующей", queued: "Прозвучит следующей", refused: "Apple Music не приняла эту песню",
@@ -52,7 +52,7 @@ Ampify.i18n.define({
     title: "История прослушивания", empty: "Пока пусто: трек появится здесь через несколько секунд воспроизведения.",
     note: "Все треки, сыгранные на этом устройстве, включая станции.", today: "Сегодня", yesterday: "Вчера",
     newer: "Новее", older: "Старее", page: "{from}–{to} из {count}", clear: "Очистить историю",
-    confirm: "Нажмите ещё раз, чтобы очистить", open: "Открыть в Apple Music",
+    undo: "Отменить", confirm: "Нажмите ещё раз, чтобы очистить", open: "Открыть в Apple Music",
   },
   ja: {
     next: "次に再生", queued: "次に再生されます", refused: "Apple Music がこの曲を受け付けませんでした",
@@ -60,7 +60,7 @@ Ampify.i18n.define({
     title: "再生履歴", empty: "まだありません。曲は数秒再生されるとここに表示されます。",
     note: "このデバイスで再生したすべての曲（ステーションを含む）。", today: "今日", yesterday: "昨日",
     newer: "新しい順へ", older: "古い順へ", page: "{count} 曲中 {from}–{to}", clear: "履歴を消去",
-    confirm: "もう一度クリックで消去", open: "Apple Music で開く",
+    undo: "元に戻す", confirm: "もう一度クリックで消去", open: "Apple Music で開く",
   },
   zh: {
     next: "接下来播放", queued: "将接着播放", refused: "Apple Music 未接受这首歌曲",
@@ -68,7 +68,7 @@ Ampify.i18n.define({
     title: "播放历史", empty: "暂无记录：歌曲播放几秒后会显示在这里。",
     note: "在此设备上播放的所有歌曲，包括电台。", today: "今天", yesterday: "昨天",
     newer: "较新", older: "较早", page: "第 {from}–{to} 首，共 {count} 首", clear: "清除历史",
-    confirm: "再次点击以清除", open: "在 Apple Music 中打开",
+    undo: "撤销", confirm: "再次点击以清除", open: "在 Apple Music 中打开",
   },
   it: {
     next: "Riproduci dopo", queued: "Verrà riprodotto dopo", refused: "Apple Music non ha accettato questo brano",
@@ -76,7 +76,7 @@ Ampify.i18n.define({
     title: "Cronologia di ascolto", empty: "Ancora niente: i brani compaiono qui dopo qualche secondo di ascolto.",
     note: "Tutti i brani ascoltati su questo dispositivo, stazioni incluse.", today: "Oggi", yesterday: "Ieri",
     newer: "Più recenti", older: "Meno recenti", page: "{from}–{to} di {count}", clear: "Cancella la cronologia",
-    confirm: "Clicca di nuovo per cancellare", open: "Apri in Apple Music",
+    undo: "Annulla", confirm: "Clicca di nuovo per cancellare", open: "Apri in Apple Music",
   },
   ko: {
     next: "다음에 재생", queued: "다음에 재생됩니다", refused: "Apple Music이 이 곡을 받지 않았습니다",
@@ -84,7 +84,7 @@ Ampify.i18n.define({
     title: "재생 기록", empty: "아직 없습니다. 곡이 몇 초 재생되면 여기에 표시됩니다.",
     note: "이 기기에서 재생한 모든 곡(스테이션 포함).", today: "오늘", yesterday: "어제",
     newer: "최신", older: "이전", page: "{count}곡 중 {from}–{to}", clear: "기록 지우기",
-    confirm: "지우려면 다시 클릭", open: "Apple Music에서 열기",
+    undo: "실행 취소", confirm: "지우려면 다시 클릭", open: "Apple Music에서 열기",
   },
 });
 const t = (key, values) => Ampify.i18n.t(key, values);
@@ -395,6 +395,7 @@ function HistoryPage() {
   const [, setStamp] = useState(0);
   const [start, setStart] = useState(0);
   const [confirming, setConfirming] = useState(false);
+  const [cleared, setCleared] = useState(null);  // what the last clearing took, for as long as the page stays
   const [words, setWords] = useState("");
   useEffect(() => {
     const watcher = () => setStamp((n) => n + 1);
@@ -418,11 +419,19 @@ function HistoryPage() {
     return () => clearTimeout(timer);
   }, [confirming]);
 
-  if (entries.length === 0) return h(Text, { size: 15, wrap: true }, t("empty"));
+  const undo = () => {
+    save(entries.concat(cleared).slice(0, MAX_ENTRIES));  // what was played since stays, the newest first
+    setCleared(null);
+  };
+  const undoButton = cleared ? h(Button, { key: "undo", label: t("undo"), variant: "secondary", onClick: undo }) : null;
+  if (entries.length === 0) {
+    return h("stack", { gap: 16 }, h(Text, { size: 15, wrap: true }, t("empty")), h("row", null, undoButton, h("stack", { grow: true })));
+  }
   const clear = () => {
     if (!confirming) return setConfirming(true);
     setConfirming(false);
     setStart(0);
+    setCleared(entries);
     save([]);
   };
   const search = (value) => {
@@ -433,7 +442,7 @@ function HistoryPage() {
     h("row", { gap: 16 },
       h("stack", { width: 300 }, h(TextField, { placeholder: t("search"), value: words, onChange: search })),
       h(Text, { variant: "caption", grow: true, valign: "center", maxLines: 2 }, t("note")),
-      h(Button, { label: t(confirming ? "confirm" : "clear"), variant: "secondary", onClick: clear })),
+      undoButton || h(Button, { key: "clear", label: t(confirming ? "confirm" : "clear"), variant: "secondary", onClick: clear })),
     ...(found.length === 0 ? [h(Text, { size: 15 }, t("noMatch"))] : daysOf(found, shown).map((day) => h(Day, { key: day.key, day }))),
     found.length <= PAGE_SIZE ? null : h("row", { gap: 8 },
       h(Button, { label: t("newer"), variant: "secondary", disabled: first === 0, onClick: () => setStart(Math.max(0, first - PAGE_SIZE)) }),
