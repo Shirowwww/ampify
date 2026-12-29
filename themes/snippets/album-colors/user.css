@@ -222,10 +222,12 @@
    slow, blurred, moving wash), faint behind the pages and the playback bar, which turn see-through for it. The window's
    own colour (the theme's, or Apple Music's dark or light background) shows through it, so the text above stays
    readable. It is the window's ::before, the one layer under everything: a ::after would lie over the whole window and
-   veil it. An Ampify without `content: immersion` keeps the line before: the song's artwork, still. */
+   veil it. An Ampify without `content: immersion` keeps the line before: the song's artwork, still. A see-through window
+   (Fluent's, on Windows' material) gives its solid colour as --window-base: over nothing, the pages' glass kept the grey
+   of the theme before. */
 @setting moving-background {
     .window {
-        background: var(--window-background, $SolidBackgroundFillColorBaseBrush);
+        background: var(--window-base, var(--window-background, $SolidBackgroundFillColorBaseBrush));
     }
 
     .window::before {

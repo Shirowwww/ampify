@@ -18,6 +18,7 @@
     --font-body: "Segoe UI Variable Text";
     --window-material: mica;
     --window-background: transparent;
+    --window-base: $SolidBackgroundFillColorBaseBrush;
     --panel-background: var(--spice-layer);
     --artist-foot: $SolidBackgroundFillColorBaseBrush;
     --band-background: var(--spice-band);

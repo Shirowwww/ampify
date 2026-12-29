@@ -196,7 +196,8 @@ background, which is already blurred.
 
 `--window-material` in `:root` gives the whole window one of Windows 11's materials: `mica`, `mica-alt`, `acrylic` or
 `none`. It shows where the theme is see-through, so also set `--window-background: transparent` with
-[`floating-panels`](layouts.md). Example: [`fluent`](../../themes/fluent/).
+[`floating-panels`](layouts.md). Give the window's solid color as `--window-base` too: the Artwork colours snippet puts it
+under its moving background, whose glass needs something solid behind it. Example: [`fluent`](../../themes/fluent/).
 
 ## Decorative images
 
