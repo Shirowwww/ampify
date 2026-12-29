@@ -218,6 +218,8 @@ const number = (value) => Ampify.i18n.number(value);
 const playCount = (count) => (count === 1 ? t("play") : t("playCount", { count: number(count) }));
 
 const TICK_MS = 5000;
+const SAVE_MS = 60000;  // the counts are written this often, and as soon as a play counts: not at every tick
+const LIBRARY_MS = 300000;  // a page opened this long after the last reading of the library reads it again
 const PLAY_AFTER_MS = 30000;
 const RESTART_MS = 15000;  // a song back under this position, from further on, is played again
 const KEEP_DAYS = 28;
@@ -241,6 +243,7 @@ let all = Ampify.storage.get("all", { songs: {} });
 let years = Ampify.storage.get("years", {});
 let totals = Ampify.storage.get("totals", null);
 let current = null;  // { key, title, artist, album, heardMs, counted }
+let savedAt = 0;
 let revision = 0;    // grows with every change of the counts, which the open page reads again
 
 // The local date, so a day starts at midnight on this PC: "YYYY-MM-DD", which sorts like the dates.
@@ -304,13 +307,14 @@ function record(song, plays, ms) {
   totals = { ...since(totals, dayBack(KEEP_TOTALS)), [day]: (totals[day] || 0) + ms };
   all = add(all, song, plays, ms, MAX_SONGS_IN_ALL);
   addToYear(song, plays, ms);
-  save();
+  revision += 1;
+  if (plays > 0 || Date.now() - savedAt >= SAVE_MS) save();
 }
 
 // Ampify keeps 1 MB for one element. Once that is full, the songs played least and longest ago make room, then the
 // oldest day.
 function save() {
-  revision += 1;
+  savedAt = Date.now();
   for (;;) {
     try {
       Ampify.storage.set("all", all);
@@ -381,15 +385,16 @@ function periods() {
 const dayNames = (count) => Array.from({ length: count }, (_, index) => dayBack(count - 1 - index));
 const daysOf = (period) => dayNames(period === "week" ? 7 : KEEP_DAYS);
 
-// Apple Music's own counts, from its library: every play it knows of, on every device that syncs it. Read once a
-// page opens, then kept; null until read, [] when the library cannot be read, which the next page tries again. Pages
-// opened during the read share it.
+// Apple Music's own counts, from its library: every play it knows of, on every device that syncs it. Read when a page
+// opens, then kept for LIBRARY_MS, the last reading shown meanwhile; null until read, [] when the library cannot be
+// read, which the next page tries again. Pages opened during the read share it.
 let library = null;
+let libraryAt = 0;
 let libraryFailed = false;
 let libraryRead = null;
 
 function readLibrary(done) {
-  if (library !== null && !libraryFailed) return done();
+  if (library !== null && !libraryFailed && Date.now() - libraryAt < LIBRARY_MS) return done();
   libraryRead = libraryRead || Ampify.library.tracks().then(
     (tracks) => {
       // Every track, played or not, for the details of a song counted on this device; the tops keep the played ones.
@@ -400,13 +405,16 @@ function readLibrary(done) {
         last: track.lastPlayed || 0, added: track.dateAdded || 0,
       }));
       libraryFailed = false;
+      libraryAt = Date.now();
+      libraryRead = null;
       revision += 1;
     },
     (error) => {
       Ampify.log("library not read: " + error);
+      libraryRead = null;
+      if (library !== null && !libraryFailed) return;  // the last reading stays, and the next page tries again
       library = [];
       libraryFailed = true;
-      libraryRead = null;
       revision += 1;
     });
   libraryRead.then(done);
@@ -1065,7 +1073,10 @@ function StatsPage() {
 }
 
 const timer = setInterval(tick, TICK_MS);
-Ampify.onStop(() => clearInterval(timer));
+Ampify.onStop(() => {
+  clearInterval(timer);
+  save();
+});
 
 // The app's "/listening-stats" page, and its entry at the bottom of the sidebar: four rounded bars of a chart, in
 // the text colour (icons take paths only).

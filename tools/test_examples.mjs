@@ -1807,7 +1807,7 @@ function statsAmpify({ stored = new Map(), period = "all", tracks = [], find = (
     log: (line) => world.logs.push(line),
     player: { state: () => (need("player.read"), world.state), on: (name, run) => (world.listeners[name] = run) },
     ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), world.entries.push(item)) }, navigate: (page) => world.opened.push(page) },
-    onStop: () => {},
+    onStop: (run) => (world.stop = run),
   };
   const context = { Ampify, Date: clock, setInterval: (run, ms) => world.intervals.push({ run, ms }), clearInterval: () => {} };
   runIn(source, context);
@@ -1835,7 +1835,7 @@ test("listening-stats counts a play after 30 seconds of listening, once, and the
   world.state = { playing: true, track: { id: "t-1", title: "Lucid Dreams", artist: "Juice WRLD", album: "Goodbye" } };
   assert.equal(world.entries[0].label, "Listening stats");
   assert.equal(typeof context.render, "function", "the page renders through render()");
-  const counted = () => stored.get("all").songs["t-1"];
+  const counted = () => (world.stop(), stored.get("all").songs["t-1"]);  // written once a minute, and when it stops
   tick(5);
   assert.equal(counted().plays, 0, "25 seconds are not a play yet");
   tick(5);
