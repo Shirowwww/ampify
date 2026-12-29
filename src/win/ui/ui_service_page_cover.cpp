@@ -42,6 +42,7 @@ void UncoverApplePage(WindowContext& context, Selection selection) noexcept {
         if (auto sidebar = std::exchange(context.coveredSidebar, nullptr)) {
             sidebar.ItemInvoked(context.coveredInvoked);
             sidebar.SelectionChanged(context.coveredSelected);
+            if (auto pane = std::exchange(context.coveredPane, nullptr)) pane->Release();
             if (selection == Selection::GiveBack && context.coveredSelection && !sidebar.SelectedItem()) {
                 SelectWithoutNavigating(sidebar, context.coveredSelection);
             }
@@ -124,22 +125,30 @@ void ClearSidebarSelection(const std::shared_ptr<WindowContext>& owner, const co
     }
 }
 
+void PutOutCoveredEntry(const std::shared_ptr<WindowContext>& owner) {
+    if (!owner->coveredSidebar || owner->coveredEntry.empty()) return;
+    auto selected = owner->coveredSidebar.SelectedItem();
+    if (!selected || EntryKey(ShownEntry(owner->coveredSidebar, selected)) != owner->coveredEntry) return;
+    ClearSidebarSelection(owner, owner->coveredSidebar);
+}
+
 // Apple Music builds its sidebar again after a song that changed the library, and lights its page's entry: it stayed lit
-// beside Ampify's until the next pass, for most of a second. Another entry is Apple Music on its way to that page, which
-// closes the app page and keeps its own selection.
+// beside Ampify's until the next pass, for most of a second. It lights it as the pane opens too, which would fold the
+// pane at once (PaneHold). Another entry is Apple Music on its way to that page, which closes the app page and keeps its
+// own selection.
 void WatchCoveredEntry(const std::shared_ptr<WindowContext>& owner, const controls::NavigationView& sidebar) {
     WeakContext weakContext = owner;
+    owner->coveredPane = PaneHold::On(sidebar);
     using ChangedArgs = controls::NavigationViewSelectionChangedEventArgs;
     owner->coveredSelected = sidebar.SelectionChanged(
         [weakContext](controls::NavigationView const& sender, ChangedArgs const&) noexcept {
             try {
-                if (!sender.SelectedItem()) return;
-                TryEnqueueUi(sender.DispatcherQueue(), [weakContext] {
-                    auto live = weakContext.lock();
-                    if (!live || !live->coveredSidebar || live->coveredEntry.empty()) return;
-                    auto selected = live->coveredSidebar.SelectedItem();
-                    if (!selected || EntryKey(ShownEntry(live->coveredSidebar, selected)) != live->coveredEntry) return;
-                    ClearSidebarSelection(live, live->coveredSidebar);
+                auto selected = sender.SelectedItem();
+                auto live = weakContext.lock();
+                if (!selected || !live || !live->coveredPane) return;
+                if (EntryKey(ShownEntry(sender, selected)) != live->coveredEntry) return;
+                live->coveredPane->EntrySelected([weakContext] {
+                    if (auto still = weakContext.lock()) PutOutCoveredEntry(still);
                 });
             } catch (...) {
                 // A handler runs inside Apple Music's XAML frame: nothing may escape it.

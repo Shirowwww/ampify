@@ -1,6 +1,7 @@
 #include "sidebar_hover.hpp"
 #include "../xaml/xaml_ending.hpp"
 
+#include "pane_hold.hpp"
 #include "sidebar_hover_state.hpp"
 #if defined(AMPIFY_WITH_XAML)
 
@@ -311,24 +312,6 @@ void WatchPaneOpen(State& state, const controls::NavigationView& navigation) {
     state.paneToken = navigation.RegisterPropertyChangedCallback(controls::NavigationView::IsPaneOpenProperty(), changed);
 }
 
-// The header's elements Apple shows in an open pane (its PaneOpening handler runs before Ampify's).
-void NoteOpenHeader(State& state, const controls::NavigationView& navigation) {
-    state.openHeader.clear();
-    auto header = navigation.PaneHeader().try_as<controls::Panel>();
-    if (!header) return;
-    for (const xaml::UIElement& child : header.Children()) {
-        if (child.Visibility() == xaml::Visibility::Visible) state.openHeader.push_back(child);
-    }
-}
-
-// Apple's PaneClosing handler hides the title and "···" before Ampify refuses the close: they show again. Only shown,
-// never hidden: Ampify's pin shows after the opening, and hiding it under the keyboard sent the focus to the search.
-void RestoreOpenHeader(const State& state) {
-    for (const xaml::UIElement& element : state.openHeader) {
-        if (element.Visibility() != xaml::Visibility::Visible) element.Visibility(xaml::Visibility::Visible);
-    }
-}
-
 void ShowIfCollapsed(const xaml::UIElement& element) {
     if (element && element.Visibility() == xaml::Visibility::Collapsed) element.Visibility(xaml::Visibility::Visible);
 }
@@ -345,7 +328,7 @@ void ReopenAfterRefusedClose() {
             auto navigation = live.navigation.get();
             if (!live.pinned || live.repinning || !navigation) return;
             if (!navigation.IsPaneOpen()) navigation.IsPaneOpen(true);
-            RestoreOpenHeader(live);
+            ShowAgain(live.openHeader);
             if (!live.pinHeader) return;
             ShowIfCollapsed(
                 FindDepthFirstNamed<controls::TextBlock>(live.pinHeader, apple_ui::wide::kSidebarTitle, kSearchDepth));
@@ -362,7 +345,7 @@ void ReopenAfterRefusedClose() {
 void KeepPinnedOpen(State& state, const controls::NavigationView& navigation) {
     state.openingToken = navigation.PaneOpening([](controls::NavigationView const& sender, IInspectable const&) noexcept {
         try {
-            NoteOpenHeader(TheState(), sender);
+            TheState().openHeader = ShownInPaneHeader(sender);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
@@ -373,7 +356,7 @@ void KeepPinnedOpen(State& state, const controls::NavigationView& navigation) {
                 const State& live = TheState();
                 if (!live.pinned || live.repinning) return;
                 args.Cancel(true);
-                RestoreOpenHeader(live);
+                ShowAgain(live.openHeader);
                 ReopenAfterRefusedClose();
             } catch (...) {
                 // A handler runs inside Apple Music's XAML frame: nothing may escape it.

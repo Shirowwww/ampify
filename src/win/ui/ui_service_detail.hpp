@@ -72,6 +72,7 @@
 #include "../system/kit_command.hpp"
 #include "../artwork/artwork_motion.hpp"
 #include "../apple/mini_player_window.hpp"
+#include "../sidebar/pane_hold.hpp"
 #include "../theme/selection_pill.hpp"
 #include "../../core/ui/apple_names.hpp"
 #include "../../core/ui/own_names.hpp"
@@ -391,6 +392,7 @@ struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext
     IInspectable coveredSelection{nullptr};  // Apple's sidebar item lit before the app page showed
     std::string coveredEntry;                // its name, and the watch that puts it out again (WatchCoveredEntry)
     winrt::event_token coveredSelected{};
+    std::shared_ptr<PaneHold> coveredPane;   // keeps its pane open when Apple lights that entry
     // The sidebar's selection bars Ampify put out under an app page, with their opacity, until Apple's selection
     // changes again (WatchSelectionBars); strong, released on the interface thread (ForgetSelectionBars).
     std::vector<std::pair<xaml::FrameworkElement, double>> hiddenBars;
