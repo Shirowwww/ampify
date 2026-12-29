@@ -113,6 +113,12 @@ const char* SettingNamePrefix(ElementKind kind) {
     return "AMPIFY_ModsSetting_";
 }
 
+// The words of a setting's Reset, or of the Undo it turns into.
+void NameReset(const controls::Button& button, const char* textKey, const std::string& label) {
+    button.Content(winrt::box_value(Wide(i18n::Text(textKey))));
+    automation::AutomationProperties::SetName(button, Wide(i18n::Text(textKey) + " " + label));
+}
+
 // Reads the element back from settings.txt and turns each Reset on or off by it: a change made with a control shows
 // on its Reset at once, without building the card again under the pointer.
 void FollowValues(UiService::Shared& shared, const std::weak_ptr<SettingsCard>& weak) {
@@ -123,8 +129,14 @@ void FollowValues(UiService::Shared& shared, const std::weak_ptr<SettingsCard>& 
     card->mod = std::move(*now);
     std::vector<bool> changed = settings_panel::ChangedSettings(card->mod.settings, card->mod.values);
     for (size_t index = 0; index < changed.size(); index++) {
-        auto reset = card->resets.find(card->mod.settings[index].key);
-        if (reset != card->resets.end()) reset->second.IsEnabled(changed[index]);
+        const std::string& key = card->mod.settings[index].key;
+        auto reset = card->resets.find(key);
+        if (reset == card->resets.end()) continue;
+        if (changed[index] && card->undoable.key == key) {  // set again since its Reset: Undo would take that back
+            card->undoable = {};
+            NameReset(reset->second, "settings.reset", ShownSettingText(card->mod, card->mod.settings[index]).label);
+        }
+        reset->second.IsEnabled(changed[index] || card->undoable.key == key);
     }
 }
 
@@ -399,37 +411,61 @@ void WritePending(PendingWrites& pending) {
     for (const auto& [key, write] : std::exchange(pending, {})) write();
 }
 
-// The "Reset" of one setting: its key leaves settings.txt, so it takes the manifest default, then the card is built
-// again. It is off while the setting holds its default (FollowValues keeps it so), so a click does not restart an
-// extension for nothing.
-controls::Button ResetButton(UiService::Shared& shared, SettingsCard& card, const SettingSpec& spec,
+// Puts back what the card's last reset or import took out, then the card again.
+void UndoReset(UiService::Shared& shared, SettingsCard& card, const SettingsRefresh& refresh) {
+    const uirender::ElementValues before = std::exchange(card.undoable, {}).before;
+    for (const auto& [key, value] : before) card.pending->erase(key);
+    WritePending(*card.pending);  // the card is filled again from settings.txt, and these sliders go
+    std::string error;
+    if (uirender::PutBackElementValues(shared.kit, ToString(card.mod.kind), card.mod.id, before, error)) {
+        shared.journal.Write("Settings: \"" + card.mod.id + "\" as it was before the reset, from the Ampify page");
+        refresh({}, {});
+        return;
+    }
+    shared.journal.Write("Settings: could not undo the reset of \"" + card.mod.id + "\": " + error);
+    refresh(i18n::Text("settings.notSaved", {{"error", error}}), {});
+}
+
+// One setting back to its default: its key leaves settings.txt, so it takes the manifest's.
+void ResetOne(UiService::Shared& shared, SettingsCard& card, const std::string& key, const SettingsRefresh& refresh) {
+    card.pending->erase(key);
+    WritePending(*card.pending);  // the card is filled again from settings.txt, and these sliders go
+    std::string error;
+    SettingsUndo undoable{key, {}};
+    if (uirender::ResetElementValues(shared.kit, ToString(card.mod.kind), card.mod.id, {key}, error, &undoable.before)) {
+        shared.journal.Write("Settings: \"" + card.mod.id + "\" " + key + " back to its default from the Ampify page");
+        refresh({}, std::move(undoable));
+        return;
+    }
+    shared.journal.Write("Settings: could not reset \"" + card.mod.id + "\" " + key + ": " + error);
+    refresh(i18n::Text("settings.notSaved", {{"error", error}}), {});
+}
+
+// The "Reset" of one setting, which turns into its Undo once used. It is off while the setting holds its default
+// (FollowValues keeps it so), so a click does not restart an extension for nothing.
+controls::Button ResetButton(UiService::Shared& shared, const std::shared_ptr<SettingsCard>& card, const SettingSpec& spec,
                              const std::string& label, bool changed, const SettingsRefresh& refresh) {
+    const bool undo = card->undoable.key == spec.key;
     controls::Button button;
     if (shared.probe.button) button.Style(shared.probe.button);
-    button.Content(winrt::box_value(Wide(i18n::Text("settings.reset"))));
     button.VerticalAlignment(xaml::VerticalAlignment::Center);
-    button.IsEnabled(changed);
-    automation::AutomationProperties::SetName(button, Wide(i18n::Text("settings.reset") + " " + label));
-    UiService::Shared* owner = &shared;
-    button.Click([owner, kind = std::string(ToString(card.mod.kind)), id = card.mod.id, key = spec.key,
-                  pending = card.pending, refresh](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
+    button.IsEnabled(changed || undo);
+    NameReset(button, undo ? "look.undo" : "settings.reset", label);
+    button.Click([owner = &shared, weak = std::weak_ptr<SettingsCard>(card), key = spec.key,
+                  refresh](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
         try {
-            pending->erase(key);
-            WritePending(*pending);  // the card is filled again from settings.txt, and these sliders go
-            std::string error;
-            std::string notice;
-            if (uirender::ResetElementValues(owner->kit, kind, id, {key}, error)) {
-                owner->journal.Write("Settings: \"" + id + "\" " + key + " back to its default from the Ampify page");
+            std::shared_ptr<SettingsCard> live = weak.lock();
+            if (!live) return;
+            if (live->undoable.key == key) {
+                UndoReset(*owner, *live, refresh);
             } else {
-                owner->journal.Write("Settings: could not reset \"" + id + "\" " + key + ": " + error);
-                notice = i18n::Text("settings.notSaved", {{"error", error}});
+                ResetOne(*owner, *live, key, refresh);
             }
-            refresh(notice);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    card.resets[spec.key] = button;
+    card->resets[spec.key] = button;
     return button;
 }
 
@@ -491,7 +527,7 @@ xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared
     inputRow.Orientation(controls::Orientation::Horizontal);
     inputRow.Spacing(8);
     inputRow.Children().Append(input);
-    inputRow.Children().Append(ResetButton(shared, *card, spec, shown.label, changed, refresh));
+    inputRow.Children().Append(ResetButton(shared, card, spec, shown.label, changed, refresh));
     controls::Grid::SetColumn(inputRow, 1);
     row.Children().Append(inputRow);
     card->rows.insert_or_assign(spec.key, row);
@@ -555,14 +591,15 @@ void SayUnder(SettingsCard& card, const std::string& line) {
 // Every setting back to its manifest default: their keys leave settings.txt in one write, then the card again.
 void ResetAll(UiService::Shared& shared, const uirender::ModEntry& mod, const SettingsRefresh& refresh) {
     std::string error;
-    if (!uirender::ResetElementValues(shared.kit, ToString(mod.kind), mod.id, {}, error)) {
+    uirender::ElementValues before;
+    if (!uirender::ResetElementValues(shared.kit, ToString(mod.kind), mod.id, {}, error, &before)) {
         shared.journal.Write("Settings: could not reset \"" + mod.id + "\": " + error);
-        refresh(i18n::Text("settings.notSaved", {{"error", error}}));
+        refresh(i18n::Text("settings.notSaved", {{"error", error}}), {});
         return;
     }
     std::string done = i18n::Text("settings.resetDone", {{"name", mod.NameIn(i18n::Language())}});
     shared.journal.Write(done);
-    refresh(done);
+    refresh(done, {{}, std::move(before)});
 }
 
 // A card with fewer settings than this has no search box: there is little to find.
@@ -601,6 +638,11 @@ controls::StackPanel SettingsToolbar(UiService::Shared& shared, const std::share
     controls::TextBlock status = MakeText(L"", "caption", true, &shared.probe);
     status.Visibility(xaml::Visibility::Collapsed);
     card->status = status;
+    card->undo = ToolButton(shared, "look.undo", [&shared, weak = std::weak_ptr<SettingsCard>(card), refresh] {
+        if (std::shared_ptr<SettingsCard> held = weak.lock()) UndoReset(shared, *held, refresh);
+    });
+    const bool undoAll = card->undoable.key.empty() && !card->undoable.before.empty();
+    card->undo.Visibility(undoAll ? xaml::Visibility::Visible : xaml::Visibility::Collapsed);
     SettingsSay say = [weak = std::weak_ptr<SettingsCard>(card)](const std::string& line) {
         if (std::shared_ptr<SettingsCard> held = weak.lock()) SayUnder(*held, line);
     };
@@ -617,6 +659,7 @@ controls::StackPanel SettingsToolbar(UiService::Shared& shared, const std::share
     buttons.Children().Append(ToolButton(shared, "settings.import", [&shared, mod, refresh, say] {
         ImportElementSettings(shared, mod, refresh, say);
     }));
+    buttons.Children().Append(card->undo);
 
     controls::StackPanel bar;
     bar.Spacing(8);
@@ -632,19 +675,22 @@ void FillSettings(UiService::Shared& shared, const std::shared_ptr<SettingsCard>
                   const std::shared_ptr<std::string>& query) {
     card->panel.Children().Clear();
     card->status = nullptr;
+    card->undo = nullptr;
     card->resets.clear();
     card->reach.clear();
     card->rows.clear();
     card->pending = std::make_shared<PendingWrites>();  // the sliders that go keep theirs
     card->mod = std::move(mod);
     SettingsRefresh refresh = [owner = &shared, weak = std::weak_ptr<SettingsCard>(card),
-                               kind = std::string(ToString(card->mod.kind)), id = card->mod.id, query](const std::string& notice) {
+                               kind = std::string(ToString(card->mod.kind)), id = card->mod.id, query](const std::string& notice,
+                                                                                          SettingsUndo undoable) {
         // Next turn of the interface: the button that asked for it is still in its own click.
-        TryEnqueueUi(dispatching::DispatcherQueue::GetForCurrentThread(), [owner, weak, kind, id, query, notice]() {
+        TryEnqueueUi(dispatching::DispatcherQueue::GetForCurrentThread(), [owner, weak, kind, id, query, notice, undoable]() {
             try {
                 std::shared_ptr<SettingsCard> live = weak.lock();
                 std::optional<uirender::ModEntry> fresh = uirender::ElementSettings(owner->kit, kind, id);
                 if (!live || !fresh) return;
+                live->undoable = undoable;
                 FillSettings(*owner, live, std::move(*fresh), query);
                 RefreshReach(*owner);
                 if (!notice.empty()) SayUnder(*live, notice);

@@ -1462,6 +1462,27 @@ TEST_CASE(UiRender_ChangingSeveralElementValuesWritesAllOfThemOnceOrNone) {
     CHECK(ReadFile(kit / "reload.txt") == "restart clock\n");
 }
 
+TEST_CASE(UiRender_UndoingAResetPutsBackOnlyWhatItTookOut) {
+    ampify::test::ScratchDir kit("element-values-undo");
+    WriteManifest(kit / "themes" / "glass",
+                  {.id = "glass", .name = "Glass", .kind = "theme", .author = "x", .description = "d", .script = false,
+                   .extra = R"("colors":"colors.ini","settings":[)"
+                   R"({"key":"radius","label":"Radius","type":"number","min":0,"max":40,"default":24},)"
+                   R"({"key":"grow","label":"Grow","type":"toggle","default":true}])"});
+    WriteFile(kit / "themes" / "glass" / "colors.ini", "[Base]\nmain = 000000\n");
+    WriteFile(kit / "settings.txt", "theme.active = glass\nthemes.glass.radius = 36\n");
+    std::string error;
+    ElementValues before;
+
+    CHECK(ResetElementValues(kit, "theme", "glass", {}, error, &before));
+    CHECK(before == ElementValues({{"radius", "36"}, {"grow", std::nullopt}}));
+    CHECK(PutBackElementValues(kit, "theme", "glass", before, error));
+
+    const std::string text = ReadFile(kit / "settings.txt");
+    CHECK(text.find("themes.glass.radius = 36") != std::string::npos);
+    CHECK(text.find("themes.glass.grow") == std::string::npos);
+}
+
 TEST_CASE(UiRender_ResettingElementSettingsRemovesTheirKeysFromTheFile) {
     ampify::test::ScratchDir kit("element-values-reset");
     WriteManifest(kit / "themes" / "glass",

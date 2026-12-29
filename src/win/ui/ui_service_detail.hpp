@@ -476,9 +476,18 @@ struct ReachParts {
 // What the sliders of a card have yet to write, by setting: each one waits for its hand to rest.
 using PendingWrites = std::map<std::string, std::function<void()>>;
 
+// What Undo puts back on a card. A single Reset turns into its own Undo, for its row may be far from the toolbar: `key`
+// names it. Empty after a Reset all or an Import, undone beside their line.
+struct SettingsUndo {
+    std::string key;
+    uirender::ElementValues before;
+};
+
 struct SettingsCard {
     controls::StackPanel panel{nullptr};
     controls::TextBlock status{nullptr};
+    controls::Button undo{nullptr};  // in the toolbar, after a Reset all or an Import
+    SettingsUndo undoable;           // what the last of them, or of the Resets, took out
     uirender::ModEntry mod;                          // the element as settings.txt held it at the last change
     std::map<std::string, controls::Button> resets;  // each setting's Reset, by key
     std::map<std::string, ReachParts> reach;         // each setting's row, by key
@@ -652,7 +661,7 @@ void OpenKitFolder(const std::filesystem::path& kit);
 // Export and import of one element's settings, as a file and through the clipboard (ui_service_settings_io.cpp).
 // `say` shows a short line under the card; `refresh` builds the card again from settings.txt, then shows its line.
 using SettingsSay = std::function<void(const std::string&)>;
-using SettingsRefresh = std::function<void(const std::string&)>;
+using SettingsRefresh = std::function<void(const std::string& notice, SettingsUndo undoable)>;
 void ExportElementSettings(UiService::Shared& shared, const uirender::ModEntry& mod, const SettingsSay& say);
 void ImportElementSettings(UiService::Shared& shared, const uirender::ModEntry& mod, const SettingsRefresh& refresh,
                            const SettingsSay& say);

@@ -316,14 +316,36 @@ bool ChangeElementSetting(const fs::path& kit, std::string_view kind, const std:
     return SetElementSetting(kit, element->Ref(), key, *accepted, error);
 }
 
+namespace {
+
+// One write for all of them, so an extension restarts once and a theme applies once.
+bool WriteElementValues(const fs::path& kit, const ModEntry& element, const ElementValues& values, std::string& error,
+                        ElementValues* before) {
+    const std::string prefix = element.Ref().SettingsPrefix();
+    const bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
+        for (const auto& [key, value] : values) {
+            if (before) (*before)[key] = settings.Get(prefix + key);
+            if (value) {
+                settings.Set(prefix + key, OneLine(*value));
+            } else {
+                settings.Remove(prefix + key);
+            }
+        }
+    }, error);
+    if (!written || element.kind != ElementKind::Extension) return written;
+    return RequestRestart(kit, element.id, error);
+}
+
+}  // namespace
+
 bool ChangeElementValues(const fs::path& kit, std::string_view kind, const std::string& id,
-                         const std::map<std::string, std::string>& values, std::string& error) {
+                         const std::map<std::string, std::string>& values, std::string& error, ElementValues* before) {
     std::optional<ModEntry> element = ElementSettings(kit, kind, id);
     if (!element) {
         error = "no installed " + std::string(kind) + " \"" + id + "\" declares settings";
         return false;
     }
-    std::map<std::string, std::string> accepted;
+    ElementValues accepted;
     for (const auto& [key, value] : values) {
         auto spec = std::find_if(element->settings.begin(), element->settings.end(),
                                  [&key](const SettingSpec& candidate) { return candidate.key == key; });
@@ -338,17 +360,11 @@ bool ChangeElementValues(const fs::path& kit, std::string_view kind, const std::
         }
         accepted[key] = *fit;
     }
-    // One write for all of them, so an extension restarts once and a theme applies once.
-    std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
-        for (const auto& [key, value] : accepted) settings.Set(prefix + key, OneLine(value));
-    }, error);
-    if (!written || element->kind != ElementKind::Extension) return written;
-    return RequestRestart(kit, id, error);
+    return WriteElementValues(kit, *element, accepted, error, before);
 }
 
 bool ResetElementValues(const fs::path& kit, std::string_view kind, const std::string& id,
-                        const std::vector<std::string>& keys, std::string& error) {
+                        const std::vector<std::string>& keys, std::string& error, ElementValues* before) {
     std::optional<ModEntry> element = ElementSettings(kit, kind, id);
     if (!element) {
         error = "no installed " + std::string(kind) + " \"" + id + "\" declares settings";
@@ -366,12 +382,19 @@ bool ResetElementValues(const fs::path& kit, std::string_view kind, const std::s
             return false;
         }
     }
-    std::string prefix = element->Ref().SettingsPrefix();
-    bool written = Settings::UpdateFile(kit / kSettingsFile, [&](Settings& settings) {
-        for (const std::string& key : removed) settings.Remove(prefix + key);
-    }, error);
-    if (!written || element->kind != ElementKind::Extension) return written;
-    return RequestRestart(kit, id, error);
+    ElementValues defaults;
+    for (const std::string& key : removed) defaults[key] = std::nullopt;
+    return WriteElementValues(kit, *element, defaults, error, before);
+}
+
+bool PutBackElementValues(const fs::path& kit, std::string_view kind, const std::string& id,
+                          const ElementValues& before, std::string& error) {
+    const std::optional<ModEntry> element = ElementSettings(kit, kind, id);
+    if (!element) {
+        error = "no installed " + std::string(kind) + " \"" + id + "\" declares settings";
+        return false;
+    }
+    return WriteElementValues(kit, *element, before, error, nullptr);
 }
 
 }  // namespace ampify::uirender

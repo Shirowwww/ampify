@@ -116,13 +116,14 @@ void ImportElementSettings(UiService::Shared& shared, const uirender::ModEntry& 
         return;
     }
     std::string error;
-    if (!uirender::ChangeElementValues(shared.kit, kind, mod.id, *values, error)) {
+    uirender::ElementValues before;
+    if (!uirender::ChangeElementValues(shared.kit, kind, mod.id, *values, error, &before)) {
         refuse(i18n::Text("settings.importFailed", {{"error", error}}));
         return;
     }
     std::string done = i18n::Text("settings.imported", {{"name", mod.NameIn(i18n::Language())}});
     shared.journal.Write(done);
-    refresh(done);
+    refresh(done, {{}, std::move(before)});
 }
 
 }  // namespace ampify::win::ui_service_detail

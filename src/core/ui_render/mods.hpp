@@ -99,14 +99,22 @@ std::optional<ModEntry> ElementSettings(const std::filesystem::path& kit, std::s
 bool ChangeElementSetting(const std::filesystem::path& kit, std::string_view kind, const std::string& id,
                           const std::string& key, const std::string& value, std::string& error);
 
-// The same for several settings of one element at once (Reset all, Import): every value is checked first, and when one
-// does not fit nothing is written. One write, so an extension restarts once.
+// What settings.txt held for some settings of one element, for Undo: nothing for a setting at its default.
+using ElementValues = std::map<std::string, std::optional<std::string>>;
+
+// The same for several settings of one element at once (Import): every value is checked first, and when one does not
+// fit nothing is written. One write, so an extension restarts once. `before` gets what they were.
 bool ChangeElementValues(const std::filesystem::path& kit, std::string_view kind, const std::string& id,
-                         const std::map<std::string, std::string>& values, std::string& error);
+                         const std::map<std::string, std::string>& values, std::string& error,
+                         ElementValues* before = nullptr);
 
 // Reset and Reset all: the settings `keys` (every declared one when empty) leave settings.txt, so they take their
 // manifest default and follow it if a new version changes it. One write; an extension restarts once.
 bool ResetElementValues(const std::filesystem::path& kit, std::string_view kind, const std::string& id,
-                        const std::vector<std::string>& keys, std::string& error);
+                        const std::vector<std::string>& keys, std::string& error, ElementValues* before = nullptr);
+
+// Undo: the settings of `before` as they were, the others left as they are now. One write; an extension restarts once.
+bool PutBackElementValues(const std::filesystem::path& kit, std::string_view kind, const std::string& id,
+                          const ElementValues& before, std::string& error);
 
 }  // namespace ampify::uirender

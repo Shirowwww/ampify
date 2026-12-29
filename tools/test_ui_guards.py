@@ -123,16 +123,16 @@ class AResetIsTheLastWord(unittest.TestCase):
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
         slider = body_at(text, text.index("xaml::FrameworkElement SettingSlider("))
         self.assertIn("pending->extract(key)", slider)  # at rest, only what a reset has left there
-        reset = body_at(text, text.index("controls::Button ResetButton("))
+        reset = body_at(text, text.index("void ResetOne("))
         self.assertLess(reset.index("pending->erase(key);"), reset.index("ResetElementValues("))
         self.assertRegex(text, r"pending->clear\(\);\s+ResetAll\(")
 
     def test_a_reset_keeps_the_change_of_another_slider(self):
         # The mark was the whole card's: a slider moved just before the Reset of another setting lost its value.
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_mods.cpp"]
-        reset = body_at(text, text.index("controls::Button ResetButton("))
-        self.assertLess(reset.index("pending->erase(key);"), reset.index("WritePending(*pending);"))
-        self.assertLess(reset.index("WritePending(*pending);"), reset.index("refresh("))
+        reset = body_at(text, text.index("void ResetOne("))
+        self.assertLess(reset.index("pending->erase(key);"), reset.index("WritePending(*card.pending);"))
+        self.assertLess(reset.index("WritePending(*card.pending);"), reset.index("refresh("))
 
     def test_the_sliders_made_after_a_reset_write_again(self):
         # They shared the mark of those it replaced: no slider of the card saved anything until the page was built again.
