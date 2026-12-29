@@ -1671,6 +1671,24 @@ TEST_CASE(Theme_AcrylicSurfacesTakeTheCardColour) {
     CHECK(ResourceValue(clear, "AcrylicInAppFillColorDefaultBrush") == "ABSENT");
 }
 
+TEST_CASE(Theme_RaisedSurfacesTakeTheThemesLightestSurface) {
+    MemoryFiles files;
+    files.files["colors.ini"] = "[Dark]\nApplicationPageBackgroundThemeBrush = 1A1B26\n"
+                                "CardBackgroundFillColorDefaultBrush = 292E42\nControlFillColorDefaultBrush = 3B4261\n\n"
+                                "[Light]\nApplicationPageBackgroundThemeBrush = EFF1F5\n"
+                                "CardBackgroundFillColorDefaultBrush = CCD0DA\nControlFillColorDefaultBrush = BCC0CC\n\n"
+                                "[Veil]\nApplicationPageBackgroundThemeBrush = 000000\n"
+                                "CardBackgroundFillColorDefaultBrush = 33FFFFFF\n\n"
+                                "[Clear]\nApplicationPageBackgroundThemeBrush = 80000000\n";
+
+    for (const char* key : {"ControlSolidFillColorDefaultBrush", "SolidBackgroundFillColorQuinaryBrush"}) {
+        CHECK(ResourceValue(Load(files, {"Dark", nullptr, {}}), key) == "#FF3B4261");
+        CHECK(ResourceValue(Load(files, {"Light", nullptr, {}}), key) == "#FFEFF1F5");
+        CHECK(ResourceValue(Load(files, {"Veil", nullptr, {}}), key) == "#FF333333");  // laid over the page: solid
+        CHECK(ResourceValue(Load(files, {"Clear", nullptr, {}}), key) == "ABSENT");
+    }
+}
+
 TEST_CASE(Theme_DialogsTakeThePageAndCardColours) {
     MemoryFiles files;
     files.files["colors.ini"] = "[Solid]\nSolidBackgroundFillColorBaseBrush = 0A0F1C\n"

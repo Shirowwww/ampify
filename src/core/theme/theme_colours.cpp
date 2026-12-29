@@ -222,6 +222,25 @@ void DefineAcrylicSurfaces(Colours& colours, const std::set<std::string>& owned)
     }
 }
 
+// What is lifted over the page (a slider's thumb, the menu and the held tile of Ampify's order board) stayed in Fluent's
+// solid grey or white. It takes the lightest of the theme's surfaces, each laid over the one before: page, card, control.
+void DefineRaisedSurfaces(Colours& colours, const std::set<std::string>& owned) {
+    const Theme& theme = colours.theme;
+    constexpr const char* kPage = "ApplicationPageBackgroundThemeBrush";
+    std::optional<Argb> under = theme.palette.Find(kPage);
+    if (!under || under->a != 0xFF) return;
+    Argb raised = *under;
+    for (const char* key : {"CardBackgroundFillColorDefaultBrush", "ControlFillColorDefaultBrush"}) {
+        const std::optional<Argb> over = theme.palette.Find(key);
+        if (!over) continue;
+        under = Blend(*under, *over, over->a / 255.0);
+        if (RelativeLuminance(*under) > RelativeLuminance(raised)) raised = *under;
+    }
+    for (const char* key : {"ControlSolidFillColorDefaultBrush", "SolidBackgroundFillColorQuinaryBrush"}) {
+        DefineDerived(colours, owned, kPage, key, raised);
+    }
+}
+
 // WinUI fixes a dialog's colours as its dictionaries load, so Apple Music's dialogs and Ampify's stayed grey in every
 // theme. The theme's page is behind their buttons, its card under their content, as in its menus. Without an opaque card,
 // WinUI's own veil stays over the page's colour.
@@ -310,7 +329,8 @@ void DefineDerivedColors(Colours& colours) {
     std::vector<std::string> keys = XamlKeys(colours.theme.resourceDictionary);
     std::set<std::string> owned(keys.begin(), keys.end());
     for (auto define : {DefineAccentStates, DefineTextOnAccent, DefineAccentControls, DefineSelectedRows,
-                        DefineAcrylicSurfaces, DefineDialogs, DefinePageHeaderFrost, DefineAppleSecondaryText}) {
+                        DefineAcrylicSurfaces, DefineRaisedSurfaces, DefineDialogs, DefinePageHeaderFrost,
+                        DefineAppleSecondaryText}) {
         define(colours, owned);
     }
 }
