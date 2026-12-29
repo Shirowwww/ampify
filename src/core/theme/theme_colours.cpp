@@ -113,6 +113,7 @@ void DefineAccentControls(Colours& colours, const std::set<std::string>& owned) 
         {"AccentButtonBackground", kAccent, 1.0},
         {"AccentButtonBackgroundPointerOver", kHover, 1.0},
         {"AccentButtonBackgroundPressed", kPressed, 1.0},
+        {"AccentButtonBackgroundDisabled", kAccent, kDisabled},
         {"AccentButtonForeground", kOnAccent, 1.0},
         {"AccentButtonForegroundPointerOver", kOnAccent, 1.0},
         {"AccentButtonForegroundPressed", kOnAccent, 1.0},

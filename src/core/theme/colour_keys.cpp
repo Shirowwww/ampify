@@ -20,6 +20,7 @@ constexpr std::string_view kColourKeys[] = {
     "AccentAcrylicInAppFillColorBaseBrush",
     "AccentAcrylicInAppFillColorDefaultBrush",
     "AccentButtonBackground",
+    "AccentButtonBackgroundDisabled",
     "AccentButtonBackgroundPointerOver",
     "AccentButtonBackgroundPressed",
     "AccentButtonBorderBrush",
