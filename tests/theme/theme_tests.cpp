@@ -4974,10 +4974,10 @@ std::vector<double> Sides(const std::string& thickness) {
     return sides;
 }
 
-th::Theme CentreBar(const std::string& extra = {}) {
+th::Theme CentreBar(const std::string& extra = {}, const th::LoadOptions& options = {}) {
     MemoryFiles files;
     files.files["user.css"] = extra + "@import \"ampify:bottom-bar\";\n@import \"ampify:centre-bar\";\n";
-    return Load(files);
+    return Load(files, options);
 }
 
 constexpr double kBarWidths[] = {1800, 1500, 1200, 1000, 900};
@@ -5003,7 +5003,7 @@ TEST_CASE(Builtins_CentreBarPutsTheElapsedTimeAtTheLinesStart) {
         std::vector<double> line = Sides(ValueAtWidth(theme, ".scrubber", "Margin", width));
         std::vector<double> elapsed = Sides(ValueAtWidth(theme, ".current-time", "Margin", width));
         CHECK(line[0] == line[2]);
-        CHECK(line[0] * 2 == elapsed[0] + 44);
+        CHECK(line[0] * 2 == elapsed[0] + 40);
     }
 }
 
@@ -5032,7 +5032,22 @@ TEST_CASE(Builtins_CentreBarKeepsTheLineAndTimesClearOfTheSong) {
 
 TEST_CASE(Builtins_CentreBarFollowsTheSongWidthOfTheTheme) {
     th::Theme theme = CentreBar(":root { --song-width-folded: 330; }\n");
-    CHECK(Sides(ValueAtWidth(theme, ".current-time", "Margin", 1200))[0] == 330 + 8 + 16);
+    CHECK(Sides(ValueAtWidth(theme, ".current-time", "Margin", 1200))[0] == 330 + 8 + 12);
+}
+
+// The bar is the window less a gap on each side; the line is what the song, the times and their mirror leave of it.
+double CentredLine(const th::Theme& theme, double width) {
+    return width - 2 * 8 - 4 * Sides(ValueAtWidth(theme, ".scrubber", "Margin", width))[0];
+}
+
+TEST_CASE(Builtins_CentreBarKeepsALongEnoughLineAtEveryWidth) {
+    th::Theme theme = CentreBar();
+    for (double width = 961; width <= 1900; width += 1) CHECK(CentredLine(theme, width) >= 0.2 * width);
+    // The song's room at its widest: the line stays as wide as the buttons over it.
+    th::LoadOptions options;
+    options.songRoom = "widest";
+    th::Theme widest = CentreBar("", options);
+    for (double width = 861; width <= 1900; width += 1) CHECK(CentredLine(widest, width) >= 150);
 }
 
 // Apple Music shows the times only while the pointer is over the song; under the buttons both always show, the

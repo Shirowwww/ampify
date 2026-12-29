@@ -90,6 +90,7 @@
 @setting bar-position = Centred {
     :root {
         --artwork-size: var(--setting-artwork-size);
+        --line-inset: 240;  /* the display has no box: the line starts under the song's names, in a bar narrower than the window */
     }
     .lcd-artwork-image,
     .lcd-placeholder {

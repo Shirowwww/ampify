@@ -65,6 +65,10 @@ listening in a new way.
 - Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
 - With the playback bar at the bottom, the buttons on the right take no more room than the song on the left. The last ones
   go to the "..." menu, and Settings > Look sets which come first.
+- With the buttons centred at the bottom, the progress line is longer, most of all in a narrow window, and a song given more
+  room in the settings no longer squeezes it out.
+- The playback bar at the bottom stays centred while the window grows. It stood to the right for three seconds when the
+  sidebar opened.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.
 - In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
 - Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put
