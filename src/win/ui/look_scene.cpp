@@ -30,6 +30,7 @@ namespace shapes = xaml::Shapes;
 constexpr double kDrawnWidth = 340;       // the width the sizes below are thought at
 constexpr double kProportion = 0.68;      // the height for that width
 constexpr double kWindowWidth = 1360;     // of the window it stands for
+constexpr double kMiniScale = 0.68;       // of the mini player, drawn larger than the main window
 constexpr auto kMove = std::chrono::milliseconds(320);
 constexpr auto kTurn = std::chrono::milliseconds(220);
 
@@ -236,25 +237,28 @@ void LookScene::DrawFullScreen() {
     track.Child(played);
 }
 
+// Apple's mini player is the same in every theme: the cover's colours behind white words, in a window of 350 by 153.
 void LookScene::DrawMini() {
-    const double u = m_unit;
-    const Inks& ink = *m_inks;
-    controls::Border desk = Box(m_mini, 0, 0, m_width, m_height, 0,
-                                media::SolidColorBrush(winrt::Windows::UI::Color{255, 0x4A, 0x55, 0x68}));
+    const double u = m_unit * kMiniScale;  // a pixel of that window
+    Box(m_mini, 0, 0, m_width, m_height, 0, media::SolidColorBrush(winrt::Windows::UI::Color{255, 0x4A, 0x55, 0x68}));
+    controls::Border window = Box(m_mini, (m_width - 350 * u) / 2, (m_height - 153 * u) / 2, 350 * u, 153 * u, 8 * u,
+                                  CoverBrush());
+    controls::Border veil;
+    veil.CornerRadius(Round(8 * u));
+    veil.Background(media::SolidColorBrush(winrt::Windows::UI::Color{0x99, 0, 0, 0}));
+    window.Child(veil);
     controls::Grid inside;
-    m_card = Panel(m_mini, ink.window, inside);
-    const double width = 236 * u;
-    const double height = 88 * u;
-    m_card.Width(width);
-    m_card.Height(height);
-    m_card.Margin(At((m_width - width) / 2, (m_height - height) / 2));
-    Cover(inside, 12 * u, 12 * u, 64 * u, 4 * u);
-    Box(inside, 90 * u, 18 * u, 84 * u, 7 * u, 3 * u, ink.text, 0.92);
-    Box(inside, 90 * u, 31 * u, 56 * u, 5 * u, 2.5 * u, ink.muted, 0.85);
-    Box(inside, 90 * u, 47 * u, 130 * u, 3 * u, 1.5 * u, ink.faint);
-    Box(inside, 90 * u, 47 * u, 54 * u, 3 * u, 1.5 * u, ink.accent);
-    Play(inside, 149 * u, 60 * u, 13 * u, ink.text);
-    for (double x : {122.0, 184.0}) Box(inside, x * u, 63 * u, 8 * u, 7 * u, 2 * u, ink.text, 0.55);
+    veil.Child(inside);
+    const media::SolidColorBrush white(winrt::Windows::UI::Color{255, 255, 255, 255});
+    Cover(inside, 16 * u, 16 * u, 60 * u, 4 * u);
+    Box(inside, 116 * u, 32 * u, 118 * u, 9 * u, 4 * u, white, 0.95);
+    Box(inside, 132 * u, 50 * u, 86 * u, 7 * u, 3.5 * u, white, 0.6);
+    Box(inside, 70 * u, 94 * u, 210 * u, 4 * u, 2 * u, white, 0.3);
+    Box(inside, 70 * u, 94 * u, 88 * u, 4 * u, 2 * u, white, 0.95);
+    for (double x : {26.0, 302.0}) Box(inside, x * u, 93 * u, 22 * u, 6 * u, 3 * u, white, 0.5);
+    for (double x : {168.0, 178.0}) Box(inside, x * u, 113 * u, 5 * u, 20 * u, 2 * u, white, 0.95);
+    for (double x : {128.0, 208.0}) Box(inside, x * u, 118 * u, 16 * u, 10 * u, 3 * u, white, 0.9);
+    for (double x : {30.0, 74.0, 262.0, 306.0}) Box(inside, x * u, 118 * u, 14 * u, 10 * u, 3 * u, white, 0.5);
 }
 
 void LookScene::Paint(const theme::Look& look, const theme::SceneBoxes& boxes) {
@@ -272,7 +276,6 @@ void LookScene::Paint(const theme::Look& look, const theme::SceneBoxes& boxes) {
     Place(m_sidebar, boxes.sidebar, look.corner / m_scale * 1.6);  // a little rounder than to scale, to read this small
     Place(m_page, boxes.page, look.corner / m_scale * 1.6);
     Place(m_bar, boxes.bar, look.barCorner / m_scale * 1.6);
-    if (m_card) m_card.CornerRadius(Round((3 + look.corner / m_scale) * m_unit));
 }
 
 void LookScene::Show(const theme::Look& look) {

@@ -120,7 +120,7 @@ fr:
   kind_extension: Extension
   kind_app: App
   shelves:
-    player: "Plein écran et mini lecteur"
+    player: "Plein écran et mini-lecteur"
     playbar: "Barre de lecture"
     artwork: "Pochettes et couleurs"
     lyrics: "Paroles"

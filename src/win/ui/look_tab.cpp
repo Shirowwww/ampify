@@ -118,6 +118,9 @@ xaml::FrameworkElement LookTab::ViewBar() {
     const std::pair<LookScene::View, const char*> views[] = {{LookScene::View::Album, "look.view.album"},
                                                              {LookScene::View::FullScreen, "look.view.full"},
                                                              {LookScene::View::Mini, "look.view.mini"}};
+    // Kept from one page to the next: a theme that turns the window light or dark has the page built again.
+    static LookScene::View chosen = LookScene::View::Album;
+    m_scene->Turn(chosen);
     auto lights = std::make_shared<std::vector<xaml::UIElement>>();
     for (const auto& [view, textKey] : views) {
         const std::string label = i18n::Text(textKey);
@@ -127,7 +130,7 @@ xaml::FrameworkElement LookTab::ViewBar() {
                                              L" CornerRadius='6' Background='{ThemeResource SubtleFillColorSecondaryBrush}'/>")
                                      .try_as<controls::Border>();
         if (!light) light = controls::Border();
-        light.Opacity(lights->empty() ? 1 : 0);
+        light.Opacity(view == chosen ? 1 : 0);
         face.Children().Append(light);
         controls::TextBlock text = MakeText(Wide(label).c_str(), "body", false);
         text.Margin(xaml::Thickness{10, 5, 10, 6});
@@ -137,6 +140,7 @@ xaml::FrameworkElement LookTab::ViewBar() {
         button.Click([weak = m_scene->weak_from_this(), lights, view = view, index = lights->size()](
                          IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
             try {
+                chosen = view;
                 if (auto scene = weak.lock()) scene->Turn(view);
                 for (std::size_t other = 0; other < lights->size(); other++) {
                     motion::FadeTo((*lights)[other], other == index ? 1.0 : 0.0, motion::kSwitch);

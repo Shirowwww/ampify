@@ -78,7 +78,7 @@ Ampify.i18n.define({
     "intro.extension": "Une extension ajoute une fonction à Apple Music. Elle liste ce qu'elle a le droit de faire avant que vous l'activiez.",
     "intro.app": "Une app est une page à part dans Apple Music, avec son entrée dans la barre latérale.",
     "intro.snippet": "Un snippet est une petite retouche d'apparence, à activer en plus d'un thème. Quelques-uns ont besoin de code : ils listent d'abord ce qu'ils ont le droit de faire.",
-    "shelf.player": "Plein écran et mini lecteur", "shelf.playbar": "Barre de lecture", "shelf.artwork": "Pochettes et couleurs", "shelf.lyrics": "Paroles", "shelf.window": "Pages et barre latérale",
+    "shelf.player": "Plein écran et mini-lecteur", "shelf.playbar": "Barre de lecture", "shelf.artwork": "Pochettes et couleurs", "shelf.lyrics": "Paroles", "shelf.window": "Pages et barre latérale",
     "shelf.sound": "Son et lecture", "shelf.queue": "Ce qui passe ensuite", "shelf.sharing": "Bibliothèque et partage", "shelf.developer": "Développeurs", "shelf.other": "Autres",
     "intro.developer": "Des exemples pour qui crée des extensions : de petits morceaux de code à lire pour démarrer. Ils n'ajoutent presque rien à Apple Music.",
     "broken.title": "Pourquoi il ne se charge pas",

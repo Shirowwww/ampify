@@ -65,7 +65,7 @@ garde uni. [Pochettes en rythme](../market/artwork-beat.html) fait battre la poc
 - [Chanter](../market/sing.html) : un mode karaoké qui baisse la voix du chanteur.
 - [Panneau du morceau](../market/song-panel.html) : paroles, tempo, tonalité et crédits à côté de la page ouverte.
 - [Signets](../market/bookmarks.html) : marque un instant d'un morceau et le rejoue à partir de là.
-- [Mini-lecteur](../market/mini-player.html) : le mini lecteur d'Apple derrière un raccourci.
+- [Mini-lecteur](../market/mini-player.html) : le mini-lecteur d'Apple derrière un raccourci.
 - [Minuterie de veille](../market/sleep-timer.html), [boucle A-B](../market/ab-loop.html),
   [vitesse de lecture](../market/playback-speed.html) et [raccourcis clavier](../market/keyboard-skip.html).
 - [Badge Lossless haute qualité](../market/hi-res-badge.html) : distingue les morceaux Hi-Res des simples Lossless.

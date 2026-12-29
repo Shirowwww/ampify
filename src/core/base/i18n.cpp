@@ -663,7 +663,7 @@ constexpr Message kKitFr[] = {
     {"look.scene", "Aperçu"},
     {"look.view.album", "Album"},
     {"look.view.full", "Plein écran"},
-    {"look.view.mini", "Mini lecteur"},
+    {"look.view.mini", "Mini-lecteur"},
     {"look.undo", "Annuler"},
     {"look.asTheme", "Selon le thème"},
     {"look.top", "En haut"},

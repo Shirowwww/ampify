@@ -49,7 +49,6 @@ private:
     winrt::Microsoft::UI::Xaml::Controls::Border m_sidebar{nullptr};
     winrt::Microsoft::UI::Xaml::Controls::Border m_page{nullptr};
     winrt::Microsoft::UI::Xaml::Controls::Border m_bar{nullptr};
-    winrt::Microsoft::UI::Xaml::Controls::Border m_card{nullptr};
     winrt::Microsoft::UI::Xaml::FrameworkElement m_under{nullptr};   // the line under the buttons, bar centred
     winrt::Microsoft::UI::Xaml::FrameworkElement m_beside{nullptr};  // the line beside them
     std::shared_ptr<Inks> m_inks;

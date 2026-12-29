@@ -20,6 +20,7 @@ listening in a new way.
 - Put the sidebar, your playlists and the playback bar's buttons in your own order on a small drawing of Apple Music, with
   its icons: the sidebar down the left, the buttons along the bottom. Drag one, or move it with the arrow keys, and Apple
   Music follows at once. What the bar has no room for is in its "…" menu. One button gives Apple's order back.
+- The Look tab's mini player is drawn as the real one: the cover's colors and white controls, whatever the theme.
 - The icons of the folded sidebar stay whole after you move an entry. They were cut on the right.
 - The first time Apple Music opens with Ampify, you pick its look from pictures: Apple's own or one of five themes, with a
   larger preview beside them.
