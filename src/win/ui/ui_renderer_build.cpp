@@ -22,6 +22,7 @@ struct XamlRenderer::Makers {
 
     static Maker For(const std::string& type);
     static std::function<bool()> Answers(const Callback& callbacks);
+    static void KeepTap(const xaml::UIElement& control);
     static void ClickOnKeys(const Callback& callbacks, const xaml::UIElement& element);
     static void LightUp(Mounted& mounted, const Callback& callbacks, const controls::Border& card);
     static Made Container(Mounted& mounted, const RenderNode& node, const StyleProbe& probe, const Callback& callbacks);
@@ -97,6 +98,11 @@ constexpr float kPressedImage = 0.97f;
 
 std::function<bool()> XamlRenderer::Makers::Answers(const Callback& callbacks) {
     return [callbacks] { return callbacks->onClick > 0 && !callbacks->ownScale; };
+}
+
+// WinUI's controls act on the press and let the tap go up: a button inside a clickable card did its work and the card's.
+void XamlRenderer::Makers::KeepTap(const xaml::UIElement& control) {
+    control.Tapped([](IInspectable const&, xaml::Input::TappedRoutedEventArgs const& args) noexcept { args.Handled(true); });
 }
 
 // A card, picture or icon that answers a click answers Enter and Space too, once Tab reaches it (SetAttributes).
@@ -231,6 +237,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Text(Mounted& mounted, const Re
 XamlRenderer::Makers::Made XamlRenderer::Makers::Button(Mounted&, const RenderNode&, const StyleProbe&,
                                                          const Callback& callbacks) {
     controls::Button button;
+    KeepTap(button);
     button.Click([callbacks](IInspectable const&, xaml::RoutedEventArgs const&) noexcept { callbacks->Fire(true, {}); });
     return {button, button};
 }
@@ -247,6 +254,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Toggle(Mounted& mounted, const 
     toggle.HorizontalAlignment(xaml::HorizontalAlignment::Right);
     toggle.MinWidth(0);
     controls::Grid::SetColumn(toggle, 1);
+    KeepTap(toggle);
     grid.Children().Append(label);
     grid.Children().Append(toggle);
     toggle.Toggled([callbacks](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
@@ -265,6 +273,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Slider(Mounted&, const RenderNo
                                                          const Callback& callbacks) {
     controls::Slider slider;
     if (probe.slider) slider.Style(probe.slider);
+    KeepTap(slider);
     slider.ValueChanged([callbacks](IInspectable const& sender, primitives::RangeBaseValueChangedEventArgs const& args) noexcept {
         try {
             ShowSliderValue(sender.as<controls::Slider>());
@@ -280,6 +289,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::TextField(Mounted&, const Rende
                                                             const Callback& callbacks) {
     controls::TextBox box;
     if (probe.textBox) box.Style(probe.textBox);
+    KeepTap(box);
     box.TextChanged([callbacks](IInspectable const& sender, controls::TextChangedEventArgs const&) noexcept {
         try {
             callbacks->Fire(false, Json(Utf8(sender.as<controls::TextBox>().Text())).Dump());
@@ -295,6 +305,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Dropdown(Mounted&, const Render
     controls::ComboBox combo;
     if (probe.comboBox) combo.Style(probe.comboBox);
     combo.MinWidth(200);
+    KeepTap(combo);
     combo.SelectionChanged([callbacks](IInspectable const& sender, controls::SelectionChangedEventArgs const&) noexcept {
         try {
             auto item = sender.as<controls::ComboBox>().SelectedItem().try_as<controls::ComboBoxItem>();
@@ -364,6 +375,7 @@ XamlRenderer::Makers::Made XamlRenderer::Makers::Progress(Mounted&, const Render
 XamlRenderer::Makers::Made XamlRenderer::Makers::Checkbox(Mounted&, const RenderNode&, const StyleProbe&,
                                                            const Callback& callbacks) {
     controls::CheckBox box;
+    KeepTap(box);
     auto report = [callbacks](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
             auto checked = sender.as<controls::CheckBox>().IsChecked();

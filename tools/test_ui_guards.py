@@ -163,7 +163,31 @@ class AnAppPageStaysOverApples(unittest.TestCase):
         # Left to the next pass, it stayed lit 0.4 to 0.9 s at each of those songs.
         text = dict((os.path.basename(path), text) for path, text in sources())["ui_service_page_cover.cpp"]
         watch = body_at(text, text.index("{", text.index("void WatchCoveredEntry(")) + 1)
-        self.assertLess(watch.index("!= live->coveredEntry) return;"), watch.index("ClearSidebarSelection("))
+        self.assertIn("PutOutCoveredEntry(", watch)
+        put_out = body_at(text, text.index("{", text.index("void PutOutCoveredEntry(")) + 1)
+        self.assertLess(put_out.index("!= owner->coveredEntry) return;"), put_out.index("ClearSidebarSelection("))
+
+    def test_the_sidebar_stays_open_when_apple_lights_its_entry(self):
+        # WinUI folds a pane over the page once an entry is selected: the sidebar closed as it opened on Ampify's pages.
+        # Opened again from the property alone, it stayed squashed, and opened and closed without end.
+        files = dict((os.path.basename(path), text) for path, text in sources())
+        cover = files["ui_service_page_cover.cpp"]
+        watch = body_at(cover, cover.index("{", cover.index("void WatchCoveredEntry(")) + 1)
+        self.assertIn("coveredPane->EntrySelected(", watch)
+        self.assertIn("pane->Release()", body_at(cover, cover.index("{", cover.index("void UncoverApplePage(")) + 1))
+        hold = files["pane_hold.cpp"]
+        self.assertIn("args.Cancel(true)", body_at(hold, hold.index("{", hold.index("void PaneHold::Listen(")) + 1))
+        selected = body_at(hold, hold.index("{", hold.index("void PaneHold::EntrySelected(")) + 1)
+        self.assertLess(selected.index("m_spent) {"), selected.index("m_held = true"))
+
+
+class AControlInACardKeepsItsTap(unittest.TestCase):
+    def test_every_control_keeps_its_tap_from_its_card(self):
+        # "Play next" on a line of Play history also opened the song's album: the tap went up to the clickable card.
+        text = dict((os.path.basename(path), text) for path, text in sources())["ui_renderer_build.cpp"]
+        for maker in ("Button", "Toggle", "Slider", "TextField", "Dropdown", "Checkbox"):
+            start = text.index("XamlRenderer::Makers::%s(" % maker)
+            self.assertIn("KeepTap(", body_at(text, text.index("{", start) + 1), maker)
 
 
 class AMovedSidebarKeepsItsPageAndItsEntries(unittest.TestCase):
