@@ -1,8 +1,11 @@
 #include <cmath>
 #include <filesystem>
+#include <iostream>
+#include <sstream>
 #include <string>
 
 #include "../../src/core/base/settings_catalog.hpp"
+#include "../../src/core/theme/first_looks.hpp"
 #include "../../src/core/theme/look.hpp"
 #include "../../src/core/theme/theme.hpp"
 #include "../../src/core/theme/files.hpp"
@@ -180,4 +183,37 @@ TEST_CASE(Look_TheIdeasAllChangeWhatIsOnScreen) {
     // The bar at the bottom already: not proposed again.
     const Settings bottom = With({{ampify::kThemeActiveKey, "cupertino"}, {ampify::kPlaybarKey, "bottom"}});
     CHECK(th::LookIdeas(kit, bottom, true, 3).front().textKey == "idea.barTop");
+}
+
+namespace {
+
+// The row of first_looks.cpp for a look, to copy there when a theme changed.
+std::string RowOf(const th::Look& look) {
+    std::string row = std::string("Row(") + (look.dark ? "true" : "false") + ", {";
+    for (th::Argb color : {look.window, look.page, look.sidebar, look.bar, look.card, look.text, look.muted, look.accent}) {
+        row += "0x" + Hex(color).substr(3) + ", ";
+    }
+    row.resize(row.size() - 2);
+    const char* places[] = {"Top", "Bottom", "Centred"};
+    std::ostringstream sizes;
+    sizes << "}, {" << look.gap << ", " << look.corner << ", " << look.barCorner << ", " << look.barShare << "}, BarPlace::"
+          << places[static_cast<int>(look.place)] << ")";
+    return row + sizes.str();
+}
+
+bool Alike(const th::Look& a, const th::Look& b) { return RowOf(a) == RowOf(b); }
+
+}  // namespace
+
+TEST_CASE(FirstLooks_ShowWhatTheThemesFilesGive) {
+    ScratchDir kit("first-looks");
+    CopyThemes(kit);
+    for (const th::FirstLook& first : th::FirstLooks()) {
+        for (bool systemDark : {true, false}) {
+            const th::Look real = th::ReadLook(kit, With(th::FirstLookChange({}, first, systemDark)), systemDark);
+            const bool same = Alike(real, first.For(systemDark));
+            if (!same) std::cerr << "first_looks.cpp, " << first.theme << (systemDark ? " dark: " : " light: ") << RowOf(real) << '\n';
+            CHECK(same);
+        }
+    }
 }

@@ -83,6 +83,13 @@ private:
     dispatching::DispatcherQueueTimer m_rest{nullptr};
 };
 
+// ui_service_settings_look.cpp: a picture that is a button, with the ring of the choice around it and its label under it,
+// and a scene as such a picture, in the proportions of the themes' own.
+LookTab::Option MakeTile(const std::string& id, const std::string& name, const std::string& label,
+                         const xaml::FrameworkElement& picture, bool centred);
+std::shared_ptr<LookScene> TileScene();
+xaml::FrameworkElement SceneTile(const std::shared_ptr<LookScene>& scene);
+
 }  // namespace ampify::win::ui_service_detail
 
 #endif  // AMPIFY_WITH_XAML

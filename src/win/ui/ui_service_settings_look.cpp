@@ -24,6 +24,7 @@ namespace ampify::win::ui_service_detail {
 namespace {
 
 constexpr double kPicture = 16.0 / 9;
+
 constexpr double kTileGap = 6;             // each tile has the room of its ring around it already
 constexpr double kAccentFieldWidth = 110;  // "#RRGGBB" with room to type
 constexpr std::size_t kIdeas = 3;
@@ -44,6 +45,8 @@ controls::Border Ring(double radius) {
     ring.CornerRadius(xaml::CornerRadius{radius, radius, radius, radius});
     return ring;
 }
+
+}  // namespace
 
 // A picture that is a button: `picture` with the ring of the choice around it, its label under it.
 Option MakeTile(const std::string& id, const std::string& name, const std::string& label,
@@ -77,12 +80,6 @@ Option MakeTile(const std::string& id, const std::string& name, const std::strin
     return option;
 }
 
-xaml::FrameworkElement TileGrid(const std::vector<Option>& options, int most, double least) {
-    std::vector<xaml::FrameworkElement> cells;
-    for (const Option& option : options) cells.push_back(option.button);
-    return MakeCells(cells, most, least, kTileGap);
-}
-
 // A scene as a tile's picture, in the proportions of the themes' own.
 xaml::FrameworkElement SceneTile(const std::shared_ptr<LookScene>& scene) {
     controls::Viewbox box;
@@ -93,6 +90,14 @@ xaml::FrameworkElement SceneTile(const std::shared_ptr<LookScene>& scene) {
 std::shared_ptr<LookScene> TileScene() {
     constexpr double kWidth = 340;
     return std::make_shared<LookScene>(kWidth, std::round(kWidth / kPicture));
+}
+
+namespace {
+
+xaml::FrameworkElement TileGrid(const std::vector<Option>& options, int most, double least) {
+    std::vector<xaml::FrameworkElement> cells;
+    for (const Option& option : options) cells.push_back(option.button);
+    return MakeCells(cells, most, least, kTileGap);
 }
 
 // What a tile's scene is drawn with whenever what its option does changes.

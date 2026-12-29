@@ -93,15 +93,21 @@ HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 
 #if defined(AMPIFY_WITH_XAML)
 // Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of the
-// changes since then once; the interface shows it as soon as the window is there (core/kit/whats_new.hpp).
+// changes since then once, or the choice of a look at the first start of all; the interface shows it as soon as the
+// window is there (core/kit/whats_new.hpp).
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
+    bool welcome = false;
+    ampify::Settings settings;
+    const bool known = settings.Load(kit / ampify::kSettingsFile);
     std::string previous, error;
-    bool written = ampify::Settings::UpdateFile(kit / ampify::kStateFile, [&due, &previous](ampify::Settings& state) {
+    bool written = ampify::Settings::UpdateFile(kit / ampify::kStateFile, [&](ampify::Settings& state) {
         ampify::NoteReleaseStart(state, ampify::kKitVersion);
         previous = state.GetString(ampify::kPreviousVersionKey, "");
         due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
         if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
+        welcome = known && ampify::WelcomeDue(state, settings);
+        if (welcome) state.Set(ampify::kWelcomeShownKey, "1");
     }, error);
     if (!written) {
         journal.Write("What's new: state.txt not written, " + error);  // tried again at the next start
@@ -110,6 +116,10 @@ void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, amp
     if (due && ampify::OpenReleaseNotes(model, ampify::kKitVersion, ampify::NotesSince(ampify::kReleaseNotes, previous))) {
         journal.Write("What's new: the changes from Ampify " + previous + " to " + std::string(ampify::kKitVersion) +
                       " shown after the update");
+    }
+    if (welcome) {
+        ampify::OpenWelcome(model);
+        journal.Write("Welcome: the choice of a look shown at the first start");
     }
 }
 #endif
@@ -129,7 +139,7 @@ void StartInterface(ampify::Journal& journal, [[maybe_unused]] const std::filesy
     NoteRelease(journal, kit, model);
     // Never destroyed: it holds XAML objects that may only be released on the interface thread.
     static auto* ui = new ampify::win::UiService(journal, kit, model, [target = &loader, notes = &model](const ampify::win::UiEvent& event) {
-        if (ampify::TakeReleaseNotesEvent(*notes, event.elementId, event.entry)) return;
+        if (ampify::TakeOwnPanelEvent(*notes, event.elementId, event.entry)) return;
         if (!event.entry.empty()) {
             target->DeliverEventTo(event.elementId, event.entry, event.valueJson);
             return;

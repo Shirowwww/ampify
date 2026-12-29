@@ -173,8 +173,8 @@ TEST_CASE(ThePanelOpenedAgainReplacesItselfAndLeavesWhenClosed) {
     CHECK(ampify::OpenReleaseNotes(model, "1.7.0", "- One change.\n"));
     REQUIRE(model.Popups().size() == 1);
 
-    CHECK(!ampify::TakeReleaseNotesEvent(model, "sing", "popupClose"));
-    CHECK(ampify::TakeReleaseNotesEvent(model, ampify::kReleaseNotesOwner, "popupClose"));
+    CHECK(!ampify::TakeOwnPanelEvent(model, "sing", "popupClose"));
+    CHECK(ampify::TakeOwnPanelEvent(model, ampify::kReleaseNotesOwner, "popupClose"));
 
     CHECK(model.Popups().empty());
 }
@@ -211,4 +211,25 @@ TEST_CASE(ACatalogNotReadChangesNothing) {
 
     CHECK(ampify::NoteCatalogIds(state, {}).empty());
     CHECK(state.GetString(ampify::kMarketNewKey, "") == "a");
+}
+
+TEST_CASE(Welcome_IsDueOnceAfterAFreshInstallOnly) {
+    Settings fresh, updated, asked, none, chosen;
+    ampify::NoteReleaseStart(fresh, "2.0.0");
+    updated.Set(ampify::kRanVersionKey, "1.9.8");
+    ampify::NoteReleaseStart(updated, "2.0.0");
+    asked.Set(ampify::kWelcomeShownKey, "1");
+    chosen.Set("theme.active", "glass");
+    CHECK(ampify::WelcomeDue(fresh, none));
+    CHECK(!ampify::WelcomeDue(updated, none));
+    CHECK(!ampify::WelcomeDue(asked, none));
+    CHECK(!ampify::WelcomeDue(fresh, chosen));
+}
+
+TEST_CASE(Welcome_LeavesTheModelOnceClosed) {
+    ampify::UiModel model;
+    ampify::OpenWelcome(model);
+    CHECK(model.Popups().size() == 1);
+    CHECK(ampify::TakeOwnPanelEvent(model, ampify::kWelcomeOwner, "popupClose"));
+    CHECK(model.Popups().empty());
 }

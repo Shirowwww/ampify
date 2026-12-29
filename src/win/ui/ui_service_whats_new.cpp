@@ -5,6 +5,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "whats_new_pictures.hpp"
+#include "wide_dialog.hpp"
 
 #include <cmath>
 #include <numbers>
@@ -35,12 +36,11 @@ namespace animation = media::Animation;
 using winrt::Windows::Foundation::Numerics::float2;
 using winrt::Windows::Foundation::Numerics::float3;
 
-constexpr double kWidth = 900, kHeight = 540, kCoverWidth = 372;
+constexpr double kHeight = 540, kCoverWidth = 372;
 constexpr std::size_t kFewTracks = 5;  // more stand closer together, in a taller panel
 constexpr double kTallHeight = 600;
 constexpr double kAloneWidth = 540;  // without the cover, in a narrow window
 constexpr double kNarrow = 780;
-constexpr double kWindowMargin = 24;
 constexpr double kVersionSize = 84;
 constexpr auto kStay = std::chrono::seconds(7);  // a highlight on screen before the next one
 constexpr double kDimmed = 0.58;                 // of the cover under a picture
@@ -91,16 +91,6 @@ theme::FluidLook CoverLook() {
     return look;
 }
 
-// Text of the list beside the cover, larger than a settings row's; `dim` for what explains.
-controls::TextBlock ListText(const std::string& text, double size, std::uint16_t weight, bool dim) {
-    controls::TextBlock block = MakeText(std::wstring(Wide(text)), "body", dim);
-    block.Opacity(1);  // the secondary brush is dim enough
-    block.FontSize(size);
-    block.LineHeight(std::round(size * 1.42));
-    block.FontWeight(winrt::Windows::UI::Text::FontWeight{weight});
-    return block;
-}
-
 // The big number of the release makes room for a picture, and comes back with the cover alone.
 void ShowPicture(const State& state, const ReleaseScene& scene) {
     constexpr float kSmall = 0.4f;
@@ -115,9 +105,6 @@ void ShowPicture(const State& state, const ReleaseScene& scene) {
     state->picture.Children().Append(picture);
     motion::Enter(state->picture, 14, std::chrono::milliseconds(350));
 }
-
-// Apple Music's text font, which its text styles carry and its button styles do not.
-media::FontFamily TextFont() { return ListText("", 14, 400, false).FontFamily(); }
 
 // --- the tracks ---
 
@@ -211,41 +198,22 @@ void GoTo(UiModel& model, const UiEventSink& sink, ReleaseTarget target) {
     if (sink) sink(UiEvent{kMarketplaceId, 0, false, "/marketplace", dispatch::kPageShow});
 }
 
-controls::Button PlainButton(const std::string& text) {
-    auto button = LoadXaml<controls::Button>(L"<Button " + std::wstring(kXmlns) +
-                                             L" Background='Transparent' BorderThickness='0' Padding='10,8,10,8' CornerRadius='6'/>");
-    if (!button) button = controls::Button();
-    button.FontFamily(TextFont());
-    if (!text.empty()) button.Content(winrt::box_value(Wide(text)));
-    return button;
-}
-
-controls::Grid TwoColumns(double first) {
-    controls::Grid grid;
-    controls::ColumnDefinition left, right;
-    left.Width(xaml::GridLength{first, xaml::GridUnitType::Pixel});
-    right.Width(xaml::GridLength{1, xaml::GridUnitType::Star});
-    grid.ColumnDefinitions().Append(left);
-    grid.ColumnDefinitions().Append(right);
-    return grid;
-}
-
 controls::StackPanel BuildTrack(UiService::Shared& shared, const State& state, const controls::ContentDialog& dialog,
                                 std::size_t index) {
     constexpr double kIndent = 34;
     const ReleaseHighlight& highlight = state->screen.highlights[index];
     Track track;
-    track.head = PlainButton("");
+    track.head = QuietButton("");
     track.head.HorizontalAlignment(xaml::HorizontalAlignment::Stretch);
     track.head.HorizontalContentAlignment(xaml::HorizontalAlignment::Stretch);
     const double above = state->screen.highlights.size() > kFewTracks ? 8 : 14;
     track.head.Padding(xaml::Thickness{8, above, 8, above});
     Name(track.head, "AMPIFY_WhatsNewTrack" + std::to_string(index + 1), highlight.title);
     controls::Grid line = TwoColumns(kIndent - 8);
-    track.number = ListText(std::to_string(index + 1), 15, 400, true);
+    track.number = PanelText(std::to_string(index + 1), 15, 400, true);
     track.number.VerticalAlignment(xaml::VerticalAlignment::Center);
     track.bars = PlayingBars();
-    controls::TextBlock title = ListText(highlight.title, 16, 600, false);
+    controls::TextBlock title = PanelText(highlight.title, 16, 600, false);
     title.VerticalAlignment(xaml::VerticalAlignment::Center);
     controls::Grid::SetColumn(title, 1);
     line.Children().Append(track.number);
@@ -261,7 +229,7 @@ controls::StackPanel BuildTrack(UiService::Shared& shared, const State& state, c
     controls::StackPanel more;
     more.Margin(xaml::Thickness{kIndent, 4, 12, 16});  // clear of the frame the keyboard draws around the head
     more.Spacing(8);
-    more.Children().Append(ListText(highlight.text, 14, 400, true));
+    more.Children().Append(PanelText(highlight.text, 14, 400, true));
     if (highlight.opens != ReleaseTarget::None) {
         controls::HyperlinkButton open;
         open.FontFamily(TextFont());
@@ -310,7 +278,7 @@ controls::ScrollViewer BuildAllChanges(std::string_view notes) {
     for (const NoteBlock& block : ParseReleaseNotes(notes)) {
         const bool release = block.kind == NoteBlock::Kind::Release;
         const bool heading = release || block.kind == NoteBlock::Kind::Heading;
-        controls::TextBlock text = ListText(block.text, release ? 20 : heading ? 15 : 14, heading ? 600 : 400, !heading);
+        controls::TextBlock text = PanelText(block.text, release ? 20 : heading ? 15 : 14, heading ? 600 : 400, !heading);
         const bool first = column.Children().Size() == 0;
         if (heading && !first) text.Margin(xaml::Thickness{0, release ? 24.0 : 10.0, 0, 0});
         column.Children().Append(text);
@@ -376,7 +344,7 @@ controls::Grid BuildFoot(const State& state, const controls::ContentDialog& dial
     controls::Grid foot;
     foot.Margin(xaml::Thickness{0, 12, 8, 0});
     controls::Grid::SetRow(foot, 2);
-    state->allButton = PlainButton(i18n::Text("whatsNew.all"));
+    state->allButton = QuietButton(i18n::Text("whatsNew.all"));
     Name(state->allButton, "AMPIFY_WhatsNewAll", i18n::Text("whatsNew.all"));
     state->allButton.Click([weak = std::weak_ptr(state)](auto&&, auto&&) noexcept {
         Guarded([&] {
@@ -412,7 +380,7 @@ controls::Grid BuildSide(UiService::Shared& shared, const State& state, const co
         row.Height(xaml::GridLength{1, unit});
         side.RowDefinitions().Append(row);
     }
-    controls::TextBlock title = ListText(heading, 26, 700, false);
+    controls::TextBlock title = PanelText(heading, 26, 700, false);
     title.Margin(xaml::Thickness{8, 0, 8, 14});
     automation::AutomationProperties::SetHeadingLevel(title, automation::Peers::AutomationHeadingLevel::Level1);
     side.Children().Append(title);
@@ -461,13 +429,13 @@ controls::Grid BuildSide(UiService::Shared& shared, const State& state, const co
 void Fit(const WhatsNew& state, const xaml::XamlRoot& window) {
     if (!window || !state.root) return;
     const auto size = window.Size();
-    const double width = size.Width - 2 * kWindowMargin;
+    const double width = size.Width - 2 * kPanelWindowMargin;
     const bool alone = width < kNarrow;
     state.cover.Visibility(alone ? xaml::Visibility::Collapsed : xaml::Visibility::Visible);
     state.root.ColumnDefinitions().GetAt(0).Width(xaml::GridLength{alone ? 0 : kCoverWidth, xaml::GridUnitType::Pixel});
-    state.root.Width(std::max(1.0, std::min(alone ? kAloneWidth : kWidth, width)));
+    state.root.Width(std::max(1.0, std::min(alone ? kAloneWidth : kPanelWidth, width)));
     const double height = state.screen.highlights.size() > kFewTracks ? kTallHeight : kHeight;
-    state.root.Height(std::max(1.0, std::min(height, size.Height - 2 * kTopbarHeight - kWindowMargin)));
+    state.root.Height(std::max(1.0, std::min(height, size.Height - 2 * kTopbarHeight - kPanelWindowMargin)));
 }
 
 void Release(WhatsNew& state) {
@@ -481,16 +449,6 @@ std::string PreviousRelease(const std::filesystem::path& kit) {
     Settings state;
     state.Load(kit / kStateFile);
     return state.GetString(kPreviousVersionKey, "");
-}
-
-// WinUI's dialog is 548 wide with a margin inside: this one is drawn up to its edges.
-void WidenDialog(const controls::ContentDialog& dialog) {
-    auto sizes = LoadXaml<xaml::ResourceDictionary>(
-        L"<ResourceDictionary " + std::wstring(kXmlns) + L" xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>"
-        L"<x:Double x:Key='ContentDialogMaxWidth'>900</x:Double><x:Double x:Key='ContentDialogMinWidth'>1</x:Double>"
-        L"<Thickness x:Key='ContentDialogPadding'>0</Thickness><Thickness x:Key='ContentDialogTitleMargin'>0</Thickness>"
-        L"<Thickness x:Key='ContentDialogContentMargin'>0</Thickness></ResourceDictionary>");
-    if (sizes) dialog.Resources(sizes);
 }
 
 }  // namespace

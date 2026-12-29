@@ -160,7 +160,7 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
     if (mounted.dismissed) return;
     if (auto dialog = mounted.dialog) {
         if (mounted.surface.revision == surface.revision) return;
-        if (!mounted.renderer) {  // the panel of the release's changes: the same whatever its revision
+        if (!mounted.renderer) {  // a panel of Ampify's own (the changes, the first look): the same whatever its revision
             mounted.surface = surface;
             return;
         }
@@ -192,6 +192,9 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
         mounted.renderer = nullptr;
         dialog = MakeWhatsNewDialog(shared, std::move(*release), uirender::DialogName(surface.elementId, surface.nodeId),
                                     xamlRoot);
+    } else if (surface.elementId == kWelcomeOwner) {
+        mounted.renderer = nullptr;
+        dialog = MakeWelcomeDialog(shared, uirender::DialogName(surface.elementId, surface.nodeId), xamlRoot);
     } else {
         mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
         bool replaced = false;

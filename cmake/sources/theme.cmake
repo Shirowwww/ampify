@@ -19,6 +19,7 @@ list(APPEND AMPIFY_THEME_SOURCES
     src/core/theme/inspector.cpp
     src/core/theme/library.cpp
     src/core/theme/look.cpp
+    src/core/theme/first_looks.cpp
     src/core/theme/properties.cpp
     src/core/theme/properties_effects.cpp
     src/core/theme/properties_paint.cpp

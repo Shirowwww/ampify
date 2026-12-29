@@ -15,6 +15,8 @@ listening in a new way.
 - Back up everything to one file, and put it back in one click: settings, themes and extensions, and now your play
   history, statistics and bookmarks too. It is in the Advanced tab, with an Undo. Sign-ins and tokens stay on your PC.
 - Reset, Reset all and Import of an element's settings can be undone.
+- The first time Apple Music opens with Ampify, you pick its look from pictures: Apple's own or one of five themes, with a
+  larger preview beside them.
 
 ### Listening stats
 

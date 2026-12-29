@@ -5,6 +5,7 @@
 #include "../api/dispatch_names.hpp"
 #include "../base/i18n.hpp"
 #include "../base/settings_catalog.hpp"
+#include "../base/settings_keys.hpp"
 #include "../base/text_util.hpp"
 #include "../ui/ui_model.hpp"
 #include "../ui/ui_vocab.hpp"
@@ -15,6 +16,7 @@ namespace {
 
 // The panel's name among its owner's popups: opened again, it replaces itself rather than adding one.
 constexpr char kReleaseNotesPopup[] = "notes";
+constexpr char kWelcomePopup[] = "looks";
 
 // A list kept in one state.txt value, items joined by ','. Setting keys and element ids hold no comma.
 std::vector<std::string> ListOf(const Settings& state, const char* key) {
@@ -166,9 +168,23 @@ bool OpenReleaseNotes(UiModel& model, std::string_view version, std::string_view
     return true;
 }
 
-bool TakeReleaseNotesEvent(UiModel& model, std::string_view elementId, std::string_view entry) {
-    if (elementId != kReleaseNotesOwner) return false;
-    if (entry == dispatch::kPopupClose) model.ClosePopup(kReleaseNotesOwner, kReleaseNotesPopup);
+bool WelcomeDue(const Settings& state, const Settings& settings) {
+    if (!state.GetString(kPreviousVersionKey, "").empty() || state.Get(kWelcomeShownKey)) return false;
+    return !settings.Get(std::string(kThemeActiveKey));
+}
+
+void OpenWelcome(UiModel& model) {
+    const std::string title = i18n::Text("welcome.title");
+    model.SetTitle(kWelcomeOwner, title);
+    model.SetPopup(kWelcomeOwner, kWelcomePopup, Json::Object{{"type", "text"}, {"text", title}});
+}
+
+bool TakeOwnPanelEvent(UiModel& model, std::string_view elementId, std::string_view entry) {
+    const bool notes = elementId == kReleaseNotesOwner;
+    if (!notes && elementId != kWelcomeOwner) return false;
+    if (entry == dispatch::kPopupClose) {
+        model.ClosePopup(std::string(elementId), notes ? kReleaseNotesPopup : kWelcomePopup);
+    }
     return true;
 }
 

@@ -1,6 +1,7 @@
 #pragma once
 
-// What is new for the person since the release they ran before: the panel of the changes since then shown once after
+// The panels Ampify opens by itself. After a fresh install, once: the choice of a look. After an update, once: what is new
+// for the person since the release they ran before: the panel of the changes since then shown once after
 // an update, and the "New" marks on the Ampify page's settings and on the Marketplace's elements. The bookkeeping lives
 // in state.txt; the kernel, the settings page and the command line share these rules.
 
@@ -63,9 +64,19 @@ Json ReleaseNotesTree(std::span<const NoteBlock> blocks);
 // not allowed in an element id). False, and nothing opened, for empty notes.
 inline constexpr char kReleaseNotesOwner[] = "ampify:whats-new";
 bool OpenReleaseNotes(UiModel& model, std::string_view version, std::string_view notes);
-// An event of the interface for the panel's owner, which no extension takes: true when it is one. Closed by the user,
-// the panel leaves the model, so the window rebuilt later does not show it again and the next opening is a new one.
-bool TakeReleaseNotesEvent(UiModel& model, std::string_view elementId, std::string_view entry);
+
+// True when the choice of a first look is due: a fresh install, not asked yet, where nothing was chosen meanwhile
+// (`ampify theme set`, settings kept from an earlier install).
+inline constexpr char kWelcomeShownKey[] = "welcome_shown";
+bool WelcomeDue(const Settings& state, const Settings& settings);
+// Opens it, under an owner of its own (ui_service_welcome.cpp draws it).
+inline constexpr char kWelcomeOwner[] = "ampify:welcome";
+void OpenWelcome(UiModel& model);
+
+// An event of the interface for the owner of one of these panels, which no extension takes: true when it is one. Closed
+// by the user, the panel leaves the model, so the window rebuilt later does not show it again and the next opening is a
+// new one.
+bool TakeOwnPanelEvent(UiModel& model, std::string_view elementId, std::string_view entry);
 
 // At a reading of the catalog: ids not listed at the last reading join the new ones (none at the first reading, when
 // everything is new), and ids gone from the catalog are forgotten. Returns the new ids in the catalog. An empty list

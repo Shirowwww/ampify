@@ -45,7 +45,8 @@ Utilisez son icône habituelle : Ampify se charge avec. Vous trouverez :
 
 ## Choisir un thème
 
-Juste après l'installation, Apple Music n'a pas changé. Pour changer ça :
+À la première ouverture d'Apple Music, Ampify montre son look et cinq thèmes : prenez-en un, ou gardez celui d'Apple. Pour
+changer plus tard :
 
 1. Cliquez sur **Ampify** dans la barre latérale.
 2. Sous **Thèmes**, cliquez sur **Installer** pour celui qui vous plaît. Il s'applique tout de suite.
