@@ -212,6 +212,13 @@ section + section { border-top: 1px solid var(--line); }
 .tag-row { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; padding-block: 2px;
   mask-image: linear-gradient(90deg, #000 calc(100% - 48px), transparent); }
 .tag-row:empty { display: none; }
+.tag-row button { font: 500 13px var(--sans); color: var(--muted); background: transparent; border: 1px solid var(--line-2);
+  border-radius: 999px; padding: 5px 12px; cursor: pointer; white-space: nowrap;
+  transition: color var(--fast), border-color var(--fast), background-color var(--fast), transform var(--fast) var(--ease); }
+.tag-row button:hover { color: var(--ink); border-color: var(--faint); }
+.tag-row button:active { transform: scale(.96); }
+.tag-row button[aria-pressed="true"] { color: var(--ink); background: color-mix(in srgb, var(--accent) 16%, var(--raise));
+  border-color: var(--accent); }
 
 .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 32px 24px; }
 .shelves { padding-bottom: 96px; }
