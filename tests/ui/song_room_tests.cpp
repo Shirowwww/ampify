@@ -35,7 +35,7 @@ TEST_CASE(SongRoom_TheButtonsStayLighterThanTheSong) {
     CHECK(ampify::BalancedRoom(460, 10 * 48) < 0);  // ten beside a medium display: the last ones fold
     CHECK(ampify::BalancedRoom(460, 7 * 48) >= 0);
     CHECK(ampify::BalancedRoom(460, 7 * 48) < 48);  // and none comes back at once
-    CHECK(ampify::BalancedRoom(560, 9 * 48) >= 0);  // a wide window shows more
+    CHECK(ampify::BalancedRoom(760, 9 * 48) < 0);  // room kept for a long title brings no button back
 }
 
 TEST_CASE(SongRoom_NothingToReleaseBeforeAnyFit) {

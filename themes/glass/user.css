@@ -54,6 +54,8 @@
 @setting bar-position = Centred {
     :root {
         --transport-lift: 16;
+        --song-over-line: 200;  /* no box around the song: a long title runs on over the line's start */
+        --line-scale: 1;
     }
 
     @import "ampify:bottom-bar";

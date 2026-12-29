@@ -70,14 +70,8 @@
     opacity: 0;
 }
 
-/* The artist's row has nothing at its end here: the times are on the line, the badge and the star on the title's
-   row. It runs to the display's end instead of stopping where the title does (bottom-bar's 64 and 32), which cut
-   "Don Toliver — G" a hundred pixels short of the display's edge. */
+/* The times are on the line here: the artist's row runs to the display's end. */
 .track-line:nth-child(2) {
-    margin: 0 12 0 0;
-}
-
-.track-line:nth-child(2) .track-artist {
     margin: 0;
 }
 
@@ -85,133 +79,136 @@
    a third of the bar. --song-width-centred sets that width on a wide window.
    The line keeps clear of the song on the left, and as far from the right edge: centred under the buttons at every
    width. Each step follows the song's width; --line-inset sets one inset for all of them. A song given more room
-   (--song-scale) stops where the line would get shorter than the buttons over it. */
+   (--song-scale) stops where the line would get shorter than the buttons over it.
+   A song without the display's box may run on over the line's start by --song-over-line: the names were cut with the
+   room beside them empty. Ampify ends it short of the buttons in any case (KeepSongClearOfTransport). Such a song
+   leaves the line alone when it gets more room: --line-scale: 1. */
 .now-playing {
-    width: calc(var(--song-width-centred, 400) * var(--song-scale, 1));
+    width: calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--song-over-line, 0));
 }
 
 .scrubber {
-    margin: -5 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+    margin: -5 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
 }
 
 .lcd-loading {
-    margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+    margin: 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12)) + var(--time-room, 40));
 }
 
 .current-time {
-    margin: 0 0 -6 var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12));
+    margin: 0 0 -6 var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12));
 }
 
 .duration {
-    margin: 0 var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--song-scale, 1)) + var(--gap, 8) + 12)) -6 0;
+    margin: 0 var(--line-inset, calc(calc(var(--song-width-centred, 400) * var(--line-scale, var(--song-scale, 1))) + var(--gap, 8) + 12)) -6 0;
 }
 
 @media (max-width: 1600px) {
     .now-playing {
-        width: calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500));
+        width: calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--song-over-line, 0));
     }
 
     .scrubber {
-        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
     }
 
     .lcd-loading {
-        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12)) + var(--time-room, 40));
     }
 
     .current-time {
-        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12));
+        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12));
     }
 
     .duration {
-        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--song-scale, 1)), 500)) + var(--gap, 8) + 12)) -6 0;
+        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-centred-medium, 340) * var(--line-scale, var(--song-scale, 1))), 500)) + var(--gap, 8) + 12)) -6 0;
     }
 }
 
 @media (max-width: 1323px) {
     .now-playing {
-        width: calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440));
+        width: calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--song-over-line, 0));
     }
 
     .scrubber {
-        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
     }
 
     .lcd-loading {
-        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12)) + var(--time-room, 40));
     }
 
     .current-time {
-        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12));
+        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12));
     }
 
     .duration {
-        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--song-scale, 1)), 440)) + var(--gap, 8) + 12)) -6 0;
+        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 350) * var(--line-scale, var(--song-scale, 1))), 440)) + var(--gap, 8) + 12)) -6 0;
     }
 }
 
 @media (max-width: 1200px) {
     .now-playing {
-        width: calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390));
+        width: calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--song-over-line, 0));
     }
 
     .scrubber {
-        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
     }
 
     .lcd-loading {
-        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12)) + var(--time-room, 40));
     }
 
     .current-time {
-        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12));
+        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12));
     }
 
     .duration {
-        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--song-scale, 1)), 390)) + var(--gap, 8) + 12)) -6 0;
+        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-folded, 330) * var(--line-scale, var(--song-scale, 1))), 390)) + var(--gap, 8) + 12)) -6 0;
     }
 }
 
 @media (max-width: 1100px) {
     .now-playing {
-        width: calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325));
+        width: calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--song-over-line, 0));
     }
 
     .scrubber {
-        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
     }
 
     .lcd-loading {
-        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12)) + var(--time-room, 40));
     }
 
     .current-time {
-        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12));
+        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12));
     }
 
     .duration {
-        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--song-scale, 1)), 325)) + var(--gap, 8) + 12)) -6 0;
+        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-narrow, 315) * var(--line-scale, var(--song-scale, 1))), 325)) + var(--gap, 8) + 12)) -6 0;
     }
 }
 
 @media (max-width: 960px) {
     .now-playing {
-        width: calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260));
+        width: calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--song-over-line, 0));
     }
 
     .scrubber {
-        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
+        margin: -5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2) 5 calc((var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) / 2);
     }
 
     .lcd-loading {
-        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40));
+        margin: 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40)) 0 calc(var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12)) + var(--time-room, 40));
     }
 
     .current-time {
-        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12));
+        margin: 0 0 -6 var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12));
     }
 
     .duration {
-        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--song-scale, 1)), 260)) + var(--gap, 8) + 12)) -6 0;
+        margin: 0 var(--line-inset, calc(calc(min(calc(var(--song-width-small, 250) * var(--line-scale, var(--song-scale, 1))), 260)) + var(--gap, 8) + 12)) -6 0;
     }
 }

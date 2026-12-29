@@ -53,8 +53,9 @@ For finer work:
 | `--bar-inset`, `--bar-inset-end` | `--gap` | The bar's distance from the window's sides |
 | `--bar-reach`, `-folded`, `-end`, `-end-folded` | From `--gap` | How far the bar goes past the page's column before the first layout |
 | `--bar-band-reach` | `--compact-pane` | How far a band at the top goes back under the sidebar |
-| `--song-width-medium`, `-folded`, `-narrow`, `-small` | `460`, `380`, `340`, `270` | The song's width in windows of 1600, 1323, 1100 and 960 pixels or less |
+| `--song-width-medium`, `-folded`, `-narrow`, `-small` | `520`, `460`, `400`, `340` | The song's width in windows of 1600, 1323, 1100 and 960 pixels or less |
 | `--song-width-centred`, `--song-width-centred-medium` | `400`, `340` | The same with `centre-bar`, over 1600 pixels and under. Narrower, it reads `-folded`, `-narrow` and `-small` too, with `350` (`330` at 1200), `315` and `250` of its own |
+| `--song-over-line` | `0` | `centre-bar`: how far a song without the display's box may run on over the line. Ampify always ends it short of the buttons. Add `--line-scale: 1`, so the line keeps its length when the user gives the song more room |
 | `--line-inset`, `--time-room`, `--transport-lift` | The song's width; `40`; `12` | `centre-bar`: the line's sides, room for the times, space above the line |
 
 The user can replace `--panel-radius` and `--gap` in Ampify's settings, so use the variables rather than numbers.

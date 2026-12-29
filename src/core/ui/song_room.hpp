@@ -18,9 +18,13 @@ using uirender::Edges;
 // With the song on the left and the buttons on the right, the bar looks even when the buttons weigh about what the
 // artwork and the names do, which is less than the display: it keeps an empty end for long titles.
 inline constexpr double kButtonsShare = 0.8;
+// What counts of a wider display: the artwork, a usual title and its marks. The rest is there for the long titles.
+inline constexpr double kBalancedSong = 420;
 
 // What the buttons may still take beside that song, negative when they take too much.
-inline double BalancedRoom(double song, double buttons) { return song * kButtonsShare - buttons; }
+inline double BalancedRoom(double song, double buttons) {
+    return std::min(song, kBalancedSong) * kButtonsShare - buttons;
+}
 
 inline bool SameEdges(const Edges& a, const Edges& b) {
     constexpr double kTolerance = 0.5;  // layout rounding

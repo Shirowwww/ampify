@@ -333,8 +333,9 @@ std::string SongWidth(const std::string& room) {
 
 // apple.songRoom: the bar layouts multiply the song's width by song-scale, and the progress line gives up that room.
 TEST_CASE(PlaybarPlace_AWiderSongRoomWidensTheSongOnEveryLayout) {
-    CHECK(SongWidth("") == "400");
-    CHECK(SongWidth("theme") == "400");
-    CHECK(SongWidth("wider") == "500");
-    CHECK(SongWidth("widest") == "600");
+    // 200 more over the line's start, without a theme to box the song in.
+    CHECK(SongWidth("") == "600");
+    CHECK(SongWidth("theme") == "600");
+    CHECK(SongWidth("wider") == "700");
+    CHECK(SongWidth("widest") == "800");
 }

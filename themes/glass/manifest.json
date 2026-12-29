@@ -171,7 +171,7 @@
     }
   },
   "kitApi": "1.0",
-  "minAmpify": "1.8.8",
+  "minAmpify": "2.0.0",
   "colors": "colors.ini",
   "defaultScheme": "Dark",
   "playbar": "bottom",

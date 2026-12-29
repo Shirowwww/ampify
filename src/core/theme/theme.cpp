@@ -56,6 +56,21 @@ constexpr std::string_view kPlaybarLayout = R"css(
 }
 )css";
 
+// After it when no theme dresses the display: without Apple's box, a long title runs on over the line's start.
+constexpr std::string_view kBareSong = R"css(
+@setting bar-position = Centred {
+    :root {
+        --song-over-line: 200;
+        --line-scale: 1;
+    }
+
+    .lcd {
+        background: transparent;
+        border-width: 0;
+    }
+}
+)css";
+
 std::string AtLine(const std::string& source, int line) {
     return source + " line " + std::to_string(line);
 }
@@ -550,10 +565,12 @@ std::optional<Theme> LoadPlaybarLayout(const Theme* base, const LoadOptions& opt
 
     struct LayoutFiles final : FileSource {
         std::optional<std::string> Read(std::string_view path) override {
-            return path == "user.css" ? std::optional<std::string>(kPlaybarLayout) : std::nullopt;
+            return path == "user.css" ? std::optional<std::string>(css) : std::nullopt;
         }
         bool Exists(std::string_view path) override { return path == "user.css"; }
+        std::string css{kPlaybarLayout};
     } files;
+    if (!base) files.css += kBareSong;
     LoadOptions own = options;
     own.settings.clear();
     own.playbar = ToLowerAscii(place);

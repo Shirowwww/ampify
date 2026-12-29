@@ -67,6 +67,8 @@ listening in a new way.
   go to the "..." menu, and Settings > Look sets which come first.
 - With the buttons centred at the bottom, the progress line is longer, most of all in a narrow window, and a song given more
   room in the settings no longer squeezes it out.
+- With the bar at the bottom, a long title goes on to the buttons instead of being cut beside empty room, and the star and
+  the Lossless or Dolby badge stand next to the names. At the top, the artist gets the room Apple left on each side.
 - The playback bar at the bottom stays centred while the window grows. It stood to the right for three seconds when the
   sidebar opened.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.

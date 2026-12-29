@@ -4017,15 +4017,14 @@ TEST_CASE(Examples_CupertinosPagesRunUnderTheCapsule) {
     CHECK(Assigned(bottom, ".lcd > .track-text", "Margin") == "0,1,0,0");  // the text stays put
     CHECK(Assigned(bottom, ".scrubber", "Margin") == "6,0,4,0");
     CHECK(Assigned(bottom, ".lcd-loading", "Margin") == "12,0,8,0");  // the loading line over the same stretch
-    // The badge and the star keep their place on the title's line; the times end with the line and the star.
-    CHECK(Assigned(bottom, ".audio-badge", "Margin") == "1,-1,36,2");
-    CHECK(Assigned(bottom, ".lcd > StackPanel#RightButtonsAreaGrid", "Margin") == "1,-1,1,2");
+    // The star follows the title and the badge the artist.
+    CHECK(Assigned(bottom, ".audio-badge", "Margin") == "0,0,0,0");
+    CHECK(Assigned(bottom, ".lcd StackPanel#RightButtonsAreaGrid", "Margin") == "0,0,0,0");
     CHECK(Assigned(bottom, ".current-time", "Margin") == "0,0,52,0");
     CHECK(Assigned(bottom, ".duration", "Margin") == "0,0,8,0");
     // The placeholder and its cell take the cover's corners.
     CHECK(Assigned(bottom, ".lcd-placeholder", "CornerRadius") == "6,6,6,6");
     CHECK(Assigned(bottom, ".lcd-artwork", "CornerRadius") == "6,6,6,6");
-    CHECK(Assigned(bottom, ".track-artist", "Margin") == "0,0,0,0");  // bottom-bar's 32 cut a 309-pixel artist
     // The back arrow's round stands inside the sidebar that rose to the window's top; the account row rounds as the
     // rows do, 5 from the sidebar's foot.
     CHECK(Assigned(bottom, ".back-button", "Width") == "30");
@@ -4954,6 +4953,7 @@ TEST_CASE(Builtins_CentreBarMovesTheProgressLineOverTheCells) {
     std::vector<std::string> moved;  // the selectors of the elements the module moves
     for (const th::Assignment& assignment : theme.assignments) {
         if (assignment.property != th::kMoveToProperty) continue;
+        if (assignment.value.text.starts_with("Grid#TickerTapeGrid")) continue;  // the badge and the star, bottom-bar's
         moved.push_back(assignment.selector.text);
         // The line lies over the three cells: under the song and the toggles, its ends took no click.
         const bool line = assignment.selector.text == ".scrubber";

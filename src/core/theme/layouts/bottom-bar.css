@@ -61,7 +61,7 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
 
 @media (max-width: 1600px) {
     .now-playing {
-        width: calc(var(--song-width-medium, 460) * var(--song-scale, 1));
+        width: calc(var(--song-width-medium, 520) * var(--song-scale, 1));
     }
 }
 
@@ -69,19 +69,19 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
    keeps it folded, and the song then stayed at 380 in a wide window, its artist cut. The room follows the window. */
 @media (max-width: 1323px) {
     .now-playing {
-        width: calc(var(--song-width-folded, 380) * var(--song-scale, 1));
+        width: calc(var(--song-width-folded, 460) * var(--song-scale, 1));
     }
 }
 
 @media (max-width: 1100px) {
     .now-playing {
-        width: calc(var(--song-width-narrow, 340) * var(--song-scale, 1));
+        width: calc(var(--song-width-narrow, 400) * var(--song-scale, 1));
     }
 }
 
 @media (max-width: 960px) {
     .now-playing {
-        width: calc(var(--song-width-small, 270) * var(--song-scale, 1));
+        width: calc(var(--song-width-small, 340) * var(--song-scale, 1));
     }
 }
 
@@ -97,8 +97,8 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
     horizontal-alignment: left;
 }
 
-/* Apple Music centres each line between a spacer and the More button; at the left, the title would sit apart from the
-   artist. */
+/* Apple Music centres each line between a spacer and a column of 66 for the More button; at the left, the title would
+   sit apart from the artist. The artist's line has no button: it takes that column too, less 28 for the badge. */
 .track-title,
 .track-artist {
     grid-column: 0;
@@ -106,11 +106,40 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
     horizontal-alignment: left;
 }
 
-/* Apple Music pins the Lossless and Dolby Atmos badge to the display's top left corner, clear of its centred title.
-   The title starts there now, so the badge moves to the other corner, just before the favourite star. */
+.track-artist {
+    grid-column-span: 3;
+    margin: 0 28 0 0;
+}
+
+/* Apple Music pins the Lossless and Dolby Atmos badge and the favourite star to the display's corners. At its far end
+   they stood alone, away from the words, and the title stopped well short of them. The star follows the More button
+   (the three fill Apple's column of 66) and the badge follows the artist. */
 .audio-badge {
+    move-to: "Grid#TickerTapeGrid > Grid:nth-child(2)";
+    grid-row: 0;
+    grid-column: 0;
+    grid-column-span: 3;
     horizontal-alignment: right;
-    margin: 2 36 2 1;
+    vertical-alignment: center;
+    margin: 0;
+}
+
+.audio-badge Button#AudioBadgeButton {
+    padding: 3 4 3 4;
+}
+
+.lcd StackPanel#RightButtonsAreaGrid {
+    move-to: "Grid#TickerTapeGrid > Grid:nth-child(1) > StackPanel";
+    vertical-alignment: center;
+    margin: 0;
+}
+
+.lcd StackPanel#RightButtonsAreaGrid > Button {
+    padding: 3 4 3 4;
+}
+
+.track-line Button#ActionButton {
+    margin: 0;
 }
 
 /* Volume, lyrics and queue at the right end of the bar. */
@@ -121,8 +150,8 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
 }
 
 /* Apple shows the elapsed and remaining times under the pointer, at the bottom corners of the title block: with the
-   title and artist at the left, they covered the artist. Both go to the right end of the artist's line, side by side,
-   and the artist's line stops short of them. */
+   title and artist at the left, they covered the artist. Both go to the right end of the artist's line, side by side.
+   What shows them there (a theme, Progress line) ends that line short of them. */
 .current-time {
     horizontal-alignment: right;
     margin: 0 48 0 0;
@@ -131,16 +160,6 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
 .duration {
     horizontal-alignment: right;
     margin: 0 4 0 0;
-}
-
-/* Both lines stop before the quality badge and the star at the display's end: in a narrow window the title ran
-   under them. */
-.track-line {
-    margin: 0 64 0 0;
-}
-
-.track-artist {
-    margin: 0 32 0 0;
 }
 
 /* The progress line runs from the artwork's side to the display's end. Its template repeats the margin inside, so 6

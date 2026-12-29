@@ -135,6 +135,8 @@
         --bar-height: 84;
         --bar-room: calc(84 + var(--gap) * 2);
         --transport-lift: 16;
+        --song-over-line: 200;  /* no box around the song: a long title runs on over the line's start */
+        --line-scale: 1;
     }
 
     @import "ampify:bottom-bar";

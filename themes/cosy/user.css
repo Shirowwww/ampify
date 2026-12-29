@@ -91,6 +91,7 @@
     :root {
         --artwork-size: var(--setting-artwork-size);
         --line-inset: 240;  /* the display has no box: the line starts under the song's names, in a bar narrower than the window */
+        --song-over-line: 200;
     }
     .lcd-artwork-image,
     .lcd-placeholder {
@@ -148,6 +149,20 @@
     @media (min-width: 1101px) {
         .current-time {
             opacity: 1;
+        }
+    }
+}
+
+/* At the bottom they stand at the end of the artist's line, which stops before them. */
+@setting times != Hidden {
+    @setting bar-position = Bottom {
+        /* Read by snippets that move that line too. */
+        :root {
+            --times-room: 80;
+        }
+
+        .track-line:nth-child(2) {
+            margin: 0 80 0 0;
         }
     }
 }
