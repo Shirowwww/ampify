@@ -160,18 +160,43 @@ void XamlTreeBackend::WatchPlacement(const std::vector<theme::Placement>& placem
 // behind the pointer. Only the margin the pass would write is written, at once.
 void XamlTreeBackend::PlaceAgain(const theme::Placement& placement) noexcept {
     try {
-        std::optional<theme::NodeBox> box = Box(placement.parent);
-        std::optional<theme::ViewSize> size = WindowSize();
-        std::optional<std::string> text =
-            box && size && !placement.margin.empty()
-                ? theme::WindowInsetMargin(placement.margin, placement.left, placement.right, *box, size->width)
-                : std::nullopt;
-        if (!text || !Write(placement.element, "Margin", theme::Value{theme::ValueKind::Thickness, *text})) {
-            SchedulePass(0);  // not laid out, or gone: the pass places it
-        }
+        SettlePlacements();
+        if (!Place(placement)) SchedulePass(0);  // not laid out, or gone: the pass places it
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }
+}
+
+bool XamlTreeBackend::Place(const theme::Placement& placement) {
+    std::optional<theme::NodeBox> box = Box(placement.parent);
+    std::optional<theme::ViewSize> size = WindowSize();
+    if (!box || !size || placement.margin.empty()) return false;
+    std::optional<std::string> text =
+        theme::WindowInsetMargin(placement.margin, placement.left, placement.right, *box, size->width);
+    if (!text) return false;
+    std::string& placed = m_placedMargins[placement.element];
+    if (placed == *text) return true;
+    placed = *text;
+    return Write(placement.element, "Margin", theme::Value{theme::ValueKind::Thickness, *text});
+}
+
+// The sidebar slides open or shut once the column has its new size, and the column moves with it without another change
+// of size: the bar stayed off centre until the next pass, three seconds later. It is followed until the slide ends.
+void XamlTreeBackend::SettlePlacements() {
+    constexpr int kTicks = 30;
+    constexpr auto kEvery = std::chrono::milliseconds(16);
+    if (m_placements.empty()) return;
+    m_settleTicks = kTicks;
+    m_placedMargins.clear();  // a pass may have written others since
+    if (!m_settle) {
+        m_settle = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
+        m_settle.Interval(kEvery);
+        OnUiTick(m_settle, [this, alive = std::weak_ptr<bool>(m_alive)](auto const& timer, auto const&) {
+            if (alive.expired() || WindowClosed() || m_settleTicks-- <= 0) return timer.Stop();
+            for (const theme::Placement& placement : m_placements) Place(placement);
+        });
+    }
+    m_settle.Start();
 }
 
 // Resizing fires many times a second: only a change of answer costs a pass.
@@ -182,6 +207,7 @@ void XamlTreeBackend::OnSizeChanged() noexcept {
         if (answers == m_mediaAnswers) return;
         m_mediaAnswers = std::move(answers);
         SchedulePass(0);
+        SettlePlacements();
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }

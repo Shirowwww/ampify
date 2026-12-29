@@ -441,6 +441,11 @@ private:
     bool m_watchOverPages = false;                  // WatchSidebarOverPages: the theme dims the sidebar's pane
     std::vector<theme::Placement> m_placements;     // WatchPlacement: the elements a window inset places
     void PlaceAgain(const theme::Placement& placement) noexcept;
+    bool Place(const theme::Placement& placement);  // false when it is not laid out, or gone
+    void SettlePlacements();
+    winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_settle{nullptr};
+    int m_settleTicks = 0;
+    std::map<theme::NodeId, std::string> m_placedMargins;  // the last margin Place wrote on each
     std::vector<winrt::Microsoft::UI::Xaml::FrameworkElement::SizeChanged_revoker> m_placementSizes;
     bool m_watchStates = false;                     // WatchStates: the theme has :checked, :selected or :disabled
     bool m_idle = false;                            // :idle on this pass: nothing in the player
