@@ -61,8 +61,9 @@ bool ExtractZip(const std::filesystem::path& archive, const std::filesystem::pat
 
 // Downloads an https:// address with curl, which ships with Windows 10 and later. Redirects must stay https.
 // `maxSeconds` above 0 gives up after that many seconds (used by the background check for a new kit release).
+// `quiet` keeps curl's own message off the error stream; `error` has the reason all the same.
 bool DownloadHttps(const std::string& url, const std::filesystem::path& destination, std::string& error,
-                   int maxSeconds = 0);
+                   int maxSeconds = 0, bool quiet = false);
 
 // The `count` bytes of an https:// address from byte `first` on, as DownloadHttps. A server that answers with more
 // than those bytes (one that ignores the range and sends the whole file) is cut off.

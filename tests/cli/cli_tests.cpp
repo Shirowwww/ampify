@@ -21,9 +21,11 @@
 #include "../../src/cli/archive.hpp"
 #include "../../src/cli/backup.hpp"
 #include "../../src/cli/catalog.hpp"
+#include "../../src/cli/catalog_stats.hpp"
 #include "../../src/cli/compile.hpp"
 #include "../../src/cli/element.hpp"
 #include "../../src/cli/kit.hpp"
+#include "../../src/cli/own_updates.hpp"
 #include "../../src/cli/release.hpp"
 #include "../../src/cli/sha256.hpp"
 #include "../../src/cli/watch.hpp"
@@ -292,6 +294,49 @@ TEST_CASE(Catalog_RefusesPlainHttpAndLocalFilesFromRemoteCatalog) {
     // A catalog read from a local file may point at local archives: this is how development works.
     errors.clear();
     CHECK(ampify::ParseCatalog(CatalogWith(file), true, errors).has_value());
+}
+
+TEST_CASE(Catalog_CountedAddressFollowsTheRuleOfUrl) {
+    const auto with = [](const std::string& counted) {
+        std::string entry = kCatalogEntry;
+        entry.insert(entry.size() - 1, R"(, "counted": ")" + counted + "\"");
+        return CatalogWith(entry);
+    };
+    std::vector<std::string> errors;
+    std::optional<ampify::Catalog> catalog = ampify::ParseCatalog(with("https://example.org/demo.zip"), false, errors);
+    CHECK(catalog && catalog->entries[0].counted == "https://example.org/demo.zip");
+    CHECK(ampify::ParseCatalog(CatalogWith(kCatalogEntry), false, errors)->entries[0].counted.empty());
+    CHECK(errors.empty());
+    CHECK(!ampify::ParseCatalog(with("http://example.org/demo.zip"), false, errors));
+    CHECK(MentionsField(errors, "extensions[0].counted"));
+}
+
+TEST_CASE(CatalogStats_LeavesOutWhatIsDamaged) {
+    const ampify::CatalogStats stats = ampify::ParseCatalogStats(R"({"statsFormat": 1, "later": true, "elements": {
+      "demo": {"downloads": 12, "added": "2026-10-31", "updated": "2026-12-28", "later": 1},
+      "odd": {"downloads": 1.5, "added": "2026-13-01", "updated": 7}, "text": "no"}})");
+    CHECK(stats.size() == 2);
+    CHECK(stats.at("demo").downloads == 12 && stats.at("demo").added == "2026-10-31");
+    CHECK(!stats.at("odd").downloads && stats.at("odd").added.empty() && stats.at("odd").updated.empty());
+    for (const char* text : {"", "{", "[]", R"({"elements": {}})", R"({"statsFormat": 2, "elements": {"demo": {}}})"}) {
+        CHECK(ampify::ParseCatalogStats(text).empty());
+    }
+    CHECK(ampify::StatsUrlBeside("https://example.org/a/catalog-1.5.json?raw=1") == "https://example.org/a/stats.json");
+}
+
+TEST_CASE(OwnUpdates_KeepsAWeekAndTheLastOfEachElement) {
+    ampify::test::ScratchDir root("own-updates");
+    const ampify::KitLayout kit(root.path());
+    constexpr std::int64_t kDay = 24 * 60 * 60;
+    std::string error;
+    CHECK(ampify::NoteOwnUpdate(kit, {10 * kDay, "old", "1.0.0"}, error));
+    CHECK(ampify::NoteOwnUpdate(kit, {15 * kDay, "demo", "1.0.0"}, error));
+    CHECK(ampify::NoteOwnUpdate(kit, {16 * kDay, "demo", "1.1.0"}, error));
+    CHECK(ampify::NoteOwnUpdate(kit, {18 * kDay, "night", "2.0.0"}, error));
+    const std::vector<ampify::OwnUpdate> updates = ampify::ReadOwnUpdates(kit, 18 * kDay);
+    CHECK(updates.size() == 2);
+    CHECK(updates.size() == 2 && updates[0].id == "night" && updates[1].id == "demo" && updates[1].version == "1.1.0");
+    CHECK(ampify::ParseOwnUpdates("x\n1 ../up 1.0.0\n1 demo one\n9 demo 1.0.0\n\n2 demo 1.0.0", 5).size() == 1);
 }
 
 TEST_CASE(Catalog_RejectsBadChecksumDuplicatesAndUnknownKeys) {

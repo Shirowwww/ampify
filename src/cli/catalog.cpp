@@ -81,6 +81,15 @@ CatalogEntry ReadCatalogEntry(const Json& item, const std::string& where, bool l
         entry.url = *url->AsString();
     }
 
+    // The same rule as `url`: the SHA-256 pins what either address gives, whoever serves it.
+    if (const Json* counted = item.Find("counted")) {
+        if (!counted->IsString() || !IsAllowedDownloadUrl(*counted->AsString(), localCatalog)) {
+            errors.push_back(where + ".counted: https:// address expected");
+        } else {
+            entry.counted = *counted->AsString();
+        }
+    }
+
     if (const Json* preview = item.Find("preview")) {
         if (!preview->IsString() || !IsPreviewUrl(*preview->AsString())) {
             errors.push_back(where + ".preview: https:// address of a .png, .jpg or .jpeg image expected");

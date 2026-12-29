@@ -872,6 +872,93 @@ class Marketplace(AmpifyTestCase):
         self.assertEqual(result.returncode, 1, result.stdout)
         self.assertIn("no element updated", result.stderr)
 
+    def counted_catalog(self, folder, counted, **changes):
+        """A catalog where the element has a `counted` address, its `url` kept unless `changes` names another."""
+        entry, archive = self.entry_for(folder)
+        counted = archive if counted == "same" else counted
+        return self.write_catalog([{**entry, "counted": file_url(counted), **changes}], name="counted.json")
+
+    def test_install_takes_the_counted_address_first(self):
+        gone = file_url(os.path.join(self.tmp, "gone.zip"))
+        result = self.install("demo", self.counted_catalog(self.demo_folder, "same", url=gone))
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.kit, "extensions", "demo", "manifest.json")))
+
+    def test_install_falls_back_to_the_url_when_the_counted_address_fails_or_gives_another_file(self):
+        for counted in (os.path.join(self.tmp, "gone.zip"), self.demo_archive):
+            with self.subTest(counted=counted):
+                result = self.install("calm", self.counted_catalog(self.calm_folder, counted))
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertIn("Trying the other address", result.stdout)
+
+    def test_a_wrong_file_at_both_addresses_is_refused(self):
+        catalog = self.counted_catalog(self.demo_folder, self.demo_archive, url=file_url(self.demo_archive), sha256="0" * 64)
+        result = self.install("demo", catalog)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("SHA-256 differs", result.stderr)
+        self.assertFalse(os.path.exists(os.path.join(self.kit, "extensions", "demo")))
+
+    def test_no_update_takes_the_counted_address(self):
+        for number, update in enumerate((("update", "demo", "--yes"), ("update", "--elements"), "auto")):
+            with self.subTest(update=update):
+                shutil.rmtree(self.kit, True)
+                self.write_settings("kit_update = off")
+                self.assertEqual(self.install("demo").returncode, 0)
+                newer = self.write_element("demo", "extension", version=f"1.{number + 1}.0", permissions=["storage"])
+                gone = file_url(os.path.join(self.tmp, "gone.zip"))
+                catalog = self.counted_catalog(newer, "same", url=gone)
+                run = (lambda: self.auto_update(catalog)) if update == "auto" else (
+                    lambda: self.ampify(*update, *self.catalog_option(catalog)))
+                result = run()
+                self.assertIn("cannot copy: ", result.stderr)
+                self.assertIn('"version": "1.0.0"', self.read("extensions", "demo", "manifest.json"))
+
+    def test_an_element_ampify_installs_by_itself_is_not_counted(self):
+        folder = self.write_element("hover-time", "extension")
+        result = self.install("hover-time", self.counted_catalog(folder, "same", url=file_url(os.path.join(self.tmp, "gone.zip"))))
+        self.assertEqual(result.returncode, 1, result.stdout)
+
+    def test_market_json_lists_what_was_updated_by_itself_not_by_hand(self):
+        self.assertEqual(self.install("demo").returncode, 0)
+        self.assertEqual(self.install("calm").returncode, 0)
+        demo, _ = self.entry_for(self.write_element("demo", "extension", version="1.1.0", permissions=["storage"]))
+        calm, _ = self.entry_for(self.write_element("calm", "snippet", version="1.1.0"))
+        by_hand = self.write_catalog([self.demo_entry, self.night_entry, calm])
+        self.assertEqual(self.ampify("update", "calm", "--yes", *self.catalog_option(by_hand)).returncode, 0)
+        self.assertEqual(self.market_json(by_hand)["ownUpdates"], [])
+        os.makedirs(os.path.join(self.kit, "cache"), exist_ok=True)
+        with open(os.path.join(self.kit, "cache", "own-updates.txt"), "wb") as handle:
+            handle.write(b"\xff\x00 half a li")
+
+        both = self.write_catalog([demo, self.night_entry, calm])
+        self.assertEqual(self.ampify("update", "--elements", *self.catalog_option(both)).returncode, 0)
+
+        [update] = self.market_json(both)["ownUpdates"]
+        self.assertEqual((update["id"], update["version"]), ("demo", "1.1.0"))
+        self.assertLess(abs(update["at"] / 1000 - time.time()), TIMEOUT_SECONDS)
+
+    def write_stats(self, text):
+        with open(os.path.join(self.tmp, "stats.json"), "w", encoding="utf-8") as handle:
+            handle.write(text)
+
+    def test_market_json_gives_the_statistics_published_beside_the_catalog(self):
+        self.write_stats(json.dumps({"statsFormat": 1, "elements": {
+            "demo": {"downloads": 1234, "added": "2026-10-31", "updated": "2026-12-28"},
+            "night": {"downloads": -1, "added": "yesterday"}}}))
+        items = {item["id"]: item for item in self.market_json(self.catalog)["catalog"]}
+        self.assertEqual([items["demo"][key] for key in ("downloads", "added", "updated")], [1234, "2026-10-31", "2026-12-28"])
+        for name in ("night", "calm"):
+            self.assertFalse({"downloads", "added", "updated"} & set(items[name]), items[name])
+
+    def test_missing_or_damaged_statistics_are_not_mentioned(self):
+        for text in (None, "", "{", "[]", '{"statsFormat": 2, "elements": {"demo": {"downloads": 3}}}'):
+            with self.subTest(text=text):
+                if text is not None:
+                    self.write_stats(text)
+                result = self.ampify("market", "--json", *self.catalog_option(self.catalog))
+                self.assertEqual((result.returncode, result.stderr), (0, ""))
+                self.assertFalse(any("downloads" in item for item in json.loads(result.stdout)["catalog"]))
+
     def auto_update(self, catalog):
         install_dir = os.path.join(self.tmp, "install")
         os.makedirs(install_dir, exist_ok=True)

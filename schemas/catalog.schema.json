@@ -49,6 +49,10 @@
           "$ref": "#/$defs/https",
           "description": "Zip archive containing the item's folder, with its manifest.json."
         },
+        "counted": {
+          "$ref": "#/$defs/https",
+          "description": "The same archive where its downloads are counted (a file of a GitHub release). Taken when a person installs the item, never by an update; url is taken when it fails. Read from Ampify 2.0.0 on; older releases ignore it."
+        },
         "sha256": {
           "type": "string",
           "pattern": "^[0-9a-f]{64}$",

@@ -4,6 +4,7 @@
 
 #include <cctype>
 #include <chrono>
+#include <cstdint>
 #include <ctime>
 #include <filesystem>
 #include <fstream>
@@ -54,6 +55,12 @@ int Usage(Context& ctx, const std::string& message);
 
 bool LoadSettings(const Context& ctx, Settings& settings, std::string& error);
 bool SaveSettings(const Context& ctx, const Settings& settings, std::string& error);
+
+// Seconds since 1970.
+inline std::int64_t NowSeconds() {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
+        .count();
+}
 
 inline std::string LocalTimeText(const char* format) {
     std::time_t now = std::chrono::system_clock::to_time_t(std::chrono::system_clock::now());

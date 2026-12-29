@@ -9,7 +9,7 @@ const { Card, Button, ButtonPrimary, ButtonTertiary, Dropdown, Slider, Text, Tex
 Ampify.i18n.define({
   en: {
     "tab.discover": "Discover", "intro.installed": "What you have installed: the switch turns it on or off, the gear opens its settings.", "intro.discover": "Everything is free, and turns off as easily as it turns on. Click a picture to see more.",
-    "action.seeAll": "See all", "action.try": "Try it", "action.keep": "Keep it", "action.undo": "Undo", "trial.on": "You are trying {name}.", "done.undone": "Back to what you had",
+    "action.try": "Try it", "action.keep": "Keep it", "action.undo": "Undo", "trial.on": "You are trying {name}.", "done.undone": "Back to what you had",
     "search.all": "A theme, an extension…",
     "tab.theme": "Themes", "tab.extension": "Extensions", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Developers", "tab.installed": "Installed",
     "empty.theme": "No theme in the catalog yet.",
@@ -39,6 +39,10 @@ Ampify.i18n.define({
     "perm.none": "Asks for no permission.",
     "perm.new": "new in version {version}",
     "badge.new": "New",
+    "action.updateAll": "Update all", "badge.updated": "Updated", "downloads.one": "1 download", "downloads.many": "{count} downloads",
+    "updates.daily": "Ampify updates everything from the catalog by itself, once a day.", "updates.waiting": "Waiting for you, because the new version asks for a new permission: {list}",
+    "updates.today": "Updated automatically today: {list}", "updates.yesterday": "Updated automatically yesterday: {list}", "updates.on": "Updated automatically on {date}: {list}", "day.yesterday": "yesterday",
+    "status.updating": "Updating {name} ({index} of {count})…", "done.updatedAll": "Updated: {list}", "status.notUpdated": "Not updated: {list}", "detail.downloads": "Downloads", "detail.updated": "Last update",
     "scheme": "Scheme",
     "theme.none": "No theme: Apple Music's own look.", "theme.inUse": "Theme in use: {name}",
     "search.none": "Nothing matches \"{search}\"",
@@ -61,7 +65,7 @@ Ampify.i18n.define({
   },
   fr: {
     "tab.discover": "Découvrir", "intro.installed": "Ce que vous avez installé : l'interrupteur l'active ou le désactive, la roue ouvre ses réglages.", "intro.discover": "Tout est gratuit et se désactive en un clic. Cliquez sur une image pour en savoir plus.",
-    "action.seeAll": "Tout voir", "action.try": "Essayer", "action.keep": "Garder", "action.undo": "Annuler", "trial.on": "Vous essayez {name}.", "done.undone": "Retour à ce que vous aviez",
+    "action.try": "Essayer", "action.keep": "Garder", "action.undo": "Annuler", "trial.on": "Vous essayez {name}.", "done.undone": "Retour à ce que vous aviez",
     "search.all": "Un thème, une extension…",
     "tab.theme": "Thèmes", "tab.extension": "Extensions", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Développeurs", "tab.installed": "Installés",
     "empty.theme": "Aucun thème dans le catalogue pour l'instant.",
@@ -92,6 +96,10 @@ Ampify.i18n.define({
     "perm.none": "Ne demande aucune permission.",
     "perm.new": "nouveau dans la version {version}",
     "badge.new": "Nouveau",
+    "action.updateAll": "Tout mettre à jour", "badge.updated": "Mis à jour", "downloads.one": "1 téléchargement", "downloads.many": "{count} téléchargements",
+    "updates.daily": "Ampify met à jour tout seul, une fois par jour, ce qui vient du catalogue.", "updates.waiting": "En attente de votre accord, car la nouvelle version demande une permission de plus : {list}",
+    "updates.today": "Mis à jour automatiquement aujourd'hui : {list}", "updates.yesterday": "Mis à jour automatiquement hier : {list}", "updates.on": "Mis à jour automatiquement le {date} : {list}", "day.yesterday": "hier",
+    "status.updating": "Mise à jour de {name} ({index} sur {count})…", "done.updatedAll": "Mis à jour : {list}", "status.notUpdated": "Pas mis à jour : {list}", "detail.downloads": "Téléchargements", "detail.updated": "Dernière mise à jour",
     "scheme": "Variante",
     "theme.none": "Aucun thème : le look d'Apple Music.", "theme.inUse": "Thème utilisé : {name}",
     "search.none": "Rien ne correspond à « {search} »",
@@ -114,7 +122,7 @@ Ampify.i18n.define({
   },
   de: {
     "tab.discover": "Entdecken", "intro.installed": "Was Sie installiert haben: Der Schalter schaltet es ein oder aus, das Zahnrad öffnet die Einstellungen.", "intro.discover": "Alles ist kostenlos und lässt sich mit einem Klick wieder ausschalten. Ein Klick auf ein Bild zeigt mehr.",
-    "action.seeAll": "Alle anzeigen", "action.try": "Ausprobieren", "action.keep": "Behalten", "action.undo": "Rückgängig", "trial.on": "Sie probieren {name} aus.", "done.undone": "Alles ist wieder wie vorher",
+    "action.try": "Ausprobieren", "action.keep": "Behalten", "action.undo": "Rückgängig", "trial.on": "Sie probieren {name} aus.", "done.undone": "Alles ist wieder wie vorher",
     "search.all": "Ein Design, eine Erweiterung …",
     "tab.theme": "Designs", "tab.extension": "Erweiterungen", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Entwickler", "tab.installed": "Installiert",
     "empty.theme": "Noch kein Design im Katalog.",
@@ -145,6 +153,10 @@ Ampify.i18n.define({
     "perm.none": "Benötigt keine Berechtigung.",
     "perm.new": "neu in Version {version}",
     "badge.new": "Neu",
+    "action.updateAll": "Alle aktualisieren", "badge.updated": "Aktualisiert", "downloads.one": "1 Download", "downloads.many": "{count} Downloads",
+    "updates.daily": "Ampify aktualisiert alles aus dem Katalog einmal am Tag von selbst.", "updates.waiting": "Wartet auf Sie, weil die neue Version eine neue Berechtigung verlangt: {list}",
+    "updates.today": "Heute automatisch aktualisiert: {list}", "updates.yesterday": "Gestern automatisch aktualisiert: {list}", "updates.on": "Am {date} automatisch aktualisiert: {list}", "day.yesterday": "gestern",
+    "status.updating": "{name} wird aktualisiert ({index} von {count}) …", "done.updatedAll": "Aktualisiert: {list}", "status.notUpdated": "Nicht aktualisiert: {list}", "detail.downloads": "Downloads", "detail.updated": "Letzte Aktualisierung",
     "scheme": "Variante",
     "theme.none": "Kein Design: der eigene Look von Apple Music.", "theme.inUse": "Aktives Design: {name}",
     "search.none": "Nichts passt zu „{search}“",
@@ -167,7 +179,7 @@ Ampify.i18n.define({
   },
   es: {
     "tab.discover": "Descubrir", "intro.installed": "Lo que tienes instalado: el interruptor lo activa o desactiva, el engranaje abre sus ajustes.", "intro.discover": "Todo es gratis y se desactiva con un clic. Haz clic en una imagen para saber más.",
-    "action.seeAll": "Ver todo", "action.try": "Probar", "action.keep": "Conservar", "action.undo": "Deshacer", "trial.on": "Estás probando {name}.", "done.undone": "Todo vuelve a estar como antes",
+    "action.try": "Probar", "action.keep": "Conservar", "action.undo": "Deshacer", "trial.on": "Estás probando {name}.", "done.undone": "Todo vuelve a estar como antes",
     "search.all": "Un tema, una extensión…",
     "tab.theme": "Temas", "tab.extension": "Extensiones", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Desarrolladores", "tab.installed": "Instalados",
     "empty.theme": "Todavía no hay ningún tema en el catálogo.",
@@ -198,6 +210,10 @@ Ampify.i18n.define({
     "perm.none": "No pide ningún permiso.",
     "perm.new": "nuevo en la versión {version}",
     "badge.new": "Nuevo",
+    "action.updateAll": "Actualizar todo", "badge.updated": "Actualizado", "downloads.one": "1 descarga", "downloads.many": "{count} descargas",
+    "updates.daily": "Ampify actualiza por sí solo todo lo del catálogo, una vez al día.", "updates.waiting": "A la espera de tu decisión, porque la nueva versión pide un permiso nuevo: {list}",
+    "updates.today": "Actualizado automáticamente hoy: {list}", "updates.yesterday": "Actualizado automáticamente ayer: {list}", "updates.on": "Actualizado automáticamente el {date}: {list}", "day.yesterday": "ayer",
+    "status.updating": "Actualizando {name} ({index} de {count})…", "done.updatedAll": "Actualizado: {list}", "status.notUpdated": "Sin actualizar: {list}", "detail.downloads": "Descargas", "detail.updated": "Última actualización",
     "scheme": "Variante",
     "theme.none": "Ningún tema: el aspecto propio de Apple Music.", "theme.inUse": "Tema en uso: {name}",
     "search.none": "Nada coincide con «{search}»",
@@ -220,7 +236,7 @@ Ampify.i18n.define({
   },
   pt: {
     "tab.discover": "Descobrir", "intro.installed": "O que você instalou: a chave ativa ou desativa, a engrenagem abre as configurações.", "intro.discover": "Tudo é grátis e se desativa com um clique. Clique em uma imagem para saber mais.",
-    "action.seeAll": "Ver tudo", "action.try": "Experimentar", "action.keep": "Manter", "action.undo": "Desfazer", "trial.on": "Você está experimentando {name}.", "done.undone": "Tudo voltou a ser como antes",
+    "action.try": "Experimentar", "action.keep": "Manter", "action.undo": "Desfazer", "trial.on": "Você está experimentando {name}.", "done.undone": "Tudo voltou a ser como antes",
     "search.all": "Um tema, uma extensão…",
     "tab.theme": "Temas", "tab.extension": "Extensões", "tab.app": "Apps", "tab.snippet": "Snippets", "tab.developer": "Desenvolvedores", "tab.installed": "Instalados",
     "empty.theme": "Ainda não há nenhum tema no catálogo.",
@@ -251,6 +267,10 @@ Ampify.i18n.define({
     "perm.none": "Não pede nenhuma permissão.",
     "perm.new": "novo na versão {version}",
     "badge.new": "Novo",
+    "action.updateAll": "Atualizar tudo", "badge.updated": "Atualizado", "downloads.one": "1 download", "downloads.many": "{count} downloads",
+    "updates.daily": "O Ampify atualiza sozinho tudo o que vem do catálogo, uma vez por dia.", "updates.waiting": "Aguardando você, porque a nova versão pede uma nova permissão: {list}",
+    "updates.today": "Atualizado automaticamente hoje: {list}", "updates.yesterday": "Atualizado automaticamente ontem: {list}", "updates.on": "Atualizado automaticamente em {date}: {list}", "day.yesterday": "ontem",
+    "status.updating": "Atualizando {name} ({index} de {count})…", "done.updatedAll": "Atualizado: {list}", "status.notUpdated": "Não atualizado: {list}", "detail.downloads": "Downloads", "detail.updated": "Última atualização",
     "scheme": "Variante",
     "theme.none": "Nenhum tema: o visual próprio do Apple Music.", "theme.inUse": "Tema em uso: {name}",
     "search.none": "Nada corresponde a “{search}”",
@@ -273,7 +293,7 @@ Ampify.i18n.define({
   },
   ru: {
     "tab.discover": "Обзор", "intro.installed": "Что установлено: переключатель включает и отключает, шестерёнка открывает настройки.", "intro.discover": "Всё бесплатно и отключается одним щелчком. Щёлкните картинку, чтобы узнать больше.",
-    "action.seeAll": "Показать все", "action.try": "Попробовать", "action.keep": "Оставить", "action.undo": "Отменить", "trial.on": "Вы пробуете {name}.", "done.undone": "Всё снова как было",
+    "action.try": "Попробовать", "action.keep": "Оставить", "action.undo": "Отменить", "trial.on": "Вы пробуете {name}.", "done.undone": "Всё снова как было",
     "search.all": "Тема, расширение…",
     "tab.theme": "Темы", "tab.extension": "Расширения", "tab.app": "Приложения", "tab.snippet": "Сниппеты", "tab.developer": "Разработчикам", "tab.installed": "Установлено",
     "empty.theme": "В каталоге пока нет тем.",
@@ -304,6 +324,10 @@ Ampify.i18n.define({
     "perm.none": "Не запрашивает разрешений.",
     "perm.new": "новое в версии {version}",
     "badge.new": "Новое",
+    "action.updateAll": "Обновить все", "badge.updated": "Обновлено", "downloads.one": "Загрузок: 1", "downloads.many": "Загрузок: {count}",
+    "updates.daily": "Ampify сам обновляет всё из каталога раз в день.", "updates.waiting": "Ждёт вашего решения, так как новая версия просит новое разрешение: {list}",
+    "updates.today": "Обновлено автоматически сегодня: {list}", "updates.yesterday": "Обновлено автоматически вчера: {list}", "updates.on": "Обновлено автоматически {date}: {list}", "day.yesterday": "вчера",
+    "status.updating": "Обновление {name} ({index} из {count})…", "done.updatedAll": "Обновлено: {list}", "status.notUpdated": "Не обновлено: {list}", "detail.downloads": "Загрузки", "detail.updated": "Последнее обновление",
     "scheme": "Вариант",
     "theme.none": "Без темы: собственный вид Apple Music.", "theme.inUse": "Используемая тема: {name}",
     "search.none": "Ничего не найдено по запросу «{search}»",
@@ -326,7 +350,7 @@ Ampify.i18n.define({
   },
   ja: {
     "tab.discover": "見つける", "intro.installed": "インストール済みの項目です。スイッチでオン・オフ、歯車で設定を開きます。", "intro.discover": "すべて無料で、ワンクリックでオフにできます。画像をクリックすると詳しく見られます。",
-    "action.seeAll": "すべて見る", "action.try": "試す", "action.keep": "このまま使う", "action.undo": "元に戻す", "trial.on": "{name} を試しています。", "done.undone": "元の状態に戻しました",
+    "action.try": "試す", "action.keep": "このまま使う", "action.undo": "元に戻す", "trial.on": "{name} を試しています。", "done.undone": "元の状態に戻しました",
     "search.all": "テーマ、拡張機能…",
     "tab.theme": "テーマ", "tab.extension": "拡張機能", "tab.app": "アプリ", "tab.snippet": "スニペット", "tab.developer": "開発者向け", "tab.installed": "インストール済み",
     "empty.theme": "カタログにはまだテーマがありません。",
@@ -357,6 +381,10 @@ Ampify.i18n.define({
     "perm.none": "権限は必要ありません。",
     "perm.new": "バージョン {version} で追加",
     "badge.new": "新着",
+    "action.updateAll": "すべて更新", "badge.updated": "更新", "downloads.one": "1 ダウンロード", "downloads.many": "{count} ダウンロード",
+    "updates.daily": "カタログから入れたものは、Ampify が 1 日 1 回自動で更新します。", "updates.waiting": "新しいバージョンが新しい権限を求めているため、確認待ちです：{list}",
+    "updates.today": "今日自動で更新：{list}", "updates.yesterday": "昨日自動で更新：{list}", "updates.on": "{date} に自動で更新：{list}", "day.yesterday": "昨日",
+    "status.updating": "{name} を更新中（{index}/{count}）…", "done.updatedAll": "更新しました：{list}", "status.notUpdated": "更新できませんでした：{list}", "detail.downloads": "ダウンロード数", "detail.updated": "最終更新",
     "scheme": "バリエーション",
     "theme.none": "テーマなし： Apple Music 本来の見た目です。", "theme.inUse": "使用中のテーマ： {name}",
     "search.none": "「{search}」に一致するものはありません",
@@ -379,7 +407,7 @@ Ampify.i18n.define({
   },
   zh: {
     "tab.discover": "发现", "intro.installed": "你已安装的内容：开关用于开启或关闭，齿轮打开设置。", "intro.discover": "全部免费，点一下即可关闭。点击图片查看详情。",
-    "action.seeAll": "查看全部", "action.try": "试用", "action.keep": "保留", "action.undo": "撤销", "trial.on": "正在试用 {name}。", "done.undone": "已恢复原来的样子",
+    "action.try": "试用", "action.keep": "保留", "action.undo": "撤销", "trial.on": "正在试用 {name}。", "done.undone": "已恢复原来的样子",
     "search.all": "主题、扩展…",
     "tab.theme": "主题", "tab.extension": "扩展", "tab.app": "应用", "tab.snippet": "代码片段", "tab.developer": "开发者", "tab.installed": "已安装",
     "empty.theme": "目录中暂时没有主题。",
@@ -410,6 +438,10 @@ Ampify.i18n.define({
     "perm.none": "不需要任何权限。",
     "perm.new": "版本 {version} 新增",
     "badge.new": "新",
+    "action.updateAll": "全部更新", "badge.updated": "已更新", "downloads.one": "1 次下载", "downloads.many": "{count} 次下载",
+    "updates.daily": "Ampify 每天自动更新一次来自目录的所有内容。", "updates.waiting": "新版本需要新的权限，等待您确认：{list}",
+    "updates.today": "今天自动更新：{list}", "updates.yesterday": "昨天自动更新：{list}", "updates.on": "{date} 自动更新：{list}", "day.yesterday": "昨天",
+    "status.updating": "正在更新 {name}（{index}/{count}）…", "done.updatedAll": "已更新：{list}", "status.notUpdated": "未更新：{list}", "detail.downloads": "下载次数", "detail.updated": "最近更新",
     "scheme": "配色方案",
     "theme.none": "没有主题：Apple Music 原本的外观。", "theme.inUse": "正在使用的主题：{name}",
     "search.none": "没有与“{search}”匹配的内容",
@@ -432,7 +464,7 @@ Ampify.i18n.define({
   },
   it: {
     "tab.discover": "Scopri", "intro.installed": "Ciò che hai installato: l'interruttore lo attiva o disattiva, l'ingranaggio apre le impostazioni.", "intro.discover": "È tutto gratis e si disattiva con un clic. Fai clic su un'immagine per saperne di più.",
-    "action.seeAll": "Vedi tutto", "action.try": "Prova", "action.keep": "Mantieni", "action.undo": "Annulla", "trial.on": "Stai provando {name}.", "done.undone": "È tutto come prima",
+    "action.try": "Prova", "action.keep": "Mantieni", "action.undo": "Annulla", "trial.on": "Stai provando {name}.", "done.undone": "È tutto come prima",
     "search.all": "Un tema, un'estensione…",
     "tab.theme": "Temi", "tab.extension": "Estensioni", "tab.app": "App", "tab.snippet": "Snippet", "tab.developer": "Sviluppatori", "tab.installed": "Installati",
     "empty.theme": "Ancora nessun tema nel catalogo.",
@@ -463,6 +495,10 @@ Ampify.i18n.define({
     "perm.none": "Non richiede alcun permesso.",
     "perm.new": "novità della versione {version}",
     "badge.new": "Nuovo",
+    "action.updateAll": "Aggiorna tutto", "badge.updated": "Aggiornato", "downloads.one": "1 download", "downloads.many": "{count} download",
+    "updates.daily": "Ampify aggiorna da solo tutto ciò che viene dal catalogo, una volta al giorno.", "updates.waiting": "In attesa di te, perché la nuova versione chiede un nuovo permesso: {list}",
+    "updates.today": "Aggiornato automaticamente oggi: {list}", "updates.yesterday": "Aggiornato automaticamente ieri: {list}", "updates.on": "Aggiornato automaticamente il {date}: {list}", "day.yesterday": "ieri",
+    "status.updating": "Aggiornamento di {name} ({index} di {count})…", "done.updatedAll": "Aggiornato: {list}", "status.notUpdated": "Non aggiornato: {list}", "detail.downloads": "Download", "detail.updated": "Ultimo aggiornamento",
     "scheme": "Variante",
     "theme.none": "Nessun tema: l'aspetto di Apple Music.", "theme.inUse": "Tema in uso: {name}",
     "search.none": "Nessun risultato per «{search}»",
@@ -485,7 +521,7 @@ Ampify.i18n.define({
   },
   ko: {
     "tab.discover": "둘러보기", "intro.installed": "설치한 항목입니다. 스위치로 켜고 끄며, 톱니바퀴로 설정을 엽니다.", "intro.discover": "모두 무료이고 클릭 한 번으로 끌 수 있습니다. 그림을 클릭하면 더 볼 수 있습니다.",
-    "action.seeAll": "모두 보기", "action.try": "사용해 보기", "action.keep": "유지", "action.undo": "실행 취소", "trial.on": "{name} 사용해 보는 중입니다.", "done.undone": "이전 상태로 돌아갔습니다",
+    "action.try": "사용해 보기", "action.keep": "유지", "action.undo": "실행 취소", "trial.on": "{name} 사용해 보는 중입니다.", "done.undone": "이전 상태로 돌아갔습니다",
     "search.all": "테마, 확장 기능…",
     "tab.theme": "테마", "tab.extension": "확장 기능", "tab.app": "앱", "tab.snippet": "스니펫", "tab.developer": "개발자용", "tab.installed": "설치됨",
     "empty.theme": "카탈로그에 아직 테마가 없습니다.",
@@ -516,6 +552,10 @@ Ampify.i18n.define({
     "perm.none": "권한이 필요하지 않습니다.",
     "perm.new": "버전 {version}에서 추가됨",
     "badge.new": "신규",
+    "action.updateAll": "모두 업데이트", "badge.updated": "업데이트됨", "downloads.one": "다운로드 1회", "downloads.many": "다운로드 {count}회",
+    "updates.daily": "Ampify가 카탈로그의 모든 항목을 하루에 한 번 자동으로 업데이트합니다.", "updates.waiting": "새 버전이 새 권한을 요청하여 확인을 기다리는 중: {list}",
+    "updates.today": "오늘 자동으로 업데이트됨: {list}", "updates.yesterday": "어제 자동으로 업데이트됨: {list}", "updates.on": "{date}에 자동으로 업데이트됨: {list}", "day.yesterday": "어제",
+    "status.updating": "{name} 업데이트 중({index}/{count})…", "done.updatedAll": "업데이트함: {list}", "status.notUpdated": "업데이트하지 못함: {list}", "detail.downloads": "다운로드", "detail.updated": "마지막 업데이트",
     "scheme": "변형",
     "theme.none": "테마 없음: Apple Music 기본 모양.", "theme.inUse": "사용 중인 테마: {name}",
     "search.none": "“{search}”와(과) 일치하는 항목이 없습니다",
@@ -901,7 +941,6 @@ const FAINT = "#14808080";    // a grey that reads on a light page and on a dark
 const CLEAR = "#00000000";
 const SETTINGS_GLYPH = "\uE713";  // Settings, in Segoe Fluent Icons
 const REFRESH_GLYPH = "\uE72C";   // Refresh
-const BACK_GLYPH = "\uE72B";      // Back
 const STATUS_HEIGHT = 34;     // two caption lines
 
 // The last useful line of ampify's output, for the status line.
@@ -940,6 +979,10 @@ function merge(entry, installed) {
     // The permissions of the copy a click acts on: the installed one, or the catalog's for an install or an update.
     permissions: (installed && !update ? installed : entry).permissions || [],
     preview: (installed && installed.preview) || (entry && entry.preview) || "",
+    // stats.json of the catalog; nothing when it has none.
+    downloads: (entry && entry.downloads) || 0,
+    added: (entry && entry.added) || "",
+    updated: (entry && entry.updated) || "",
     entry,
     installed,
     update,
@@ -966,15 +1009,26 @@ const SHELF_NAMES = Object.keys(SHELVES);
 const shelfOf = (item) => SHELF_NAMES.find((name) => SHELVES[name].includes(item.id))
   || item.tags.find((tag) => SHELF_NAMES.includes(tag)) || "other";
 
-// What Discover shows: the shelves, and the elements that come first in them. The three first ones that are not on yet
+// The elements that come first in Discover while few downloads are counted. The three first ones that are not on yet
 // make the pictures at its top.
-const DISCOVER_SHELVES = ["theme", "artwork", "player", "sound", "lyrics", "sharing"];
 const FIRST = ["fullscreen-background", "artist-backdrop", "automix", "song-panel", "sing", "animated-cover", "mini-player",
                "album-colors", "artwork-filters", "queue-flow", "discord-presence", "artwork-beat", "minimal-fullscreen",
                "glass", "cinema", "cosy", "greenroom", "palettes", "sleep-timer", "copy-link", "scrobbler"];
 const TOP_PICTURES = 3;
 const rankOf = (item) => (FIRST.includes(item.id) ? FIRST.indexOf(item.id) : FIRST.length);
 const byRank = (items) => items.slice().sort((a, b) => rankOf(a) - rankOf(b));
+
+// "2026-12-29" as a time, at the start of that day on this PC.
+const dayOf = (text) => {
+  const [year, month, day] = text.split("-").map(Number);
+  return new Date(year, month - 1, day).getTime();
+};
+const DAY_MS = 24 * 60 * 60 * 1000;
+// 1 for today, down to 0 once `days` have passed or without a date.
+const freshness = (day, days) => (day ? Math.min(1, Math.max(0, 1 - (Date.now() - dayOf(day)) / (days * DAY_MS))) : 0);
+const NEW_DAYS = 30;
+const UPDATED_DAYS = 7;
+const lastChange = (item) => (item.updated > item.added ? item.updated : "");
 
 // The tab an element belongs to, by what it does. Its card and Ampify's commands keep saying its kind.
 const tabOf = (item) =>
@@ -994,7 +1048,8 @@ function itemsOf(state) {
   const fresh = new Set(state.new || []);
   const items = state.catalog.map((entry) => {
     const copy = copies.get(keyOf(entry));
-    return { ...merge(entry, copy), fresh: !copy && fresh.has(entry.id) };
+    const item = merge(entry, copy);
+    return { ...item, fresh: !copy && fresh.has(entry.id), renewed: !copy && freshness(lastChange(item), UPDATED_DAYS) > 0 };
   });
   const listed = new Set(state.catalog.map(keyOf));
   installed.filter((item) => !listed.has(keyOf(item))).forEach((item) => items.push(merge(null, item)));
@@ -1041,13 +1096,34 @@ function pagesOf(groups) {
   return pages;
 }
 
-// The shelves of Discover: the themes, then what is there of each shelf, the examples for developers left out.
-function discoverShelves(items) {
+// How high an element comes in Discover: how popular it is, from 0 to 1, plus up to 0.45 when it is new and 0.25 when it
+// was updated lately. Popular is the FIRST list (1 down to 0.5, and 0 off it) while nothing is counted; downloads, on a
+// log scale, take over as the catalog's total grows (half each at TRUSTED_TOTAL). So without stats.json: FIRST, new, updated.
+const TRUSTED_TOTAL = 500;
+function scoresOf(items) {
+  const total = items.reduce((sum, item) => sum + item.downloads, 0);
+  const most = Math.max(1, ...items.map((item) => item.downloads));
+  const trust = total / (total + TRUSTED_TOTAL);
+  return new Map(items.map((item) => {
+    const listed = FIRST.includes(item.id) ? 1 - rankOf(item) / (2 * FIRST.length) : 0;
+    const popular = trust * (Math.log1p(item.downloads) / Math.log1p(most)) + (1 - trust) * listed;
+    const recent = Math.max(0.45 * (item.fresh ? 1 : freshness(item.added, NEW_DAYS)),
+                            0.25 * (item.update ? 1 : freshness(lastChange(item), UPDATED_DAYS)));
+    return [item.key, popular + recent];
+  }));
+}
+
+// Worked out once for each start of Apple Music, again when the catalog has other elements: a card must not move
+// because its page was opened or its update installed.
+let discoverScores = new Map();
+const THEME_EVERY = 3;  // one theme for two other elements, as long as there are both: no page is all of one sort
+function discoverItems(items) {
   const shown = items.filter((item) => !forDevelopers(item));
-  return DISCOVER_SHELVES.map((name) => ({
-    name, title: t(name === "theme" ? "tab.theme" : "shelf." + name),
-    items: byRank(shown.filter((item) => (item.kind === "theme" ? "theme" : item.kind === "app" ? "" : shelfOf(item)) === name)),
-  })).filter((shelf) => shelf.items.length);
+  if (shown.some((item) => !discoverScores.has(item.key))) discoverScores = scoresOf(shown);
+  const byScore = shown.slice().sort((a, b) => discoverScores.get(b.key) - discoverScores.get(a.key));
+  const themes = byScore.filter((item) => item.kind === "theme");
+  const others = byScore.filter((item) => item.kind !== "theme");
+  return byScore.map((_, index) => ((index % THEME_EVERY === THEME_EVERY - 1 && themes.length) || !others.length ? themes : others).shift());
 }
 
 // Chosen once for each start of Apple Music: a picture must not leave when its element is turned on. Chosen again while
@@ -1156,26 +1232,43 @@ function MainAction({ item, activeTheme, busy, act, open }) {
     : action(t("action.turnOn"), () => act.toggle(item, true));
 }
 
-// The mark of an element new in the catalog, on its picture until its page is opened.
-function NewMark() {
+// A mark on the picture of an element that is not installed: new in the catalog until its page is opened, or updated.
+function Mark({ text }) {
   return h("stack", { inert: true, align: "start", valign: "start", padding: 8 },
     h("stack", { background: "#C7000000", cornerRadius: 5, padding: "2,7,3,7" },
-      h(Text, { size: 11, weight: 600, color: "#FFFFFF" }, t("badge.new"))));
+      h(Text, { size: 11, weight: 600, color: "#FFFFFF" }, text)));
 }
 
-// A card: picture, name, one thing it does, and its action. The rest is on its page, a click away. What is installed
-// also has the gear of its settings on the Installed tab (`gear`).
+// 1234 as "1.2K", "1,2 k" or "1234", cut rather than rounded: never more than what was counted.
+const COUNT_UNITS = {
+  en: [[1e6, "M"], [1e3, "K"]], fr: [[1e6, "\u00A0M"], [1e3, "\u00A0k"]], de: [[1e6, "\u00A0Mio."], [1e3, "\u00A0Tsd."]],
+  es: [[1e6, "\u00A0M"], [1e3, "\u00A0mil"]], pt: [[1e6, "\u00A0mi"], [1e3, "\u00A0mil"]],
+  ru: [[1e6, "\u00A0млн"], [1e3, "\u00A0тыс."]], it: [[1e6, "\u00A0Mln"], [1e3, "\u00A0mila"]],
+  ja: [[1e4, "万"]], zh: [[1e4, "万"]], ko: [[1e4, "만"], [1e3, "천"]],
+};
+function shortCount(count) {
+  const [size, unit] = (COUNT_UNITS[Ampify.i18n.language] || COUNT_UNITS.en).find(([least]) => count >= least) || [1, ""];
+  const value = count / size;
+  return Ampify.i18n.number(value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value)) + unit;
+}
+const downloadsOf = (item) => (item.downloads === 1 ? t("downloads.one") : t("downloads.many", { count: shortCount(item.downloads) }));
+
+// A card: picture, name, how often it was downloaded, one thing it does, and its action. The rest is on its page, a
+// click away. What is installed also has the gear of its settings on the Installed tab (`gear`). The downloads share the
+// text of the line under them: one more element on each card would pass the kernel's 300 on a full page of Discover.
 function ItemCard({ item, activeTheme, busy, act, open, gear }) {
   const line = item.installed && !item.installed.valid ? t("state.broken") : lineOf(item.description);
+  const mark = item.fresh ? t("badge.new") : item.renewed ? t("badge.updated") : "";
   return h("stack", { gap: 6, valign: "start" },
-    item.fresh ? h("layer", null, h(Picture, { item, onClick: open }), h(NewMark)) : h(Picture, { item, onClick: open }),
+    mark ? h("layer", null, h(Picture, { item, onClick: open }), h(Mark, { text: mark })) : h(Picture, { item, onClick: open }),
     h("row", { gap: 8, height: 34 },
       h(Text, { weight: 600, maxLines: 1, grow: true, valign: "center", onClick: open }, item.name),
       gear && (item.installed.settings || []).length
         ? h(ButtonTertiary, { icon: SETTINGS_GLYPH, tooltip: t("action.settingsOf", { name: item.name }), onClick: () => openItem(item, "", true) })
         : null,
       h(MainAction, { item, activeTheme, busy, act, open })),
-    h(Text, { variant: "caption", maxLines: 2 }, line));
+    item.downloads > 0 ? h(Text, { variant: "caption", maxLines: 3 }, downloadsOf(item) + "\n" + line)
+      : h(Text, { variant: "caption", maxLines: 2 }, line));
 }
 
 // One of the pictures at the top of Discover, its name written on it.
@@ -1202,16 +1295,15 @@ const TrialActions = ({ busy, act }) => h("row", { gap: 8 },
   h(Button, { label: t("action.undo"), disabled: busy, onClick: act.undo }),
   h(ButtonPrimary, { label: t("action.keep"), disabled: busy, onClick: act.keep }));
 
-// Titles and grids of cards in one stack: a stack for each group would pass the kernel's 8 levels. `rows` keeps the
-// first rows only, with a way to the rest (`seeAll`).
-function Shelves({ groups, rows, seeAll, renderCard }) {
+// Titles and grids of cards in one stack: a stack for each group would pass the kernel's 8 levels.
+function Shelves({ groups, renderCard }) {
   const lines = groups.flatMap(({ name, title, items }, index) => {
-    const wide = name === "theme" || items.every((item) => item.kind === "theme");
-    const heading = title ? h("row", { key: "title-" + name, gap: 12, padding: index ? "18,0,0,0" : 0 },
-      h(Text, { variant: "subtitle", grow: true }, title),
-      seeAll ? h(ButtonTertiary, { label: t("action.seeAll"), onClick: () => seeAll(name) }) : null) : null;
-    return [heading, h("grid", { key: "grid-" + name, columns: wide ? 3 : 4, minColumn: wide ? 280 : 220, gap: 16, maxRows: rows },
-      (rows ? items.slice(0, rows * (wide ? 3 : 4)) : items).map(renderCard))];
+    const wide = items.every((item) => item.kind === "theme");
+    return [
+      title ? h("row", { key: "title-" + name, gap: 12, padding: index ? "18,0,0,0" : 0 },
+        h(Text, { variant: "subtitle", grow: true }, title)) : null,
+      h("grid", { key: "grid-" + name, columns: wide ? 3 : 4, minColumn: wide ? 280 : 220, gap: 16 }, items.map(renderCard)),
+    ];
   });
   return h("stack", { gap: 12 }, lines.filter(Boolean));
 }
@@ -1564,6 +1656,8 @@ function Details({ item, activeTheme, scheme, busy, act, message, trial }) {
     h(Fact, { label: t("detail.kind"), value: kindLabel(item) }),
     item.author ? h(Fact, { label: t("detail.author"), value: item.author }) : null,
     item.version ? h(Fact, { label: t("detail.version"), value: item.version }) : null,
+    item.downloads > 0 ? h(Fact, { label: t("detail.downloads"), value: Ampify.i18n.number(item.downloads) }) : null,
+    item.updated ? h(Fact, { label: t("detail.updated"), value: Ampify.i18n.date(dayOf(item.updated)) }) : null,
     // Written in English by their authors.
     item.tags.length && Ampify.i18n.language === "en" ? h(Fact, { label: t("detail.tags"), value: item.tags.join(", ") }) : null,
     item.installed
@@ -1598,6 +1692,42 @@ function ThemeBar({ items, activeTheme, scheme, busy, act }) {
     h(ButtonTertiary, { label: t("action.appleLook"), disabled: busy, onClick: act.clearTheme }));
 }
 
+// "Sing 1.2.3, Cupertino 1.3.4": elements with their version in the catalog.
+const namesWithVersions = (items) => items.map((item) => item.name + " " + item.entry.version).join(", ");
+
+// What Ampify updated by itself in the last days, one day after the other, the newest first. Empty for nothing.
+function ownUpdatesText(items, updates) {
+  const today = new Date().setHours(0, 0, 0, 0);
+  const yesterday = new Date(today - 1).setHours(0, 0, 0, 0);
+  const days = new Map();
+  for (const update of updates) {
+    const item = items.find((each) => each.installed && each.id === update.id);
+    const day = new Date(update.at).setHours(0, 0, 0, 0);
+    if (item) days.set(day, (days.get(day) || []).concat(item.name + " " + update.version));
+  }
+  return [...days].sort(([a], [b]) => b - a).map(([day, names], index) => {
+    const list = names.join(", ");
+    const date = Ampify.i18n.date(day);
+    if (index) return (day === yesterday ? t("day.yesterday") : date) + ": " + list;
+    return day === today ? t("updates.today", { list }) : day === yesterday ? t("updates.yesterday", { list }) : t("updates.on", { date, list });
+  }).join(" · ");
+}
+
+// The updates of what is installed: all of them in one click, but those that ask for a new permission, which their own
+// page shows first; and what Ampify did by itself.
+function Updates({ items, ownUpdates, busy, act }) {
+  const waiting = items.filter((item) => item.update);
+  const ready = waiting.filter((item) => !addedPermissions(item).length);
+  const asking = waiting.filter((item) => addedPermissions(item).length);
+  const done = ownUpdatesText(items, ownUpdates);
+  return h("stack", { gap: 4 },
+    h("row", { key: "daily", gap: 12 },
+      h(Text, { variant: "caption", grow: true, valign: "center" }, t("updates.daily")),
+      ready.length ? h(ButtonPrimary, { label: t("action.updateAll"), disabled: busy, onClick: () => act.updateAll(ready) }) : null),
+    asking.length ? h(LongText, { key: "asking", props: { variant: "caption" }, text: t("updates.waiting", { list: namesWithVersions(asking) }) }) : null,
+    done ? h(LongText, { key: "done", props: { variant: "caption" }, text: done }) : null);
+}
+
 function Empty({ title, text, action }) {
   return h("stack", { gap: 8, padding: "48,0,48,0", align: "center" },
     h(Text, { variant: "subtitle", align: "center" }, title),
@@ -1620,7 +1750,7 @@ const ITEM_PAGE = "/marketplace/item";
 const SETTINGS_PAGE = "/ampify/settings";  // Ampify's own settings page, drawn by the kernel
 let lastState = null;
 // Where the person was, the element shown in detail, and what an action said before it opened another page.
-const view = { tab: "discover", shelf: "", search: "", page: 0, item: "", note: "", settingsFirst: false };
+const view = { tab: "discover", search: "", page: 0, item: "", note: "", settingsFirst: false };
 const readers = new Set();  // each mounted page hears a new reading: the list is up to date when the arrow comes back
 
 const tell = (change) => readers.forEach((read) => read(change));
@@ -1717,6 +1847,25 @@ function takeNote() {
 
 const openSettings = () => goTo(SETTINGS_PAGE);
 
+// Runs one ampify command. Resolves to its error, or "" when it succeeded.
+const failureOf = (command) => Ampify.kit.run(command).then((result) =>
+  (result.code === 0 ? "" : lastLine(result.err) || lastLine(result.out) || t("status.failedCode", { code: result.code })));
+
+// Updates the elements one after the other, the status line naming the one at work. One that fails does not hold up the
+// next ones. Resolves to what the status line says at the end.
+async function updateEach(items) {
+  const updated = [];
+  const failed = [];
+  for (const [index, item] of items.entries()) {
+    tell({ message: t("status.updating", { name: item.name, index: index + 1, count: items.length }) });
+    const failure = await failureOf(["update", item.id, "--yes"]).catch(String);
+    if (failure) failed.push(item.name + " (" + failure + ")");
+    else updated.push(item);
+  }
+  return [failed.length ? t("status.notUpdated", { list: failed.join(", ") }) : "",
+          updated.length ? t("done.updatedAll", { list: namesWithVersions(updated) }) : ""].filter(Boolean).join(" · ");
+}
+
 // The state of the kit and the actions on it, for one page: what it shows, its status line and whether it waits on
 // ampify. The list reads the state when it mounts; the detail page (onItemPage) shows the list's reading.
 function useMarket(onItemPage) {
@@ -1753,9 +1902,7 @@ function useMarket(onItemPage) {
     tell({ message: t("status.working") });
     const step = (index) => index === commands.length
       ? Promise.resolve("")
-      : Ampify.kit.run(commands[index]).then((result) => result.code === 0
-          ? step(index + 1)
-          : lastLine(result.err) || lastLine(result.out) || t("status.failedCode", { code: result.code }));
+      : failureOf(commands[index]).then((failure) => failure || step(index + 1));
     return inTurn(() => step(0)
       .catch((error) => t("status.failed", { error: String(error) }))
       .then((failure) => {
@@ -1805,6 +1952,8 @@ function useMarket(onItemPage) {
     },
     undo: () => trial && runOnce(trial.flatMap((step) => step.undo), t("done.undone"), () => setTrial(null)),
     update: (item) => runOnce([["update", item.id, "--yes"]], t("done.updated", { name: item.name, version: item.entry.version })),
+    updateAll: (items) => (waiting > 0 ? Promise.resolve()
+      : inTurn(() => updateEach(items).then((message) => tell({ message })), () => refresh(false))),
     use: (item, scheme) => {
       ahead({ theme: item.id, scheme: scheme || "", schemeInUse: scheme || "" });
       return decide(item, [["theme", "set", item.id].concat(scheme ? ["--scheme", scheme] : [])],
@@ -1850,13 +1999,13 @@ function MarketItem() {
 
 function Marketplace() {
   const { state, message, busy, act, reread, activeTheme, trial: tried, clearMessage } = useMarket(false);
-  const [place, setPlace] = useState(() => ({ tab: view.tab, shelf: view.shelf, search: view.search, page: view.page }));
+  const [place, setPlace] = useState(() => ({ tab: view.tab, search: view.search, page: view.page }));
 
   // Another tab shows its own introduction on the status line, not what was done on the last one.
   const go = (next) => {
     if (next.tab && next.tab !== place.tab) clearMessage();
     Object.assign(view, { page: 0 }, next);
-    setPlace({ tab: view.tab, shelf: view.shelf, search: view.search, page: view.page });
+    setPlace({ tab: view.tab, search: view.search, page: view.page });
   };
 
   // Still being read, or the first reading failed: Refresh asks again.
@@ -1869,19 +2018,20 @@ function Marketplace() {
   const items = itemsOf(state);
   const search = place.search.trim();
   const current = TABS.includes(place.tab) ? place.tab : TABS[0];
-  const shelves = discoverShelves(items);
-  const shelf = current === "discover" && shelves.find((each) => each.name === place.shelf);
+  const discover = current === "discover" && !search;
+  const top = discover ? topOf(items) : [];
+  const pictured = top.length === TOP_PICTURES ? top : [];
   // A search looks everywhere, whatever the tab: what it finds is listed by kind.
   const groups = search ? groupsOf(items.filter((item) => matches(item, search)), "installed")
-    : shelf ? [shelf] : current === "discover" ? shelves : groupsOf(itemsInTab(items, current), current);
-  const front = current === "discover" && !search && !shelf;  // the first page of Discover, not one of its shelves
-  const paged = front ? [groups] : pagesOf(groups);
+    : discover ? [{ name: "discover", title: "", items: discoverItems(items).filter((item) => !pictured.includes(item)) }]
+      : groupsOf(itemsInTab(items, current), current);
+  const paged = pagesOf(groups);
   const pages = Math.max(1, paged.length);
   const shownPage = Math.min(place.page, pages - 1);
   const visible = paged[shownPage] || [];
   const catalogTab = current !== "installed";
   const offline = catalogTab && !state.catalogOk && visible.length > 0;
-  const intro = offline ? t("catalog.offline") : search || shelf ? "" : t("intro." + current);
+  const intro = offline ? t("catalog.offline") : search ? "" : t("intro." + current);
 
   const empty = search
     ? h(Empty, { key: "empty", title: t("search.none", { search }), text: t("search.where"),
@@ -1890,13 +2040,12 @@ function Marketplace() {
       ? h(Empty, { key: "empty", title: t("catalog.unreadable"), text: t("catalog.unreadableText"),
                    action: h(Button, { label: t("action.refresh"), align: "center", disabled: busy, onClick: reread }) })
       : h(Empty, { key: "empty", title: t("empty.title"), text: current === "discover" ? "" : t("empty." + current) });
-  const top = front ? topOf(items) : [];
 
   // Keyed sections: the status line changing does not make the kernel rebuild the cards under it.
   return h("stack", { gap: 16 },
     h("row", { key: "bar", gap: 8 },
       TABS.map((kind) => h(Button, { key: kind, label: t("tab." + kind), variant: kind === current && !search ? "secondary" : "tertiary",
-                                     onClick: () => go({ tab: kind, shelf: "", search: "" }) })),
+                                     onClick: () => go({ tab: kind, search: "" }) })),
       h("textfield", { key: "search", placeholder: t("search.all"), value: place.search, grow: true,
                        onChange: (event) => go({ search: event.value }) }),
       h(ButtonTertiary, { key: "refresh", icon: REFRESH_GLYPH, tooltip: t("action.refresh"), disabled: busy, onClick: reread }),
@@ -1907,16 +2056,15 @@ function Marketplace() {
     (current === "theme" || current === "installed") && !search
       ? h(ThemeBar, { key: "theme", items, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act })
       : null,
-    top.length === TOP_PICTURES
-      ? h("grid", { key: "top", columns: 3, minColumn: 220, gap: 12 },
-          top.map((item, index) => h(TopPicture, { key: item.key, item, large: index === 0, open: () => openItem(item) })))
+    current === "installed" && !search && visible.length
+      ? h(Updates, { key: "updates", items, ownUpdates: state.ownUpdates || [], busy, act })
       : null,
-    shelf && !search
-      ? h("row", { key: "back", gap: 4 },
-          h(ButtonTertiary, { icon: BACK_GLYPH, label: t("tab.discover"), onClick: () => go({ shelf: "" }) }), h("stack", { grow: true }))
+    pictured.length && shownPage === 0
+      ? h("grid", { key: "top", columns: 3, minColumn: 220, gap: 12 },
+          pictured.map((item, index) => h(TopPicture, { key: item.key, item, large: index === 0, open: () => openItem(item) })))
       : null,
     visible.length
-      ? h(Shelves, { key: "grid", groups: visible, rows: front ? 1 : undefined, seeAll: front ? (name) => go(name === "theme" ? { tab: name } : { shelf: name }) : null,
+      ? h(Shelves, { key: "grid", groups: visible,
                      renderCard: (item) => h(ItemCard, { key: item.key, item, activeTheme, busy, act, gear: current === "installed" && !search,
                                                          open: () => openItem(item) }) })
       : empty,

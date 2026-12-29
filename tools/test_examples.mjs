@@ -3540,28 +3540,157 @@ test("a card says one thing under the name, cut where it reads as a whole", asyn
   assert.ok(textsOf(cardOf(page, "Short")).includes("Hides the buttons nobody uses"));
 });
 
-test("Discover shows three pictures, then one row of each shelf with a way to the rest", async () => {
-  const pictured = (id, kind, tags = []) => ({ ...marketEntry(id, kind), tags, preview: `https://example.com/${id}.jpg` });
-  const covers = Array.from({ length: 6 }, (_, i) => pictured("cover" + i, "snippet", ["artwork"]));
+const pictured = (id, kind, extra = {}) => ({ ...marketEntry(id, kind), preview: `https://example.com/${id}.jpg`, ...extra });
+// The day, as stats.json writes it, so many days ago on this PC.
+const dayBefore = (days) => {
+  const day = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-");
+};
+// The names of the cards of a page, in order.
+const cardNames = (page) => allNodes(page.tree).filter(isTile).map((node) => node.children[1].children[0].text);
+
+test("Discover shows three pictures, then every other element in one grid, page by page, examples left out", async () => {
+  const covers = Array.from({ length: 30 }, (_, i) => pictured("cover" + i, "snippet", { tags: ["artwork"] }));
   const { page } = fakeMarketplace({
     catalog: [...covers, pictured("fullscreen-background", "snippet"), pictured("artist-backdrop", "snippet"),
-              pictured("automix", "extension"), pictured("sing", "extension"), pictured("night", "theme")],
-    installed: [marketCopy("artist-backdrop", "snippet", [], { enabled: true })], fresh: ["cover1"] });
+              pictured("automix", "extension"), pictured("sing", "extension"), pictured("night", "theme"), marketEntry("stats", "app"),
+              marketEntry("hello", "extension", [], "1.0.0")].map((entry) => (entry.id === "hello" ? { ...entry, tags: ["developer"] } : entry)),
+    installed: [marketCopy("artist-backdrop", "snippet", [], { enabled: true })] });
   await settle();
-  assertDrawable(page);
-  const top = allNodes(page.tree).filter((node) => node.type === "layer" && node.span).map((node) => textsOf(node)[0]);
-  assert.deepEqual(top, ["Fullscreen-background", "Automix", "Sing"], "what is on already leaves its place");
-  const shelf = allNodes(page.tree).find((node) => node.type === "grid" && textsOf(node).includes("Cover0"));
-  assert.equal(shelf.maxRows, 1);
-  assert.equal(shelf.children.length, 4);
-  assert.ok(!cardOf(page, "Cover5"));
+  const top = () => allNodes(page.tree).filter((node) => node.type === "layer" && node.span).map((node) => textsOf(node)[0]);
+  assert.deepEqual(top(), ["Fullscreen-background", "Automix", "Sing"], "what is on already leaves its place");
+  assert.equal(allNodes(page.tree).filter((node) => node.type === "grid").length, 2, "the pictures and one grid");
+  assert.deepEqual(allNodes(page.tree).filter((node) => node.variant === "subtitle"), [], "no section");
+  const first = cardNames(page);
+  assert.equal(first.length, 24);
+  buttonIn(page.tree, "Next").onClick();
+  assert.deepEqual(top(), []);
+  const all = [...first, ...cardNames(page)];
+  assert.equal(new Set(all).size, 33);
+  assert.equal(all.length, 33, "each once, the pictures not again");
+  assert.ok(all.includes("Stats") && !all.includes("Hello"));
+});
 
-  const heading = allNodes(page.tree).find((node) => node.type === "row" && textsOf(node)[0] === "Artwork and colors");
-  buttonIn(heading, "See all").onClick();
-  assert.ok(cardOf(page, "Cover5"), "the whole shelf");
-  assert.ok(!cardOf(page, "Night"));
-  buttonIn(allNodes(page.tree).find((node) => node.type === "stack"), "Discover").onClick();
-  assert.ok(cardOf(page, "Night"), "and back");
+test("without statistics, Discover puts its first list first, then what is new, with a theme every third card", async () => {
+  const { page } = fakeMarketplace({ fresh: ["zebra"], catalog: [
+    ...["alpha", "zebra", "copy-link", "queue-flow"].map((id) => marketEntry(id, "extension")),
+    ...["amber", "glass", "cosy"].map((id) => marketEntry(id, "theme"))] });
+  await settle();
+  assert.deepEqual(cardNames(page), ["Queue-flow", "Copy-link", "Glass", "Zebra", "Alpha", "Cosy", "Amber"]);
+});
+
+test("with statistics, Discover mixes what is popular, new and just updated", async () => {
+  const old = { added: dayBefore(200), updated: dayBefore(100) };
+  const { page } = fakeMarketplace({ catalog: [
+    { ...marketEntry("copy-link", "extension"), ...old, downloads: 3 },
+    { ...marketEntry("alpha", "extension"), ...old, downloads: 90 },
+    { ...marketEntry("beta", "extension"), added: dayBefore(200), updated: dayBefore(0), downloads: 90 },
+    { ...marketEntry("gamma", "extension"), added: dayBefore(0), updated: dayBefore(0), downloads: 60 },
+    { ...marketEntry("popular", "extension"), ...old, downloads: 90000 }] });
+  await settle();
+  assert.deepEqual(cardNames(page), ["Popular", "Gamma", "Beta", "Alpha", "Copy-link"]);
+  assert.ok(textsOf(cardOf(page, "Beta")).includes("Updated"));
+  for (const name of ["Alpha", "Gamma", "Popular"]) assert.ok(!textsOf(cardOf(page, name)).includes("Updated"), name);
+});
+
+test("a card of Discover keeps its place when its page was opened", async () => {
+  const { page, back } = fakeMarketplace({ fresh: ["zebra"], catalog: ["alpha", "zebra"].map((id) => marketEntry(id, "extension")) });
+  await settle();
+  assert.deepEqual(cardNames(page), ["Zebra", "Alpha"]);
+  openCard(page, "Zebra");
+  back();
+  await settle();
+  assert.ok(!textsOf(cardOf(page, "Zebra")).includes("New"));
+  assert.deepEqual(cardNames(page), ["Zebra", "Alpha"]);
+});
+
+test("a full page of Discover stays under what the kernel draws, every card marked and counted", async () => {
+  const catalog = Array.from({ length: 40 }, (_, i) => ({ ...marketEntry("item" + i, i % 3 ? "extension" : "theme"), downloads: 5000 + i }));
+  const { page } = fakeMarketplace({ fresh: catalog.map((entry) => entry.id),
+    catalog: [...catalog, ...["automix", "sing", "mini-player"].map((id) => pictured(id, "extension"))] });
+  await settle();
+  assert.ok(allNodes(page.tree).some((node) => node.key === "top"));
+  assertDrawable(page);
+});
+
+test("the downloads are on the card and the page when known and above zero, short and in the language's way", async () => {
+  const counted = (language, downloads) => fakeMarketplace({ language, catalog: [{ ...marketEntry("demo", "extension"), downloads, updated: "2026-12-25" }] });
+  const shown = async (language, downloads) => {
+    const { page } = counted(language, downloads);
+    await settle();
+    return textsOf(cardOf(page, "Demo")).at(-1).split("\n")[0].replaceAll("\u00A0", " ");
+  };
+  assert.equal(await shown("en", 1), "1 download");
+  assert.equal(await shown("en", 999), "999 downloads");
+  assert.equal(await shown("en", 1290), "1.2K downloads");
+  assert.equal(await shown("en", 999999), "999K downloads");
+  assert.equal(await shown("fr", 1290), "1,2 k téléchargements");
+  assert.equal(await shown("ja", 12900), "1.2万 ダウンロード");
+  assert.equal(await shown("en", 0), "Test demo");
+  assert.equal(await shown("en", undefined), "Test demo");
+
+  const { page } = counted("en", 1290);
+  await settle();
+  openCard(page, "Demo");
+  const about = textsOf(cardTitled(page, "About"));
+  assert.equal(about[about.indexOf("Downloads") + 1], "1,290");
+  assert.equal(about[about.indexOf("Last update") + 1], "Dec 25, 2026");
+});
+
+const updatable = (failures = {}) => fakeMarketplace({ failures,
+  catalog: [marketEntry("alpha", "extension", [], "1.1.0"), marketEntry("beta", "snippet", [], "1.1.0"),
+            marketEntry("gamma", "extension", ["storage"], "1.1.0"), marketEntry("delta", "extension")],
+  installed: [marketCopy("alpha", "extension", [], { enabled: true }), marketCopy("beta", "snippet"),
+              marketCopy("gamma", "extension"), marketCopy("delta", "extension")] });
+
+test("Update all updates one after the other and leaves out what asks for a new permission", async () => {
+  const { world, page } = updatable();
+  await settle();
+  buttonIn(page.tree, "Installed").onClick();
+  assert.ok(textsOf(page.tree).includes("Waiting for you, because the new version asks for a new permission: Gamma 1.1.0"));
+  world.held = [];
+  buttonIn(page.tree, "Update all").onClick();
+  await settle();
+  assert.deepEqual(world.commands, ["update alpha --yes"], "one at a time");
+  assert.ok(textsOf(page.tree).includes("Updating Alpha (1 of 2)…"));
+  assert.ok(buttonIn(page.tree, "Update all").disabled);
+  const held = world.held;
+  held.shift().end();
+  await settle();
+  assert.deepEqual(world.commands, ["update alpha --yes", "update beta --yes"]);
+  world.held = null;
+  held.shift().end();
+  await settle();
+  assert.ok(textsOf(page.tree).includes("Updated: Alpha 1.1.0, Beta 1.1.0"));
+  assert.ok(!allNodes(page.tree).some((node) => node.label === "Update all"), "nothing left to update at once");
+  assert.ok(buttonIn(cardOf(page, "Gamma"), "Update"), "its own button stays");
+});
+
+test("Update all goes on after a failure and says which one failed", async () => {
+  const { world, page } = updatable({ "update beta --yes": "no network" });
+  await settle();
+  buttonIn(page.tree, "Installed").onClick();
+  buttonIn(page.tree, "Update all").onClick();
+  await settle();
+  assert.deepEqual(world.commands, ["update alpha --yes", "update beta --yes"]);
+  assert.ok(textsOf(page.tree).includes("Not updated: Beta (ampify: no network) · Updated: Alpha 1.1.0"));
+});
+
+test("the Installed tab says what was updated by itself, day by day", async () => {
+  const { world, page } = fakeMarketplace({ installed: ["sing", "cosy", "glass"].map((id) => marketCopy(id, "extension")) });
+  const at = (days) => new Date(new Date().setHours(12, 0, 0, 0)).setDate(new Date().getDate() - days);
+  world.state.ownUpdates = [{ id: "sing", version: "1.2.3", at: at(1) }, { id: "cosy", version: "1.3.4", at: at(1) },
+                            { id: "gone", version: "1.0.0", at: at(1) }, { id: "glass", version: "2.0.0", at: at(3) }];
+  await settle();  // the first reading was under way without them
+  buttonIn(page.tree, "Refresh").onClick();
+  await settle();
+  assert.ok(!textsOf(page.tree).some((text) => text.startsWith("Ampify updates")), "only on its tab");
+  buttonIn(page.tree, "Installed").onClick();
+  assert.ok(textsOf(page.tree).includes("Ampify updates everything from the catalog by itself, once a day."));
+  const date = new Intl.DateTimeFormat("en", { dateStyle: "medium" }).format(new Date(at(3)));
+  assert.equal(textsOf(page.tree).find((text) => text.startsWith("Updated automatically")),
+               `Updated automatically yesterday: Sing 1.2.3, Cosy 1.3.4 · ${date}: Glass 2.0.0`);
+  assertDrawable(page);
 });
 
 test("a search looks in every kind, whatever the tab", async () => {

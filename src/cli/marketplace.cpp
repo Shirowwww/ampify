@@ -26,11 +26,13 @@
 #include "archive.hpp"
 #include "backup.hpp"
 #include "catalog.hpp"
+#include "catalog_stats.hpp"
 #include "console_style.hpp"
 #include "element.hpp"
 #include "internal.hpp"
 #include "kit.hpp"
 #include "messages.hpp"
+#include "own_updates.hpp"
 #include "platform.hpp"
 #include "release.hpp"
 #include "release_facts.hpp"
@@ -44,6 +46,10 @@ constexpr std::string_view kRequiredKitFiles[] = {kCliFile, kLauncherFile, kKern
 // A README is a page of text: anything larger is not one, and the detail page waits on it.
 constexpr std::uintmax_t kMaxReadmeBytes = 256 * 1024;
 constexpr int kReadmeSeconds = 15;
+// The page waits on stats.json before it shows anything, and does without it.
+constexpr std::uintmax_t kMaxStatsBytes = 1024 * 1024;
+constexpr int kStatsSeconds = 5;
+constexpr std::chrono::hours kStatsKept{24};
 
 // "%20" becomes a space, as a browser writes one in an address. A '%' no two hexadecimal digits follow stays.
 std::string WithoutEscapes(std::string_view address) {
@@ -100,6 +106,7 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
     std::string text;
     std::optional<Catalog> parsed;
     std::filesystem::path cached = ctx.kit.Cache() / "catalog.json";
+    std::filesystem::path file;  // of a local catalog
 
     if (source.starts_with("https://")) {
         local = false;
@@ -133,7 +140,8 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
     } else {
         local = true;
         std::string path = source.starts_with("file://") ? LocalPathOf(source) : source;
-        if (!ReadWholeFile(Utf8ToPath(path), text)) {
+        file = Utf8ToPath(path);
+        if (!ReadWholeFile(file, text)) {
             ctx.err << "ampify: catalog not found: " << path << "\n";
             return false;
         }
@@ -149,6 +157,7 @@ bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
         return false;
     }
     catalog = std::move(*parsed);
+    catalog.sourceFile = std::move(file);
     // A catalog published before an element was retired still lists it: Ampify would remove it again at the next
     // start (theme::RetiredFolders), so it is neither shown nor installed.
     std::erase_if(catalog.entries, [](const CatalogEntry& entry) { return theme::IsRetired(entry.kind, entry.id); });
@@ -173,8 +182,35 @@ std::string JoinPermissions(const std::vector<std::string>& permissions) {
     return joined;
 }
 
+enum class Purpose { Install, Update };
+
+// Puts the entry's archive in `archive`, its SHA-256 checked. Returns the reason it stopped, or an empty text.
+std::string DownloadChecked(const std::string& url, const CatalogEntry& entry, const std::filesystem::path& archive) {
+    std::string error;
+    if (FetchTo(url, archive, error)) {
+        std::optional<std::string> digest = Sha256File(archive);
+        if (digest && *digest == entry.sha256) return {};
+        error = "SHA-256 differs from the catalog's: archive refused";
+    }
+    RemoveQuietly(archive);
+    return error;
+}
+
+// The archive, from `counted` when a person installs the element: the count is of installs, so no update takes it, nor
+// the elements Ampify puts in by itself at its first start. Whatever goes wrong there, `url` has the same archive.
+std::string DownloadEntry(Context& ctx, const CatalogEntry& entry, Purpose purpose, const std::filesystem::path& archive) {
+    const bool chosen = purpose == Purpose::Install && !IsOnByDefault(FolderOfKind(ToString(entry.kind)), entry.id);
+    if (chosen && !entry.counted.empty()) {
+        const std::string problem = DownloadChecked(entry.counted, entry, archive);
+        if (problem.empty()) return {};
+        ctx.out << "Trying the other address: " << problem << "\n";
+    }
+    return DownloadChecked(entry.url, entry, archive);
+}
+
 // Downloads, checks and puts one catalogue entry in place. Used by install and by update.
-int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, bool isUpdate) {
+int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, Purpose purpose) {
+    const bool isUpdate = purpose == Purpose::Update;
     if (!IsAllowedDownloadUrl(entry.url, localCatalog)) return Failure(ctx, "address refused: " + entry.url);
 
     ctx.out << entry.name << " (" << entry.id << ") " << entry.version << ", by " << entry.author << "\n"
@@ -212,16 +248,8 @@ int InstallEntry(Context& ctx, const CatalogEntry& entry, bool localCatalog, boo
 
     std::string error;
     ctx.out << "Downloading...\n" << std::flush;
-    if (!FetchTo(entry.url, archive, error)) {
-        RemoveQuietly(archive);
-        return Failure(ctx, error);
-    }
-
-    std::optional<std::string> digest = Sha256File(archive);
-    if (!digest || *digest != entry.sha256) {
-        RemoveQuietly(archive);
-        return Failure(ctx, "SHA-256 differs from the catalog's: archive refused");
-    }
+    error = DownloadEntry(ctx, entry, purpose, archive);
+    if (!error.empty()) return Failure(ctx, error);
 
     std::vector<std::string> entries;
     if (!platform::ListZip(archive, entries, error)) {
@@ -304,7 +332,7 @@ int UpdateElement(Context& ctx, const std::string& id) {
         ctx.out << id << " is already up to date (version " << installedVersion << ").\n";
         return 0;
     }
-    return InstallEntry(ctx, *entry, local, true);
+    return InstallEntry(ctx, *entry, local, Purpose::Update);
 }
 
 bool AsksForNothingNew(const CatalogEntry& entry, const Manifest& installed) {
@@ -334,7 +362,12 @@ std::optional<int> UpdateInstalledElements(Context& ctx) {
                     << " asks for a new permission: left for the Marketplace, where it shows what it may do.\n";
             continue;
         }
-        if (InstallEntry(updating, *entry, local, true) == 0) updated++;
+        if (InstallEntry(updating, *entry, local, Purpose::Update) != 0) continue;
+        updated++;
+        std::string error;
+        if (!NoteOwnUpdate(ctx.kit, {NowSeconds(), entry->id, entry->version}, error)) {
+            ctx.err << "ampify: the Marketplace will not list this update: " << error << "\n";
+        }
     }
     return updated;
 }
@@ -617,12 +650,64 @@ int MarkSeen(Context& ctx, const std::string& id) {
     return 0;
 }
 
+// The text of the stats.json beside a remote catalog: today's copy, else a new one unless `offline`. Empty for none.
+std::string FetchStats(Context& ctx, const std::string& catalogUrl, bool offline) {
+    const std::filesystem::path cached = ctx.kit.Cache() / "stats.json";
+    std::string text;
+    std::error_code ec;
+    const auto age = std::filesystem::file_time_type::clock::now() - std::filesystem::last_write_time(cached, ec);
+    const bool today = !ec && age >= std::chrono::seconds(0) && age < kStatsKept;
+    if (today && ReadWholeFile(cached, text) && !ParseCatalogStats(text).empty()) return text;
+    if (offline) return {};
+
+    std::filesystem::create_directories(cached.parent_path(), ec);
+    const std::filesystem::path part = TemporaryBeside(cached);
+    std::string error;  // not said, by curl neither: a catalog may have no such file, and nothing is missing without it
+    const bool fetched = platform::DownloadHttps(StatsUrlBeside(catalogUrl), part, error, kStatsSeconds, true) &&
+                         std::filesystem::file_size(part, ec) <= kMaxStatsBytes && !ec && ReadWholeFile(part, text) &&
+                         !ParseCatalogStats(text).empty();
+    if (fetched) MoveOver(part, cached);
+    RemoveQuietly(part);
+    RemoveLeftovers(cached);
+    return fetched ? text : std::string();
+}
+
+CatalogStats LoadStats(Context& ctx, const Catalog& catalog, bool offline) {
+    std::string text;
+    if (!catalog.sourceUrl.empty()) {
+        text = FetchStats(ctx, catalog.sourceUrl, offline);
+    } else if (!catalog.sourceFile.empty()) {
+        ReadWholeFile(catalog.sourceFile.parent_path() / "stats.json", text);
+    }
+    return ParseCatalogStats(text);
+}
+
+void AddStats(Json& item, const CatalogStats& stats, const std::string& id) {
+    const auto found = stats.find(id);
+    if (found == stats.end()) return;
+    const ElementStats& known = found->second;
+    if (known.downloads) item.Set("downloads", static_cast<double>(*known.downloads));
+    if (!known.added.empty()) item.Set("added", known.added);
+    if (!known.updated.empty()) item.Set("updated", known.updated);
+}
+
+// What Ampify updated by itself in the last days, `at` in milliseconds as JavaScript counts them.
+Json OwnUpdatesJson(Context& ctx) {
+    Json::Array list;
+    for (const OwnUpdate& update : ReadOwnUpdates(ctx.kit, NowSeconds())) {
+        list.push_back(Json::Object{{"id", update.id}, {"version", update.version}, {"at", update.at * 1000.0}});
+    }
+    return list;
+}
+
 // `ampify market --json`: what the Marketplace page shows. The catalogue (empty with catalogOk false when it cannot be
 // read; the reason goes to the error stream), every installed element with its state, and the active theme.
 int PrintMarketJson(Context& ctx) {
     Catalog catalog;
     bool local = false;
-    bool catalogOk = LoadCatalog(ctx, catalog, local);
+    bool kept = false;
+    bool catalogOk = LoadCatalog(ctx, catalog, local, &kept);
+    const CatalogStats stats = LoadStats(ctx, catalog, kept);
     Settings settings;
     std::string error;
     LoadSettings(ctx, settings, error);
@@ -636,6 +721,7 @@ int PrintMarketJson(Context& ctx) {
             std::string host = UrlHost(*entry.preview);
             if (!host.empty() && (host == catalogHost || host == UrlHost(entry.url))) item.Set("preview", *entry.preview);
         }
+        AddStats(item, stats, entry.id);
         entries.push_back(std::move(item));
     }
     Json::Array installed;
@@ -665,6 +751,7 @@ int PrintMarketJson(Context& ctx) {
                                {"catalog", std::move(entries)},
                                {"new", TextList(NewCatalogIds(ctx, catalog, catalogOk))},
                                {"installed", std::move(installed)},
+                               {"ownUpdates", OwnUpdatesJson(ctx)},
                                {"theme", ActiveThemeId(settings)},
                                {"scheme", settings.GetString(kThemeSchemeKey, "")},
                                {"schemeInUse", SchemeInUse(ctx, settings)}};
@@ -777,7 +864,7 @@ int CmdInstall(Context& ctx) {
     if (!LoadCatalog(ctx, catalog, local)) return 1;
     const CatalogEntry* entry = FindCatalogEntry(catalog, id);
     if (entry == nullptr) return Failure(ctx, "element not in the catalog: " + id);
-    return InstallEntry(ctx, *entry, local, false);
+    return InstallEntry(ctx, *entry, local, Purpose::Install);
 }
 
 int CmdRemove(Context& ctx) {

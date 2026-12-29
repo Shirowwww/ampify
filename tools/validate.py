@@ -4,6 +4,7 @@
     python3 tools/validate.py catalog ../ampify-catalog/catalog.json
     python3 tools/validate.py manifest examples/hello-extension/manifest.json
     python3 tools/validate.py versions ../ampify-catalog/versions.json
+    python3 tools/validate.py stats ../ampify-catalog/stats.json
 
 Standard library only. The schemas in schemas/ use a small subset of JSON Schema, and this
 script refuses any keyword outside that subset, so a schema is never checked less strictly
@@ -23,6 +24,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 SCHEMAS = {
     "catalog": os.path.join(ROOT, "schemas", "catalog.schema.json"),
+    "stats": os.path.join(ROOT, "schemas", "stats.schema.json"),
     "manifest": os.path.join(ROOT, "schemas", "manifest.schema.json"),
     "versions": os.path.join(ROOT, "schemas", "versions.schema.json"),
 }
@@ -357,8 +359,15 @@ def check_manifest(doc, path):
     return errors
 
 
+def check_stats(doc, _path):
+    """An element cannot have changed before it came."""
+    return [f"elements.{name}.updated: before added" for name, item in doc["elements"].items()
+            if "added" in item and item.get("updated", item["added"]) < item["added"]]
+
+
 SEMANTIC_CHECKS = {
     "catalog": check_catalog,
+    "stats": check_stats,
     "manifest": check_manifest,
     "versions": check_versions,
 }

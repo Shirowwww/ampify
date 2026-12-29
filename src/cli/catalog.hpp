@@ -1,5 +1,6 @@
 #pragma once
 
+#include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
@@ -13,6 +14,7 @@ namespace ampify {
 // One installable element. `url` is a zip archive whose root is the element folder; `sha256` pins its content.
 struct CatalogEntry : ElementInfo {
     std::string url;
+    std::string counted;  // the same archive where a download is counted, for a person's install; empty for none
     std::string sha256;
     std::optional<std::string> preview;  // https address of the card image
     std::string minAmpify;               // oldest Ampify release this version needs; empty for any
@@ -25,6 +27,7 @@ struct Catalog {
     std::string versionsSha256;
     // Address the catalog was read from. Empty for a local file. Set by LoadCatalog, not by ParseCatalog.
     std::string sourceUrl;
+    std::filesystem::path sourceFile;  // the local file it was read from, set the same way
 };
 
 // One Apple Music build listed in versions.json of ampify-catalog (schemas/versions.schema.json): its package version, and

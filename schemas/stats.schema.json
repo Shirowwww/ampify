@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Downloads and dates of the catalog's elements",
+  "description": "stats.json, published in the folder of the catalog. See docs/extensions/catalog.md.",
+  "type": "object",
+  "required": ["statsFormat", "elements"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {"type": "string"},
+    "statsFormat": {"type": "integer", "const": 1},
+    "elements": {
+      "type": "object",
+      "description": "By element id. Each value is left out when it is not known.",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "downloads": {"type": "integer", "minimum": 0, "description": "Installs counted, all versions together."},
+          "added": {"$ref": "#/$defs/day", "description": "The day the first version was published, in UTC."},
+          "updated": {"$ref": "#/$defs/day", "description": "The day the newest version was published, in UTC."}
+        }
+      }
+    }
+  },
+  "$defs": {
+    "day": {"type": "string", "pattern": "^[0-9]{4}-(0[1-9]|1[0-2])-(0[1-9]|[12][0-9]|3[01])$"}
+  }
+}

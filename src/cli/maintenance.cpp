@@ -39,11 +39,6 @@ std::filesystem::path InspectorFile(const KitLayout& kit) { return kit.Journal()
 std::filesystem::path PickedFile(const KitLayout& kit) { return kit.Journal() / "picked.txt"; }
 std::filesystem::path PickRequestFile(const KitLayout& kit) { return kit.Root() / "pick.txt"; }
 
-std::int64_t NowSeconds() {
-    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch())
-        .count();
-}
-
 // cache\kit-update.txt: "checked=<seconds since 1970>" and "latest=<version>", one per line.
 struct UpdateCache {
     std::int64_t checked = -1;

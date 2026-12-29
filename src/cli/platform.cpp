@@ -100,7 +100,7 @@ bool ExtractZip(const std::filesystem::path& archive, const std::filesystem::pat
 }
 
 bool DownloadHttps(const std::string& url, const std::filesystem::path& destination, std::string& error,
-                   int maxSeconds) {
+                   int maxSeconds, bool quiet) {
     std::vector<std::string> command = {kCurl,
                                         "--proto",
                                         "=https",
@@ -108,11 +108,11 @@ bool DownloadHttps(const std::string& url, const std::filesystem::path& destinat
                                         "=https",
                                         "--fail",
                                         "--silent",
-                                        "--show-error",
                                         "--location",
                                         "--output",
                                         PathToUtf8(destination),
                                         url};
+    if (!quiet) command.insert(command.end() - 1, "--show-error");
     AddLimits(command, maxSeconds);
     int code = Run(command);
     if (code != 0) {

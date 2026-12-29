@@ -57,8 +57,9 @@ Nothing downloaded runs during the install. `ampify install` leaves the element 
 ## Updates
 
 Once a day, while Apple Music is closed, installed elements update with the same checks, and keep their settings. A
-version asking for a new permission waits for you: **Update** on its card. `ampify update <id>` updates one by hand.
-The log is `logs\update.log`.
+version asking for a new permission waits for you: **Update** on its card. `ampify update <id>` updates one by hand, and
+**Update all** on the Installed tab every one that asks for nothing new. The tab also lists what was updated by itself in
+the last seven days (`cache\own-updates.txt`). The log is `logs\update.log`.
 
 ## Catalog format
 
@@ -87,14 +88,35 @@ The log is `logs\update.log`.
 | `id`, `name`, `version`, `kind`, `author`, `description`, `kitApi` | yes | As in the [manifest](manifest.md); `id` is unique |
 | `url` | yes | An `https://` `.zip` with `manifest.json` at its root |
 | `sha256` | yes | Of the archive, 64 lowercase characters |
+| `counted` | no | An `https://` address of the same archive that counts its downloads (read from 2.0.0) |
 | `homepage`, `license`, `tags`, `permissions` | no | Copied from the manifest |
 | `preview` | no | An `https://` `.png`, `.jpg` or `.jpeg` on the catalog's or archive's host |
 | `translations` | no | Copied from the manifest, but not written by the tools yet |
 | `minAmpify` | no | Oldest Ampify that takes this version (read from 1.3.0) |
 | `newer` | no | Later versions: full entries, same `id`, `kind` and `author`, higher `version`, with `minAmpify` |
 
+`ampify install <id>` takes `counted` first and falls back to `url`; both must give the archive of `sha256`. Updates, and
+the elements Ampify installs by itself at its first start, only take `url`, so the count is of installs people chose.
+
 `kit.manage` is refused in any entry. The schema, [catalog.schema.json](../../schemas/catalog.schema.json), refuses
 unlisted fields. `versions.json`, pinned by the catalog, lists the tested Apple Music versions.
+
+### Downloads and dates
+
+`stats.json`, in the same folder as the catalog, is optional:
+
+```json
+{
+  "statsFormat": 1,
+  "elements": {
+    "hello-extension": {"downloads": 1234, "added": "2026-10-31", "updated": "2026-12-28"}
+  }
+}
+```
+
+The Marketplace shows the downloads and marks what was updated in the last week; Discover orders its elements with them.
+Ampify keeps its copy for a day, and does without the file when it is missing or damaged. The public catalog writes it
+once a day from the downloads GitHub counts. Its schema is [stats.schema.json](../../schemas/stats.schema.json).
 
 `ampify build <folder>` writes a zip and its entry for a catalog of your own (`--catalog`).
 

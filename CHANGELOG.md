@@ -96,7 +96,11 @@ listening in a new way.
 
 ### Marketplace
 
-- A new Discover page: large pictures first, then shelves by subject. The search looks through everything.
+- A new Discover page: large pictures first, then one grid that mixes what is popular, new and just updated. The search
+  looks through everything.
+- Each card says how many times it was downloaded, and its page when it was last updated.
+- Update all, on the Installed tab, updates everything at once. What asks for a new permission waits for its own click. The
+  tab also says what Ampify updated by itself in the last week.
 - Try it puts a theme or a snippet on at once, with Keep and Undo while you look around. Undo gives back what you had.
 - Once something is installed, its card turns it on and off, and the Installed tab has a way to its settings.
 - Snippets and extensions are grouped by what they do: full screen, playback bar, artwork, lyrics, sound, what plays next...
@@ -116,6 +120,8 @@ listening in a new way.
 - Nodes take `enter` (how they arrive), `ratio`, `span`, and a grid `minColumn` and `maxRows`. An icon takes a `color`.
 - A button, a switch or a slider inside a clickable card keeps its click: the card answered it too.
 - `Ampify.i18n.time` writes an hour as Windows' clock shows it.
+- New setting type `shortcut`, and `Ampify.keyboard.normalize` to read keys typed by hand.
+- A catalog can give a second address that counts downloads (`counted`), and publish a `stats.json` beside it.
 - Pictures and pages fade in, and cards give a little under the pointer, in every extension's page.
 
 ### Player

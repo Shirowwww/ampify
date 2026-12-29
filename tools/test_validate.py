@@ -115,6 +115,22 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("extensions[0].url", text)
 
+    def test_counted_is_an_https_address(self):
+        code, text = self.write([entry(counted="https://github.com/o/r/releases/download/demo-1.0.0/demo-1.0.0.zip")])
+        self.assertEqual(code, 0, text)
+        code, text = self.write([entry(counted="http://example.com/demo.zip")])
+        self.assertEqual(code, 1)
+        self.assertIn("counted", text)
+
+    def test_stats_take_counts_and_days(self):
+        path = os.path.join(self.tmp.name, "stats.json")
+        good = {"downloads": 3, "added": "2026-10-31", "updated": "2026-12-28"}
+        for item, expected in ((good, 0), ({}, 0), ({**good, "downloads": -1}, 1), ({**good, "added": "2026-13-01"}, 1),
+                               ({**good, "added": "2026-12-29"}, 1), ({**good, "stars": 5}, 1)):
+            with self.subTest(item=item):
+                write_json(path, {"statsFormat": 1, "elements": {"demo": item}})
+                self.assertEqual(run("stats", path)[0], expected)
+
     def test_duplicate_ids_are_refused(self):
         code, text = self.write([entry(), entry(name="Other")])
         self.assertEqual(code, 1)

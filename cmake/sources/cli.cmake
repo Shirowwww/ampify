@@ -4,6 +4,8 @@ list(APPEND AMPIFY_CLI_PORTABLE_SOURCES
     src/cli/zip_piece.cpp
     src/cli/element.cpp
     src/cli/catalog.cpp
+    src/cli/catalog_stats.cpp
+    src/cli/own_updates.cpp
     src/cli/kit.cpp
     src/cli/backup.cpp
     src/cli/archive.cpp
