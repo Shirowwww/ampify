@@ -658,7 +658,7 @@ TEST_CASE(Backup_CreateListAndRestore) {
     std::filesystem::remove_all(kit.Element("theme", "night"));
     WriteFile(kit.Element("theme", "day") / "manifest.json", "{}");
 
-    CHECK(ampify::RestoreBackup(kit, *first, error));
+    CHECK(ampify::RestoreBackup(kit, *first, error).has_value());
     CHECK(ReadFile(kit.Settings()) == "theme.active = night\n");
     CHECK(std::filesystem::exists(kit.Element("theme", "night") / "manifest.json"));
     CHECK(!std::filesystem::exists(kit.Element("theme", "day")));

@@ -87,6 +87,12 @@ inline bool ReadWholeFile(const std::filesystem::path& file, std::string& text) 
     return true;
 }
 
+// Removes a file or a folder of work in progress. What cannot go is left for the next cleaning.
+inline void RemoveQuietly(const std::filesystem::path& path) {
+    std::error_code ec;
+    std::filesystem::remove_all(path, ec);
+}
+
 // Every regular file under `folder`, named `prefix/<path inside folder>` in the archive. Folders and files whose
 // name starts with '.' are left out: they are work in progress or system files.
 std::vector<ZipSource> FilesUnder(const std::filesystem::path& folder, const std::string& prefix);
@@ -151,6 +157,9 @@ int ApplyNow(Context& ctx, const std::vector<std::string>& restarts = {});
 // Asks a running kernel to apply a change at once, through reload.txt: "start <target>", "stop <target>", "rescan".
 // A failure is only printed: the change still applies at the next start of Apple Music.
 void RequestReload(Context& ctx, const std::vector<std::string>& lines);
+
+// After the settings, the elements and what they saved were all replaced: every element of the kit starts again.
+void ReloadEverything(Context& ctx);
 
 // Commands in author.cpp: build, inspect, types.
 int CmdBuild(Context& ctx);

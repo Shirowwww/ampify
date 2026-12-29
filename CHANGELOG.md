@@ -12,6 +12,8 @@ listening in a new way.
 - A click keeps a choice, and Undo gives the last one back.
 - A theme's variants are chosen there too, or follow Windows' light and dark mode.
 - Three ideas made with your theme, each taken in one click.
+- Back up everything to one file, and put it back in one click: settings, themes and extensions, and now your play
+  history, statistics and bookmarks too. It is in the Advanced tab, with an Undo. Sign-ins and tokens stay on your PC.
 
 ### Listening stats
 

@@ -88,15 +88,6 @@ bool FetchTo(const std::string& url, const std::filesystem::path& destination, s
     return platform::DownloadHttps(url, destination, error, maxSeconds);
 }
 
-namespace {
-
-void RemoveQuietly(const std::filesystem::path& path) {
-    std::error_code ec;
-    std::filesystem::remove_all(path, ec);
-}
-
-}  // namespace
-
 bool LoadCatalog(Context& ctx, Catalog& catalog, bool& local, bool* kept) {
     if (kept) *kept = false;
     Settings settings;

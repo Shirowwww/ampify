@@ -7,6 +7,7 @@
 #include "../core/kit/apple_music.hpp"
 #include "../core/kit/launch_flags.hpp"
 #include "../core/kit/safe_mode.hpp"
+#include "../core/kit/saved_data.hpp"
 #include "backup.hpp"
 #include "console_style.hpp"
 #include "internal.hpp"
@@ -51,6 +52,15 @@ int ApplyNow(Context& ctx, const std::vector<std::string>& restarts) {
     for (const std::string& problem : report.problems) ctx.err << "  ignored   " << problem << "\n";
     if (report.items.empty() && report.problems.empty()) ctx.out << "  nothing enabled\n";
     return report.problems.empty() ? 0 : 1;
+}
+
+void ReloadEverything(Context& ctx) {
+    std::vector<std::string> targets;
+    for (const InstalledElement& element : ListInstalled(ctx.kit)) {
+        if (element.kind != "theme" && element.kind != "snippet") targets.push_back(ReloadTarget(element.kind, element.id));
+    }
+    RequestReload(ctx, {ReloadLine({ReloadRequest::Action::Rescan, ""})});  // what is gone stops first
+    ApplyNow(ctx, targets);
 }
 
 void RequestReload(Context& ctx, const std::vector<std::string>& lines) {
@@ -136,9 +146,10 @@ int CmdRestore(Context& ctx) {
             return 0;
         }
         std::string error;
-        if (!RestoreBackup(ctx.kit, *ctx.options.backup, error)) return Failure(ctx, error);
-        ctx.out << "Settings restored from backup " << *ctx.options.backup
-                << ". The previous state is backed up too. Run ampify apply to apply them.\n";
+        const std::optional<std::string> before = RestoreBackup(ctx.kit, *ctx.options.backup, error);
+        if (!before) return Failure(ctx, error);
+        ctx.out << "Restored from backup " << *ctx.options.backup << ". " << kBackedUpAs << *before << ".\n";
+        ReloadEverything(ctx);
         return 0;
     }
 
@@ -214,7 +225,7 @@ int CmdBackup(Context& ctx) {
     if (args.size() != 1) return Usage(ctx, "backup takes 'list' or nothing");
 
     std::string error;
-    std::optional<std::string> name = CreateBackup(ctx.kit, error);
+    std::optional<std::string> name = CreateBackup(ctx.kit, error, BackupScope::Everything);
     if (!name) return Failure(ctx, error);
     ctx.out << "Backup created: " << *name << " (" << Utf8(ctx.kit.Backups() / *name) << ")\n";
     return 0;

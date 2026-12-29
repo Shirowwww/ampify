@@ -8,6 +8,8 @@
 #include "../core/base/shared_file.hpp"
 #include "../core/base/text_util.hpp"
 #include "../core/kit/kit_layout.hpp"
+#include "../core/kit/saved_data.hpp"
+#include "../core/theme/layout.hpp"
 
 namespace ampify {
 
@@ -67,9 +69,34 @@ bool ClearConfiguration(const KitLayout& kit, std::string& error) {
     return true;
 }
 
+// sidebar.json and home.json, when there are any. A snapshot older than they are says nothing of them: they stay.
+bool CopyLayouts(const std::filesystem::path& from, const std::filesystem::path& to, std::string& error) {
+    for (theme::LayoutKind kind : {theme::LayoutKind::Sidebar, theme::LayoutKind::Home}) {
+        const std::string name(theme::LayoutFileName(kind));
+        if (!CopyTree(from / name, to / name, error)) return false;
+    }
+    return true;
+}
+
+bool CopySavedData(const KitLayout& kit, const std::filesystem::path& target, std::string& error) {
+    for (const std::string& id : SavedDataIds(kit.Root())) {
+        const std::optional<std::string> text = ReadSavedData(kit.Root(), id);
+        if (text && !WriteTextFile(SavedDataFile(target, id), *text, error)) return false;
+    }
+    return true;
+}
+
+bool PutBackAll(const KitLayout& kit, const std::filesystem::path& source, std::string& error) {
+    for (const std::string& id : SavedDataIds(source)) {
+        const std::optional<std::string> text = ReadSavedData(source, id);
+        if (text && !PutBackSavedData(kit.Root(), id, *text, error)) return false;
+    }
+    return true;
+}
+
 }  // namespace
 
-std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error) {
+std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error, BackupScope scope) {
     std::string name = cli::LocalTimeText("%Y%m%d-%H%M%S");
     std::filesystem::path target = kit.Backups() / name;
     for (int suffix = 2; std::filesystem::exists(target); suffix++) {
@@ -95,6 +122,8 @@ std::optional<std::string> CreateBackup(const KitLayout& kit, std::string& error
         }
         if (!CopyTree(kit.Root() / folder, target / folder, error)) return std::nullopt;
     }
+    if (!CopyLayouts(kit.Root(), target, error)) return std::nullopt;
+    if (scope == BackupScope::Everything && !CopySavedData(kit, target, error)) return std::nullopt;
     return name;
 }
 
@@ -109,30 +138,34 @@ std::vector<std::string> ListBackups(const KitLayout& kit) {
     return names;
 }
 
-bool RestoreBackup(const KitLayout& kit, std::string_view name, std::string& error) {
+std::optional<std::string> RestoreBackup(const KitLayout& kit, std::string_view name, std::string& error) {
     if (!IsSafeBackupName(name)) {
         error = "invalid backup name: " + std::string(name);
-        return false;
+        return std::nullopt;
     }
     std::filesystem::path source = kit.Backups() / Utf8ToPath(name);
     std::error_code ec;
     if (!std::filesystem::is_directory(source, ec)) {
         error = "backup not found: " + std::string(name);
-        return false;
+        return std::nullopt;
     }
 
     // Keep the current state, so a restore that turns out to be wrong can itself be rolled back.
-    if (!CreateBackup(kit, error)) return false;
+    const bool everything = std::filesystem::is_directory(source / kStorageFolder, ec);
+    const std::optional<std::string> before =
+        CreateBackup(kit, error, everything ? BackupScope::Everything : BackupScope::Configuration);
+    if (!before) return std::nullopt;
 
-    if (!ClearConfiguration(kit, error)) return false;
+    if (!ClearConfiguration(kit, error)) return std::nullopt;
     if (std::filesystem::exists(source / kSettingsFile) &&
         !CopyTree(source / kSettingsFile, kit.Settings(), error)) {
-        return false;
+        return std::nullopt;
     }
     for (std::string_view folder : kElementKindFolders) {
-        if (!CopyTree(source / folder, kit.Root() / folder, error)) return false;
+        if (!CopyTree(source / folder, kit.Root() / folder, error)) return std::nullopt;
     }
-    return true;
+    if (!CopyLayouts(source, kit.Root(), error) || !PutBackAll(kit, source, error)) return std::nullopt;
+    return before;
 }
 
 }  // namespace ampify

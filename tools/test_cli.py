@@ -1649,6 +1649,75 @@ class Transfer(AmpifyTestCase):
         self.assertTrue(os.path.exists(os.path.join(self.kit, "extensions", "demo-trans", "manifest.json")))
         self.assertRegex(self.settings_text(), r"extensions\.demo-trans\.enabled\s*=\s*1")
 
+    def write_saved(self, name, values):
+        os.makedirs(os.path.join(self.kit, "storage"), exist_ok=True)
+        with open(os.path.join(self.kit, "storage", name + ".json"), "w", encoding="utf-8") as handle:
+            json.dump(values, handle)
+
+    def waiting(self, name):
+        """What an import left for the element's next start."""
+        with open(os.path.join(self.kit, "storage", "restored", name + ".json"), encoding="utf-8") as handle:
+            return json.load(handle)
+
+    def test_export_takes_what_the_elements_saved_but_not_their_sessions(self):
+        self.write_saved("play-history", {"entries": [{"title": "One"}], "webToken": {"token": "secret"}})
+        self.write_saved("scrobbler", {"session": {"key": "secret"}, "total": 4})
+        self.write_saved("play-history.damaged", {"entries": []})
+        out = os.path.join(self.tmp, "all.zip")
+        self.assertEqual(self.ampify("export", out).returncode, 0)
+        with zipfile.ZipFile(out) as bundle:
+            self.assertEqual(json.loads(bundle.read("storage/play-history.json")), {"entries": [{"title": "One"}]})
+            self.assertEqual(json.loads(bundle.read("storage/scrobbler.json")), {"total": 4})
+            self.assertNotIn("storage/play-history.damaged.json", bundle.namelist())
+            self.assertFalse(any(b"secret" in bundle.read(name) for name in bundle.namelist()))
+
+    def test_import_puts_back_what_was_saved_and_can_be_undone(self):
+        self.write_saved("play-history", {"entries": ["old"]})
+        out = os.path.join(self.tmp, "all.zip")
+        self.assertEqual(self.ampify("export", out).returncode, 0)
+        self.write_saved("play-history", {"entries": ["old", "new"], "webToken": "mine"})
+        result = self.ampify("import", out, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.waiting("play-history"), {"entries": ["old"], "webToken": "mine"})
+
+        snapshot = re.search(r"Previous state backed up: ([\w-]+)", result.stdout).group(1)
+        self.assertEqual(self.ampify("restore", "--backup", snapshot).returncode, 0)
+        self.assertEqual(self.waiting("play-history")["entries"], ["old", "new"])
+
+    def test_import_restarts_the_elements_of_a_running_kernel(self):
+        out = self.export_one("demo-live")
+        self.assertEqual(self.ampify("import", out, "--yes").returncode, 0)
+        with open(os.path.join(self.kit, "reload.txt"), encoding="utf-8") as handle:
+            self.assertIn("restart demo-live", handle.read().splitlines()[-1])
+
+    def test_import_keeps_a_newer_copy_of_an_element(self):
+        out = self.export_one("demo-newer")
+        manifest = os.path.join(self.kit, "extensions", "demo-newer", "manifest.json")
+        with open(manifest, encoding="utf-8") as handle:
+            content = json.load(handle)
+        content["version"] = "9.0.0"
+        with open(manifest, "w", encoding="utf-8") as handle:
+            json.dump(content, handle)
+        result = self.ampify("import", out, "--yes")
+        self.assertIn("kept as it is: extension demo-newer (newer here: 9.0.0)", result.stdout)
+        with open(manifest, encoding="utf-8") as handle:
+            self.assertEqual(json.load(handle)["version"], "9.0.0")
+
+    def test_a_backup_made_by_hand_holds_what_was_saved(self):
+        self.write_saved("bookmarks", {"bookmarks": [1]})
+        self.assertEqual(self.ampify("backup").returncode, 0)
+        name = self.ampify("backup", "list").stdout.split()[0]
+        self.write_saved("bookmarks", {"bookmarks": []})
+        self.assertEqual(self.ampify("restore", "--backup", name).returncode, 0)
+        self.assertEqual(self.waiting("bookmarks"), {"bookmarks": [1]})
+
+    def test_export_replaces_a_file_when_told_to(self):
+        out = os.path.join(self.tmp, "taken.zip")
+        with open(out, "w", encoding="utf-8") as handle:
+            handle.write("busy")
+        self.assertEqual(self.ampify("export", out, "--yes").returncode, 0)
+        self.assertTrue(zipfile.is_zipfile(out))
+
     def test_import_refuses_an_archive_that_is_not_an_export(self):
         folder = self.write_element("demo-plain", "extension")
         archive, _ = self.package(folder)

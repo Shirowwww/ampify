@@ -25,6 +25,7 @@
 #include "../../core/audio/audio_engine.hpp"
 #include "../../core/extensions/gain_board.hpp"
 #include "../../core/base/settings_catalog.hpp"
+#include "../../core/kit/saved_data.hpp"
 #include "../../core/base/i18n.hpp"
 #include "../../core/base/json.hpp"
 #include "../../core/base/shared_file.hpp"
@@ -321,13 +322,14 @@ void WinHost::WriteSetting(const std::string& key, const std::string& value) {
 }
 
 std::optional<std::string> WinHost::ReadStorage(const std::string& elementId) {
-    const std::filesystem::path file = m_kit / "storage" / (elementId + ".json");
+    TakePutBackData(m_kit, elementId);
+    const std::filesystem::path file = SavedDataFile(m_kit, elementId);
     std::optional<std::string> text = ReadWholeFile(file);
     if (text && !text->empty() && !(TrimSpace(WithoutBom(*text)).starts_with('{') && Json::Valid(*text))) {
         // Cut short by a power cut, or by hand: the element starts from nothing and its next write takes the place.
         const std::string aside = elementId + ".damaged.json";
         std::error_code error;
-        std::filesystem::copy_file(file, m_kit / "storage" / aside, std::filesystem::copy_options::overwrite_existing, error);
+        std::filesystem::copy_file(file, m_kit / kStorageFolder / aside, std::filesystem::copy_options::overwrite_existing, error);
         m_journal.Write("[" + elementId + "] storage\\" + elementId + ".json is damaged: " +
                         (error ? "kept as it is, nothing is saved in this run" : "kept aside as " + aside));
         if (error) m_storageUnread.insert(elementId);
@@ -346,8 +348,8 @@ std::optional<std::string> WinHost::ReadStorage(const std::string& elementId) {
 bool WinHost::WriteStorage(const std::string& elementId, const std::string& json) {
     if (m_storageUnread.contains(elementId)) return false;
     std::error_code error;
-    std::filesystem::create_directories(m_kit / "storage", error);
-    std::filesystem::path target = m_kit / "storage" / (elementId + ".json");
+    std::filesystem::create_directories(m_kit / kStorageFolder, error);
+    const std::filesystem::path target = SavedDataFile(m_kit, elementId);
     const bool written = WriteFileAtomically(target, json, Flush::OnDisk) == WriteResult::Written;
     // Said once per failure, not at each of the writes that follow.
     if (written) {

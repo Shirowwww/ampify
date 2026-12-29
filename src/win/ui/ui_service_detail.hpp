@@ -538,6 +538,21 @@ struct SettingsNav {
     bool searching = false;  // the search is opening folds: their state is not remembered
 };
 
+// Saving everything to a file and putting it back (ui_service_backup.cpp). The words outlive the page, which is built
+// again once everything was put back.
+struct BackupWords {
+    std::string line;      // what the last command did, or is doing
+    std::string undoName;  // the backup made before a file was put back
+    bool busy = false;
+};
+struct BackupRow {
+    controls::Button save{nullptr};
+    controls::Button restore{nullptr};
+    controls::Button undo{nullptr};
+    controls::TextBlock line{nullptr};
+    controls::Grid result;  // the line and Undo, under the row
+};
+
 using SharedPtr = std::shared_ptr<UiService::Shared>;
 using WeakShared = std::weak_ptr<UiService::Shared>;
 using WeakContext = std::weak_ptr<WindowContext>;
@@ -592,6 +607,8 @@ struct UiService::Shared : std::enable_shared_from_this<UiService::Shared> {
     std::shared_ptr<ui_service_detail::SettingsNav> settingsNav;  // the page's tabs and search
     std::size_t settingsTab = 0;      // the tab shown, kept when the page is built again
     std::string settingsQuery;        // what the search holds, kept the same way
+    ui_service_detail::BackupWords backup;
+    ui_service_detail::BackupRow backupRow;  // the page's, null fields before it is built
     std::set<std::string> openFolds;  // the folds left open (SettingsFold::key)
     std::map<std::string, ui_service_detail::ReachParts> tweakReach;  // Ampify's own rows that may have no effect
 
@@ -682,6 +699,8 @@ controls::Button PlainButton();
 
 // The caption under a row's help that says why it has no effect now; collapsed until then.
 controls::TextBlock ReachLine(UiService::Shared& shared);
+// ui_service_backup.cpp
+void AddBackupRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows);
 // ui_service_order.cpp: the order of the sidebar's entries and of the playback bar's right buttons (user_order.cpp).
 void AddOrderRows(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows);
 void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate);

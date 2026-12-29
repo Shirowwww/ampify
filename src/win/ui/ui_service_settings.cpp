@@ -377,6 +377,7 @@ controls::Grid BuildAmpifyPage(UiService::Shared& shared) {
     controls::StackPanel helpRows = AddSettingsGroup(shared, *nav, "Help", "mods.help", "");
     AddWhatsNewRow(shared, *nav, helpRows);
     AddTweakRow(shared, *nav, helpRows, uirender::KitUpdateChoice(shared.kit));
+    AddBackupRow(shared, *nav, helpRows);
     AddSettingsRow(*nav, helpRows, FolderRow(shared), TextOf("mods.folder", "mods.folderHelp"));
     AddSettingsRow(*nav, helpRows, ReportRow(shared), TextOf("mods.report", "mods.reportHelp"));
 

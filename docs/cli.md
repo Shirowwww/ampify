@@ -65,10 +65,10 @@ ampify doctor                            check that everything is in order
 | `ampify doctor` | Checks Ampify and Apple Music. Exit code 1 on an error |
 | `ampify logs [count] [--follow]` | The last lines of each log |
 | `ampify report [file.zip]` | An anonymised zip to attach to an issue |
-| `ampify backup` / `ampify backup list` | Saves settings and elements, or lists the backups |
+| `ampify backup` / `ampify backup list` | Saves your settings, your elements and what they saved, or lists the backups |
 | `ampify restore --backup <name>` | Puts a backup back |
 | `ampify profile list` / `save` / `use` / `delete <name>` | Copies of your settings to switch between |
-| `ampify export <file.zip>` / `ampify import <file.zip>` | Moves settings and elements to another PC |
+| `ampify export <file.zip>` / `ampify import <file.zip>` | Moves everything to another PC: settings, elements, play history, statistics, bookmarks. Sign-ins and tokens stay on this one. `import` backs up what is there first, and keeps an element that is newer here |
 | `ampify sing status` | The files of Sing's Studio quality and the engine in use |
 | `ampify sing install [standard\|precise\|cuda\|tensorrt]` / `ampify sing remove` | Downloads or deletes them. Sing downloads what it needs by itself |
 

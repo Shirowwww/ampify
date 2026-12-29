@@ -28,11 +28,6 @@ fs::path SingFolder(const Context& ctx) { return ctx.kit.Root() / "sing"; }
 // A stalled connection gives up after this; the precise model still comes in over 2.1 Mbit/s.
 constexpr int kDownloadLimitSeconds = 30 * 60;
 
-void RemoveQuietly(const fs::path& path) {
-    std::error_code ec;
-    fs::remove_all(path, ec);
-}
-
 // Downloads one file to the downloads folder and checks its size and SHA-256. Empty on success, else why not.
 std::string Fetch(const Context& ctx, const sing_pack::Download& item, fs::path& file) {
     std::error_code ec;

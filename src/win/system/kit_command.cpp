@@ -139,15 +139,20 @@ std::string ReadCommandOutput(void* pipe, bool& complete) {
 }
 
 void RunAmpifyInBackground(const std::vector<std::string>& arguments, std::function<void(int code)> done) {
-    std::thread([arguments, done = std::move(done)]() mutable {
-        int code = -1;
+    RunAmpifyForOutput(arguments, [done = std::move(done)](int code, const std::string&) { done(code); });
+}
+
+void RunAmpifyForOutput(const std::vector<std::string>& arguments,
+                        std::function<void(int code, const std::string& text)> done) {
+    std::thread([arguments, done = std::move(done)] {
+        RunResult result;
         try {
-            code = RunAmpify(arguments).code;
+            result = RunAmpify(arguments);
         } catch (...) {
             // A command that cannot start leaves the code at -1.
         }
         try {
-            done(code);
+            done(result.code, result.code == 0 ? result.out : result.err);
         } catch (...) {
             // The callback threw: nothing may escape a detached thread.
         }

@@ -60,10 +60,10 @@ Applying
                                with Apple Music each time it starts (installed copy only)
   launch                       applies, then starts Apple Music with the kernel now (ampify_launcher.exe)
   restore                      Ampify no longer loads with Apple Music; nothing in the package is changed
-  restore --backup <name>      puts back the settings of a backup
+  restore --backup <name>      puts back a backup (what is there is backed up first)
   uninstall [--yes] [--delete-data]   removes Ampify and gives Apple Music back as it was; your themes,
                                settings and extensions stay unless you choose to delete them
-  backup                       backs up the settings and the elements
+  backup                       backs up the settings, the elements and what they saved
   backup list                  lists the backups
   watch [--interval ms]        applies at each change of a theme or an extension
 
@@ -88,7 +88,8 @@ Diagnostics
 Profiles and transfers
   profile list                 lists the settings profiles
   profile save|use|delete <name>   saves, loads (the previous state is backed up) or deletes a profile
-  export <file.zip>            exports settings and elements, without the app files
+  export <file.zip> [--yes]    exports settings, elements and what they saved (play history, statistics, bookmarks),
+                               without the app files, sign-ins or tokens (--yes replaces the file)
   import <file.zip>            imports an export after checking it (--dry-run to look without writing)
 
 Options

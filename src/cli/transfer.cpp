@@ -1,4 +1,5 @@
-// Profiles of settings, and export and import of the kit. The files of the app itself are never part of them.
+// Profiles of settings, and export and import of the kit: settings, elements and what the elements saved. The files of
+// the app itself are never part of them.
 
 #include <algorithm>
 #include <optional>
@@ -16,6 +17,8 @@
 #include "platform.hpp"
 #include "zip_writer.hpp"
 #include "../core/kit/kit_layout.hpp"
+#include "../core/kit/saved_data.hpp"
+#include "../core/theme/layout.hpp"
 
 namespace ampify::cli {
 
@@ -25,9 +28,25 @@ namespace {
 constexpr std::string_view kExportMarker = "Ampify-EXPORT";
 constexpr std::string_view kExportFormat = "format 1\n";
 
-// Names an import accepts: the marker, settings.txt, and the four element folders. Anything else is refused.
+constexpr theme::LayoutKind kLayouts[] = {theme::LayoutKind::Sidebar, theme::LayoutKind::Home};
+
+// The element whose saved data `entry` is, as "storage/<id>.json"; empty for another entry.
+std::string SavedDataOwner(std::string_view entry) {
+    const std::string folder = std::string(kStorageFolder) + "/";
+    constexpr std::string_view kSuffix = ".json";
+    if (!entry.starts_with(folder) || !entry.ends_with(kSuffix)) return {};
+    std::string id(entry.substr(folder.size(), entry.size() - folder.size() - kSuffix.size()));
+    return IsElementId(id) ? id : std::string();
+}
+
+// Names an import accepts: the marker, settings.txt, the layout files, what the elements saved, and the four element
+// folders. Anything else is refused.
 bool IsExportEntry(const std::string& entry) {
-    if (entry == kExportMarker || entry == kSettingsFile) return true;
+    if (entry == kExportMarker || entry == kSettingsFile || !SavedDataOwner(entry).empty()) return true;
+    if (entry == std::string(kStorageFolder) + "/") return true;
+    for (theme::LayoutKind kind : kLayouts) {
+        if (entry == theme::LayoutFileName(kind)) return true;
+    }
     for (std::string_view kind : kElementKindNames) {
         std::string prefix = std::string(FolderOfKind(kind)) + "/";
         if (entry.compare(0, prefix.size(), prefix) == 0) return true;
@@ -177,28 +196,220 @@ int CmdProfile(Context& ctx) {
     return ProfileDelete(ctx, args[2]);
 }
 
+namespace {
+
+// Every file of an export: the marker, the settings and the layouts, what the elements saved, then the elements. Those
+// that ship with Ampify stay out: an older copy of them would take the place of the installed one.
+bool FilesToExport(Context& ctx, std::vector<ZipSource>& files, std::string& error) {
+    files.push_back({std::string(kExportMarker), {}, std::string(kExportFormat)});
+    if (!IsMissing(ctx.kit.Settings())) {
+        std::string text;
+        if (!ReadWholeFile(ctx.kit.Settings(), text)) {
+            error = "cannot read: " + Utf8(ctx.kit.Settings());
+            return false;
+        }
+        files.push_back({std::string(kSettingsFile), {}, WithoutSecrets(TextAsUtf8(text))});
+    }
+    for (theme::LayoutKind kind : kLayouts) {
+        const std::string name(theme::LayoutFileName(kind));
+        if (!IsMissing(ctx.kit.Root() / name)) files.push_back({name, ctx.kit.Root() / name, {}});
+    }
+    for (const std::string& id : SavedDataIds(ctx.kit.Root())) {
+        const std::optional<std::string> saved = ReadSavedData(ctx.kit.Root(), id);
+        if (saved) files.push_back({std::string(kStorageFolder) + "/" + id + ".json", {}, WithoutPrivateData(*saved)});
+    }
+    for (std::string_view kind : kElementKindNames) {
+        const std::string folder(FolderOfKind(kind));
+        for (ZipSource& file : FilesUnder(ctx.kit.Folder(kind), folder)) {
+            const std::string inside = file.name.substr(folder.size() + 1);
+            if (!IsBundledElement(folder, inside.substr(0, inside.find('/')))) files.push_back(std::move(file));
+        }
+    }
+    return true;
+}
+
+// What an export holds, once unpacked in `folder` and checked.
+struct ImportPlan {
+    struct Element {
+        std::string kind;
+        std::string id;
+        std::string version;
+        std::filesystem::path source;
+    };
+    std::filesystem::path folder;
+    std::vector<Element> elements;
+    std::vector<std::string> kept;  // lines about the elements of this kit that stay as they are
+    std::vector<std::string> problems;
+    std::vector<std::string> savedBy;  // the elements whose saved data it holds
+    bool settings = false;
+};
+
+// Why this kit keeps its own copy of the element: it ships with Ampify, or it is newer. Empty to take the export's.
+std::string ReasonToKeep(const Context& ctx, const ImportPlan::Element& element) {
+    if (IsBundledElement(FolderOfKind(element.kind), element.id)) return "comes with Ampify";
+    for (const InstalledElement& installed : ListInstalled(ctx.kit)) {
+        if (installed.kind != element.kind || installed.id != element.id || !installed.Valid()) continue;
+        if (CompareDottedVersions(installed.manifest->version, element.version) > 0) {
+            return "newer here: " + installed.manifest->version;
+        }
+    }
+    return {};
+}
+
+void PlanElements(const Context& ctx, std::string_view kind, ImportPlan& plan) {
+    std::error_code ec;
+    const std::filesystem::path folder = plan.folder / FolderOfKind(kind);
+    if (!std::filesystem::is_directory(folder, ec)) return;
+    for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
+        if (!entry.is_directory(ec)) continue;
+        const std::string name = Utf8(entry.path().filename());
+        if (name.empty() || name[0] == '.') continue;
+
+        const FolderValidation check = ValidateElementFolder(entry.path());
+        for (const std::string& problem : check.errors) plan.problems.push_back(name + " : " + problem);
+        if (!check.ok()) continue;
+        if (ToString(check.manifest->kind) != kind) {
+            plan.problems.push_back(name + ": the type does not match the folder " + std::string(FolderOfKind(kind)));
+            continue;
+        }
+        ImportPlan::Element element{std::string(kind), check.manifest->id, check.manifest->version, entry.path()};
+        const std::string reason = ReasonToKeep(ctx, element);
+        if (reason.empty()) {
+            plan.elements.push_back(std::move(element));
+        } else {
+            plan.kept.push_back(element.kind + " " + element.id + " (" + reason + ")");
+        }
+    }
+}
+
+ImportPlan PlanImport(const Context& ctx, const std::filesystem::path& folder) {
+    ImportPlan plan;
+    plan.folder = folder;
+    for (std::string_view kind : kElementKindNames) PlanElements(ctx, kind, plan);
+    std::error_code ec;
+    plan.settings = std::filesystem::is_regular_file(folder / kSettingsFile, ec);
+    Settings probe;
+    if (plan.settings && !probe.Load(folder / kSettingsFile)) plan.problems.push_back("unreadable settings.txt");
+    for (const std::string& id : SavedDataIds(folder)) {
+        if (ReadSavedData(folder, id)) {
+            plan.savedBy.push_back(id);
+        } else {
+            plan.problems.push_back("unreadable saved data: " + id);
+        }
+    }
+    return plan;
+}
+
+void PrintPlan(Context& ctx, const ImportPlan& plan) {
+    ctx.out << "Content of the export:\n";
+    for (const ImportPlan::Element& item : plan.elements) {
+        ctx.out << "  " << item.kind << " " << item.id << " " << item.version << "\n";
+    }
+    for (const std::string& line : plan.kept) ctx.out << "  kept as it is: " << line << "\n";
+    for (const std::string& id : plan.savedBy) ctx.out << "  what " << id << " saved\n";
+    if (plan.settings) ctx.out << "  settings (replace settings.txt)\n";
+    if (plan.elements.empty() && plan.savedBy.empty() && !plan.settings) ctx.out << "  nothing\n";
+}
+
+bool WritePlan(Context& ctx, const ImportPlan& plan, std::string& error) {
+    std::error_code ec;
+    for (const ImportPlan::Element& item : plan.elements) {
+        std::filesystem::remove_all(ctx.kit.Element(item.kind, item.id), ec);
+        std::filesystem::create_directories(ctx.kit.Folder(item.kind), ec);
+        if (!CopyTree(item.source, ctx.kit.Element(item.kind, item.id), error)) return false;
+    }
+    for (theme::LayoutKind kind : kLayouts) {
+        const std::string name(theme::LayoutFileName(kind));
+        if (!CopyTree(plan.folder / name, ctx.kit.Root() / name, error)) return false;
+    }
+    for (const std::string& id : plan.savedBy) {
+        const std::optional<std::string> saved = ReadSavedData(plan.folder, id);
+        if (saved && !PutBackSavedData(ctx.kit.Root(), id, *saved, error)) return false;
+    }
+    if (!plan.settings) return true;
+    std::string text;
+    if (!ReadWholeFile(plan.folder / kSettingsFile, text)) {
+        error = "settings not imported";
+        return false;
+    }
+    return ReplaceSettings(ctx, text, error);
+}
+
+// Checks the archive's list, then unpacks it in `folder`. False with the reason: not an export, or not a safe one.
+bool UnpackExport(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string& error) {
+    std::vector<std::string> entries;
+    if (!platform::ListZip(archive, entries, error)) return false;
+    error = CheckArchiveListing(entries);
+    if (!error.empty()) return false;
+    if (std::find(entries.begin(), entries.end(), std::string(kExportMarker)) == entries.end()) {
+        error = "this file is not an ampify export";
+        return false;
+    }
+    for (const std::string& entry : entries) {
+        if (IsExportEntry(entry)) continue;
+        error = "unexpected entry in an export: " + entry;
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(folder, ec);
+    return platform::ExtractZip(archive, folder, error);
+}
+
+// Shows what the unpacked export holds, asks, backs up what is there, then writes it. The kit is not touched before.
+int ImportFrom(Context& ctx, const std::filesystem::path& folder) {
+    const ImportPlan plan = PlanImport(ctx, folder);
+    if (!plan.problems.empty()) {
+        ctx.err << "Import refused, nothing was written:\n";
+        for (const std::string& problem : plan.problems) ctx.err << "  - " << problem << "\n";
+        return 1;
+    }
+    PrintPlan(ctx, plan);
+    if (ctx.options.dryRun) {
+        ctx.out << "Dry run: nothing was written.\n";
+        return 0;
+    }
+    if (!ctx.options.yes) {
+        ctx.out << "Replace these elements and settings? (yes/no) " << std::flush;
+        std::string answer;
+        std::getline(ctx.in, answer);
+        if (!IsYes(answer)) {
+            ctx.out << "Import cancelled.\n";
+            return 0;
+        }
+    }
+    std::string error;
+    const std::optional<std::string> snapshot = CreateBackup(ctx.kit, error, BackupScope::Everything);
+    if (!snapshot) return Failure(ctx, error);
+    if (!WritePlan(ctx, plan, error)) return Failure(ctx, error + " (previous state backed up: " + *snapshot + ")");
+    ctx.out << "Import done. " << kBackedUpAs << *snapshot << ".\n";
+    ReloadEverything(ctx);
+    return 0;
+}
+
+}  // namespace
+
 int CmdExport(Context& ctx) {
     const std::vector<std::string>& args = ctx.options.positional;
     if (args.size() != 2) return Usage(ctx, "export needs the .zip file to write");
 
-    std::filesystem::path archive = Utf8ToPath(args[1]);
+    const std::filesystem::path archive = Utf8ToPath(args[1]);
     std::error_code ec;
-    if (std::filesystem::exists(archive, ec)) return Failure(ctx, "the file already exists: " + Utf8(archive));
-
+    if (!ctx.options.yes && std::filesystem::exists(archive, ec)) {
+        return Failure(ctx, "the file already exists: " + Utf8(archive) + " (--yes to replace it)");
+    }
     std::vector<ZipSource> files;
-    files.push_back({std::string(kExportMarker), {}, std::string(kExportFormat)});
-    if (!IsMissing(ctx.kit.Settings())) {
-        std::string text;
-        if (!ReadWholeFile(ctx.kit.Settings(), text)) return Failure(ctx, "cannot read: " + Utf8(ctx.kit.Settings()));
-        files.push_back({std::string(kSettingsFile), {}, WithoutSecrets(TextAsUtf8(text))});
-    }
-    for (std::string_view kind : kElementKindNames) {
-        std::vector<ZipSource> part = FilesUnder(ctx.kit.Folder(kind), std::string(FolderOfKind(kind)));
-        files.insert(files.end(), part.begin(), part.end());
-    }
-
     std::string error;
-    if (!WriteZip(archive, files, error)) return Failure(ctx, error);
+    if (!FilesToExport(ctx, files, error)) return Failure(ctx, error);
+    // Written beside it first: a full disk must not leave half an export where a good one was.
+    const std::filesystem::path part = TemporaryBeside(archive);
+    if (!WriteZip(part, files, error)) {
+        RemoveQuietly(part);
+        return Failure(ctx, error);
+    }
+    if (!MoveOver(part, archive)) {
+        RemoveQuietly(part);
+        return Failure(ctx, "cannot write: " + Utf8(archive));
+    }
     ctx.out << "Export written: " << Utf8(archive) << " (" << files.size() << " file(s)). "
             << "The app files are not included.\n";
     return 0;
@@ -208,116 +419,15 @@ int CmdImport(Context& ctx) {
     const std::vector<std::string>& args = ctx.options.positional;
     if (args.size() != 2) return Usage(ctx, "import needs the .zip file of an export");
 
-    std::filesystem::path archive = Utf8ToPath(args[1]);
+    const std::filesystem::path archive = Utf8ToPath(args[1]);
     std::error_code ec;
     if (!std::filesystem::is_regular_file(archive, ec)) return Failure(ctx, "file not found: " + args[1]);
 
-    std::vector<std::string> entries;
+    const std::filesystem::path staging = platform::TemporaryFile("ampify-import");
     std::string error;
-    if (!platform::ListZip(archive, entries, error)) return Failure(ctx, error);
-    std::string refusal = CheckArchiveListing(entries);
-    if (!refusal.empty()) return Failure(ctx, refusal);
-    if (std::find(entries.begin(), entries.end(), std::string(kExportMarker)) == entries.end()) {
-        return Failure(ctx, "this file is not an ampify export");
-    }
-    for (const std::string& entry : entries) {
-        if (!IsExportEntry(entry)) return Failure(ctx, "unexpected entry in an export: " + entry);
-    }
-
-    // The archive is unpacked into a scratch folder and checked there. The kit is not touched until everything passes.
-    std::filesystem::path staging = platform::TemporaryFile("ampify-import");
-    std::filesystem::create_directories(staging, ec);
-    if (!platform::ExtractZip(archive, staging, error)) {
-        std::filesystem::remove_all(staging, ec);
-        return Failure(ctx, error);
-    }
-
-    struct Planned {
-        std::string kind;
-        std::string id;
-        std::string version;
-        std::filesystem::path source;
-    };
-    std::vector<Planned> planned;
-    std::vector<std::string> problems;
-    for (std::string_view kind : kElementKindNames) {
-        std::filesystem::path folder = staging / FolderOfKind(kind);
-        if (!std::filesystem::is_directory(folder, ec)) continue;
-        for (const auto& entry : std::filesystem::directory_iterator(folder, ec)) {
-            if (!entry.is_directory(ec)) continue;
-            std::string name = Utf8(entry.path().filename());
-            if (name.empty() || name[0] == '.') continue;
-
-            FolderValidation check = ValidateElementFolder(entry.path());
-            if (!check.ok()) {
-                for (const std::string& problem : check.errors) problems.push_back(name + " : " + problem);
-                continue;
-            }
-            if (ToString(check.manifest->kind) != kind) {
-                problems.push_back(name + ": the type does not match the folder " + std::string(FolderOfKind(kind)));
-                continue;
-            }
-            planned.push_back({std::string(kind), check.manifest->id, check.manifest->version, entry.path()});
-        }
-    }
-
-    const bool hasSettings = std::filesystem::is_regular_file(staging / kSettingsFile, ec);
-    if (hasSettings) {
-        Settings probe;
-        if (!probe.Load(staging / kSettingsFile)) problems.push_back("unreadable settings.txt");
-    }
-    if (!problems.empty()) {
-        std::filesystem::remove_all(staging, ec);
-        ctx.err << "Import refused, nothing was written:\n";
-        for (const std::string& problem : problems) ctx.err << "  - " << problem << "\n";
-        return 1;
-    }
-
-    ctx.out << "Content of the export:\n";
-    for (const Planned& item : planned) ctx.out << "  " << item.kind << " " << item.id << " " << item.version << "\n";
-    if (hasSettings) ctx.out << "  settings (replace settings.txt)\n";
-    if (planned.empty() && !hasSettings) ctx.out << "  nothing\n";
-
-    if (ctx.options.dryRun) {
-        std::filesystem::remove_all(staging, ec);
-        ctx.out << "Dry run: nothing was written.\n";
-        return 0;
-    }
-    if (!ctx.options.yes) {
-        ctx.out << "Replace these elements and settings? (yes/no) " << std::flush;
-        std::string answer;
-        std::getline(ctx.in, answer);
-        if (!IsYes(answer)) {
-            std::filesystem::remove_all(staging, ec);
-            ctx.out << "Import cancelled.\n";
-            return 0;
-        }
-    }
-
-    std::optional<std::string> snapshot = CreateBackup(ctx.kit, error);
-    if (!snapshot) {
-        std::filesystem::remove_all(staging, ec);
-        return Failure(ctx, error);
-    }
-    for (const Planned& item : planned) {
-        std::filesystem::remove_all(ctx.kit.Element(item.kind, item.id), ec);
-        std::filesystem::create_directories(ctx.kit.Folder(item.kind), ec);
-        if (!CopyTree(item.source, ctx.kit.Element(item.kind, item.id), error)) {
-            std::filesystem::remove_all(staging, ec);
-            return Failure(ctx, error + " (previous state backed up: " + *snapshot + ")");
-        }
-    }
-    if (hasSettings) {
-        std::string text;
-        if (!ReadWholeFile(staging / kSettingsFile, text) || !ReplaceSettings(ctx, text, error)) {
-            std::filesystem::remove_all(staging, ec);
-            return Failure(ctx, "settings not imported (previous state backed up: " + *snapshot + ")");
-        }
-    }
-    std::filesystem::remove_all(staging, ec);
-
-    ctx.out << "Import done. Previous state backed up: " << *snapshot << ". Run ampify apply to apply it.\n";
-    return 0;
+    const int code = UnpackExport(archive, staging, error) ? ImportFrom(ctx, staging) : Failure(ctx, error);
+    RemoveQuietly(staging);
+    return code;
 }
 
 }  // namespace ampify::cli
