@@ -356,6 +356,12 @@ xaml::FrameworkElement SettingControl(UiService::Shared& shared, const SettingOw
     if (spec.type == SettingSpec::Type::Number && spec.min && spec.max && *spec.min < *spec.max) {
         return SettingSlider(shared, target, spec, value);
     }
+    if (spec.type == SettingSpec::Type::Shortcut) {
+        return ShortcutButton(shared, Localized(local, &ManifestText::settings, spec.key, spec.label), value,
+                              [owner, target, key = spec.key](const std::string& keys) {
+                                  CommitSetting(*owner, target, key, keys);
+                              });
+    }
     return SettingField(shared, target, spec, value);
 }
 
@@ -513,8 +519,10 @@ xaml::FrameworkElement SettingRowOf(UiService::Shared& shared, const std::shared
                                         : SettingControl(shared, target, spec, mod.values[index], LocalTextOf(mod));
     input.VerticalAlignment(xaml::VerticalAlignment::Center);
     input.HorizontalAlignment(xaml::HorizontalAlignment::Right);
-    Name(input, std::string(SettingNamePrefix(mod.kind)) + mod.id + "_" + spec.key,
-         home ? i18n::Text("home.go") + " " + shown.label : shown.label);
+    // A shortcut's button names itself, its keys with its label.
+    std::string accessible = home ? i18n::Text("home.go") + " " + shown.label : shown.label;
+    if (!home && spec.type == SettingSpec::Type::Shortcut) accessible.clear();
+    Name(input, std::string(SettingNamePrefix(mod.kind)) + mod.id + "_" + spec.key, accessible);
     // A panel says nothing to a screen reader: the slider in it carries the name.
     if (auto panel = input.try_as<controls::Panel>()) {
         for (const xaml::UIElement& part : panel.Children()) {

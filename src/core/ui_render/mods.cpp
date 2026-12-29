@@ -261,16 +261,14 @@ std::optional<ElementKind> SettingKindNamed(std::string_view name) {
     return kind && TraitsOf(*kind).declaresSettings ? kind : std::nullopt;
 }
 
-// The value as settings.txt keeps it when it fits the spec: SettingValue with no default to fall back on.
+// The value as settings.txt keeps it when it fits the spec. An empty one is a shortcut turned off.
 std::optional<std::string> AcceptedValue(const SettingSpec& spec, const std::string& value) {
     if (spec.type == SettingSpec::Type::Text) {
         bool oneLine = value.find_first_of("\r\n") == std::string::npos;
         return oneLine && value.size() <= kMaxSettingText ? std::optional<std::string>(value) : std::nullopt;
     }
-    SettingSpec strict = spec;
-    strict.defaultValue.clear();
-    std::string accepted = SettingValue(strict, value);
-    return accepted.empty() ? std::nullopt : std::optional<std::string>(accepted);
+    if (!SettingProblem(spec, value).empty()) return std::nullopt;
+    return SettingValue(spec, value);
 }
 
 }  // namespace

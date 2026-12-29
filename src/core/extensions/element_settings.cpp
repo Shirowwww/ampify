@@ -87,6 +87,11 @@ std::optional<std::string> StoredValue(const SettingSpec& spec, const Json& valu
             if (!text || !FitsSettingText(*text)) return std::nullopt;
             return *text;
         }
+        case SettingSpec::Type::Shortcut: {
+            const std::string* text = value.AsString();
+            if (!text || !SettingProblem(spec, *text).empty()) return std::nullopt;
+            return SettingValue(spec, *text);
+        }
     }
     return std::nullopt;
 }
@@ -97,6 +102,7 @@ Json TypedValue(const SettingSpec& spec, const std::string& stored) {
         case SettingSpec::Type::Toggle: return Json(stored == "true");
         case SettingSpec::Type::Number: return Json(std::strtod(stored.c_str(), nullptr));
         case SettingSpec::Type::Choice:
+        case SettingSpec::Type::Shortcut:
         case SettingSpec::Type::Text: break;
     }
     return Json(stored);

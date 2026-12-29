@@ -13,6 +13,7 @@
 #include "permissions.hpp"
 #include "release_facts.hpp"
 #include "../base/settings.hpp"
+#include "../base/shortcut.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify {
@@ -27,7 +28,8 @@ constexpr std::string_view kKnownFields[] = {
 
 constexpr std::string_view kTranslationMembers[] = {"name", "description", "settings", "options", "groups",
                                                     "settingDescriptions"};
-constexpr std::string_view kSettingTypes[] = {"toggle", "choice", "text", "number"};  // in SettingSpec::Type order
+constexpr std::string_view kSettingTypes[] = {"toggle", "choice", "text", "number",
+                                              "shortcut"};  // in SettingSpec::Type order
 
 constexpr size_t kMaxIdLength = 40;
 constexpr size_t kMaxName = 60;
@@ -349,6 +351,17 @@ void ReadNumberValue(const Json& item, const std::string& where, SettingSpec& sp
     spec.defaultValue = ShortestNumberText(*value->AsNumber());
 }
 
+// Written the one way ShortcutText writes it, so that a value changed back to the default reads as unchanged.
+void ReadShortcutValue(const Json& item, const std::string& where, SettingSpec& spec, std::vector<std::string>& errors) {
+    const Json* value = item.Find("default");
+    const std::string* text = value ? value->AsString() : nullptr;
+    std::optional<ShortcutKeys> keys = text ? ReadShortcut(*text) : std::nullopt;
+    if (!text || (!text->empty() && (!keys || ShortcutText(*keys) != *text))) {
+        return errors.push_back(where + ": default must be a shortcut such as Ctrl+Alt+Right, or empty");
+    }
+    spec.defaultValue = *text;
+}
+
 // The type-dependent half of a setting: its options or bounds, and a default that fits them.
 void ReadSettingValue(const Json& item, const std::string& where, SettingSpec& spec, std::vector<std::string>& errors) {
     const Json* value = item.Find("default");
@@ -373,6 +386,7 @@ void ReadSettingValue(const Json& item, const std::string& where, SettingSpec& s
             spec.defaultValue = *value->AsString();
             return;
         case SettingSpec::Type::Number: return ReadNumberValue(item, where, spec, errors);
+        case SettingSpec::Type::Shortcut: return ReadShortcutValue(item, where, spec, errors);
     }
 }
 
@@ -442,7 +456,7 @@ std::optional<SettingSpec::Type> ReadSettingHead(const Json& item, const std::st
     }
     const std::string* type = item.Find("type") ? item.Find("type")->AsString() : nullptr;
     std::optional<SettingSpec::Type> parsed = type ? SettingTypeNamed(*type) : std::nullopt;
-    if (!parsed) errors.push_back(where + ": type must be toggle, choice, text or number");
+    if (!parsed) errors.push_back(where + ": type must be toggle, choice, text, number or shortcut");
     return parsed;
 }
 
@@ -745,6 +759,11 @@ std::string SettingProblem(const SettingSpec& spec, std::string_view stored) {
             }
             return {};
         }
+        case SettingSpec::Type::Shortcut: {
+            std::string problem;
+            if (stored.empty() || ReadShortcut(stored, &problem)) return {};
+            return problem;
+        }
     }
     return {};
 }
@@ -756,6 +775,8 @@ std::string SettingValue(const SettingSpec& spec, const std::optional<std::strin
             return *ParseToggle(*stored) ? "true" : "false";
         case SettingSpec::Type::Number:
             return ShortestNumberText(*SettingNumber(*stored));
+        case SettingSpec::Type::Shortcut:
+            return stored->empty() ? std::string() : ShortcutText(*ReadShortcut(*stored));
         case SettingSpec::Type::Choice:
         case SettingSpec::Type::Text:
             return *stored;

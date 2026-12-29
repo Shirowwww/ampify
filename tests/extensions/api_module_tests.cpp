@@ -1,10 +1,7 @@
 // The Ampify object is assembled from one prelude fragment and one natives file per module (src/core/api/modules.cpp).
 // These tests pin what an extension sees, so that moving code between modules cannot change the API.
 
-#include <filesystem>
-#include <fstream>
 #include <memory>
-#include <regex>
 #include <set>
 #include <sstream>
 #include <string>
@@ -21,8 +18,6 @@
 #include "../test.hpp"
 
 namespace {
-
-namespace fs = std::filesystem;
 
 struct Fixture : ampify::test::ElementFixture<> {
     std::unique_ptr<ampify::ScriptExtension> Make(const std::string& id, const std::string& main,
@@ -91,7 +86,7 @@ const Expected kMembers[] = {
     {"audio", "object!{setGainDb:f1=setGainDb,onFrame:f1=onFrame,analyze:f0=analyze,loudness:f0=loudness,"
               "volume:f0=volume,eq:object!{setBand:f2=setBand,preset:f1=preset,reset:f0=reset,bands:f0=bands,"
               "presets:f0=presets},sing:object!{set:f1=set,state:f0=state,onChange:f1=onChange}}"},
-    {"keyboard", "object!{bind:f2=bind,unbind:f1=unbind}"},  // unbind added in kitApi 1.x
+    {"keyboard", "object!{bind:f2=bind,unbind:f1=unbind,normalize:f1=normalize}"},  // unbind, normalize added in kitApi 1.x
     {"notify", "f1="},
     // post, put, patch, del, postForm, gifFromVideo, webpFromVideo and open added in kitApi 1.x, compatible additions
     {"http", "object!{get:f1=get,post:f2=post,put:f2=put,patch:f2=patch,del:f1=del,postForm:f2=postForm,"
@@ -197,26 +192,6 @@ TEST_CASE(ApiModules_HaveUniqueNamesAndNatives) {
     }
     CHECK(modules.count("core") == 1 && modules.count("ui") == 1);
     CHECK(natives.count("log") == 1 && natives.count("uiTitle") == 1 && natives.count("locale") == 1);
-}
-
-TEST_CASE(Keyboard_TheWindowsHostReadsEveryKeyNameThePreludeWrites) {
-    auto names = [](const char* file, const std::regex& block, const std::regex& name) {
-        std::ifstream in(fs::path(AMPIFY_SOURCE_DIR) / file, std::ios::binary);
-        std::stringstream text;
-        text << in.rdbuf();
-        const std::string source = text.str();
-        std::smatch found;
-        std::set<std::string> read;
-        if (!std::regex_search(source, found, block)) return read;
-        const std::string body = found[1];
-        for (std::sregex_iterator it(body.begin(), body.end(), name), end; it != end; ++it) read.insert((*it)[1]);
-        return read;
-    };
-    const std::set<std::string> written = names("src/core/prelude/keyboard.cpp",
-                                                std::regex(R"(KEY_NAMES = \[([^\]]*)\])"), std::regex(R"re("(\w+)")re"));
-    const std::set<std::string> read = names("src/win/system/win_host.cpp", std::regex(R"(named = \{([\s\S]*?)\};)"),
-                                             std::regex(R"re(\{"(\w+)", VK_)re"));
-    CHECK(!written.empty() && written == read);
 }
 
 TEST_CASE(Ui_AMisspeltAttributeIsNamedOnceInTheLog) {

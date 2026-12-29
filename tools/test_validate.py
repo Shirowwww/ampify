@@ -424,6 +424,17 @@ class ManifestTests(unittest.TestCase):
         self.assertEqual(code, 1)
         self.assertIn("settings: only an extension, a theme or a snippet declares settings", text)
 
+    def test_a_shortcut_default_is_a_shortcut_in_its_normal_form(self):
+        with open(os.path.join(REPO, "tests", "data", "shortcuts.json"), encoding="utf-8") as handle:
+            table = json.load(handle)
+        normal = {*table["accepted"].values(), ""}
+        wrong = ({*table["accepted"], *table["refused"]} - normal) | {3}
+        for value in normal | wrong:
+            with self.subTest(value=value):
+                setting = {"key": "skip", "label": "Skip", "type": "shortcut", "default": value}
+                code, text = run("manifest", self.install(manifest(settings=[setting])))
+                self.assertEqual(code, 0 if value in normal else 1, text)
+
     def test_a_group_or_a_description_that_does_not_fit_is_refused(self):
         toggle = {"key": "a", "label": "A", "type": "toggle", "default": True}
         too_long = [dict(toggle, group="x" * 41), dict(toggle, description="x" * 201), dict(toggle, group="")]

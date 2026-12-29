@@ -146,8 +146,8 @@
       "properties": {
         "key": {"type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,31}$"},
         "label": {"type": "string", "minLength": 1, "maxLength": 60},
-        "type": {"enum": ["toggle", "choice", "text", "number"]},
-        "default": {"description": "true or false for a toggle, one of the options for a choice, a text, or a number."},
+        "type": {"enum": ["toggle", "choice", "text", "number", "shortcut"]},
+        "default": {"description": "true or false for a toggle, one of the options for a choice, a text, a number, or the keys of a shortcut such as Ctrl+Alt+Right (empty for none)."},
         "options": {
           "type": "array",
           "minItems": 2,

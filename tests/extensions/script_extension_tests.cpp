@@ -147,6 +147,20 @@ TEST_CASE(Element_ConfigGivesTheDeclaredDefaultsWithTheirType) {
     CHECK(f.Logged("sound=true"));  // nor is an unknown word false
 }
 
+TEST_CASE(Element_ConfigGivesAShortcutInItsNormalForm) {
+    Fixture f;
+    f.host.settings["extensions.keys.next"] = "alt+k";
+    f.host.settings["extensions.keys.off"] = "";
+    f.host.settings["extensions.keys.wrong"] = "K";
+    auto element = f.Make({.id = "keys", .extra = R"("settings":[
+        {"key":"next","label":"Next","type":"shortcut","default":"F5"},
+        {"key":"off","label":"Off","type":"shortcut","default":"F6"},
+        {"key":"wrong","label":"Wrong","type":"shortcut","default":"F7"}])"}, R"(
+        Ampify.log(JSON.stringify(["next", "off", "wrong"].map((key) => Ampify.config.get(key))));)");
+    CHECK(element->Start());
+    CHECK(f.Logged(R"(["Alt+K","","F7"])"));
+}
+
 // What the settings page shows for a value an update no longer offers is what the element gets.
 TEST_CASE(Element_ConfigReadsAValueNoLongerOfferedAsTheDefault) {
     Fixture f;

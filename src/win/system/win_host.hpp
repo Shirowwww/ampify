@@ -145,6 +145,8 @@ private:
     std::set<std::string> m_storageUnwritten;  // elements whose last write failed, already in the log
     std::map<int, Hotkey> m_hotkeys;
     int m_nextHotkeyId = 1;
+    bool m_shortcutsHeld = false;  // given back to Windows for now (shortcut_hold.hpp)
+    void FollowShortcutHold();
 
     // The message-only window of the JavaScript thread, made on first use; null when Windows refused it.
     void* MessageWindow();

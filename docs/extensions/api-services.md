@@ -17,6 +17,7 @@ Ampify.notify({ title: "Ampify", text: "Ready" });   // permission notifications
 Ampify.notify({ title, text })
 Ampify.keyboard.bind("Ctrl+Alt+L", fn)       // permission ui.keyboard
 Ampify.keyboard.unbind("Ctrl+Alt+L")         // false if you had not bound it
+Ampify.keyboard.normalize("ctrl+alt+l")      // "Ctrl+Alt+L", or null; no permission (since 2.0.0)
 Ampify.clipboard.copy(text)                  // clipboard.write; boolean, 1 MB at most
 Ampify.clipboard.paste()                     // clipboard.read; string, or null without text
 ```

@@ -1454,6 +1454,15 @@ function controlOf({ item, setting, label, texts, value, setValue, act }) {
     // The slider's own header carries the label and its value, in the same text as the menus' and switches' labels.
     return h(Slider, { label, min: setting.min, max: setting.max, step, value: Number(value), onChange: later });
   }
+  if (setting.type === "shortcut") {
+    // Written once it reads as keys, or is emptied: until then the field only keeps what is typed.
+    return h(TextField, { label, value, placeholder: "Ctrl+Alt+Right", onChange: (typed) => {
+      const keys = typed.trim() ? Ampify.keyboard.normalize(typed) : "";
+      setValue(typed);
+      if (keys === null) clearTimeout(pendingSettings.get(settingKey(item, setting)));
+      else changeLater(settingKey(item, setting), () => act.setting(item, setting, label, keys));
+    } });
+  }
   return h(TextField, { label, value, onChange: later });
 }
 

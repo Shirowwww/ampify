@@ -2665,10 +2665,13 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
       ButtonPrimary: (props) => h("button", { ...props, variant: "accent" }),
       ButtonTertiary: (props) => h("button", { ...props, variant: "tertiary" }),
       Dropdown: (props) => h("dropdown", props),
+      TextField: (props) => h("textfield", props),
       Slider: (props) => h("slider", props),
       Toggle: (props) => h("toggle", props),
       Text: (props) => h("text", { ...props, text: props.children.join("") }),
     },
+    // As src/core/base/shortcut.cpp, for the letters alone.
+    keyboard: { normalize: (keys) => (/^ctrl\+[a-z]$/i.test(keys) ? "Ctrl+" + keys.at(-1).toUpperCase() : null) },
     kit: {
       run: (args) => {
         const command = args.join(" ");
@@ -2839,6 +2842,29 @@ test("the Marketplace labels a number setting on its slider, like the menu of a 
   assert.equal(slider.label, "Panel corners", "the slider's own header carries the label");
   assert.equal(allNodes(panel).find((node) => node.type === "dropdown").label, "Sidebar side");
   assert.ok(!textsOf(panel).includes("Panel corners"), "no separate caption in the dim secondary text");
+});
+
+test("the Marketplace writes a shortcut setting once it reads as keys, or once it is emptied", async () => {
+  const settings = [{ key: "skip", label: "Next track", type: "shortcut", value: "Ctrl+Alt+Right", default: "Ctrl+Alt+Right" }];
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], installed: [marketCopy("demo", "extension", [], { settings })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  openCard(page, "Demo");
+  const type = async (typed) => {
+    fieldsOf(page.tree).at(-1).onChange(typed);
+    world.runTimeouts();
+    await settle();
+  };
+  await type("ctrl+");
+  assert.deepEqual(world.commands, [], "not a shortcut yet");
+  assert.equal(fieldsOf(page.tree).at(-1).value, "ctrl+", "what is typed stays");
+  await type("ctrl+k");
+  assert.deepEqual(world.commands, ["settings extension demo skip Ctrl+K"]);
+  fieldsOf(page.tree).at(-1).onChange("ctrl+j");
+  await type("ctrl+jk");
+  assert.equal(world.commands.length, 1, "nothing is written for keys changed before their turn");
+  await type("");
+  assert.equal(world.commands.at(-1), "settings extension demo skip ");
 });
 
 test("the Marketplace keeps the English text when the element has no translation for the language", async () => {

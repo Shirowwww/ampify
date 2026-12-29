@@ -253,6 +253,14 @@ def fits_settings_file(text):
     return "\n" not in text and "\r" not in text and text == text.strip(" \t\n\v\f\r")
 
 
+# A shortcut as the kernel writes it (src/core/base/shortcut.cpp): modifiers in this order, then a key. Only function and
+# media keys stand alone. Checked against tests/data/shortcuts.json.
+SHORTCUT = re.compile(
+    r"(?=\w+\+|F[0-9]|Media)(Ctrl\+)?(Alt\+)?(Shift\+)?(Win\+)?"
+    r"([A-Z0-9]|F([1-9]|1[0-9]|2[0-4])|Left|Right|Up|Down|Space|Enter|Escape|Tab|Backspace|Delete|Home|End|PageUp|PageDown|"
+    r"Media(PlayPause|NextTrack|PreviousTrack|Stop))")
+
+
 def check_setting_value(setting, where):
     """The type-dependent rules of one declared setting (src/core/extensions/manifest.cpp, ReadSettingValue)."""
     kind, value = setting["type"], setting["default"]
@@ -274,6 +282,8 @@ def check_setting_value(setting, where):
         low, high = setting.get("min", float("-inf")), setting.get("max", float("inf"))
         if isinstance(value, bool) or not isinstance(value, (int, float)) or not low <= value <= high:
             errors.append(f"{where}: default must be a number between min and max")
+    if kind == "shortcut" and value != "" and not (isinstance(value, str) and SHORTCUT.fullmatch(value)):
+        errors.append(f"{where}: default must be a shortcut such as Ctrl+Alt+Right, or empty")
     places = setting.get("playbar")
     if places is not None and (kind != "choice" or not places or not set(places) <= set(setting.get("options", []))):
         errors.append(f"{where}: playbar maps some of a choice's options to top, bottom or centred")

@@ -32,6 +32,7 @@ struct ConfigNatives : ScriptBridge {
         std::optional<std::string> value = HostOf(ext).ReadSetting(ext->manifest().Ref().SettingsPrefix() + key);
         const SettingSpec* spec = ext->manifest().Setting(key);
         if (value && spec && !SettingProblem(*spec, *value).empty()) return JS_UNDEFINED;
+        if (value && spec && spec->type == SettingSpec::Type::Shortcut) value = SettingValue(*spec, value);
         return value ? JS_NewStringLen(ctx, value->data(), value->size()) : JS_UNDEFINED;
     }
 

@@ -38,6 +38,8 @@
 #include "clipboard.hpp"
 #include "kit_command.hpp"
 #include "picture_service.hpp"
+#include "shortcut_hold.hpp"
+#include "../../core/base/shortcut.hpp"
 #include "../player/beat_source.hpp"
 #include "../player/player_bridge.hpp"
 #include "../player/player_buttons.hpp"
@@ -60,43 +62,20 @@ constexpr size_t kSendChunk = size_t{64} << 10;
 constexpr int kMaxRedirects = 5;
 constexpr auto kBalloonDuration = std::chrono::seconds(8);
 
-// Returns the virtual key of a key name written by Ampify's normalizer (see src/core/prelude/keyboard.cpp), or 0.
-UINT VirtualKeyOf(const std::string& name) {
-    static const std::map<std::string, UINT> named = {
-        {"Left", VK_LEFT}, {"Right", VK_RIGHT}, {"Up", VK_UP}, {"Down", VK_DOWN}, {"Space", VK_SPACE},
-        {"Enter", VK_RETURN}, {"Escape", VK_ESCAPE}, {"Tab", VK_TAB}, {"Backspace", VK_BACK},
-        {"Delete", VK_DELETE}, {"Home", VK_HOME}, {"End", VK_END}, {"PageUp", VK_PRIOR}, {"PageDown", VK_NEXT},
-        {"MediaPlayPause", VK_MEDIA_PLAY_PAUSE}, {"MediaNextTrack", VK_MEDIA_NEXT_TRACK},
-        {"MediaPreviousTrack", VK_MEDIA_PREV_TRACK}, {"MediaStop", VK_MEDIA_STOP},
-    };
-    if (name.size() == 1 && std::isalnum(static_cast<unsigned char>(name[0]))) {
-        return static_cast<UINT>(std::toupper(static_cast<unsigned char>(name[0])));  // A-Z and 0-9 match their ASCII
-    }
-    if (name.size() >= 2 && name[0] == 'F') {
-        int number = std::atoi(name.c_str() + 1);
-        if (number >= 1 && number <= 24) return VK_F1 + static_cast<UINT>(number - 1);
-    }
-    auto found = named.find(name);
-    return found == named.end() ? 0 : found->second;
+// "Ctrl+Alt+Right" given to Windows under `id`. False when it is no shortcut or another program holds it. Registered
+// without a window, so WM_HOTKEY goes to the calling thread: the JavaScript thread.
+bool RegisterShortcut(int id, const std::string& combo) {
+    std::optional<ShortcutKeys> keys = ReadShortcut(combo);
+    if (!keys) return false;
+    const UINT modifiers = MOD_NOREPEAT | (keys->ctrl ? MOD_CONTROL : 0) | (keys->alt ? MOD_ALT : 0) |
+                           (keys->shift ? MOD_SHIFT : 0) | (keys->win ? MOD_WIN : 0);
+    return RegisterHotKey(nullptr, id, modifiers, keys->key) != 0;
 }
 
-// "Ctrl+Alt+Right" becomes the modifiers and the virtual key for RegisterHotKey. False when unknown.
-bool ParseCombo(const std::string& combo, UINT& modifiers, UINT& key) {
-    modifiers = MOD_NOREPEAT;
-    std::string_view rest = combo;
-    while (true) {
-        size_t plus = rest.find('+');
-        if (plus == std::string_view::npos) break;
-        std::string part(rest.substr(0, plus));
-        if (part == "Ctrl") modifiers |= MOD_CONTROL;
-        else if (part == "Alt") modifiers |= MOD_ALT;
-        else if (part == "Shift") modifiers |= MOD_SHIFT;
-        else if (part == "Win") modifiers |= MOD_WIN;
-        else return false;
-        rest.remove_prefix(plus + 1);
-    }
-    key = VirtualKeyOf(std::string(rest));
-    return key != 0;
+bool OwnWindowInFront() {
+    DWORD process = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &process);
+    return process == GetCurrentProcessId();
 }
 
 }  // namespace
@@ -405,7 +384,22 @@ WinHost::~WinHost() {
     if (m_notifyWindow) DestroyWindow(static_cast<HWND>(m_notifyWindow));
 }
 
+// Only while one of Apple Music's windows is in front: a page left listening behind another program holds nothing.
+void WinHost::FollowShortcutHold() {
+    const bool hold = win::ShortcutsHeld() && OwnWindowInFront();
+    if (hold == m_shortcutsHeld) return;
+    m_shortcutsHeld = hold;
+    for (const auto& [id, hotkey] : m_hotkeys) {
+        if (hold) {
+            UnregisterHotKey(nullptr, id);
+        } else if (!RegisterShortcut(id, hotkey.combo)) {
+            m_journal.Write("[" + hotkey.elementId + "] shortcut taken by another program: " + hotkey.combo);
+        }
+    }
+}
+
 void WinHost::Service(const KeyCallback& onKey) {
+    FollowShortcutHold();
     MSG message;
     while (PeekMessageW(&message, nullptr, WM_HOTKEY, WM_HOTKEY, PM_REMOVE)) {
         auto found = m_hotkeys.find(static_cast<int>(message.wParam));
@@ -470,13 +464,9 @@ std::string WinHost::AppVersion() { return AppleMusicVersion(win::PackageFullNam
 std::string WinHost::ActiveTheme() { return ActiveThemeId(m_settings); }
 
 bool WinHost::RegisterKey(const std::string& elementId, const std::string& combo) {
-    UINT modifiers = 0;
-    UINT key = 0;
-    if (!ParseCombo(combo, modifiers, key)) return false;
-
     int id = m_nextHotkeyId++;
-    // Registered without a window, so WM_HOTKEY goes to the calling thread: the JavaScript thread.
-    if (!RegisterHotKey(nullptr, id, modifiers, key)) return false;
+    if (!RegisterShortcut(id, combo)) return false;
+    if (m_shortcutsHeld) UnregisterHotKey(nullptr, id);  // free: it comes back with the others
     m_hotkeys[id] = Hotkey{id, elementId, combo};
     return true;
 }

@@ -12,6 +12,7 @@
 #include <string_view>
 
 #include "../../src/core/base/settings.hpp"
+#include "../../src/core/base/shortcut.hpp"
 #include "../../src/win/artwork/video_loop.hpp"
 #include "../../src/win/system/win_host.hpp"
 #include "../support.hpp"
@@ -103,6 +104,21 @@ WebpAnimation ReadWebp(const std::string& bytes) {
 }  // namespace
 
 // The same video as a WebP keeps its 25 frames a second and its two seconds, and loops for ever.
+TEST_CASE(WinHost_TheKeysOfAShortcutAreWindowsOwnCodes) {
+    const std::pair<const char*, unsigned> keys[] = {
+        {"K", 'K'}, {"7", '7'}, {"F1", VK_F1}, {"F24", VK_F24}, {"Left", VK_LEFT}, {"Right", VK_RIGHT}, {"Up", VK_UP},
+        {"Down", VK_DOWN}, {"Space", VK_SPACE}, {"Enter", VK_RETURN}, {"Escape", VK_ESCAPE}, {"Tab", VK_TAB},
+        {"Backspace", VK_BACK}, {"Delete", VK_DELETE}, {"Home", VK_HOME}, {"End", VK_END}, {"PageUp", VK_PRIOR},
+        {"PageDown", VK_NEXT}, {"MediaPlayPause", VK_MEDIA_PLAY_PAUSE}, {"MediaNextTrack", VK_MEDIA_NEXT_TRACK},
+        {"MediaPreviousTrack", VK_MEDIA_PREV_TRACK}, {"MediaStop", VK_MEDIA_STOP}};
+    for (const auto& [name, code] : keys) {
+        std::optional<ampify::ShortcutKeys> read = ampify::ReadShortcut(std::string("Ctrl+") + name);
+        REQUIRE(read.has_value());
+        CHECK(read->key == code);
+        CHECK(ampify::ShortcutText(*read) == std::string("Ctrl+") + name);
+    }
+}
+
 TEST_CASE(WinWebp_KeepsTheVideosPaceAndLength) {
     ampify::LoopHost::Options options;
     options.format = ampify::LoopHost::Format::Webp;

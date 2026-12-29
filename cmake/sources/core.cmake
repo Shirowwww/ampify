@@ -3,6 +3,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/base/settings.cpp
     src/core/base/shared_file.cpp
     src/core/base/settings_catalog.cpp
+    src/core/base/shortcut.cpp
     src/core/kit/whats_new.cpp
     src/core/kit/release_screen.cpp
     src/core/base/journal.cpp

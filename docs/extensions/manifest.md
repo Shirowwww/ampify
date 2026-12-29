@@ -79,8 +79,8 @@ in the Marketplace, with a search over labels and descriptions.
 |---|---|
 | `key` | `[a-z0-9][a-z0-9-]{0,31}`, unique, not `enabled` |
 | `label` | 1 to 60 characters |
-| `type` | `toggle`, `choice`, `text` or `number` |
-| `default` | Boolean, one of the `options`, text of 200 characters at most, or a number in range |
+| `type` | `toggle`, `choice`, `text`, `number` or `shortcut` (since 2.0.0: set `minAmpify` to `2.0.0`, older releases refuse it) |
+| `default` | Boolean, one of the `options`, text of 200 characters at most, a number in range, or the keys of a [shortcut](#shortcuts) |
 | `options` | Choice only: 2 to 20 different texts of 1 to 40 characters |
 | `min`, `max` | Number only, optional |
 | `group` | Optional heading, 1 to 40 characters |
@@ -96,6 +96,25 @@ An extension reads them with `Ampify.config.get(key)`, stored as `extensions.<id
 With six settings or more, users also get a search box, a reset per setting and for all, and export and import through
 the clipboard. A reset follows your `default`, even if a later version changes it. Import refuses a whole file that does
 not match the declared settings.
+
+### Shortcuts
+
+```json
+{"key": "skip", "label": "Next track", "type": "shortcut", "default": "Ctrl+Alt+Right"}
+```
+
+Users press the keys they want on Ampify's settings page. The value is a text, empty for none. It is written one way:
+`Ctrl`, `Alt`, `Shift` and `Win` in that order, then a letter, a digit, `F1` to `F24`, `Left`, `Right`, `Up`, `Down`,
+`Space`, `Enter`, `Escape`, `Tab`, `Backspace`, `Delete`, `Home`, `End`, `PageUp`, `PageDown`, `MediaPlayPause`,
+`MediaNextTrack`, `MediaPreviousTrack` or `MediaStop`. Only function and media keys go without a modifier.
+
+```js
+const keys = Ampify.config.get("skip");
+if (keys) Ampify.keyboard.bind(keys, () => Ampify.player.next());
+```
+
+`bind` throws when another program holds the keys: catch it, so the rest of the extension still starts. See
+[`keyboard-skip`](../../examples/keyboard-skip/).
 
 ## Translations
 

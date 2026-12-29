@@ -681,6 +681,10 @@ void RefreshReach(UiService::Shared& shared);
 controls::Button GoToSetting(UiService::Shared& shared, const std::string& key);
 void RevealSetting(UiService::Shared& shared, const std::string& key);
 
+// ui_service_shortcut.cpp: the button of a shortcut setting. A click makes it listen, the next keys are given to `write`.
+controls::Button ShortcutButton(UiService::Shared& shared, const std::string& label, const std::string& value,
+                                std::function<void(const std::string&)> write);
+
 // ui_service_settings_nav.cpp: the tabs, the search and the folds of the Ampify page (SettingsNav).
 controls::StackPanel AddSettingsPane(UiService::Shared& shared, SettingsNav& nav, const std::string& tabKey);
 controls::StackPanel AddSettingsGroup(UiService::Shared& shared, SettingsNav& nav, const std::string& name,

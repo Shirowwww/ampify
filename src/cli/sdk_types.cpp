@@ -474,7 +474,8 @@ declare const Ampify: {
 
   // 5.6 Services [provisional]
   notify(options: { title: string; text: string }): void;
-  keyboard: { bind(shortcut: string, fn: () => void): string; unbind(shortcut: string): boolean };
+  // normalize: the shortcut as Ampify writes it ("Ctrl+Alt+L"), null when it is not one
+  keyboard: { bind(shortcut: string, fn: () => void): string; unbind(shortcut: string): boolean; normalize(shortcut: string): string | null };
   // Since 2.0.0: an image drawn from a description, in pixels. copy: permission clipboard.write; save: permission
   // fs.output, a .png in your output folder, shown in Explorer. An image is an artwork address of Apple Music.
   picture: {

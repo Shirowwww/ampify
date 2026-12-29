@@ -1,0 +1,33 @@
+{
+  "accepted": {
+    "Ctrl+Alt+Right": "Ctrl+Alt+Right",
+    "ctrl+alt+right": "Ctrl+Alt+Right",
+    "control + right": "Ctrl+Right",
+    "win+shift+alt+ctrl+k": "Ctrl+Alt+Shift+Win+K",
+    "meta+7": "Win+7",
+    "alt+alt+pageup": "Alt+PageUp",
+    "++ctrl++space": "Ctrl+Space",
+    "shift+DELETE": "Shift+Delete",
+    "f5": "F5",
+    "F24": "F24",
+    "Ctrl+f": "Ctrl+F",
+    "ctrl+f1": "Ctrl+F1",
+    "mediaplaypause": "MediaPlayPause",
+    "Alt+MediaNextTrack": "Alt+MediaNextTrack"
+  },
+  "refused": {
+    "": "empty shortcut",
+    " + ": "empty shortcut",
+    "a": "shortcut without a modifier: a",
+    "Right": "shortcut without a modifier: Right",
+    "hyper+K": "unknown modifier: hyper",
+    "K+Ctrl": "unknown modifier: K",
+    "Ctrl": "unknown key: Ctrl",
+    "Ctrl+": "unknown key: Ctrl",
+    "Ctrl+F0": "unknown key: F0",
+    "Ctrl+F25": "unknown key: F25",
+    "Ctrl+F01": "unknown key: F01",
+    "Ctrl+Plus": "unknown key: Plus",
+    "Ctrl+é": "unknown key: é"
+  }
+}

@@ -5,12 +5,22 @@
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
+#include "../base/shortcut.hpp"
 
 namespace ampify::natives {
 
 namespace {
 
 struct KeyboardNatives : ScriptBridge {
+    // native.normalizeShortcut(text): the one way to write that shortcut, or a RangeError.
+    AMPIFY_NATIVE(NormalizeShortcut) {
+        std::string problem;
+        std::optional<ShortcutKeys> keys = ReadShortcut(String(ctx, argc, argv, 0).value_or(""), &problem);
+        if (!keys) return Throw(ctx, "RangeError", problem);
+        const std::string text = ShortcutText(*keys);
+        return JS_NewStringLen(ctx, text.data(), text.size());
+    }
+
     AMPIFY_NATIVE(BindKey) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -31,6 +41,7 @@ struct KeyboardNatives : ScriptBridge {
 }  // namespace
 
 void DefineKeyboard(api::NativeScope& scope) {
+    scope.Function("normalizeShortcut", KeyboardNatives::NormalizeShortcut, 1);
     scope.Function("bindKey", KeyboardNatives::BindKey, 1);
     scope.Function("unbindKey", KeyboardNatives::UnbindKey, 1);
 }

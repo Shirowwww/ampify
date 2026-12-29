@@ -18,11 +18,11 @@ namespace ampify {
 // with Ampify.config.get(key), a theme's user.css with var(--setting-<key>) and @setting blocks. The value lives in
 // settings.txt as extensions.<id>.<key> or themes.<id>.<key>.
 struct SettingSpec {
-    enum class Type { Toggle, Choice, Text, Number };
+    enum class Type { Toggle, Choice, Text, Number, Shortcut };
     std::string key;
     std::string label;
     Type type = Type::Toggle;
-    std::string defaultValue;  // as settings.txt holds it: true or false, the number, or the text
+    std::string defaultValue;  // as settings.txt holds it: true or false, the number, the text, or the keys
     std::vector<std::string> options;
     std::optional<double> min;
     std::optional<double> max;
@@ -40,7 +40,7 @@ struct SettingSpec {
     }
 };
 
-// "toggle", "choice", "text" or "number", as the manifest and the Marketplace page write a setting's type.
+// "toggle", "choice", "text", "number" or "shortcut", as the manifest and the Marketplace page write a setting's type.
 std::string_view ToString(SettingSpec::Type type);
 
 // The name and description of an element in one language, from the manifest's "translations" field. The languages are
@@ -133,11 +133,11 @@ void ReadElementInfo(const Json& object, std::string_view where, ManifestMode mo
 std::vector<SettingSpec> DeclaredSettings(std::string_view manifestText, std::vector<std::string>* errors = nullptr);
 
 // The value a setting has now: `stored` (from settings.txt) when it fits the spec, else the default. A toggle comes
-// back as true or false, a number as ShortestNumberText writes it.
+// back as true or false, a number as ShortestNumberText writes it, a shortcut as ShortcutText does.
 std::string SettingValue(const SettingSpec& spec, const std::optional<std::string>& stored);
 
 // Why `stored` does not fit the spec (a toggle that is not on or off, a choice not offered, a number out of its
-// bounds), empty when it fits. SettingValue takes the default for such a value.
+// bounds, keys that are no shortcut), empty when it fits. SettingValue takes the default for such a value.
 std::string SettingProblem(const SettingSpec& spec, std::string_view stored);
 
 // The rules of single fields, for the command line's own arguments.

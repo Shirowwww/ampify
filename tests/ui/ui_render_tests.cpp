@@ -741,6 +741,24 @@ TEST_CASE(UiRender_ModsCarryTheirDeclaredSettingsAndValues) {
     CHECK(mods[0].values == std::vector<std::string>({"true", "Right"}));  // the default, then the stored value
 }
 
+TEST_CASE(UiRender_AShortcutIsWrittenOneWayAndCanBeTurnedOff) {
+    ampify::test::ScratchDir kit("mods-shortcut");
+    WriteManifest(kit / "extensions" / "clock",
+                  {.id = "clock", .name = "Clock", .author = "x", .description = "Time.", .extra = R"("settings":[)"
+                   R"({"key":"skip","label":"Skip","type":"shortcut","default":"Ctrl+Alt+Right"}])"});
+    WriteFile(kit / "extensions" / "clock" / "main.js", "");
+    std::string error;
+    auto now = [&] { return ampify::uirender::ElementSettings(kit, "extension", "clock")->values.at(0); };
+    CHECK(ampify::uirender::ChangeElementSetting(kit, "extension", "clock", "skip", "alt+k", error));
+    CHECK(now() == "Alt+K");
+    CHECK(!ampify::uirender::ChangeElementSetting(kit, "extension", "clock", "skip", "K", error));
+    CHECK(now() == "Alt+K");
+    CHECK(ampify::uirender::ChangeElementSetting(kit, "extension", "clock", "skip", "", error));
+    CHECK(now() == "");
+    CHECK(ampify::uirender::ResetElementValues(kit, "extension", "clock", {"skip"}, error));
+    CHECK(now() == "Ctrl+Alt+Right");
+}
+
 TEST_CASE(UiRender_ModsSettingIsWrittenAndRestartsTheExtension) {
     ampify::test::ScratchDir kit("mods-setting");
     WriteFile(kit / "settings.txt", "extensions.clock.enabled = true\n");
