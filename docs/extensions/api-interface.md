@@ -152,7 +152,7 @@ For the script of a theme only, without a permission. It moves the layers the th
 
 ## Nodes
 
-A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 300 nodes, 500 characters per text (8000 for
+A view is a tree of `{ type, ...attributes, children }`. Limits: 8 levels, 400 nodes (300 before 2.0), 500 characters per text (8000 for
 an `icon`, 500 before 2.0). Use
 `onClick` and `onChange` for functions. Updates match nodes by position or `key`.
 

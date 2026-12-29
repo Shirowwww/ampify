@@ -932,7 +932,7 @@ const TABS = ["discover", "theme", "snippet", "extension", "app", "installed", "
 const KIND_ORDER = ["theme", "snippet", "extension", "app"];
 // The kit's icon of each kind (Ampify.icons), for an element without a preview picture.
 const KIND_ICONS = { theme: "drop", extension: "puzzle", app: "apps", snippet: "code" };
-const PAGE_SIZE = 24;         // the kernel draws 300 elements at most on a page, and a card is ten at most
+const PAGE_SIZE = 24;         // the kernel draws 400 elements at most on a page, and a card is fifteen at most
 const PICTURE_RATIO = 16 / 9;  // as the previews of the catalog
 const SHOWCASE_RATIO = 2.4;   // the picture at the top of a detail page: the actions under it stay in sight
 const TILE_SIZE = 160;        // the icon tile of a detail page without a picture
@@ -941,6 +941,7 @@ const FAINT = "#14808080";    // a grey that reads on a light page and on a dark
 const CLEAR = "#00000000";
 const SETTINGS_GLYPH = "\uE713";  // Settings, in Segoe Fluent Icons
 const REFRESH_GLYPH = "\uE72C";   // Refresh
+const DOWNLOAD_ICON = Ampify.icons.get("download");
 const STATUS_HEIGHT = 34;     // two caption lines
 
 // The last useful line of ampify's output, for the status line.
@@ -1251,24 +1252,30 @@ function shortCount(count) {
   const value = count / size;
   return Ampify.i18n.number(value < 10 ? Math.floor(value * 10) / 10 : Math.floor(value)) + unit;
 }
-const downloadsOf = (item) => (item.downloads === 1 ? t("downloads.one") : t("downloads.many", { count: shortCount(item.downloads) }));
+// An arrow and the count: the words are for a screen reader.
+function Downloads({ item, color, size = 12 }) {
+  const count = shortCount(item.downloads);
+  const label = item.downloads === 1 ? t("downloads.one") : t("downloads.many", { count });
+  return h("row", { gap: 4, align: "start", valign: "end" },
+    h("icon", { icon: DOWNLOAD_ICON, size: size + 1, color, opacity: color ? 1 : 0.7, label, valign: "center" }),
+    h(Text, { variant: "caption", size, color, wrap: false, valign: "center" }, count));
+}
 
-// A card: picture, name, how often it was downloaded, one thing it does, and its action. The rest is on its page, a
-// click away. What is installed also has the gear of its settings on the Installed tab (`gear`). The downloads share the
-// text of the line under them: one more element on each card would pass the kernel's 300 on a full page of Discover.
+// A card: picture, name with how often it was downloaded, one thing it does, and its action. The rest is on its page, a
+// click away. What is installed also has the gear of its settings on the Installed tab (`gear`).
 function ItemCard({ item, activeTheme, busy, act, open, gear }) {
   const line = item.installed && !item.installed.valid ? t("state.broken") : lineOf(item.description);
   const mark = item.fresh ? t("badge.new") : item.renewed ? t("badge.updated") : "";
+  const name = h(Text, { weight: 600, maxLines: 1, grow: true, valign: "center", onClick: open }, item.name);
   return h("stack", { gap: 6, valign: "start" },
     mark ? h("layer", null, h(Picture, { item, onClick: open }), h(Mark, { text: mark })) : h(Picture, { item, onClick: open }),
-    h("row", { gap: 8, height: 34 },
-      h(Text, { weight: 600, maxLines: 1, grow: true, valign: "center", onClick: open }, item.name),
+    h("row", { gap: 8, height: 38 },
+      item.downloads ? h("stack", { gap: 0, grow: true, valign: "center" }, name, h(Downloads, { item })) : name,
       gear && (item.installed.settings || []).length
         ? h(ButtonTertiary, { icon: SETTINGS_GLYPH, tooltip: t("action.settingsOf", { name: item.name }), onClick: () => openItem(item, "", true) })
         : null,
       h(MainAction, { item, activeTheme, busy, act, open })),
-    item.downloads > 0 ? h(Text, { variant: "caption", maxLines: 3 }, downloadsOf(item) + "\n" + line)
-      : h(Text, { variant: "caption", maxLines: 2 }, line));
+    h(Text, { variant: "caption", maxLines: 2 }, line));
 }
 
 // One of the pictures at the top of Discover, its name written on it.
@@ -1279,7 +1286,9 @@ function TopPicture({ item, large, open }) {
     h("stack", { inert: true, valign: "end", gap: 0, cornerRadius: 10, padding: large ? "140,22,18,22" : "80,16,13,16",
                  background: "linear-gradient(#00000000, #EB000000)" },
       h(Text, { size: large ? 28 : 17, weight: 700, color: "#FFFFFF", maxLines: 1 }, item.name),
-      h(Text, { size: large ? 14 : 12, color: "#D9FFFFFF", maxLines: large ? 2 : 1 }, lineOf(item.description))));
+      h("row", { gap: 16 },
+        h(Text, { size: large ? 14 : 12, color: "#D9FFFFFF", maxLines: large ? 2 : 1, grow: true }, lineOf(item.description)),
+        item.downloads ? h(Downloads, { item, color: "#D9FFFFFF", size: large ? 14 : 12 }) : null)));
 }
 
 // The status line keeps its height, written or not, and never grows past two lines: a line that came and went would
@@ -1391,7 +1400,7 @@ function useReadme(item) {
   return text;
 }
 
-// The kernel draws 300 elements at most on a page: a README stops at this many, leaving room for the page around it.
+// The kernel draws 400 elements at most on a page: a README stops at this many, leaving room for the page around it.
 const README_MAX_NODES = 150;
 const RULE_LINE = /^\s*([-*_])(\s*\1){2,}\s*$/;  // ---, *** or ___: a horizontal rule
 
@@ -1470,7 +1479,7 @@ function ReadmeBlock({ block }) {
 }
 
 // The README below the facts, as Spicetify's Marketplace shows it; nothing at all for an element without one. It
-// stops where the kernel's 300 elements would be reached with the page around it.
+// stops where the kernel's 400 elements would be reached with the page around it.
 function Readme({ item }) {
   const text = useReadme(item);
   if (text === null) return h(Text, { variant: "caption" }, t("detail.readmeLoading"));
@@ -2016,6 +2025,12 @@ function Marketplace() {
     setPlace({ tab: view.tab, search: view.search, page: view.page });
   };
 
+  // Asked for again, the page is drawn from its top: the buttons are under the cards.
+  const turnTo = (page) => {
+    go({ page });
+    Ampify.ui.navigate(LIST_PAGE);
+  };
+
   // Still being read, or the first reading failed: Refresh asks again.
   if (!state) {
     return h("stack", { gap: 12 }, h(Text, null, message),
@@ -2076,7 +2091,7 @@ function Marketplace() {
                      renderCard: (item) => h(ItemCard, { key: item.key, item, activeTheme, busy, act, gear: current === "installed" && !search,
                                                          open: () => openItem(item) }) })
       : empty,
-    h(Pager, { key: "pager", page: shownPage, pages, setPage: (page) => go({ page }) }));
+    h(Pager, { key: "pager", page: shownPage, pages, setPage: turnTo }));
 }
 
 // The app's "/marketplace" page (Ampify.ready renders it), its detail page, and the "Ampify" entry of the sidebar that

@@ -15,7 +15,7 @@ namespace ampify::uivocab {
 
 // Limits of a tree sent by an element. The validation messages are written from these.
 inline constexpr int kMaxTreeDepth = 8;
-inline constexpr int kMaxTreeNodes = 300;
+inline constexpr int kMaxTreeNodes = 400;  // 300 before 2.0
 inline constexpr std::size_t kMaxText = 500;  // characters of one text attribute
 inline constexpr double kMaxTooltipDelayMs = 10000;
 inline constexpr double kMaxLength = 10000;  // width, height, minWidth, maxWidth, in pixels

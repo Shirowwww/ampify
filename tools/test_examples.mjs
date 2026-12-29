@@ -3304,7 +3304,7 @@ const placeOf = (page, name) => page.tree.children.findIndex((child) => allNodes
 const depthOf = (node) => (typeof node === "object" ? 1 + Math.max(0, ...node.children.map(depthOf)) : 0);
 function assertDrawable(page) {
   assert.ok(depthOf(page.tree) <= 8, `${depthOf(page.tree)} levels, the kernel draws 8 at most`);
-  assert.ok(allNodes(page.tree).length <= 300, `${allNodes(page.tree).length} elements, the kernel draws 300 at most`);
+  assert.ok(allNodes(page.tree).length <= 400, `${allNodes(page.tree).length} elements, the kernel draws 400 at most`);
 }
 // The switch of an element that is installed, on its card.
 const flip = (page, name, on) => allNodes(cardOf(page, name)).find((node) => node.type === "toggle").onChange(on);
@@ -3460,7 +3460,7 @@ test("a README that could not be read is read again the next time its page opens
   assert.ok(textsOf(page.tree).includes("Usage"), "shown once the catalog can be reached");
 });
 
-test("a long README stays within the kernel's 300 elements, so the detail page and its buttons still show", async () => {
+test("a long README stays within what the kernel draws, so the detail page and its buttons still show", async () => {
   const readme = Array.from({ length: 400 }, (_, index) => "- line " + index).join("\n");
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
   await settle();
@@ -3490,7 +3490,7 @@ test("no text of a detail page goes over the kernel's 500 bytes, and none of its
   assert.equal(texts.filter((text) => text.includes("Длинное")).join(" "), cyrillic);
 });
 
-test("a README of long paragraphs also stays within the kernel's 300 elements", async () => {
+test("a README of long paragraphs also stays within what the kernel draws", async () => {
   const paragraph = Array.from({ length: 250 }, (_, index) => "w" + index).join(" ");
   const readme = Array.from({ length: 90 }, () => paragraph).join("\n\n");
   const { page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], readmes: { demo: readme } });
@@ -3552,11 +3552,11 @@ const dayBefore = (days) => {
   return [day.getFullYear(), String(day.getMonth() + 1).padStart(2, "0"), String(day.getDate()).padStart(2, "0")].join("-");
 };
 // The names of the cards of a page, in order.
-const cardNames = (page) => allNodes(page.tree).filter(isTile).map((node) => node.children[1].children[0].text);
+const cardNames = (page) => allNodes(page.tree).filter(isTile).map((node) => textsOf(node.children[1])[0]);
 
 test("Discover shows three pictures, then every other element in one grid, page by page, examples left out", async () => {
   const covers = Array.from({ length: 30 }, (_, i) => pictured("cover" + i, "snippet", { tags: ["artwork"] }));
-  const { page } = fakeMarketplace({
+  const { world, page } = fakeMarketplace({
     catalog: [...covers, pictured("fullscreen-background", "snippet"), pictured("artist-backdrop", "snippet"),
               pictured("automix", "extension"), pictured("sing", "extension"), pictured("night", "theme"), marketEntry("stats", "app"),
               marketEntry("hello", "extension", [], "1.0.0")].map((entry) => (entry.id === "hello" ? { ...entry, tags: ["developer"] } : entry)),
@@ -3568,7 +3568,9 @@ test("Discover shows three pictures, then every other element in one grid, page 
   assert.deepEqual(allNodes(page.tree).filter((node) => node.variant === "subtitle"), [], "no section");
   const first = cardNames(page);
   assert.equal(first.length, 24);
+  const visits = world.routes.length;
   buttonIn(page.tree, "Next").onClick();
+  assert.deepEqual(world.routes.slice(visits), ["/marketplace"], "asked for again, so drawn from its top");
   assert.deepEqual(top(), []);
   const all = [...first, ...cardNames(page)];
   assert.equal(new Set(all).size, 33);
@@ -3623,16 +3625,18 @@ test("the downloads are on the card and the page when known and above zero, shor
   const shown = async (language, downloads) => {
     const { page } = counted(language, downloads);
     await settle();
-    return textsOf(cardOf(page, "Demo")).at(-1).split("\n")[0].replaceAll("\u00A0", " ");
+    const card = cardOf(page, "Demo");
+    const arrow = allNodes(card).find((node) => node.type === "icon" && node.icon.includes("download"));
+    return arrow ? [textsOf(card)[textsOf(card).indexOf("Demo") + 1], arrow.label].map((text) => text.replaceAll("\u00A0", " ")) : null;
   };
-  assert.equal(await shown("en", 1), "1 download");
-  assert.equal(await shown("en", 999), "999 downloads");
-  assert.equal(await shown("en", 1290), "1.2K downloads");
-  assert.equal(await shown("en", 999999), "999K downloads");
-  assert.equal(await shown("fr", 1290), "1,2 k téléchargements");
-  assert.equal(await shown("ja", 12900), "1.2万 ダウンロード");
-  assert.equal(await shown("en", 0), "Test demo");
-  assert.equal(await shown("en", undefined), "Test demo");
+  assert.deepEqual(await shown("en", 1), ["1", "1 download"]);
+  assert.deepEqual(await shown("en", 999), ["999", "999 downloads"]);
+  assert.deepEqual(await shown("en", 1290), ["1.2K", "1.2K downloads"]);
+  assert.deepEqual(await shown("en", 999999), ["999K", "999K downloads"]);
+  assert.deepEqual(await shown("fr", 1290), ["1,2 k", "1,2 k téléchargements"]);
+  assert.deepEqual(await shown("ja", 12900), ["1.2万", "1.2万 ダウンロード"]);
+  assert.equal(await shown("en", 0), null);
+  assert.equal(await shown("en", undefined), null);
 
   const { page } = counted("en", 1290);
   await settle();

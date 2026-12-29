@@ -121,6 +121,7 @@ listening in a new way.
 - A button, a switch or a slider inside a clickable card keeps its click: the card answered it too.
 - `Ampify.i18n.time` writes an hour as Windows' clock shows it.
 - New setting type `shortcut`, and `Ampify.keyboard.normalize` to read keys typed by hand.
+- An interface holds up to 400 elements, where it was 300, and `Ampify.icons` has a `download` arrow.
 - A catalog can give a second address that counts downloads (`counted`), and publish a `stats.json` beside it.
 - Pictures and pages fade in, and cards give a little under the pointer, in every extension's page.
 
