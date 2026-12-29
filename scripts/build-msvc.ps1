@@ -47,6 +47,20 @@ function Get-ShowIncludesPrefix {
     return $null
 }
 
+# CMake can read cl's UTF-8 in the OEM code page and record a prefix cl never writes: every build then configured again
+# and compiled everything. What cl writes goes in its place, in the rules and in what CMake keeps for the next ones.
+function Repair-ShowIncludesPrefix([string]$folder, [byte[]]$prefix) {
+    $latin1 = [Text.Encoding]::GetEncoding(28591)
+    $files = @(Join-Path $folder 'CMakeFiles\rules.ninja') + @(Get-ChildItem -Path (Join-Path $folder 'CMakeFiles\*\CMakeC*Compiler.cmake')).FullName
+    $line = [regex]::Match($latin1.GetString([IO.File]::ReadAllBytes($files[0])), 'msvc_deps_prefix = ([^\r\n]*)')
+    $wanted = $latin1.GetString($prefix)
+    if (-not $line.Success -or $line.Groups[1].Value -eq $wanted) { return }
+    foreach ($file in $files) {
+        $text = $latin1.GetString([IO.File]::ReadAllBytes($file)).Replace($line.Groups[1].Value, $wanted)
+        [IO.File]::WriteAllBytes($file, $latin1.GetBytes($text))
+    }
+}
+
 $build = Join-Path $out ($(if ($Bench) { 'bench' } else { 'release' }))
 $benchFlag = if ($Bench) { 'ON' } else { 'OFF' }
 $consoleEncoding = [Console]::OutputEncoding
@@ -78,6 +92,7 @@ try {
         cmake -S $root -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=cl -DCMAKE_CXX_COMPILER=cl `
             -DAMPIFY_XAML=ON "-DAMPIFY_BENCH=$benchFlag" -DCMAKE_MSVC_RUNTIME_LIBRARY=MultiThreaded "-DAMPIFY_WINAPPSDK_INCLUDE=$gen"
         if ($LASTEXITCODE -ne 0) { throw 'CMake configuration failed' }
+        if ($expected) { Repair-ShowIncludesPrefix $build $expected }
     }
     $only = if ($Target) { @('--target', $Target) } else { @() }
     cmake --build $build @only
