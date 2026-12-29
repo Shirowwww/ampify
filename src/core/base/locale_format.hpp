@@ -18,4 +18,8 @@ NumberMarks NumberMarksOf(std::string_view locale);
 // day that does not exist gives "".
 std::string DateText(std::string_view locale, int year, int month, int day);
 
+// A time of day without its seconds: "14:05" for "fr-FR", "2:05 PM" for "en-US". An empty locale is the clock of this
+// PC, as Windows' own settings write it. A time that does not exist gives "".
+std::string TimeText(std::string_view locale, int hour, int minute);
+
 }  // namespace ampify::i18n

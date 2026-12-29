@@ -51,6 +51,11 @@ const char kI18n[] = R"AMPIFYJS(
       const day = new Date(time);
       return Number.isNaN(day.getTime()) ? "" : native.i18nDate(day.getFullYear(), day.getMonth() + 1, day.getDate());
     },
+    // The time of day of the same: "14:05" or "2:05 PM", as Windows' clock shows it on this PC. "" when there is none.
+    time(time) {
+      const at = new Date(time);
+      return Number.isNaN(at.getTime()) ? "" : native.i18nTime(at.getHours(), at.getMinutes());
+    },
   };
 )AMPIFYJS";
 

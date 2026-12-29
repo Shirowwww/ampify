@@ -67,6 +67,17 @@ std::string DateText(std::string_view locale, int year, int month, int day) {
     return Narrow(text);
 }
 
+std::string TimeText(std::string_view locale, int hour, int minute) {
+    const std::wstring name = WideName(locale);
+    SYSTEMTIME time{};
+    time.wHour = static_cast<WORD>(hour);
+    time.wMinute = static_cast<WORD>(minute);
+    wchar_t text[64] = {};
+    const wchar_t* asked = name.empty() ? LOCALE_NAME_USER_DEFAULT : name.c_str();
+    if (GetTimeFormatEx(asked, TIME_NOSECONDS, &time, nullptr, text, static_cast<int>(std::size(text))) <= 0) return {};
+    return Narrow(text);
+}
+
 #else
 
 NumberMarks NumberMarksOf(std::string_view) {
@@ -76,6 +87,12 @@ NumberMarks NumberMarksOf(std::string_view) {
 std::string DateText(std::string_view, int year, int month, int day) {
     char text[32];
     std::snprintf(text, sizeof text, "%04d-%02d-%02d", year, month, day);
+    return text;
+}
+
+std::string TimeText(std::string_view, int hour, int minute) {
+    char text[16];
+    std::snprintf(text, sizeof text, "%02d:%02d", hour, minute);
     return text;
 }
 

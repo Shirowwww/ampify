@@ -184,11 +184,20 @@ TEST_CASE(LocaleFormat_ADayIsWrittenAsTheLocaleDoes) {
     }
 }
 
+TEST_CASE(LocaleFormat_ATimeIsWrittenAsTheClockDoes) {
+    CHECK(ampify::i18n::TimeText("fr-FR", 14, 5) == "14:05");
+    const std::string american = ampify::i18n::TimeText("en-US", 14, 5);  // a narrow space before PM on some Windows
+    CHECK(american.starts_with("2:05") && american.ends_with("PM"));
+    CHECK(!ampify::i18n::TimeText("", 9, 30).empty());
+    CHECK(ampify::i18n::TimeText("fr-FR", 24, 0).empty());
+}
+
 TEST_CASE(I18nModule_NumbersAndDatesInTheDisplayLanguage) {
     const std::string script = R"(
-        const { number, date } = Ampify.i18n;
+        const { number, date, time } = Ampify.i18n;
         Ampify.log("n " + [0, 999, 1000, 11974, 1234567, -1234.5, 0.25, "x"].map(number).join(" | "));
         Ampify.log("d " + date(new Date(2026, 11, 25, 23, 59)) + " | " + date(new Date(2026, 0, 2).getTime()) + " | [" + date("no") + "]");
+        Ampify.log("t " + (time(new Date(2026, 11, 25, 9, 7)).includes("07")) + " [" + time("no") + "]");
     )";
     ampify::test::ServiceFixture<> f;
     f.host.locale = "en-US";
@@ -196,6 +205,7 @@ TEST_CASE(I18nModule_NumbersAndDatesInTheDisplayLanguage) {
     CHECK(english->Start());
     CHECK(f.Logged("[format-en] n 0 | 999 | 1,000 | 11,974 | 1,234,567 | -1,234.5 | 0.25 | NaN"));
     CHECK(f.Logged("[format-en] d Dec 25, 2026 | Jan 2, 2026 | []"));
+    CHECK(f.Logged("[format-en] t true []"));
 
     f.host.locale = "de-DE";
     auto german = f.Make("format-de", script);

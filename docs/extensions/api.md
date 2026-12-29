@@ -132,6 +132,7 @@ Ampify.i18n.t("kit.tray.next");           // Ampify's own texts start with kit.
 Ampify.i18n.language                      // two letters, such as "de"
 Ampify.i18n.number(11974)                 // "11,974", "11 974", "11.974": as this language writes it (since 2.0)
 Ampify.i18n.date(Date.now())              // "Dec 25, 2026", "25 déc. 2026" (since 2.0)
+Ampify.i18n.time(Date.now())              // "2:05 PM", "14:05": as Windows' clock shows it (since 2.0)
 ```
 
 The language follows Windows or the `language` setting: `en`, `fr`, `de`, `es`, `pt`, `ru`, `ja`, `zh`, `it`, `ko`, or

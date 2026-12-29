@@ -385,7 +385,7 @@ declare const Ampify: {
     decreaseVolume(step?: number): boolean;
     queue: {
       list(): QueueState;
-      add(catalogId: string | number, options?: { position?: "next" | "last" }): boolean;  // false on Windows for now
+      add(catalogId: string | number, options?: { position?: "next" | "last" }): boolean;  // false before Apple Music 1.1795
       remove(itemId: string | number): boolean;
       move(itemId: string | number, beforeItemId: string | number): boolean;  // right before the other entry
     };
@@ -503,6 +503,7 @@ declare const Ampify: {
     t(key: string, vars?: Record<string, unknown>): string;
     number(value: number): string;        // "11,974", as the display language writes it
     date(time: number | Date): string;    // "Dec 25, 2026"
+    time(time: number | Date): string;    // "2:05 PM", as this PC's clock
   };
 
   // 5.7 Local services [provisional]: false when the setting of the service is 0

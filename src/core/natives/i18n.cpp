@@ -30,6 +30,13 @@ struct I18nNatives : ScriptBridge {
         std::string shown = i18n::DateText(HostOf(Owner(ctx)).Locale(), part(0), part(1), part(2));
         return JS_NewStringLen(ctx, shown.data(), shown.size());
     }
+
+    // native.i18nTime(hour, minute): the time of day as this PC's clock writes it.
+    AMPIFY_NATIVE(TimeShown) {
+        auto part = [&](int index) { return static_cast<int>(Number(ctx, argc, argv, index)); };
+        std::string shown = i18n::TimeText("", part(0), part(1));
+        return JS_NewStringLen(ctx, shown.data(), shown.size());
+    }
 };
 
 }  // namespace
@@ -38,6 +45,7 @@ void DefineI18n(api::NativeScope& scope) {
     scope.Function("i18nKit", I18nNatives::KitText, 1);
     scope.Function("i18nKitShown", I18nNatives::KitTextShown, 1);
     scope.Function("i18nDate", I18nNatives::DateShown, 3);
+    scope.Function("i18nTime", I18nNatives::TimeShown, 2);
     const std::string locale = ScriptBridge::HostOf(&scope.extension()).Locale();
     const i18n::NumberMarks marks = i18n::NumberMarksOf(locale);
     scope.String("i18nLanguage", i18n::LanguageCode(locale));
