@@ -81,7 +81,7 @@ struct MiniAlbumView {
     controls::Border veil{nullptr};
 };
 
-struct ArtworkMotionState {
+struct ArtworkMotionState : std::enable_shared_from_this<ArtworkMotionState> {
     MotionPlace place = MotionPlace::Mini;
     std::string address;  // what plays, or is being loaded
     std::uint64_t generation = 0;  // one more at each new address, so a late download is dropped
@@ -281,8 +281,9 @@ void Make(ArtworkMotionState& state) {
     state.image.Source(source);
     winrt::weak_ref<controls::Image> weakImage = winrt::make_weak(state.image);
     state.frames = VideoFrames::Start(state.player, source, dispatching::DispatcherQueue::GetForCurrentThread(),
-                                      [weakImage]() {
+                                      [weakImage, weak = state.weak_from_this()]() {
                                           if (auto image = weakImage.get()) image.Opacity(1);
+                                          if (auto live = weak.lock(); live && AlbumCover(live->album)) ShowVeil(live->album);
                                       });
     std::weak_ptr<VideoFrames> weakFrames = state.frames;
     state.element.SizeChanged([weakFrames](const winrt::Windows::Foundation::IInspectable& sender, auto&&) noexcept {
@@ -332,10 +333,10 @@ bool Settle(ArtworkMotionState& state, const xaml::DependencyObject& root) {
     }
     if (!frame) return false;
     Place(state, frame);
-    if (cover) {
-        ShowVeil(state.album);
-    } else {
+    if (!cover) {
         RemoveVeil(state.album);
+    } else if (state.image && state.image.Opacity() > 0) {  // until its first frame, Apple's own darkened cover shows
+        ShowVeil(state.album);
     }
     return true;
 }
