@@ -43,6 +43,7 @@ const PRESETS = [15, 30, 45, 60, 90];
 const EXTRA_MINUTES = 15;
 const TICK_MS = 500;
 const FADE_MS = 20 * 1000;
+const LOWEST = 10 ** (-30 / 20);  // the bottom of Apple's slider, 30 dB down: nothing is heard below
 const SONG_END_MS = 700;         // paused that long before a song's end, so that the next one is not heard
 const LAST_STRETCH_MS = 45000;   // AutoMix may bring the next song in that long before the end of this one
 const PAUSED_TICKS = 4;          // a song change looks paused for a moment: only a pause that lasts is one
@@ -73,13 +74,15 @@ function show() {
   if (redraw) redraw();
 }
 
+// Down Apple's slider at an even pace, to reach its bottom as the time is up. Any other way, a low volume got there first
+// and the last seconds were silent.
 function fadeTo(part) {
   if (volume === null) {
     const now = Ampify.audio.volume();
     if (!(now > 0)) return;  // not known yet, or already silent
     volume = now;
   }
-  Ampify.player.setVolume(volume * part * part);
+  Ampify.player.setVolume(volume > LOWEST ? volume ** part * LOWEST ** (1 - part) : volume * part);
 }
 
 function giveVolumeBack() {

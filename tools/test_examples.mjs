@@ -2603,17 +2603,25 @@ test("sleep-timer waits for a choice, then shows the time left, fades out, pause
   assert.deepEqual(world.volumes, [], "full volume until the last seconds");
   run(20_000);
   assert.ok(world.volumes.length > 30 && world.volumes.every((value, i, all) => i === 0 || value < all[i - 1]), "down at each step");
-  assert.ok(world.volume < 0.01);
+  assert.ok(world.volume < 0.04, "at the bottom of Apple's slider");
   assert.equal(world.pauses, 0);
   run(500);
   assert.equal(world.pauses, 1);
-  assert.ok(world.volume < 0.01, "still low while the player pauses");
+  assert.ok(world.volume < 0.04, "still low while the player pauses");
   run(500);
   assert.equal(world.volume, 0.8);
   assert.equal(world.active, false);
   assert.equal(world.label, "Sleep timer");
   assert.equal(world.intervals.size, 0);
   assert.deepEqual(world.notes, [], "no sound once asleep: the person asked for this pause");
+});
+
+test("sleep-timer is heard until its last second at a low volume too", () => {
+  const { world, run, choose } = sleepTimer({ state: { playing: true, positionMs: 0, durationMs: 9 * HOUR, track: { id: "a" } } });
+  world.volume = 0.2;
+  choose("15 min");
+  run(15 * 60_000 - 1000);
+  assert.ok(world.volume > 10 ** (-30 / 20) && world.volume < 0.05, "above the bottom of Apple's slider: " + world.volume);
 });
 
 const longSong = () => ({ playing: true, positionMs: 0, durationMs: 9 * HOUR, track: { id: "a" } });
