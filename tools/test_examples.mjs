@@ -2442,59 +2442,261 @@ const bindIn = (world, taken, need) => (keys, fn) => {
   world.bindings.set(keys, fn);
 };
 
-// Runs an example with a player that records its commands, the timers it sets and its notifications.
-function commandAmpify(name, { config = {}, language = "en", taken = [] } = {}) {
-  const { manifest, source } = load(name);
-  const granted = new Set(manifest.permissions ?? []);
+// What Ampify.config.get gives an element: the value set, else the manifest's default.
+const configOf = (manifest, config) => ({
+  get: (key, fallback) => (key in config ? config[key]
+    : fallback ?? (manifest.settings ?? []).find((setting) => setting.key === key)?.default),
+});
+
+function keyboardSkip({ config = {}, taken = [] } = {}) {
+  const { manifest, source } = load("keyboard-skip");
+  const granted = new Set(manifest.permissions);
+  const used = new Set();
   const need = (permission) => {
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
+    used.add(permission);
   };
-  const world = { commands: [], timers: [], notes: [], logs: [], bindings: new Map() };
+  const world = { commands: [], logs: [], bindings: new Map(), used, manifest };
+  const command = (name, ...permissions) => () => (permissions.forEach(need), world.commands.push(name), true);
   const Ampify = {
     log: (message) => world.logs.push(String(message)),
-    config: { get: (key, fallback) => (key in config ? config[key] : fallback) },
-    player: Object.fromEntries(["play", "pause", "next", "previous"].map((command) => [command, () => {
-      need("player.control");
-      world.commands.push(command);
-    }])),
-    notify: (note) => (need("notifications"), world.notes.push({ ...note })),
+    config: configOf(manifest, config),
+    player: {
+      ...Object.fromEntries(["next", "previous", "toggle"].map((name) => [name, command(name, "player.control")])),
+      // These read the volume first.
+      ...Object.fromEntries(["increaseVolume", "decreaseVolume", "toggleMute"]
+        .map((name) => [name, command(name, "player.read", "player.control")])),
+    },
+    ui: { miniPlayer: { toggle: command("miniPlayer", "ui.fullscreen") } },
     keyboard: { bind: bindIn(world, taken, need) },
-    i18n: fakeI18n(language),
   };
-  runIn(source, { Ampify, setTimeout: (fn, ms) => world.timers.push({ fn, ms }) });
+  runIn(source, { Ampify });
   return world;
 }
 
-test("sleep-timer says when it will pause, pauses after its delay, then says so", () => {
-  const world = commandAmpify("sleep-timer", { config: { minutes: 1 } });
-  assert.equal(world.timers.length, 1);
-  assert.equal(world.timers[0].ms, 60_000);
-  assert.deepEqual(world.commands, [], "nothing pauses before the delay");
-  assert.deepEqual(world.notes, [
-    { title: "Sleep timer", text: "The music pauses in 1 min. Change the delay in Settings, under Ampify." },
-  ]);
-  world.timers[0].fn();
-  assert.deepEqual(world.commands, ["pause"]);
+const HOUR = 3600 * 1000;
+
+// The sleep timer against a clock: run(ms) moves the time and the song on, half a second at a step.
+function sleepTimer({ config = {}, state = { playing: true, positionMs: 0, durationMs: 200_000, track: { id: "a" } }, volume = 0.8 } = {}) {
+  const { manifest, source } = load("sleep-timer");
+  const granted = new Set(manifest.permissions);
+  const used = new Set();
+  const need = (permission) => {
+    if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
+    used.add(permission);
+  };
+  const react = fakeReact();
+  const { h } = react.React;
+  const world = { now: 1_700_000_000_000, state, volume, volumes: [], pauses: 0, deaf: false, rate: 1, notes: [], logs: [], stops: [],
+                  intervals: new Map(), buttons: [], label: "", active: false, used, manifest };
+  const close = () => react.mount(() => null);
+  const Ampify = {
+    log: (message) => world.logs.push(String(message)),
+    onStop: (fn) => world.stops.push(fn),
+    config: configOf(manifest, config),
+    i18n: fakeI18n("en"),
+    React: react.React,
+    ReactDOM: { createRoot: () => ({ render: (tree) => (need("ui.popup"), react.mount(() => tree)), unmount: close }) },
+    components: Object.fromEntries(["Button", "Grid", "Text"].map((name) => [name, (props) => h(name.toLowerCase(), props, props.children)])),
+    notify: (note) => (need("notifications"), world.notes.push({ ...note })),
+    audio: { volume: () => (need("player.read"), world.volume) },
+    player: {
+      state: () => (need("player.read"), structuredClone(world.state)),
+      rate: () => (need("player.read"), world.rate),
+      pause: () => (need("player.control"), world.pauses++, world.deaf || (world.state.playing = false), true),
+      setVolume: (value) => (need("player.control"), world.volumes.push(value), world.volume = value, true),
+      formatTime: (ms) => Math.floor(ms / 60_000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0"),
+    },
+    ui: {
+      popup: { close: () => (need("ui.popup"), close()) },
+      playbar: { addButton: (button) => (need("ui.playbar"), world.label = button.label, world.buttons.push(button)) },
+      setLabel: (id, label) => (need("ui.playbar"), world.label = label),
+      setActive: (id, on) => (need("ui.playbar"), world.active = on),
+    },
+  };
+  let timers = 0;
+  runIn(source, {
+    Ampify,
+    Date: class extends Date { static now() { return world.now; } },
+    setInterval: (fn) => (world.intervals.set(++timers, fn), timers),
+    clearInterval: (id) => world.intervals.delete(id),
+  });
+  const run = (ms) => {
+    for (let passed = 0; passed < ms; passed += 500) {
+      world.now += 500;
+      if (world.state.playing) world.state.positionMs += 500 * world.rate;
+      for (const fn of [...world.intervals.values()]) fn();
+    }
+  };
+  const open = () => world.buttons[0].onClick();
+  const press = (label) => {
+    const found = allNodes(react.page.tree).find((node) => node.type === "button" && node.label === label);
+    assert.ok(found, "no button " + label);
+    found.onClick();
+  };
+  const choose = (label) => { open(); press(label); };
+  const texts = () => allNodes(react.page.tree ?? "").filter((node) => node.type === "text").map((node) => node.text);
+  return { world, run, open, press, choose, texts, react };
+}
+
+test("sleep-timer waits for a choice, then shows the time left, fades out, pauses and gives the volume back", () => {
+  const { world, run, choose, open, texts, react } = sleepTimer({ state: { playing: true, positionMs: 0, durationMs: 9 * HOUR, track: { id: "a" } } });
+  assert.equal(world.intervals.size, 0, "nothing runs until it is asked");
+  choose("15 min");
+  assert.equal(react.page.tree, undefined, "the choice closes the menu");
+  assert.equal(world.label, "Sleep timer · 15 min");
+  assert.equal(world.active, true);
+  run(5 * 60_000);
+  assert.equal(world.label, "Sleep timer · 10 min");
+  open();
+  assert.deepEqual(texts(), ["The music pauses in 10:00"]);
+  run(1000);
+  assert.deepEqual(texts(), ["The music pauses in 9:59"], "the open menu counts down");
+  run(10 * 60_000 - 1000 - 20_500);
+  assert.deepEqual(world.volumes, [], "full volume until the last seconds");
+  run(20_000);
+  assert.ok(world.volumes.length > 30 && world.volumes.every((value, i, all) => i === 0 || value < all[i - 1]), "down at each step");
+  assert.ok(world.volume < 0.01);
+  assert.equal(world.pauses, 0);
+  run(500);
+  assert.equal(world.pauses, 1);
+  assert.ok(world.volume < 0.01, "still low while the player pauses");
+  run(500);
+  assert.equal(world.volume, 0.8);
+  assert.equal(world.active, false);
+  assert.equal(world.label, "Sleep timer");
+  assert.equal(world.intervals.size, 0);
+  assert.deepEqual(world.notes, [], "no sound once asleep: the person asked for this pause");
+});
+
+const longSong = () => ({ playing: true, positionMs: 0, durationMs: 9 * HOUR, track: { id: "a" } });
+
+test("sleep-timer gives the volume back when it is turned off, given more time or stopped during the fade", () => {
+  for (const end of ["Turn off", "+15 min", "stop"]) {
+    const { world, run, choose, open, press } = sleepTimer({ state: longSong() });
+    choose("15 min");
+    run(15 * 60_000 - 10_000);
+    assert.ok(world.volume < 0.4, "in the fade");
+    if (end === "stop") {
+      world.stops.forEach((fn) => fn());
+    } else {
+      open();
+      press(end);
+    }
+    assert.equal(world.volume, 0.8, end);
+    if (end !== "+15 min") continue;
+    assert.equal(world.label, "Sleep timer · 16 min", "ten seconds and a quarter of an hour");
+    run(15 * 60_000 - 11_000);
+    assert.equal(world.volume, 0.8);
+    run(22_000);
+    assert.equal(world.pauses, 1);
+  }
+});
+
+test("sleep-timer stops at a pause made by hand during the fade, not at the gap between two songs", () => {
+  const { world, run, choose } = sleepTimer({ state: longSong() });
+  choose("15 min");
+  run(15 * 60_000 - 10_000);
+  world.state.playing = false;
+  run(1000);
+  world.state.playing = true;  // the next song
+  run(1000);
+  assert.equal(world.active, true);
+  world.state.playing = false;
+  run(2000);
+  assert.equal(world.active, false);
+  assert.equal(world.volume, 0.8);
+  assert.equal(world.pauses, 0);
+});
+
+test("sleep-timer pauses just before the end of the song, at any speed", () => {
+  for (const rate of [1, 2]) {
+    const { world, run, choose, open, texts } = sleepTimer();
+    world.rate = rate;
+    choose("At the end of this song");
+    assert.equal(world.label, "Sleep timer · At the end of this song");
+    open();
+    assert.deepEqual(texts(), ["The music pauses in " + (rate === 1 ? "3:20" : "1:40")]);
+    run(200_000 / rate - 1500);
+    assert.equal(world.pauses, 0);
+    assert.ok(world.volume < 0.1);
+    run(1500);
+    assert.equal(world.pauses, 1);
+    assert.ok(world.state.positionMs < 200_000, "the next song is not heard");
+    assert.equal(world.volume, 0.8);
+  }
+});
+
+test("sleep-timer follows a skipped song, and ends with one that AutoMix leaves early", () => {
+  const { world, run, choose } = sleepTimer();
+  choose("At the end of this song");
+  run(60_000);
+  world.state = { playing: true, positionMs: 0, durationMs: 100_000, track: { id: "b" } };  // skipped
+  run(70_000);
+  assert.equal(world.pauses, 0);
+  assert.equal(world.active, true);
+  run(5_000);  // 25 s left
+  world.state = { playing: true, positionMs: 0, durationMs: 100_000, track: { id: "c" } };  // mixed in
+  run(10_000);
+  assert.ok(world.volume < 0.4 && world.pauses === 0, "the next song fades out");
+  run(11_000);
+  assert.equal(world.pauses, 1);
+  assert.equal(world.volume, 0.8);
+});
+
+test("sleep-timer goes back to full volume when the song is moved back during its fade", () => {
+  const { world, run, choose } = sleepTimer();
+  choose("At the end of this song");
+  run(190_000);
+  assert.ok(world.volume < 0.4);
+  world.state.positionMs = 10_000;
+  run(500);
+  assert.equal(world.volume, 0.8);
+  assert.equal(world.active, true);
+});
+
+test("sleep-timer starts by itself when asked to, with the duration set before, and says so", () => {
+  const quiet = sleepTimer({ config: { minutes: 20 } });
+  assert.equal(quiet.world.active, false, "off unless asked");
+  assert.deepEqual(quiet.world.notes, []);
+  quiet.open();
+  quiet.press("20 min");  // the duration of the setting is among the others
+  assert.equal(quiet.world.label, "Sleep timer · 20 min");
+
+  const { world, run } = sleepTimer({ config: { minutes: 20, "auto-start": true }, state: longSong() });
+  assert.deepEqual(world.notes, [{ title: "Sleep timer", text: "The music pauses in 20 min. Change it with the moon in the playback bar." }]);
+  run(20 * 60_000 + 1000);
+  assert.equal(world.pauses, 1);
   assert.deepEqual(world.notes.at(-1), { title: "Sleep timer", text: "Playback is paused." });
+  assert.deepEqual([...world.used].sort(), declared(world.manifest).filter((permission) => permission !== "ui.popup"));
 });
 
-test("sleep-timer speaks French on a French Windows", () => {
-  const world = commandAmpify("sleep-timer", { language: "fr" });
-  assert.equal(world.timers[0].ms, 30 * 60_000, "30 minutes by default");
-  world.timers[0].fn();
-  assert.deepEqual(world.notes, [
-    { title: "Minuterie de veille",
-      text: "La musique se met en pause dans 30 min. Le délai se règle dans les Réglages, sous Ampify." },
-    { title: "Minuterie de veille", text: "La lecture est en pause." },
-  ]);
+test("sleep-timer pauses without a fade when the volume is not known, and gives up on a player that does not pause", () => {
+  const { world, run, choose } = sleepTimer({ volume: null, state: longSong() });
+  choose("15 min");
+  world.deaf = true;
+  run(15 * 60_000 + 10_000);
+  assert.deepEqual(world.volumes, []);
+  assert.equal(world.pauses, 10);
+  assert.equal(world.active, false);
+  assert.deepEqual(world.logs, ["Apple Music did not pause"]);
 });
 
-test("keyboard-skip changes track with its two shortcuts", () => {
-  const world = commandAmpify("keyboard-skip");
+test("keyboard-skip changes track with today's two shortcuts, and leaves the others off", () => {
+  const world = keyboardSkip();
   assert.deepEqual([...world.bindings.keys()].sort(), ["Ctrl+Alt+Left", "Ctrl+Alt+Right"]);
   world.bindings.get("Ctrl+Alt+Right")();
   world.bindings.get("Ctrl+Alt+Left")();
   assert.deepEqual(world.commands, ["next", "previous"]);
+});
+
+test("keyboard-skip binds the keys chosen in its settings, and nothing for an emptied one", () => {
+  const world = keyboardSkip({ config: { next: "", previous: "F7", "play-pause": "F8", "volume-up": "Ctrl+Up", "volume-down": "Ctrl+Down",
+                                         mute: "Ctrl+M", "mini-player": "Alt+P" } });
+  for (const run of world.bindings.values()) run();
+  assert.deepEqual([...world.bindings.keys()], ["F7", "F8", "Ctrl+Up", "Ctrl+Down", "Ctrl+M", "Alt+P"]);
+  assert.deepEqual(world.commands, ["previous", "toggle", "increaseVolume", "decreaseVolume", "toggleMute", "miniPlayer"]);
+  assert.deepEqual([...world.used].sort(), declared(world.manifest), "exactly the permissions it declares");
 });
 
 // copy-link: a context entry kept to songs, albums and playlists, and a shortcut, both copying to the clipboard.
@@ -2541,7 +2743,9 @@ test("copy-link keeps its menu entry when another program holds its shortcut", (
 });
 
 test("keyboard-skip keeps one shortcut when another program holds the other", () => {
-  assert.deepEqual([...commandAmpify("keyboard-skip", { taken: ["Ctrl+Alt+Right"] }).bindings.keys()], ["Ctrl+Alt+Left"]);
+  const world = keyboardSkip({ taken: ["Ctrl+Alt+Right"] });
+  assert.deepEqual([...world.bindings.keys()], ["Ctrl+Alt+Left"]);
+  assert.deepEqual(world.logs, ["next: shortcut not available: Ctrl+Alt+Right"]);
 });
 
 test("copy-link copies what plays now with its time, and nothing without a track", () => {

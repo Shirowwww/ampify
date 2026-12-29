@@ -59,6 +59,11 @@ listening in a new way.
 - Listening stats, New releases and Play history write numbers, dates and times as your language does.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
 - Song panel 1.5.3 no longer says "1 songs in your library".
+- Sleep timer 1.1.0: a moon in the playback bar with 15 to 90 minutes or the end of the song, the time left, 15 minutes
+  more and Turn off. The volume fades out over the last 20 seconds, then goes back to where it was. It no longer starts
+  by itself with Apple Music, unless you ask for it in its settings.
+- Keyboard shortcuts 1.1.0 (it was "Skip tracks from the keyboard"): choose the keys for next, previous, play and pause,
+  volume, mute and the mini player.
 
 ### Interface
 
