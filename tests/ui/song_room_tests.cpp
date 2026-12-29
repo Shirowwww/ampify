@@ -1,8 +1,11 @@
 #include "../../src/core/ui/song_room.hpp"
 #include "../test.hpp"
 
+#include <limits>
+
 using ampify::Edges;
 using ampify::SameEdges;
+using ampify::SongLimit;
 using ampify::SongMargin;
 
 namespace {
@@ -28,6 +31,17 @@ TEST_CASE(SongRoom_AMarginSomeoneElseWroteBecomesTheBase) {
     margin.Base(kApple);
     margin.Wrote(Margin(0, 0, 300, 0));
     CHECK(SameEdges(margin.Base(kThemeMargin), kThemeMargin));
+}
+
+// Cupertino sets a maximum of its own over Ampify's; without it, the engine puts Ampify's back.
+TEST_CASE(SongRoom_ALimitTheEnginePutsBackIsReleased) {
+    constexpr double kNone = std::numeric_limits<double>::infinity();
+    SongLimit limit;
+    CHECK(limit.Base(kNone) == kNone);
+    limit.Wrote(325.6);
+    CHECK(!limit.Release(kNone).has_value());  // the theme's own
+    CHECK(limit.Release(325.6) == kNone);
+    CHECK(limit.Base(325.6) == kNone);
 }
 
 // 48 a button, as in the bar.

@@ -85,11 +85,13 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
     }
 }
 
-/* The song's title and artist start next to its artwork instead of in the middle of the display. */
+/* The song's title and artist start next to its artwork instead of in the middle of the display. Apple Music centres
+   each line between a spacer and a column of the same width, 66 for the title, 54 for the artist. The spacers go under
+   the artwork: filled by the words, they kept the marks 66 away from a title as short as "SOS". */
 .track-lines {
     grid-column: 0;
     grid-column-span: 3;
-    margin: 0 0 0 12;
+    margin: 0 0 0 -42;
     horizontal-alignment: left;
 }
 
@@ -97,17 +99,19 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
     horizontal-alignment: left;
 }
 
-/* Apple Music centres each line between a spacer and a column of 66 for the More button; at the left, the title would
-   sit apart from the artist. The artist's line has no button: it takes that column too, less 28 for the badge. */
+.track-line:nth-child(1) {
+    margin: 0 0 0 -12;
+}
+
 .track-title,
 .track-artist {
-    grid-column: 0;
-    grid-column-span: 2;
     horizontal-alignment: left;
 }
 
+/* The artist's line has no button: it takes that column too, less 28 for the badge. */
 .track-artist {
-    grid-column-span: 3;
+    grid-column: 1;
+    grid-column-span: 2;
     margin: 0 28 0 0;
 }
 
@@ -117,8 +121,8 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
 .audio-badge {
     move-to: "Grid#TickerTapeGrid > Grid:nth-child(2)";
     grid-row: 0;
-    grid-column: 0;
-    grid-column-span: 3;
+    grid-column: 1;
+    grid-column-span: 2;
     horizontal-alignment: right;
     vertical-alignment: center;
     margin: 0;

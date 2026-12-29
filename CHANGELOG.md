@@ -71,6 +71,7 @@ listening in a new way.
   the Lossless or Dolby badge stand next to the names. At the top, the artist gets the room Apple left on each side.
 - The playback bar at the bottom stays centred while the window grows. It stood to the right for three seconds when the
   sidebar opened.
+- After Cupertino's bar at the bottom, another theme gets its whole song display: it stayed narrow until a restart.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.
 - In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
 - Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put

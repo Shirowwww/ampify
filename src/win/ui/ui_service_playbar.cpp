@@ -231,8 +231,7 @@ bool KeepSongClearOfTransport(WindowContext& context, const xaml::FrameworkEleme
     xaml::FrameworkElement transport = context.transport.get();
     double width = song.Width();
     double current = song.MaxWidth();
-    bool ours = context.songMaxWidth && std::abs(current - context.songLimit) < 0.5;  // not rewritten since
-    bool held = ours && context.songLimitedFor == width;                                // a new width starts again
+    bool held = context.songLimit.Mine(current) && context.songLimitedFor == width;  // a new width starts again
     double limit = std::numeric_limits<double>::infinity();
     if (!std::isnan(width) && transport && transport.ActualWidth() > 0 && song.ActualWidth() > 0) {
         double songLeft = song.TransformToVisual(parent).TransformPoint({0, 0}).X;
@@ -246,15 +245,14 @@ bool KeepSongClearOfTransport(WindowContext& context, const xaml::FrameworkEleme
     }
     bool binding = song.ActualWidth() >= current - 0.5;  // the song stands at its maximum now
     if (std::isinf(limit)) {
-        if (!context.songMaxWidth) return false;
-        if (ours) song.MaxWidth(*context.songMaxWidth);  // a value someone else wrote since stays
-        context.songMaxWidth.reset();
-        return ours && binding;
+        std::optional<double> back = context.songLimit.Release(current);
+        if (back) song.MaxWidth(*back);
+        return back.has_value() && binding;
     }
-    if (!ours) context.songMaxWidth = current;
+    context.songLimit.Base(current);
     context.songLimitedFor = width;
-    context.songLimit = limit;
-    if (std::abs(current - limit) < 0.5) return false;
+    if (SameLength(current, limit)) return false;
+    context.songLimit.Wrote(limit);
     song.MaxWidth(limit);
     return limit < song.ActualWidth() - 0.5 || binding;
 }
@@ -677,7 +675,7 @@ void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowConte
     context->songToggles = winrt::make_weak(togglesElement);
     context->songMargin = {};
     context->songFitting = false;
-    context->songMaxWidth.reset();
+    context->songLimit = {};
     WeakContext weakContext = context;
     std::optional<int> transport = uirender::FindByName(nodes, apple_ui::kTransport);
     context->songDisplay = winrt::make_weak(displayElement);

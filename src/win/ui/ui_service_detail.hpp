@@ -320,9 +320,8 @@ struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext
     double songShift = 0;                       // how far left Ampify moved the song (KeepSongClearOfToggles)
     double togglesOverhang = 0;                 // what the slot of the toggles lacks, given back by their margin
     double togglesMargin = 0;                   // the left margin Ampify wrote for it (ShowWholeToggles)
-    std::optional<double> songMaxWidth;         // Apple's, while Ampify keeps the song clear of the transport
+    SongLimit songLimit;                        // its maximum width, while Ampify keeps it clear of the transport
     double songLimitedFor = 0;                  // the song's width when Ampify limited it
-    double songLimit = 0;                       // the maximum width Ampify gave it
     // What stands left of the toggles in the bar, kept clear of Ampify's buttons (FoldPlaybarButtons).
     winrt::weak_ref<xaml::FrameworkElement> songDisplay;
     winrt::weak_ref<xaml::FrameworkElement> transport;

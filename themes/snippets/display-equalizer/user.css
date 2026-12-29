@@ -46,7 +46,10 @@
             margin: 0 4 0 0;
         }
 
-        .track-line,
+        .track-line:nth-child(1) {
+            margin: 0 56 0 -12;
+        }
+
         .track-line:nth-child(2) {
             margin: 0 56 0 0;
         }
@@ -124,7 +127,7 @@
     /* The names start there too with the bar at the bottom: they start after it. */
     @setting bar-position != Top {
         .track-lines {
-            margin: 0 0 0 60;
+            margin: 0 0 0 6;
         }
     }
 }

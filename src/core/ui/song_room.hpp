@@ -32,38 +32,44 @@ inline bool SameEdges(const Edges& a, const Edges& b) {
            std::abs(a.right - b.right) < kTolerance && std::abs(a.bottom - b.bottom) < kTolerance;
 }
 
-// A margin Ampify wrote can come back later: the theme engine keeps the value it found when a theme sets the margin,
-// and puts it back when that theme goes, sometimes a layout pass after Ampify fitted the song again. So a margin is
+inline bool SameLength(const double& a, const double& b) { return a == b || std::abs(a - b) < 0.5; }
+
+// A value Ampify wrote can come back later: the theme engine keeps the value it found when a theme sets that property,
+// and puts it back when that theme goes, sometimes a layout pass after Ampify fitted the song again. So a value is
 // the layout's only when it is none of the last ones Ampify wrote.
-class SongMargin {
+template <typename T, bool (*kSame)(const T&, const T&)>
+class SongValue {
 public:
-    // Fitting the song: the layout's margin, to fit from. A margin Ampify did not write is the layout's new one.
-    Edges Base(const Edges& current) {
+    // Fitting the song: the layout's value, to fit from. A value Ampify did not write is the layout's new one.
+    T Base(const T& current) {
         if (!base_ || !Mine(current)) base_ = current;
         return *base_;
     }
 
-    void Wrote(const Edges& margin) {
+    void Wrote(const T& value) {
         if (written_.size() == kRemembered) written_.erase(written_.begin());
-        written_.push_back(margin);
+        written_.push_back(value);
     }
 
-    // Not fitting any more: the layout's margin to put back, only over Ampify's own (a theme's own margin stays).
-    std::optional<Edges> Release(const Edges& current) const {
+    // Not fitting any more: the layout's value to put back, only over Ampify's own (a theme's own value stays).
+    std::optional<T> Release(const T& current) const {
         if (!base_ || !Mine(current)) return std::nullopt;
         return base_;
     }
 
-private:
-    // The engine puts back the margin of the fit just before a theme change; a few more cover a resize meanwhile.
-    static constexpr std::size_t kRemembered = 8;
-
-    bool Mine(const Edges& current) const {
-        return std::any_of(written_.begin(), written_.end(), [&](const Edges& own) { return SameEdges(current, own); });
+    bool Mine(const T& current) const {
+        return std::any_of(written_.begin(), written_.end(), [&](const T& own) { return kSame(current, own); });
     }
 
-    std::optional<Edges> base_;
-    std::vector<Edges> written_;
+private:
+    // The engine puts back the value of the fit just before a theme change; a few more cover a resize meanwhile.
+    static constexpr std::size_t kRemembered = 8;
+
+    std::optional<T> base_;
+    std::vector<T> written_;
 };
+
+using SongMargin = SongValue<Edges, SameEdges>;
+using SongLimit = SongValue<double, SameLength>;
 
 }  // namespace ampify
