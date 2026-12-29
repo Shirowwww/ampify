@@ -2,7 +2,7 @@
   "$schema": "../../schemas/manifest.schema.json",
   "id": "play-history",
   "name": "Play history",
-  "version": "1.0.3",
+  "version": "1.1.0",
   "kind": "app",
   "author": "Shirowwww",
   "description": "Every song played on this PC, newest first, stations such as Discovery included: Apple Music shows no history for them. Each line opens the song in Apple Music.",
@@ -23,6 +23,7 @@
   "main": "main.js",
   "permissions": [
     "player.read",
+    "player.control",
     "storage",
     "ui.page",
     "ui.sidebar",

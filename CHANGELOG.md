@@ -36,8 +36,12 @@ listening in a new way.
   you see in the player for your files and the covers you changed, and a new song's title, time and cover together, a
   second or two after it starts (#47).
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
-- New releases 1.0.4 and Play history 1.0.3 write numbers and dates as your language does.
-- Play history shows a music note, no longer a white square, for a song without a cover.
+- New releases 1.1.0 has a new page: the release of the artist you play most in large, then the covers week by week. It
+  marks what came out since your last visit, and lists what is announced.
+- Play history 1.1.0 has a new page too, with a search, your days one after the other, and a button on each line that plays
+  the song next.
+- Bookmarks 1.1.0 shows its covers, has an entry in the sidebar, and plays a song again from the very second you marked.
+- Listening stats, New releases and Play history write numbers, dates and times as your language does.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
 
 ### Interface
@@ -51,6 +55,10 @@ listening in a new way.
 - The small grey texts of Ampify's settings and pages are easier to read.
 - Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.
+- In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
+- Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put
+  in order line up.
+- The Repeat button no longer stays red once it is off.
 
 ### Marketplace
 
@@ -62,6 +70,8 @@ listening in a new way.
 - The extensions that only change what is shown (Hi-Res Lossless badge, volume percentage, time under the pointer,
   animated cover) are listed with the snippets. They are still extensions, and still say what they may do.
 - Its cards no longer show keywords in English.
+- The search ignores accents, an element with an update waiting can still be turned off, and a trial can be undone after a
+  restart.
 
 ### For developers
 
@@ -70,6 +80,8 @@ listening in a new way.
 - `Ampify.music.find` gives the page, the artwork and the colour of an artist, an album or a song by its name.
 - `Ampify.picture.draw` makes an image of boxes, artworks and texts, to show, copy or save.
 - Nodes take `enter` (how they arrive), `ratio`, `span`, and a grid `minColumn` and `maxRows`. An icon takes a `color`.
+- A button, a switch or a slider inside a clickable card keeps its click: the card answered it too.
+- `Ampify.i18n.time` writes an hour as Windows' clock shows it.
 - Pictures and pages fade in, and cards give a little under the pointer, in every extension's page.
 
 ### Player

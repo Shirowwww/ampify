@@ -1658,6 +1658,7 @@ function fakeI18n(language) {
     },
     number: (value) => new Intl.NumberFormat(language).format(value),
     date: (time) => new Intl.DateTimeFormat(language, { dateStyle: "medium" }).format(new Date(time)),
+    time: (time) => new Intl.DateTimeFormat(language, { timeStyle: "short" }).format(new Date(time)),
   };
 }
 
@@ -2074,7 +2075,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
     used.add(permission);
   };
-  const world = { state: null, intervals: [], listeners: {}, entries: [], opened: [], gets: [], effects: [], states: new Map() };
+  const world = { state: null, intervals: [], listeners: {}, entries: [], opened: [], gets: [], effects: [], states: new Map(), added: [], takes: true };
   const Ampify = {
     React: {
       h: (type, props, ...children) => ({ type, props: props ?? {}, children }),
@@ -2088,7 +2089,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
       },
       useEffect: (fn) => world.effects.push(fn),
     },
-    components: { Button: "Button", Card: "Card", Text: "Text" },
+    components: { Button: "Button", Card: "Card", Text: "Text", TextField: "TextField" },
     icons: { get: (name) => `<svg data-icon="${name}"/>` },
     i18n: fakeI18n(language),
     locale: "fr-FR",
@@ -2101,7 +2102,10 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
     player: {
       state: () => (need("player.read"), world.state),
       on: (name, fn) => (world.listeners[name] = fn),
-      queue: { list: () => (need("player.read"), { available: true, items: queue }) },
+      queue: {
+        list: () => (need("player.read"), { available: true, items: queue }),
+        add: async (id, { position }) => (need("player.control"), world.added.push([id, position]), world.takes),
+      },
     },
     http: {
       get: (url, options = {}) => {
@@ -2348,6 +2352,7 @@ test("play-history asks Apple Music's catalog with the web player's token, the i
   fake.world.state = { playing: true, positionMs: 0, track: { id: "t-9", queueItemId: 9, title: "New", artist: "Someone" } };
   fake.tick(2);
   findNodes(fake.draw(), (node) => node.type === "Card")[1].props.onClick();
+  findNodes(fake.draw(), (node) => node.type === "Button" && node.props.icon)[0].props.onClick();
   assert.deepEqual([...fake.used].sort(), [...fake.manifest.permissions].sort(), "exactly the permissions it declares");
 });
 
@@ -2403,21 +2408,22 @@ test("play-history does not ask again in the same start for a song no search fin
   assert.equal(fake.stored.get("entries")[0].cover, undefined);
 });
 
-test("play-history shows a page of 30 lines under their day, under 300 nodes, and clears only on a second click", () => {
+test("play-history shows a page of 22 lines under their day, under 300 nodes, and clears only on a second click", () => {
   const now = Date.now();
   const entries = Array.from({ length: 1000 }, (_, i) => ({ title: "Song " + i, artist: "Artist", album: "Album", at: now - i * 3600000 }));
   const fake = historyAmpify({ stored: new Map([["entries", entries]]) });
   let page = fake.draw();
   assert.ok(nodeCount(page) < 300, "the interface takes 300 nodes at most");
   let texts = historyTexts(page);
-  assert.ok(texts.includes("Today") && texts.includes("Song 0") && texts.includes("Song 29") && !texts.includes("Song 30"));
-  assert.ok(texts.includes("1–30 of 1,000"));
+  assert.ok(texts.includes("Today") && texts.includes("Song 0") && texts.includes("Song 21") && !texts.includes("Song 22"));
+  assert.ok(texts.includes("1–22 of 1,000"));
+  assert.ok(texts.includes("24 plays"), "a day says how many songs it has, on the next page too");
   const button = (label) => findNodes(page, (node) => node.type === "Button" && node.props.label === label)[0];
   assert.equal(button("Newer").props.disabled, true);
   button("Older").props.onClick();
   page = fake.draw();
   texts = historyTexts(page);
-  assert.ok(texts.includes("Song 30") && texts.includes("31–60 of 1,000"));
+  assert.ok(texts.includes("Song 22") && texts.includes("23–44 of 1,000"));
 
   button("Clear the history").props.onClick();
   page = fake.draw();
@@ -3865,6 +3871,9 @@ function featureAmpify(name, { config = {}, storage = new Map(), language = "en"
     intervals: [], stops: [], handlers: { trackchange: [], statechange: [] }, target: "", inFlight: 0, maxInFlight: 0,
     active: new Map(),
     marks: new Map(),
+    finds: [],
+    takes: true,  // whether Apple Music takes a song added to the queue
+    found: () => null,  // what Ampify.music.find answers
     getAnswer: () => ({ status: 0, text: "" }),
     queue: { available: true, complete: true, items: [] },  // null: queue.list() throws
     state: state ?? { playing: false, positionMs: 0, durationMs: 0, track: null },
@@ -3883,8 +3892,10 @@ function featureAmpify(name, { config = {}, storage = new Map(), language = "en"
       state: () => (need("player.read"), structuredClone(world.state)),
       on: (event, fn) => (need("player.read"), world.handlers[event].push(fn)),
       next: command("next"),
+      play: command("play"),
       seek: command("seek"),
       queue: {
+        add: async (id, { position }) => (need("player.control"), world.commands.push(`add ${id} ${position}`), world.takes),
         list: () => {
           need("player.read");
           if (!world.queue) throw new Error("queue unavailable");
@@ -3907,8 +3918,11 @@ function featureAmpify(name, { config = {}, storage = new Map(), language = "en"
       navigate: (path) => (need("ui.page"), world.navigated.push(path)),
     },
     React: react.React,
-    components: Object.fromEntries(["Card", "Button", "Toggle", "Dropdown", "Text", "TextField"].map((n) => [n, host(n.toLowerCase())])),
+    components: Object.fromEntries(["Card", "Button", "Toggle", "Dropdown", "Tabs", "Text", "TextField"].map((n) => [n, host(n.toLowerCase())])),
     ReactDOM: { render: (tree, target) => (need("ui." + target.split(":")[0]), (world.target = target), react.mount(() => tree)) },
+    icons: { get: (name) => `<svg data-icon="${name}"/>` },
+    color: { fromArtwork: async () => ({ VIBRANT: "#F00080" }) },
+    music: { find: async (wanted) => (need("player.read"), world.finds.push(wanted), world.found(wanted)) },
     http: {
       get: (url) => {
         need(`network:${new URL(url).host}`);
@@ -4268,6 +4282,39 @@ const rowWith = (tree, text) =>
   allNodes(tree).find((node) => node.type === "row" && textsOf(node).some((shown) => shown.startsWith(text)));
 const bookmarked = (list, options = {}) => featureAmpify("bookmarks", { storage: new Map([["bookmarks", list]]), ...options });
 
+const lineOf = (fake, title) => allNodes(fake.react.page.tree).find((node) => node.type === "card" && textsOf(node)[0] === title);
+const removeOn = (line) => allNodes(line).find((node) => node.type === "button");
+
+test("bookmarks keeps the cover of what it shows, of that very item only", async () => {
+  const list = [
+    { title: "Currents", kind: "album", id: "77", added: 1 }, { title: "Twin", kind: "album", id: "78", added: 2 },
+    { title: "Mix", kind: "playlist", id: "pl.x", added: 3 }, { title: "Halo", artist: "Beyoncé", positionMs: 5_000, added: 4 },
+  ];
+  const fake = bookmarked(list);
+  fake.world.found = ({ name }) => ({ id: name === "Halo" ? "9" : "77", artwork: "https://x.mzstatic.com/" + name + ".jpg" });
+  openAppMenu(fake);
+  await flush();
+  assert.deepEqual(fake.world.finds.map(({ name }) => name), ["Halo", "Twin", "Currents"], "a playlist has none by its name");
+  assert.deepEqual(fake.storage.get("bookmarks").map(({ cover }) => cover), ["https://x.mzstatic.com/Currents.jpg", undefined, undefined, "https://x.mzstatic.com/Halo.jpg"]);
+});
+
+test("bookmarks' button lights up for a moment once the song is kept, and every page of the list opens", async () => {
+  const fake = bookmarked(Array.from({ length: 70 }, (_, i) => ({ title: "Old " + i, added: i })));
+  const [button] = fake.world.buttons;
+  button.onClick();
+  assert.equal(fake.world.active.size, 0, "nothing plays");
+  fake.emit("statechange", playing(song("1", "Halo", "Beyoncé"), 200_000, 83_000));
+  button.onClick();
+  assert.equal(fake.world.active.get(1), true);
+  await flush();
+  assert.equal(fake.world.active.get(1), false);
+  openAppMenu(fake);
+  assert.ok(textsOf(fake.react.page.tree).includes("1–30 of 71"));
+  buttonIn(fake.react.page.tree, "Older").onClick();
+  buttonIn(fake.react.page.tree, "Older").onClick();
+  assert.ok(textsOf(fake.react.page.tree).includes("61–71 of 71") && lineOf(fake, "Old 0"));
+});
+
 test("bookmarks stores a menu item with its kind and id, only the ones Apple gives", () => {
   const fake = featureAmpify("bookmarks");
   assert.equal(fake.world.menus[0].kind, "context");
@@ -4326,7 +4373,7 @@ test("bookmarks' list opens from Apple Music's menu only, newest first, with mom
   assert.equal(open.label, "Bookmarks");
   open.onClick({});
   assert.equal(fake.world.target, "popup:bookmarks");
-  assert.deepEqual(textsOf(fake.react.page.tree), ["Long · A · 62:05", "Halo · Beyoncé · 1:23", "Old"]);
+  assert.deepEqual(textsOf(fake.react.page.tree), ["Long", "A", "62:05", "Halo", "Beyoncé", "1:23", "Old", "Album"]);
   fake.world.menus[0].onClick({ title: "New", item: { kind: "artist", id: "9" } });
   assert.equal(textsOf(fake.react.page.tree)[0], "New", "the list follows the menu");
 
@@ -4339,46 +4386,72 @@ test("bookmarks opens an item in Apple Music with the link built from its kind a
   const list = [{ title: "Chill", kind: "playlist", id: "pl.u-abc", added: 1 }, { title: "Album", kind: "album", id: "77", added: 2 }];
   const fake = bookmarked(list, { locale: "fr-FR" });
   openAppMenu(fake);
-  buttonIn(rowWith(fake.react.page.tree, "Album"), "Open").onClick();
-  buttonIn(rowWith(fake.react.page.tree, "Chill"), "Open").onClick();
+  lineOf(fake, "Album").onClick();
+  lineOf(fake, "Chill").onClick();
   assert.deepEqual(fake.world.opened, ["https://music.apple.com/fr/album/_/77", "https://music.apple.com/fr/playlist/_/pl.u-abc"]);
   const plain = bookmarked(list);
   openAppMenu(plain);
-  buttonIn(rowWith(plain.react.page.tree, "Album"), "Open").onClick();
+  lineOf(plain, "Album").onClick();
   assert.equal(plain.world.opened[0], "https://music.apple.com/us/album/_/77");
 });
 
-test("bookmarks seeks inside the song playing now, else opens the song by its catalog id", () => {
+test("bookmarks seeks inside the song playing, else plays the song from that moment", async () => {
   const moment = { title: "Halo", artist: "Beyoncé", positionMs: 83_000, catalogId: "555", added: 1 };
   const fake = bookmarked([moment]);
   openAppMenu(fake);
   fake.emit("trackchange", playing(song("9", "Other", "Someone"), 100_000));
-  buttonIn(rowWith(fake.react.page.tree, "Halo"), "Open").onClick();
-  assert.deepEqual(fake.world.opened, ["https://music.apple.com/us/song/_/555"]);
-  assert.deepEqual(fake.world.commands, []);
+  lineOf(fake, "Halo").onClick();
+  await settle();
+  assert.deepEqual(fake.world.commands, ["add 555 next", "next"]);
+  fake.emit("trackchange", playing(song("8", "Between", "Someone"), 100_000));
+  assert.equal(fake.world.commands.length, 2, "not its song yet");
+  fake.emit("trackchange", { ...playing(song("1", "Halo", "Beyoncé"), 200_000), playing: false });
+  assert.deepEqual(fake.world.commands.slice(2), ["seek 83000", "play"]);
+  assert.deepEqual(fake.world.opened, []);
 
   fake.world.queue = catalogQueue("Halo", "555");
   fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé feat. Someone"), 200_000));
-  buttonIn(rowWith(fake.react.page.tree, "Halo"), "Open").onClick();
-  assert.deepEqual(fake.world.commands, ["seek 83000"], "same catalog id");
-  assert.equal(fake.world.opened.length, 1);
+  assert.equal(fake.world.commands.length, 4, "a moment is gone to once");
+  lineOf(fake, "Halo").onClick();
+  assert.deepEqual(fake.world.commands.slice(4), ["seek 83000"], "same catalog id");
 
   const named = bookmarked([{ title: "Halo", artist: "Beyoncé", positionMs: 5_000, added: 1 }]);
   openAppMenu(named);
   named.emit("trackchange", playing(song("1", "HALO", "beyonce"), 200_000));
-  buttonIn(rowWith(named.react.page.tree, "Halo"), "Open").onClick();
+  lineOf(named, "Halo").onClick();
   assert.deepEqual(named.world.commands, ["seek 5000"], "same name and artist when no id is known");
   named.emit("trackchange", playing(song("2", "Else", "Someone"), 200_000));
-  const row = rowWith(named.react.page.tree, "Halo");
-  assert.equal(buttonIn(row, "Open").disabled, true, "no id and not playing: nothing to open");
-  buttonIn(row, "Open").onClick();
-  assert.equal(named.world.opened.length, 0);
+  assert.equal(lineOf(named, "Halo").onClick, undefined, "no id and not playing: nothing to open");
+});
+
+test("bookmarks opens the song's page when Apple Music does not take it, and goes to the moment once it plays", async () => {
+  const fake = bookmarked([{ title: "Halo", artist: "Beyoncé", positionMs: 83_000, catalogId: "555", added: 1 }]);
+  fake.world.takes = false;
+  openAppMenu(fake);
+  fake.emit("trackchange", playing(song("9", "Other", "Someone"), 100_000));
+  lineOf(fake, "Halo").onClick();
+  await settle();
+  assert.deepEqual(fake.world.opened, ["https://music.apple.com/us/song/_/555"]);
+  fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 200_000));
+  assert.deepEqual(fake.world.commands, ["add 555 next", "seek 83000"]);
+});
+
+test("bookmarks' list has a sidebar entry, unless switched off, and a search once it is long", () => {
+  const list = Array.from({ length: 9 }, (_, i) => ({ title: "Song " + i, artist: i === 4 ? "Beyoncé" : "Other", positionMs: 0, added: i }));
+  const fake = bookmarked(list);
+  fake.world.sidebar[0].onClick();
+  allNodes(fake.react.page.tree).find((node) => node.type === "textfield").onChange("beyonce");
+  const lines = () => allNodes(fake.react.page.tree).filter((node) => node.type === "card").map((node) => textsOf(node)[0]);
+  assert.deepEqual(lines(), ["Song 4"]);
+  removeOn(lineOf(fake, "Song 4")).onClick();
+  assert.ok(!fake.storage.get("bookmarks").some(({ title }) => title === "Song 4"), "the one shown, not the first of the list");
+  assert.equal(bookmarked(list, { config: { sidebar: false } }).world.sidebar.length, 0);
 });
 
 test("bookmarks removes an entry", () => {
   const fake = bookmarked([{ title: "A", added: 1 }, { title: "B", added: 2 }]);
   openAppMenu(fake);
-  buttonIn(rowWith(fake.react.page.tree, "B"), "Remove").onClick();
+  removeOn(lineOf(fake, "B")).onClick();
   assert.deepEqual(withoutDate(fake.storage.get("bookmarks")), [{ title: "A" }]);
   assert.deepEqual(textsOf(fake.react.page.tree), ["A"]);
 });
@@ -4395,8 +4468,8 @@ test("bookmarks' panel stays under 300 nodes, speaks French, and declares exactl
   fake.emit("statechange", playing(song("1", "Halo", "A"), 100_000, 1_000));
   fake.world.buttons[0].onClick();
   openAppMenu(fake);
-  allNodes(fake.react.page.tree).filter((node) => node.label === "Ouvrir").forEach((node) => node.onClick());
-  buttonIn(fake.react.page.tree, "Retirer").onClick();
+  allNodes(fake.react.page.tree).filter((node) => ["Ouvrir", "Lire à partir de 0:01"].includes(node.tooltip)).forEach((node) => node.onClick());
+  allNodes(fake.react.page.tree).find((node) => node.tooltip === "Retirer").onClick();
   assert.deepEqual(fake.world.commands, ["seek 1000"]);
   assert.equal(fake.world.opened.length, 1);
   assert.deepEqual([...fake.used].sort(), declared(fake.manifest));
@@ -4426,6 +4499,10 @@ const catalog = (artistName = "Beyoncé") => (url) => {
 const knownArtist = () => new Map([["artists", { beyonce: { name: "Beyoncé", plays: 3, last: 1 } }]]);
 const flush = async () => { for (let i = 0; i < 30; i++) await settle(); };
 
+// The releases on the page, the large one first; it is a row with a colour of its own.
+const releasesOn = (fake) => allNodes(fake.react.page.tree).filter((node) => node.type === "card" || (node.type === "row" && node.background));
+const releaseNames = (fake) => releasesOn(fake).map((node) => textsOf(node)[0]);
+
 test("new-releases counts the artists you play and keeps the 50 most listened", () => {
   const fake = featureAmpify("new-releases");
   for (let i = 0; i < 55; i++) fake.emit("trackchange", playing(song("t" + i, "Song", "Artist " + i), 100_000));
@@ -4436,6 +4513,52 @@ test("new-releases counts the artists you play and keeps the 50 most listened", 
   assert.equal(artists.favorite.plays, 3);
   assert.ok(artists["artist 54"], "among equals, the most recent stay");
   assert.equal(artists["artist 0"], undefined);
+});
+
+test("play-history's search finds a song by its title, artist or album, without accents", () => {
+  const entry = (title, artist, album, at) => ({ title, artist, album, at });
+  const now = Date.now();
+  const fake = historyAmpify({ stored: new Map([["entries", [entry("Halo", "Beyoncé", "I Am", now), entry("Nights", "Frank Ocean", "Blonde", now - 1), entry("Ivy", "Frank Ocean", "Blonde", now - 2)]]]) });
+  const search = (words) => {
+    findNodes(fake.draw(), (node) => node.type === "TextField")[0].props.onChange(words);
+    return historyTexts(fake.draw());
+  };
+  assert.ok(search("beyonce").includes("Halo"));
+  const texts = search("ocean blonde");
+  assert.ok(texts.includes("Nights") && texts.includes("Ivy") && !texts.includes("Halo"));
+  assert.ok(search("nothing like it").includes("No song here by that name."));
+  assert.ok(search("").includes("Halo") && search("").includes("Ivy"));
+});
+
+test("play-history stays under 300 nodes with each song on a day of its own and no cover", () => {
+  const entries = Array.from({ length: 200 }, (_, i) => ({ title: "Song " + i, artist: "Artist", album: "Album", catalogId: "1", at: Date.now() - Math.floor(i / 2) * 86400_000 - (i % 2) }));
+  const nodes = nodeCount(historyAmpify({ stored: new Map([["entries", entries]]) }).draw());
+  assert.ok(nodes < 300, String(nodes));
+});
+
+test("play-history plays a song next from its button, by its id or the one in its link, and says when Apple Music refuses", async () => {
+  const entries = [{ title: "A", artist: "X", album: "", at: 3, catalogId: "11" },
+    { title: "B", artist: "X", album: "", at: 2, link: "https://music.apple.com/us/album/b/123?i=456" }, { title: "C", artist: "X", album: "", at: 1 }];
+  const fake = historyAmpify({ stored: new Map([["entries", entries]]) });
+  const buttons = () => findNodes(fake.draw(), (node) => node.type === "Button" && node.props.icon);
+  assert.equal(buttons().length, 2, "no button without an id");
+  buttons().forEach((button) => button.props.onClick());
+  await settle();
+  assert.deepEqual(fake.world.added, [["11", "next"], ["456", "next"]]);
+  assert.deepEqual(buttons().map((button) => button.props.tooltip), ["Plays next", "Plays next"]);
+  fake.world.takes = false;
+  buttons()[0].props.onClick();
+  await settle();
+  assert.equal(buttons()[0].props.tooltip, "Apple Music did not take this song");
+});
+
+test("play-history says which line is the song playing", () => {
+  const entries = [{ title: "Halo", artist: "Beyoncé", album: "", at: Date.now() }, { title: "Halo", artist: "Beyoncé", album: "", at: Date.now() - 1000 }];
+  const fake = historyAmpify({ stored: new Map([["entries", entries]]) });
+  fake.world.state = { playing: true, positionMs: 0, track: { title: "Halo", artist: "Beyoncé" } };
+  assert.equal(historyTexts(fake.draw()).filter((text) => text === "Playing").length, 1);
+  fake.world.state = { playing: true, positionMs: 0, track: { title: "Other", artist: "Beyoncé" } };
+  assert.ok(!historyTexts(fake.draw()).includes("Playing"));
 });
 
 test("new-releases asks the catalog for the artist, then their albums, and lists the recent ones newest first", async () => {
@@ -4450,14 +4573,19 @@ test("new-releases asks the catalog for the artist, then their albums, and lists
   assert.ok(fake.storage.get("checkedAt") > 0);
 
   fake.react.mount(fake.context.render);
-  const cards = allNodes(fake.react.page.tree).filter((node) => node.type === "card");
-  assert.deepEqual(cards.map((card) => textsOf(card)[0]), ["Cuff It", "Big Album", "Short Thing"], "newest first, the 60-day window");
-  assert.deepEqual(textsOf(cards[0])[1].split(" · ").slice(0, 2), ["Beyoncé", "Single"]);
-  assert.match(textsOf(cards[1])[1], /^Beyoncé · Album · [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
-  assert.match(textsOf(cards[2])[1], /^Beyoncé · EP ·/);
-  assert.equal(allNodes(cards[0]).find((node) => node.type === "image").src, "https://is1-ssl.mzstatic.com/image/thumb/a2/300x300bb.jpg");
+  assert.deepEqual(releaseNames(fake), ["Cuff It", "Big Album", "Short Thing"], "newest first, the 60-day window");
+  const [large, big, short] = releasesOn(fake);
+  assert.deepEqual(textsOf(large).slice(1, 2), ["Beyoncé"]);
+  assert.match(textsOf(large)[2], /^Single · /);
+  assert.match(textsOf(big)[2], /^Album · [A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+  assert.match(textsOf(short)[2], /^EP · /);
+  const picture = (node) => allNodes(node).find((child) => child.type === "image").src;
+  assert.equal(picture(large), "https://is1-ssl.mzstatic.com/image/thumb/a2/600x600bb.jpg");
+  assert.match(picture(big), /300x300bb\.jpg$/);
+  await flush();
+  assert.equal(releasesOn(fake)[0].background, "#780040", "the cover's colour, dark enough for white text");
 
-  cards[0].onClick();
+  allNodes(large).find((node) => node.type === "button").onClick();
   assert.deepEqual(fake.world.opened, ["https://music.apple.com/us/album/x/2"]);
 });
 
@@ -4481,18 +4609,66 @@ test("new-releases looks up each name of a shared credit the catalog does not kn
   assert.equal(fake.storage.get("releases").length, 2);
 });
 
+test("new-releases shows in large the recent release of the artist you play the most, and this week on its own", async () => {
+  const release = (id, artist, daysAgo) => ({ id, name: "R" + id, artist, date: new Date(Date.now() - daysAgo * 86400_000).toISOString(), kind: "album", cover: "", url: "" });
+  const artists = { big: { name: "Big", plays: 90, last: 1 }, small: { name: "Small", plays: 2, last: 1 } };
+  const page = (releases) => {
+    const fake = featureAmpify("new-releases", { storage: new Map([["artists", artists], ["checkedAt", Date.now()], ["releases", releases]]) });
+    fake.react.mount(fake.context.render);
+    return { names: releaseNames(fake), titles: textsOf(fake.react.page.tree).filter((text) => /^(This week|Earlier)$/.test(text)), tree: fake.react.page.tree };
+  };
+  const few = page([release(1, "Small", 1), release(2, "Small", 3), release(3, "Big", 10), release(4, "Big", 30)]);
+  assert.deepEqual(few.names, ["R3", "R1", "R2", "R4"], "Big's of 10 days ago, not the one of last month");
+  assert.deepEqual(few.titles, [], "two releases make no shelf of their own");
+  const week = page([1, 2, 3, 4].map((id) => release(id, "Small", id)).concat(release(5, "Small", 20)));
+  assert.deepEqual(week.titles, ["This week", "Earlier"]);
+  const full = page(Array.from({ length: 80 }, (_, id) => ({ ...release(id, "Small", 1 + id / 4), cover: "https://x.mzstatic.com/300x300bb.jpg" })));
+  assert.ok(allNodes(full.tree).length <= 300, "the interface takes 300 nodes at most: " + allNodes(full.tree).length);
+});
+
+test("new-releases marks what came out since the last visit, and shelves what is announced", () => {
+  const DAY = 86400_000;
+  const at = (days) => new Date(Date.now() + days * DAY).toISOString();
+  const release = (id, days, more = {}) => ({ id, name: "R" + id, artist: "A", date: at(days), kind: "album", cover: "", url: "https://music.apple.com/us/album/x/" + id, ...more });
+  const releases = [release(1, -1), release(2, -5), release(3, -6, { found: Date.now() - DAY }), release(4, -40, { found: Date.now() - DAY }), release(5, 30), release(6, 9)];
+  const page = (visits) => {
+    const storage = new Map([["artists", { a: { name: "A", plays: 1, last: 1 } }], ["checkedAt", Date.now()], ["releases", releases], ["visits", visits]]);
+    const fake = featureAmpify("new-releases", { storage });
+    fake.react.mount(fake.context.render);
+    const texts = textsOf(fake.react.page.tree);
+    const marked = releasesOn(fake).filter((node) => textsOf(node).some((text) => text.startsWith("New · "))).map((node) => textsOf(node)[0]);
+    return { marked, texts, soon: texts.slice(texts.indexOf("Coming soon") + 1), visits: storage.get("visits") };
+  };
+  const last = Date.now() - 3 * DAY;
+  const back = page({ last, before: 5 });
+  assert.deepEqual(back.marked, ["R1", "R3"], "out since, or seen since; not an old album of an artist played since");
+  assert.deepEqual(back.soon.filter((text) => /^R\d/.test(text)), ["R6", "R5"], "the next one first");
+  assert.equal(back.visits.before, last);
+  assert.deepEqual(page({ last: Date.now() - 60_000, before: last }).marked, ["R1", "R3"], "the same visit a minute later");
+  assert.deepEqual(page({ last: 0, before: 0 }).marked, [], "nothing is new at the first visit");
+});
+
+test("new-releases lists once an album Apple has in two versions", () => {
+  const release = (id, name, daysAgo) => ({ id, name, artist: "A", date: new Date(Date.now() - daysAgo * 86400_000).toISOString(), kind: "album", cover: "", url: "" });
+  const storage = new Map([["artists", { a: { name: "A", plays: 1, last: 1 } }], ["checkedAt", Date.now()],
+    ["releases", [release(1, "Same", 3), release(2, "SAME", 2), release(3, "Same (Deluxe)", 1)]]]);
+  const fake = featureAmpify("new-releases", { storage });
+  fake.react.mount(fake.context.render);
+  assert.deepEqual(releaseNames(fake), ["Same (Deluxe)", "SAME"]);
+});
+
 test("new-releases follows the period and singles choices on its page", async () => {
   const fake = featureAmpify("new-releases", { storage: knownArtist() });
   fake.world.getAnswer = catalog();
   await flush();
   fake.react.mount(fake.context.render);
-  const names = () => allNodes(fake.react.page.tree).filter((node) => node.type === "card").map((card) => textsOf(card)[0]);
+  const names = () => releaseNames(fake);
 
-  allNodes(fake.react.page.tree).find((node) => node.type === "dropdown").onChange("30");
+  allNodes(fake.react.page.tree).find((node) => node.type === "tabs").onChange("30");
   assert.deepEqual(names(), ["Cuff It", "Big Album"]);
   allNodes(fake.react.page.tree).find((node) => node.type === "toggle").onChange(false);
   assert.deepEqual(names(), ["Big Album"]);
-  allNodes(fake.react.page.tree).find((node) => node.type === "dropdown").onChange("90");
+  allNodes(fake.react.page.tree).find((node) => node.type === "tabs").onChange("90");
   assert.deepEqual(names(), ["Big Album", "Short Thing"]);
   assert.deepEqual(fake.storage.get("prefs"), { days: 90, singles: false });
 });
