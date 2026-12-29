@@ -672,6 +672,31 @@ TEST_CASE(UiRender_ModsShowTheTranslationOfTheLanguageElseTheEnglishText) {
     CHECK(plain.DescriptionIn("fr") == "Text.");
 }
 
+TEST_CASE(UiRender_AShortcutSaysWhichSettingAlreadyHasIt) {
+    ampify::test::ScratchDir kit("mods-shortcuts");
+    WriteManifest(kit / "extensions" / "skip",
+                  {.id = "skip", .name = "Skip", .author = "x", .description = "Keys.",
+                   .extra = R"("settings":[{"key":"next","label":"Next","type":"shortcut","default":"Ctrl+Alt+Right"},)"
+                            R"({"key":"back","label":"Back","type":"shortcut","default":""}],)"
+                            R"("translations":{"fr":{"name":"Sauter","description":"Touches.","settings":{"next":"Suivant"}}})"});
+    WriteFile(kit / "extensions" / "skip" / "main.js", "");
+    WriteManifest(kit / "extensions" / "mini",
+                  {.id = "mini", .name = "Mini", .author = "x", .description = "Window.",
+                   .extra = R"("settings":[{"key":"open","label":"Open","type":"shortcut","default":"Ctrl+Alt+K"}])"});
+    WriteFile(kit / "extensions" / "mini" / "main.js", "");
+    WriteFile(kit / "settings.txt", "extensions.mini.enabled = true\nextensions.mini.open = control+alt+k\n");
+
+    std::vector<ModEntry> mods = ListMods(kit);
+    CHECK(ShortcutTakenBy(mods, "skip", "back", "Ctrl+Alt+Right", "fr") == "Suivant");
+    CHECK(ShortcutTakenBy(mods, "skip", "back", "Ctrl+Alt+Right", "en") == "Next");
+    CHECK(ShortcutTakenBy(mods, "skip", "next", "Ctrl+Alt+Right", "en").empty());  // its own
+    CHECK(ShortcutTakenBy(mods, "skip", "back", "Ctrl+Alt+K", "en") == "Mini");    // however it was typed
+    CHECK(ShortcutTakenBy(mods, "skip", "back", "Ctrl+Alt+J", "en").empty());
+
+    WriteFile(kit / "settings.txt", "extensions.mini.enabled = false\n");
+    CHECK(ShortcutTakenBy(ListMods(kit), "skip", "back", "Ctrl+Alt+K", "en").empty());  // off: it binds nothing
+}
+
 TEST_CASE(UiRender_ModsSwitchWritesTheSettingAndAReloadRequest) {
     ampify::test::ScratchDir kit("mods-switch");
     WriteFile(kit / "settings.txt", "theme.active = midnight\n");

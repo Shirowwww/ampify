@@ -3076,6 +3076,25 @@ test("the Marketplace writes a shortcut setting once it reads as keys, or once i
   assert.equal(world.commands.at(-1), "settings extension demo skip ");
 });
 
+test("the Marketplace says which setting already has a shortcut, and does not write it twice", async () => {
+  const settings = [{ key: "skip", label: "Next track", type: "shortcut", value: "Ctrl+K", default: "Ctrl+K" },
+                    { key: "back", label: "Previous track", type: "shortcut", value: "", default: "" }];
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("demo", "extension")], installed: [marketCopy("demo", "extension", [], { settings })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  openCard(page, "Demo");
+  fieldsOf(page.tree).at(-1).onChange("ctrl+k");
+  world.runTimeouts();
+  await settle();
+  assert.deepEqual(world.commands, []);
+  assert.ok(textsOf(page.tree).includes("Already used: Next track"));
+  fieldsOf(page.tree).at(-1).onChange("ctrl+j");
+  world.runTimeouts();
+  await settle();
+  assert.deepEqual(world.commands, ["settings extension demo back Ctrl+J"]);
+  assert.ok(!textsOf(page.tree).includes("Already used: Next track"));
+});
+
 test("the Marketplace keeps the English text when the element has no translation for the language", async () => {
   const entry = { ...marketEntry("demo", "extension"), translations: { fr: { name: "Démo", description: "Un test." } } };
   const english = fakeMarketplace({ catalog: [entry] });

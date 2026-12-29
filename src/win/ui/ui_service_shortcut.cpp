@@ -20,6 +20,7 @@ struct ShortcutCapture {
     std::string label;
     std::string value;  // as settings.txt holds it, empty for none
     bool listening = false;
+    std::function<std::string(const std::string&)> takenBy;
     std::function<void(const std::string&)> write;
 };
 
@@ -86,18 +87,24 @@ bool TakeKey(const controls::Button& button, ShortcutCapture& capture, VirtualKe
         }
     }
     const std::string text = ShortcutText(keys);
-    if (!text.empty()) Choose(button, capture, text);  // else a key no shortcut takes: it goes on listening
+    if (text.empty()) return true;  // a key no shortcut takes: it goes on listening
+    if (const std::string owner = capture.takenBy(text); !owner.empty()) {
+        ShowText(button, capture, i18n::Text("shortcut.taken", {{"name", owner}}));
+        return true;
+    }
+    Choose(button, capture, text);
     return true;
 }
 
 }  // namespace
 
 controls::Button ShortcutButton(UiService::Shared& shared, const std::string& label, const std::string& value,
+                                std::function<std::string(const std::string&)> takenBy,
                                 std::function<void(const std::string&)> write) {
     controls::Button button;
     if (shared.probe.button) button.Style(shared.probe.button);
     button.Width(kSettingControlWidth);
-    auto capture = std::make_shared<ShortcutCapture>(ShortcutCapture{label, value, false, std::move(write)});
+    auto capture = std::make_shared<ShortcutCapture>(ShortcutCapture{label, value, false, std::move(takenBy), std::move(write)});
     ShowKeys(button, *capture);
     button.Click([capture](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
@@ -106,8 +113,9 @@ controls::Button ShortcutButton(UiService::Shared& shared, const std::string& la
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
-    // Before the button takes Space and Enter for a click, and the page the arrows.
-    button.PreviewKeyDown([capture](IInspectable const& sender, xaml::Input::KeyRoutedEventArgs const& args) noexcept {
+    // Before the button takes Space and Enter for a click, and the page the arrows. Handled ones too: Apple Music marks
+    // Space so before the window's content sees it.
+    xaml::Input::KeyEventHandler keys([capture](IInspectable const& sender, xaml::Input::KeyRoutedEventArgs const& args) noexcept {
         try {
             if (!capture->listening) return;
             // The Enter that started it may still be held.
@@ -116,6 +124,7 @@ controls::Button ShortcutButton(UiService::Shared& shared, const std::string& la
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
     });
+    button.AddHandler(xaml::UIElement::PreviewKeyDownEvent(), winrt::box_value(keys), true);
     auto cancel = [capture](IInspectable const& sender, xaml::RoutedEventArgs const&) noexcept {
         try {
             StopListening(sender.as<controls::Button>(), *capture);

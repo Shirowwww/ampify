@@ -358,6 +358,9 @@ xaml::FrameworkElement SettingControl(UiService::Shared& shared, const SettingOw
     }
     if (spec.type == SettingSpec::Type::Shortcut) {
         return ShortcutButton(shared, Localized(local, &ManifestText::settings, spec.key, spec.label), value,
+                              [owner, id = target.element.id, key = spec.key](const std::string& keys) {
+                                  return uirender::ShortcutTakenBy(uirender::ListMods(owner->kit), id, key, keys, i18n::Language());
+                              },
                               [owner, target, key = spec.key](const std::string& keys) {
                                   CommitSetting(*owner, target, key, keys);
                               });

@@ -59,7 +59,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} in use, {scheme} scheme", "done.appleLook": "Apple Music's own look is back",
     "done.on": "{name} turned on", "done.off": "{name} turned off", "done.removed": "{name} uninstalled",
     "preview": "Preview of {name}",
-    "detail.settings": "Settings", "detail.reset": "Reset", "detail.settingsNote": "Changes apply at once. You also find them in Apple Music's Settings, under Ampify.", "done.setting": "{name}: {setting} changed", "action.settingsOf": "Settings of {name}",
+    "detail.settings": "Settings", "detail.reset": "Reset", "detail.taken": "Already used: {name}", "detail.settingsNote": "Changes apply at once. You also find them in Apple Music's Settings, under Ampify.", "done.setting": "{name}: {setting} changed", "action.settingsOf": "Settings of {name}",
     "detail.readmeLoading": "Reading its description…",
     "action.settings": "Settings", "action.openSettings": "Open Ampify's settings", "detail.can": "What it can do", "detail.about": "About", "detail.kind": "Type", "detail.author": "Made by", "detail.version": "Version", "detail.tags": "Tags", "detail.gone": "This element is no longer in the catalog, nor installed.", "detail.noDescription": "No description yet.",
   },
@@ -116,7 +116,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "Utilisé : {name}, variante {scheme}", "done.appleLook": "Le look d'Apple Music est revenu",
     "done.on": "Activé : {name}", "done.off": "Désactivé : {name}", "done.removed": "Désinstallé : {name}",
     "preview": "Aperçu de {name}",
-    "detail.settings": "Réglages", "detail.reset": "Remettre", "detail.settingsNote": "Les changements s'appliquent tout de suite. Ils sont aussi dans les Réglages d'Apple Music, sous Ampify.", "done.setting": "{name} : réglage « {setting} » modifié", "action.settingsOf": "Réglages de {name}",
+    "detail.settings": "Réglages", "detail.reset": "Remettre", "detail.taken": "Déjà pris : {name}", "detail.settingsNote": "Les changements s'appliquent tout de suite. Ils sont aussi dans les Réglages d'Apple Music, sous Ampify.", "done.setting": "{name} : réglage « {setting} » modifié", "action.settingsOf": "Réglages de {name}",
     "detail.readmeLoading": "Lecture de sa présentation…",
     "action.settings": "Réglages", "action.openSettings": "Ouvrir les réglages d'Ampify", "detail.can": "Ce qu'il peut faire", "detail.about": "À propos", "detail.kind": "Type", "detail.author": "Créé par", "detail.version": "Version", "detail.tags": "Mots-clés", "detail.gone": "Cet élément n'est plus dans le catalogue ni installé.", "detail.noDescription": "Pas encore de description.",
   },
@@ -173,7 +173,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} in Benutzung, Variante {scheme}", "done.appleLook": "Der eigene Look von Apple Music ist zurück",
     "done.on": "{name} aktiviert", "done.off": "{name} deaktiviert", "done.removed": "{name} deinstalliert",
     "preview": "Vorschau von {name}",
-    "detail.settings": "Einstellungen", "detail.reset": "Zurücksetzen", "detail.settingsNote": "Änderungen gelten sofort. Sie finden sie auch in den Einstellungen von Apple Music unter Ampify.", "done.setting": "{name}: {setting} geändert", "action.settingsOf": "Einstellungen von {name}",
+    "detail.settings": "Einstellungen", "detail.reset": "Zurücksetzen", "detail.taken": "Bereits belegt: {name}", "detail.settingsNote": "Änderungen gelten sofort. Sie finden sie auch in den Einstellungen von Apple Music unter Ampify.", "done.setting": "{name}: {setting} geändert", "action.settingsOf": "Einstellungen von {name}",
     "detail.readmeLoading": "Beschreibung wird gelesen…",
     "action.settings": "Einstellungen", "action.openSettings": "Ampify-Einstellungen öffnen", "detail.can": "Was es kann", "detail.about": "Info", "detail.kind": "Typ", "detail.author": "Erstellt von", "detail.version": "Version", "detail.tags": "Stichwörter", "detail.gone": "Dieses Element ist weder im Katalog noch installiert.", "detail.noDescription": "Noch keine Beschreibung.",
   },
@@ -230,7 +230,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} en uso, variante {scheme}", "done.appleLook": "Ha vuelto el aspecto propio de Apple Music",
     "done.on": "Activado: {name}", "done.off": "Desactivado: {name}", "done.removed": "Desinstalado: {name}",
     "preview": "Vista previa de {name}",
-    "detail.settings": "Ajustes", "detail.reset": "Restablecer", "detail.settingsNote": "Los cambios se aplican al instante. También están en los Ajustes de Apple Music, en Ampify.", "done.setting": "{name}: ajuste «{setting}» cambiado", "action.settingsOf": "Ajustes de {name}",
+    "detail.settings": "Ajustes", "detail.reset": "Restablecer", "detail.taken": "Ya en uso: {name}", "detail.settingsNote": "Los cambios se aplican al instante. También están en los Ajustes de Apple Music, en Ampify.", "done.setting": "{name}: ajuste «{setting}» cambiado", "action.settingsOf": "Ajustes de {name}",
     "detail.readmeLoading": "Leyendo su presentación…",
     "action.settings": "Ajustes", "action.openSettings": "Abrir los ajustes de Ampify", "detail.can": "Lo que puede hacer", "detail.about": "Información", "detail.kind": "Tipo", "detail.author": "Creado por", "detail.version": "Versión", "detail.tags": "Etiquetas", "detail.gone": "Este elemento ya no está en el catálogo ni instalado.", "detail.noDescription": "Todavía no hay descripción.",
   },
@@ -287,7 +287,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} em uso, variante {scheme}", "done.appleLook": "O visual próprio do Apple Music voltou",
     "done.on": "Ativado: {name}", "done.off": "Desativado: {name}", "done.removed": "Desinstalado: {name}",
     "preview": "Prévia de {name}",
-    "detail.settings": "Ajustes", "detail.reset": "Repor", "detail.settingsNote": "As mudanças valem na hora. Também estão nos Ajustes do Apple Music, em Ampify.", "done.setting": "{name}: ajuste “{setting}” alterado", "action.settingsOf": "Ajustes de {name}",
+    "detail.settings": "Ajustes", "detail.reset": "Repor", "detail.taken": "Já em uso: {name}", "detail.settingsNote": "As mudanças valem na hora. Também estão nos Ajustes do Apple Music, em Ampify.", "done.setting": "{name}: ajuste “{setting}” alterado", "action.settingsOf": "Ajustes de {name}",
     "detail.readmeLoading": "Lendo a apresentação…",
     "action.settings": "Ajustes", "action.openSettings": "Abrir os ajustes do Ampify", "detail.can": "O que ele pode fazer", "detail.about": "Sobre", "detail.kind": "Tipo", "detail.author": "Criado por", "detail.version": "Versão", "detail.tags": "Etiquetas", "detail.gone": "Este elemento não está mais no catálogo nem instalado.", "detail.noDescription": "Ainda não há descrição.",
   },
@@ -344,7 +344,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} используется, вариант {scheme}", "done.appleLook": "Вернулся собственный вид Apple Music",
     "done.on": "{name} включено", "done.off": "{name} выключено", "done.removed": "{name} удалено",
     "preview": "Предпросмотр: {name}",
-    "detail.settings": "Настройки", "detail.reset": "Сбросить", "detail.settingsNote": "Изменения применяются сразу. Они есть и в настройках Apple Music, в разделе Ampify.", "done.setting": "{name}: «{setting}» изменено", "action.settingsOf": "Настройки {name}",
+    "detail.settings": "Настройки", "detail.reset": "Сбросить", "detail.taken": "Уже занято: {name}", "detail.settingsNote": "Изменения применяются сразу. Они есть и в настройках Apple Music, в разделе Ampify.", "done.setting": "{name}: «{setting}» изменено", "action.settingsOf": "Настройки {name}",
     "detail.readmeLoading": "Чтение описания…",
     "action.settings": "Настройки", "action.openSettings": "Открыть настройки Ampify", "detail.can": "Что оно умеет", "detail.about": "Сведения", "detail.kind": "Тип", "detail.author": "Автор", "detail.version": "Версия", "detail.tags": "Теги", "detail.gone": "Этого элемента больше нет ни в каталоге, ни среди установленных.", "detail.noDescription": "Описания пока нет.",
   },
@@ -401,7 +401,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} を使用中（バリエーション： {scheme}）", "done.appleLook": "Apple Music 本来の見た目に戻しました",
     "done.on": "{name} をオンにしました", "done.off": "{name} をオフにしました", "done.removed": "{name} をアンインストールしました",
     "preview": "{name} のプレビュー",
-    "detail.settings": "設定", "detail.reset": "初期値に戻す", "detail.settingsNote": "変更はすぐに反映されます。Apple Music の設定の「Ampify」にもあります。", "done.setting": "{name}：{setting} を変更しました", "action.settingsOf": "{name} の設定",
+    "detail.settings": "設定", "detail.reset": "初期値に戻す", "detail.taken": "使用中: {name}", "detail.settingsNote": "変更はすぐに反映されます。Apple Music の設定の「Ampify」にもあります。", "done.setting": "{name}：{setting} を変更しました", "action.settingsOf": "{name} の設定",
     "detail.readmeLoading": "説明を読み込んでいます…",
     "action.settings": "設定", "action.openSettings": "Ampify の設定を開く", "detail.can": "できること", "detail.about": "情報", "detail.kind": "種類", "detail.author": "作者", "detail.version": "バージョン", "detail.tags": "タグ", "detail.gone": "この要素はカタログにもインストール済みにもありません。", "detail.noDescription": "説明はまだありません。",
   },
@@ -458,7 +458,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "正在使用 {name}，配色方案：{scheme}", "done.appleLook": "已恢复 Apple Music 原本的外观",
     "done.on": "{name} 已开启", "done.off": "{name} 已关闭", "done.removed": "{name} 已卸载",
     "preview": "{name} 的预览",
-    "detail.settings": "设置", "detail.reset": "恢复默认", "detail.settingsNote": "更改会立即生效。也可以在 Apple Music 的“设置”中的 Ampify 下找到。", "done.setting": "{name}：已更改 {setting}", "action.settingsOf": "{name} 的设置",
+    "detail.settings": "设置", "detail.reset": "恢复默认", "detail.taken": "已被占用：{name}", "detail.settingsNote": "更改会立即生效。也可以在 Apple Music 的“设置”中的 Ampify 下找到。", "done.setting": "{name}：已更改 {setting}", "action.settingsOf": "{name} 的设置",
     "detail.readmeLoading": "正在读取介绍…",
     "action.settings": "设置", "action.openSettings": "打开 Ampify 设置", "detail.can": "它可以做什么", "detail.about": "关于", "detail.kind": "类型", "detail.author": "作者", "detail.version": "版本", "detail.tags": "标签", "detail.gone": "该内容已不在目录中，也未安装。", "detail.noDescription": "暂无描述。",
   },
@@ -515,7 +515,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} in uso, variante {scheme}", "done.appleLook": "È tornato l'aspetto di Apple Music",
     "done.on": "{name} attivato", "done.off": "{name} disattivato", "done.removed": "{name} disinstallato",
     "preview": "Anteprima di {name}",
-    "detail.settings": "Impostazioni", "detail.reset": "Ripristina", "detail.settingsNote": "Le modifiche si applicano subito. Le trovi anche nelle Impostazioni di Apple Music, sotto Ampify.", "done.setting": "{name}: {setting} modificato", "action.settingsOf": "Impostazioni di {name}",
+    "detail.settings": "Impostazioni", "detail.reset": "Ripristina", "detail.taken": "Già in uso: {name}", "detail.settingsNote": "Le modifiche si applicano subito. Le trovi anche nelle Impostazioni di Apple Music, sotto Ampify.", "done.setting": "{name}: {setting} modificato", "action.settingsOf": "Impostazioni di {name}",
     "detail.readmeLoading": "Lettura della descrizione…",
     "action.settings": "Impostazioni", "action.openSettings": "Apri le impostazioni di Ampify", "detail.can": "Cosa può fare", "detail.about": "Informazioni", "detail.kind": "Tipo", "detail.author": "Creato da", "detail.version": "Versione", "detail.tags": "Tag", "detail.gone": "Questo elemento non è più nel catalogo né installato.", "detail.noDescription": "Ancora nessuna descrizione.",
   },
@@ -572,7 +572,7 @@ Ampify.i18n.define({
     "done.inUseScheme": "{name} 사용 중, {scheme} 변형", "done.appleLook": "Apple Music 기본 모양으로 돌아왔습니다",
     "done.on": "{name}을(를) 켰습니다", "done.off": "{name}을(를) 껐습니다", "done.removed": "{name}을(를) 제거했습니다",
     "preview": "{name} 미리보기",
-    "detail.settings": "설정", "detail.reset": "초기화", "detail.settingsNote": "변경은 바로 적용됩니다. Apple Music 설정의 Ampify에서도 볼 수 있습니다.", "done.setting": "{name}: {setting} 변경됨", "action.settingsOf": "{name} 설정",
+    "detail.settings": "설정", "detail.reset": "초기화", "detail.taken": "이미 사용 중: {name}", "detail.settingsNote": "변경은 바로 적용됩니다. Apple Music 설정의 Ampify에서도 볼 수 있습니다.", "done.setting": "{name}: {setting} 변경됨", "action.settingsOf": "{name} 설정",
     "detail.readmeLoading": "설명 읽는 중…",
     "action.settings": "설정", "action.openSettings": "Ampify 설정 열기", "detail.can": "할 수 있는 일", "detail.about": "정보", "detail.kind": "종류", "detail.author": "제작자", "detail.version": "버전", "detail.tags": "태그", "detail.gone": "이 항목은 카탈로그에도 없고 설치되어 있지도 않습니다.", "detail.noDescription": "아직 설명이 없습니다.",
   },
@@ -1535,6 +1535,13 @@ function changeLater(key, change) {
   }, SETTING_DELAY_MS));
 }
 
+// The other setting of the element that already has the keys typed in this one: two shortcuts cannot share them.
+function sameKeys(item, setting, value) {
+  const keys = setting.type === "shortcut" && value.trim() ? Ampify.keyboard.normalize(value) : null;
+  if (keys === null) return undefined;
+  return item.installed.settings.find((other) => other.type === "shortcut" && other.key !== setting.key && String(other.value) === keys);
+}
+
 // One declared setting as the control of its type: a switch, a menu, a slider when a number has both bounds, else a
 // field. The control shows the new value at once; ampify writes it, then the state is read again.
 function controlOf({ item, setting, label, texts, value, setValue, act }) {
@@ -1556,11 +1563,11 @@ function controlOf({ item, setting, label, texts, value, setValue, act }) {
     return h(Slider, { label, min: setting.min, max: setting.max, step, value: Number(value), onChange: later });
   }
   if (setting.type === "shortcut") {
-    // Written once it reads as keys, or is emptied: until then the field only keeps what is typed.
+    // Written once it reads as free keys, or is emptied: until then the field only keeps what is typed.
     return h(TextField, { label, value, placeholder: "Ctrl+Alt+Right", onChange: (typed) => {
       const keys = typed.trim() ? Ampify.keyboard.normalize(typed) : "";
       setValue(typed);
-      if (keys === null) clearTimeout(pendingSettings.get(settingKey(item, setting)));
+      if (keys === null || sameKeys(item, setting, typed)) clearTimeout(pendingSettings.get(settingKey(item, setting)));
       else changeLater(settingKey(item, setting), () => act.setting(item, setting, label, keys));
     } });
   }
@@ -1574,7 +1581,8 @@ function SettingControl({ item, setting, texts, act }) {
   const [value, setValue] = useState(String(setting.value));
   const [before, setBefore] = useState(null);  // what Reset took, until the control is moved again
   const label = texts.label(setting);
-  const description = texts.description(setting);
+  const twin = sameKeys(item, setting, value);
+  const description = twin ? t("detail.taken", { name: texts.label(twin) }) : texts.description(setting);
   const fallback = setting.default === undefined ? null : String(setting.default);
   const changed = fallback !== null && value !== fallback;
   const undoable = !changed && before !== null;

@@ -35,6 +35,12 @@ struct ModEntry {
 // do not hold a valid manifest are left out: the kernel would not load them either.
 std::vector<ModEntry> ListMods(const std::filesystem::path& kit);
 
+// Which setting already has these keys (as ShortcutText writes them), other than `key` of `id`: a label in `language`, the
+// setting's within the same extension, else the other extension's name. Empty when they are free. An extension that is
+// off binds nothing.
+std::string ShortcutTakenBy(const std::vector<ModEntry>& mods, const std::string& id, const std::string& key,
+                            const std::string& keys, const std::string& language);
+
 // Whether the extension <id> is on in settings.txt, its own default otherwise. Also for one built into the kernel, such
 // as atmos-leveler, which has no manifest for ListMods to find.
 bool IsModOn(const std::filesystem::path& kit, const std::string& id);

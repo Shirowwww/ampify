@@ -10,6 +10,7 @@
 #include "../extensions/permissions.hpp"
 #include "../base/settings.hpp"
 #include "../base/settings_catalog.hpp"
+#include "../base/shortcut.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify::uirender {
@@ -102,6 +103,26 @@ std::vector<ModEntry> ListMods(const fs::path& kit) {
     }
     SortByName(mods);
     return mods;
+}
+
+std::string ShortcutTakenBy(const std::vector<ModEntry>& mods, const std::string& id, const std::string& key,
+                            const std::string& keys, const std::string& language) {
+    for (const ModEntry& mod : mods) {
+        const bool same = mod.id == id;
+        if (!same && !mod.enabled) continue;
+        for (std::size_t i = 0; i < mod.settings.size(); ++i) {
+            const SettingSpec& spec = mod.settings[i];
+            if (spec.type != SettingSpec::Type::Shortcut || (same && spec.key == key)) continue;
+            std::optional<ShortcutKeys> held = ReadShortcut(mod.values[i]);  // settings.txt may be written by hand
+            if (!held || ShortcutText(*held) != keys) continue;
+            if (!same) return mod.NameIn(language);
+            auto local = mod.translations.find(language);
+            if (local == mod.translations.end()) return spec.label;
+            auto label = local->second.settings.find(spec.key);
+            return label == local->second.settings.end() ? spec.label : label->second;
+        }
+    }
+    return {};
 }
 
 bool IsModOn(const fs::path& kit, const std::string& id) {
