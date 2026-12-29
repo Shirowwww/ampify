@@ -2296,17 +2296,19 @@ test("play-history keeps the catalog id of the queue's current song, never anoth
 
 test("play-history gives a file of one's own its cover and its button, on the lines before too", async () => {
   const file = { title: "Telekinesis", artist: "Travis Scott", album: "Utopia" };
-  const before = [{ ...file, at: 5 }, { ...file, album: "Live", at: 4 }, { ...file, at: 3, cover: "https://x.mzstatic.com/a.jpg" }];
+  const before = [{ ...file, at: 5 }, { ...file, album: "Live", at: 4 }, { ...file, at: 3, cover: "https://x.mzstatic.com/a.jpg" },
+                  { ...file, at: 2, cover: "C:\\OldPC\\artwork\\A1_sk1.png" }];
   const queue = [{ section: "current", title: file.title, catalogId: "", libraryId: "CE79C44B65F9D11F" }];
   const fake = historyAmpify({ queue, stored: new Map([["entries", before]]) });
   fake.world.state = { playing: true, positionMs: 0, track: { id: "t-1", queueItemId: 1, ...file } };
   fake.tick(2);
   await settle();
-  const [played, same, other, covered] = fake.stored.get("entries");
+  const [played, same, other, covered, moved] = fake.stored.get("entries");
   assert.equal(played.cover, "C:\\Music\\artwork\\A1_sk1.png");
   assert.deepEqual([same.cover, same.libraryId], [played.cover, "CE79C44B65F9D11F"]);
   assert.deepEqual([other.cover, other.libraryId], [undefined, undefined], "another album is another song");
   assert.equal(covered.cover, "https://x.mzstatic.com/a.jpg", "the cover it had stays");
+  assert.equal(moved.cover, played.cover, "a file of another PC gives way to the one just found");
   findNodes(fake.draw(), (node) => node.type === "Button" && node.props.icon)[0].props.onClick();
   await settle();
   assert.deepEqual(fake.world.added, [["CE79C44B65F9D11F", "next", "library"]]);
@@ -4745,6 +4747,14 @@ test("bookmarks keeps the cover of what it shows, of that very item only", async
   await flush();
   assert.deepEqual(fake.world.finds.map(({ name }) => name), ["Halo", "Twin", "Currents"], "a playlist has none by its name");
   assert.deepEqual(fake.storage.get("bookmarks").map(({ cover }) => cover), ["https://x.mzstatic.com/Currents.jpg", undefined, undefined, "https://x.mzstatic.com/Halo.jpg"]);
+});
+
+test("bookmarks opens a moment of one's own file only once a song is loaded", () => {
+  const fake = bookmarked([{ title: "Demo", artist: "Me", positionMs: 5_000, libraryId: "CE79C44B65F9D11F", added: 1 }]);
+  openAppMenu(fake);
+  assert.equal(lineOf(fake, "Demo").onClick, undefined, "nothing to play it after, and no page to open");
+  fake.emit("trackchange", playing(song("1", "Halo", "Beyoncé"), 200_000, 83_000));
+  assert.equal(typeof lineOf(fake, "Demo").onClick, "function");
 });
 
 test("bookmarks' button lights up for a moment once the song is kept, and every page of the list opens", async () => {

@@ -183,7 +183,8 @@ function onNowPlaying(moment, track, catalogId) {
 
 function canOpen(bookmark, track, catalogId) {
   if (!isMoment(bookmark)) return Boolean(bookmark.kind && bookmark.id);
-  return Boolean(bookmark.catalogId || bookmark.libraryId) || onNowPlaying(bookmark, track, catalogId);
+  // A file of one's own has no page to open: it only goes after a song.
+  return Boolean(bookmark.catalogId || (bookmark.libraryId && track)) || onNowPlaying(bookmark, track, catalogId);
 }
 
 let awaited = null;  // { moment, until }: the moment to go to once its song plays

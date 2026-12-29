@@ -147,8 +147,10 @@ const sameSong = (one, other) => one.title === other.title && one.artist === oth
 // The cover of a file of one's own, for this play and those listed before.
 async function findOwnCover(entry) {
   const cover = await Ampify.library.artwork(entry.libraryId);
+  // A file found before may be gone since (a new cover, a backup from another PC): the one just found takes its place.
+  const coverOf = (known) => (String(known.cover || "").startsWith("https://") ? known.cover : cover || known.cover);
   save(entries.map((known) => (sameSong(known, entry) && !known.catalogId
-    ? { ...known, libraryId: entry.libraryId, ...(known.cover || cover ? { cover: known.cover || cover } : {}) } : known)));
+    ? { ...known, libraryId: entry.libraryId, ...(coverOf(known) ? { cover: coverOf(known) } : {}) } : known)));
 }
 
 function log(track) {
