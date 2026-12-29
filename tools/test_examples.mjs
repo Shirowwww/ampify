@@ -2102,7 +2102,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
         const set = (next) => world.states.set(index, typeof next === "function" ? next(world.states.get(index)) : next);
         return [world.states.get(index), set];
       },
-      useEffect: (fn) => world.effects.push(fn),
+      useEffect: (fn, deps) => world.effects.push(Object.assign(() => fn(), { deps })),
     },
     components: { Button: "Button", Card: "Card", Text: "Text", TextField: "TextField" },
     icons: { get: (name) => `<svg data-icon="${name}"/>` },
@@ -2388,6 +2388,18 @@ test("play-history asks Apple Music's catalog with the web player's token, the i
   findNodes(fake.draw(), (node) => node.type === "Card")[1].props.onClick();
   findNodes(fake.draw(), (node) => node.type === "Button" && node.props.icon)[0].props.onClick();
   assert.deepEqual([...fake.used].sort(), [...fake.manifest.permissions].sort(), "exactly the permissions it declares");
+});
+
+test("play-history looks for the cover of a new play while its page is open, its list already full", () => {
+  const full = Array.from({ length: 1000 }, (_, i) => ({ title: "Song " + i, artist: "Artist", album: "Album", at: 1000000 - i }));
+  const fake = historyAmpify({ stored: new Map([["entries", full]]) });
+  const watched = () => (fake.draw(), JSON.stringify(fake.world.effects.map((effect) => effect.deps)));
+  const before = watched();
+  assert.equal(watched(), before, "nothing played, nothing asked");
+  fake.world.state = { playing: true, positionMs: 0, track: { id: "t-1", queueItemId: 11, title: "New", artist: "Artist", album: "Album" } };
+  fake.tick(4);
+  assert.equal(fake.stored.get("entries")[0].title, "New");
+  assert.notEqual(watched(), before);
 });
 
 test("play-history asks again for the covers it looked for without a network", async () => {

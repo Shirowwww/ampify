@@ -433,7 +433,7 @@ function HistoryPage() {
     if (!words) return void ask();
     const timer = setTimeout(ask, TYPING_MS);  // not at every letter
     return () => clearTimeout(timer);
-  }, [first, entries.length, words]);
+  }, [first, entries.length, entries.length ? entries[0].at : 0, words]);  // a full list keeps its length
   useEffect(() => {
     if (!confirming) return undefined;
     const timer = setTimeout(() => setConfirming(false), CONFIRM_MS);

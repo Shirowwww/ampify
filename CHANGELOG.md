@@ -66,6 +66,7 @@ listening in a new way.
   the song next.
 - Your own music files have their cover in Play history, Listening stats and Bookmarks, and the button that plays them next.
   In Play history, a file listed before gets both the next time you play it.
+- Play history finds the cover of a song that starts while its page is open, once it holds its 1000 plays too.
 - Bookmarks 1.1.0 shows its covers, has an entry in the sidebar, and plays a song again from the very second you marked.
 - Listening stats, New releases and Play history write numbers, dates and times as your language does.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
