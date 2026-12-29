@@ -78,6 +78,7 @@ listening in a new way.
   by itself with Apple Music, unless you ask for it in its settings.
 - Keyboard shortcuts 1.1.0 (it was "Skip tracks from the keyboard"): choose the keys for next, previous, play and pause,
   volume, mute and the mini player.
+- Playback speed: the Normal speed button keeps its frame when it can be clicked.
 
 ### Interface
 
