@@ -5368,6 +5368,29 @@ TEST_CASE(Snippets_BeatTheThemeInIdOrder) {
     CHECK(log.str().find("(snippets/b/user.css line 1)") != std::string::npos);
 }
 
+// A snippet that shows the artwork behind the pages turns the theme's solid cards into a veil over it (Album colours).
+TEST_CASE(Snippets_PaintTheCardsOfTheMode) {
+    MemoryFiles themeFiles;
+    themeFiles.files["colors.ini"] = "[Night]\nSolidBackgroundFillColorBaseBrush = 1E1A22\n"
+                                     "CardBackgroundFillColorDefaultBrush = 2A2530\nCardStrokeColorDefaultBrush = 3D3644\n";
+    th::Theme theme = Load(themeFiles);
+    auto cardWith = [&](const char* css) {
+        MemoryFiles files;
+        files.files["user.css"] = css;
+        th::Theme composed = th::ComposeTheme(&theme, {Shared(LoadSnippetFrom(files, "a", &theme))}, nullptr);
+        std::string card, stroke;
+        for (const th::ResourceOverride& brush : composed.resources) {
+            if (brush.key == "CardBackgroundFillColorDefaultBrush") card = brush.value.text;
+            if (brush.key == "CardStrokeColorDefaultBrush") stroke = brush.value.text;
+        }
+        CHECK(card == stroke || card == "#FF2A2530");
+        return card;
+    };
+    CHECK(cardWith(":root { --card-background: light-dark(#80FFFFFF, #14FFFFFF); }") == "#14FFFFFF");
+    CHECK(cardWith(":root { --card-background: light-dark(#80FFFFFF, none); }") == "#FF2A2530");
+    CHECK(cardWith("Page { opacity: 1; }") == "#FF2A2530");
+}
+
 // A theme's own equalizer in the display and the equalizer snippet on: the theme's stays as the theme draws it, and the
 // snippet's bars still go where the theme has none.
 TEST_CASE(Snippets_LeaveAThemesOwnDecorInPlace) {

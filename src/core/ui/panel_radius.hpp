@@ -14,8 +14,7 @@
 #include <string>
 #include <string_view>
 
-#include "../base/text_util.hpp"
-#include "../theme/color.hpp"
+#include "../theme/mode_colours.hpp"
 
 namespace ampify {
 
@@ -48,27 +47,11 @@ inline std::optional<double> PublishedPanelRadius() {
     return radius;
 }
 
-// The colour of a floating panel drawn in the light mode and in the dark one; nothing where the theme names none.
-struct PanelBackground {
-    std::optional<theme::Argb> light;
-    std::optional<theme::Argb> dark;
+// The colour of a floating panel in each mode, where the theme names one; else it is the one of the theme's menus.
+using PanelBackground = theme::ModeColours;
 
-    bool operator==(const PanelBackground&) const = default;
-};
-
-// One colour for both modes, or light-dark(<light>, <dark>), where `none` leaves a mode to the theme's menus.
 inline PanelBackground PanelBackgroundOf(const std::map<std::string, std::string>& variables) {
-    constexpr std::string_view kByMode = "light-dark(";
-    auto found = variables.find("popup-background");
-    if (found == variables.end()) return {};
-    const std::string_view text = TrimSpace(found->second);
-    const std::size_t comma = text.find(',');
-    if (!text.starts_with(kByMode) || !text.ends_with(')') || comma == std::string_view::npos) {
-        const std::optional<theme::Argb> both = theme::ParseColor(text);
-        return {both, both};
-    }
-    return {theme::ParseColor(TrimSpace(text.substr(kByMode.size(), comma - kByMode.size()))),
-            theme::ParseColor(TrimSpace(text.substr(comma + 1, text.size() - comma - 2)))};
+    return theme::ModeColoursOf(variables, "popup-background");
 }
 
 // Each colour packed as 0xAARRGGBB, 0 for none: a panel nothing paints could not be read.

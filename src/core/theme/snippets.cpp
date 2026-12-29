@@ -5,6 +5,7 @@
 
 #include "../extensions/element_ref.hpp"
 #include "library.hpp"
+#include "mode_colours.hpp"
 
 namespace ampify::theme {
 
@@ -23,6 +24,21 @@ void AddLayer(const Theme& source, int layer, Theme& composed) {
     for (Assignment assignment : source.assignments) {
         assignment.layer += layer;  // keeps the theme's own -1 layer (color.ini translated) below its user.css
         composed.assignments.push_back(std::move(assignment));
+    }
+}
+
+// --card-background, a snippet's way to the cards of every page, Apple's and Ampify's: it has no colors.ini. Only where
+// the theme paints them: WinUI's own are a veil already.
+void PaintCards(Theme& composed) {
+    if (!composed.dark) return;
+    const ModeColours wanted = ModeColoursOf(composed.variables, "card-background");
+    const std::optional<Argb>& colour = *composed.dark ? wanted.dark : wanted.light;
+    if (!colour) return;
+    constexpr const char* kCards[] = {"CardBackgroundFillColorDefaultBrush", "CardBackgroundFillColorSecondaryBrush",
+                                      "CardStrokeColorDefaultBrush"};
+    for (ResourceOverride& brush : composed.resources) {
+        const bool card = std::any_of(std::begin(kCards), std::end(kCards), [&](const char* key) { return brush.key == key; });
+        if (card) brush.value = {ValueKind::Color, ToXamlColor(*colour)};
     }
 }
 
@@ -94,6 +110,7 @@ Theme ComposeTheme(const Theme* theme, const std::vector<std::shared_ptr<const T
     KeepTogglesAtTheRightEnd(composed);
     KeepLcdVeilInItsArtwork(composed);
 
+    PaintCards(composed);
     composed.resourceDictionary = CombineDictionaries(dictionaries);
     if (composed.name.empty()) composed.name = names.empty() ? std::string("layout") : std::string("snippets");
     if (!names.empty()) {

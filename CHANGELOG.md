@@ -30,9 +30,11 @@ listening in a new way.
   theme, Ampify's and Apple's alike.
 - Over an artwork background (Artwork colours, Glass, Artwork), dialogs, menus and the panels of extensions take the color
   of the cover, and change with the song while they are open.
+- With the Artwork colours background, the cards of the settings and of the pages are a light veil over the picture. They
+  kept the theme's solid color.
 - For theme makers: `.dialog` and the names after it reach Ampify's own dialogs too, `.dialog-body` is what lies behind
-  the title and the content, `--popup-background` colors the panels that float over the pages, and `--art-surface` is
-  the cover's color toned down for reading.
+  the title and the content, `--popup-background` colors the panels that float over the pages, `--card-background` lets a
+  snippet color the cards, and `--art-surface` is the cover's color toned down for reading.
 - Lyrics style 1.2.0 can brighten the lines around the one being sung, which Apple Music draws very faint.
 - Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
   opened again.
@@ -61,6 +63,8 @@ listening in a new way.
 - Ampify's dialogs are light under a light theme, even when Windows is dark.
 - The small grey texts of Ampify's settings and pages are easier to read.
 - Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
+- With the playback bar at the bottom, the buttons on the right take no more room than the song on the left. The last ones
+  go to the "..." menu, and Settings > Look sets which come first.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.
 - In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
 - Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put

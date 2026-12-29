@@ -285,6 +285,8 @@
 
     :root {
         --popup-background: light-dark(none, var(--art-surface, none));
+        /* A theme's solid cards were blocks of another colour on the artwork: a light veil takes its tint. */
+        --card-background: light-dark(#80FFFFFF, #14FFFFFF);
     }
 
     /* What opens over the moving artwork, in the artwork's own dark colour: in the theme's flat one, it was a grey block

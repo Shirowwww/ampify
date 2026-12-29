@@ -119,6 +119,7 @@ Set these and the other elements follow your theme.
 |---|---|
 | `--panel-radius` | The panels of extensions: their corners |
 | `--popup-background` | The same panels when they float over the pages: a color, or `light-dark(<light>, <dark>)` with `none` for a mode you leave. Without it, the one of your menus. From 2.0 |
+| `--card-background` | The cards of every page, Apple's settings and Ampify's included, over a theme that colors them. For a snippet, which has no `colors.ini`. Same values. From 2.0 |
 | `--bar-radius`, `--lcd-radius` | Snippets that draw over the bar or the song's display |
 | `--artwork-size` | Spinning artwork. Only if you resize the bar's artwork |
 | `--mini-window: compact` | Apple's mini player shrinks to the song's row |

@@ -27,7 +27,7 @@ constexpr std::string_view kPanelRadius = "panel-radius";
 // Variables Ampify reads from the composed theme itself, outside any rule (panel_radius.hpp, mini_layout.hpp,
 // Theme::Material, theme_service.cpp), and the font roles (fonts.hpp).
 bool EngineReads(std::string_view name) {
-    return name == "panel-radius" || name == "popup-background" || name == "artwork-veil" || name == "mini-window" ||
+    return name == "panel-radius" || name == "popup-background" || name == "card-background" || name == "artwork-veil" || name == "mini-window" ||
            name == "window-material" || name.starts_with("font-");
 }
 
