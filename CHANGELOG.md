@@ -105,6 +105,9 @@ listening in a new way.
   in order line up.
 - Pictures of an Ampify page no longer stay blank when you open it from a page of Apple Music.
 - The Repeat button no longer stays red once it is off.
+- The album's animated cover moves in the mini player's album view too. Apple Music draws the cover in another place there,
+  over a still video.
+- With the bar at the bottom, the HR mark of the Hi-Res Lossless badge no longer covers the artist's last letter.
 
 ### Marketplace
 

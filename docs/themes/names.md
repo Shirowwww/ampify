@@ -202,8 +202,8 @@ Style Apple Music's zones by short names, written as CSS classes.
 
 Both are separate windows: only rules that name them reach them (`.mini-lcd`, `MiniPlayerPage TextBlock`), never
 `.playbar` or a bare `TextBlock`. `--mini-window: compact` in `:root` shrinks the mini player
-([what themes can tell](layouts.md#what-snippets-and-extensions-read)). `:hover` on `.mini-player` never matches: use a part, such as
-`.mini-controls:hover`. `ampify devtools` writes its tree to `inspector-mini.json` while it is open.
+([what themes can tell](layouts.md#what-snippets-and-extensions-read)). `.mini-player:hover` matches everywhere but in the 40 pixels at the
+top, which are Windows' title bar. `ampify devtools` writes its tree to `inspector-mini.json` while it is open.
 
 | Class | Zone |
 |---|---|
@@ -217,7 +217,7 @@ Both are separate windows: only rules that name them reach them (`.mini-lcd`, `M
 | `.fullscreen-exit` | Exit and close |
 | `.fullscreen-volume`, `.fullscreen-airplay`, `.fullscreen-reactions`, `.fullscreen-audio-badge` | Volume, AirPlay, reactions, format |
 | `.mini-player` | Apple's mini player |
-| `.mini-player-background` | Animated background |
+| `.mini-player-background` | Animated background, absent from the album view |
 | `.mini-lcd` | Song display |
 | `.mini-player-lyrics`, `.mini-player-queue` | Lyrics and Up Next views |
 | `.mini-player-volume` | Volume control |
@@ -317,7 +317,7 @@ Named by type, so they match wherever Apple opens them. Reach their insides with
 | `.column-browser` | Library column view |
 | `.breadcrumb`, `.rating` | Settings trail, star rating |
 
-**Not confirmed on screen:** these views, `.mini-player*`, `.mini-lcd`, `.fullscreen-volume`, `.fullscreen-airplay`,
+**Not confirmed on screen:** these views, `.mini-player-volume`, `.fullscreen-volume`, `.fullscreen-airplay`,
 `.fullscreen-reactions` and `.fullscreen-audio-badge` may match nothing.
 
 ## Lyrics and queue

@@ -30,6 +30,8 @@ AMPIFY_APPLE_NAME(kScrubberPlayed, "HorizontalDecreaseRect")  // the line's part
 AMPIFY_APPLE_NAME(kTransportRow, "TransportGrid")  // the volume, the transport and the lyrics button
 AMPIFY_APPLE_NAME(kExitFullScreen, "ExitFullScreenButton")
 AMPIFY_APPLE_NAME(kFullScreenView, "FullScreenPlayerView")  // a class name, not an element's
+AMPIFY_APPLE_NAME(kMiniAlbumCover, "blurControl")  // the cover behind the mini player's album view
+AMPIFY_APPLE_NAME(kMiniAlbumBand, "AlbumViewContentBackground")  // behind that view's controls, collapsed elsewhere
 
 // Artwork, wherever one shows
 AMPIFY_APPLE_NAME(kArtwork, "ActualArtwork")        // Apple's ArtworkImage

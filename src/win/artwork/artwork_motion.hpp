@@ -5,8 +5,9 @@
 // shows motion artwork on album pages only, in a MediaPlayerElement of its own (MotionArtworkPlayer); elsewhere it only
 // ever has the still cover. An element finds the album's video in the catalog and gives its address (an MP4 file on
 // Apple's host, checked by IsMotionArtworkAddress); Ampify downloads it once, keeps the last few in memory, and plays
-// it muted and looping in an Image (fed by VideoFrames) laid over the artwork, inside the artwork's own frame, so it follows the
-// artwork when Apple grows it (the mini player's album view) and takes its shape when a theme rounds or turns it.
+// it muted and looping in an Image (fed by VideoFrames) laid over the artwork, inside the artwork's own frame, so it
+// takes its shape when a theme rounds or turns it. The mini player's album view hides that artwork and draws the cover
+// behind the whole view: the video goes there with it.
 // Nothing plays while Windows' animation effects are off, unless the element asks for it (`always`).
 // Interface thread of the window that holds the artwork.
 // Compiled only with AMPIFY_WITH_XAML.

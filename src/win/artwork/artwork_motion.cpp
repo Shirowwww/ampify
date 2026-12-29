@@ -37,6 +37,7 @@ namespace {
 
 namespace controls = winrt::Microsoft::UI::Xaml::Controls;
 namespace dispatching = winrt::Microsoft::UI::Dispatching;
+namespace media = winrt::Microsoft::UI::Xaml::Media;
 namespace playback = winrt::Windows::Media::Playback;
 namespace streams = winrt::Windows::Storage::Streams;
 namespace xaml = winrt::Microsoft::UI::Xaml;
@@ -44,6 +45,9 @@ namespace xamlimaging = winrt::Microsoft::UI::Xaml::Media::Imaging;
 
 constexpr int kMiniSearchLimit = 400;     // the artwork sits near the top of the mini player's tree
 constexpr int kWindowSearchLimit = 6000;  // elements walked in the main window or the full-screen player
+constexpr double kShownOpacity = 0.99;    // Apple's cover behind the album view has faded in
+// Over the video, under the album view's controls: how dark (of 255) at each height, from the window's top.
+constexpr std::pair<double, std::uint8_t> kVeil[] = {{0.0, 0x66}, {0.3, 0x33}, {0.55, 0x66}, {1.0, 0xC0}};
 constexpr auto kDownloadTimeout = std::chrono::seconds(20);
 constexpr auto kDownloadAgain = std::chrono::seconds(30);  // after a download that failed (no network for a moment)...
 constexpr int kDownloadAgainDoublings = 3;  // ...twice as long after each other failure, 4 minutes at most
@@ -67,6 +71,16 @@ PlaceTraits TraitsOf(MotionPlace place) {
 
 }  // namespace
 
+// The mini player's album view: Apple hides the artwork there and draws the cover behind everything, blurred and
+// darkened under its white controls. The video covers that drawing, so a veil of Ampify's darkens it instead.
+struct MiniAlbumView {
+    winrt::weak_ref<xaml::FrameworkElement> cover;  // Apple's drawing, at opacity 0 outside the album view
+    winrt::weak_ref<controls::Panel> band;          // behind the controls: shows, fades and goes with them
+    std::int64_t coverToken = 0;
+    std::int64_t bandToken = 0;
+    controls::Border veil{nullptr};
+};
+
 struct ArtworkMotionState {
     MotionPlace place = MotionPlace::Mini;
     std::string address;  // what plays, or is being loaded
@@ -82,6 +96,7 @@ struct ArtworkMotionState {
     playback::MediaPlayer player{nullptr};
     std::shared_ptr<VideoFrames> frames;  // the player's frames, drawn into the image's source
     winrt::weak_ref<controls::Panel> frame;  // the artwork's frame it stands in
+    MiniAlbumView album;  // Mini only
 };
 
 namespace {
@@ -150,9 +165,55 @@ controls::Panel FindArtworkFrame(const xaml::DependencyObject& root, MotionPlace
     return nullptr;
 }
 
+// Apple's drawing of the cover while the album view is open, else null. Both parts change at each turn of the view: the
+// band at its start when it closes, the cover once it has faded in when it opens.
+xaml::FrameworkElement AlbumCover(const MiniAlbumView& album) {
+    auto cover = album.cover.get();
+    auto band = album.band.get();
+    const bool open = cover && band && cover.Opacity() > kShownOpacity && band.Visibility() == xaml::Visibility::Visible;
+    return open ? cover : nullptr;
+}
+
+void RemoveVeil(MiniAlbumView& album) noexcept {
+    try {
+        if (auto band = album.veil ? album.veil.Parent().try_as<controls::Panel>() : nullptr) {
+            std::uint32_t index = 0;
+            if (band.Children().IndexOf(album.veil, index)) band.Children().RemoveAt(index);
+        }
+    } catch (...) {
+        // The window is going, the veil with it.
+    }
+    album.veil = nullptr;
+}
+
+// The band only covers the controls: the veil goes up to the window's top, where the caption buttons are white too.
+void ShowVeil(MiniAlbumView& album) {
+    auto band = album.band.get();
+    if (!band) return;
+    if (!album.veil) {
+        media::LinearGradientBrush shade;
+        shade.StartPoint({0, 0});
+        shade.EndPoint({0, 1});
+        for (const auto& [offset, alpha] : kVeil) {
+            media::GradientStop stop;
+            stop.Color(winrt::Windows::UI::Color{alpha, 0, 0, 0});
+            stop.Offset(offset);
+            shade.GradientStops().Append(stop);
+        }
+        album.veil = controls::Border();
+        album.veil.Name(L"AMPIFY_MiniMotionVeil");
+        album.veil.IsHitTestVisible(false);
+        album.veil.Background(shade);
+        band.Children().InsertAt(0, album.veil);
+    }
+    const xaml::Thickness margin{0, -static_cast<double>(band.ActualOffset().y), 0, 0};
+    if (album.veil.Margin() != margin) album.veil.Margin(margin);
+}
+
 // The element leaves Apple's tree first, each step on its own: a player that fails to close never leaves a dead canvas
 // over the cover.
 void Remove(ArtworkMotionState& state) noexcept {
+    RemoveVeil(state.album);
     try {
         if (state.element) {
             if (auto panel = state.element.Parent().try_as<controls::Panel>()) {
@@ -235,10 +296,12 @@ void Make(ArtworkMotionState& state) {
 }
 
 // Where the video goes among the frame's children: over Apple's pictures, under its rim (the Border that draws the
-// artwork's edge, in the full-screen player), so the edge still shows.
+// artwork's edge, in the full-screen player), so the edge still shows. In the mini player's page, right over the cover.
 std::uint32_t PlaceAmong(const controls::Panel& frame) {
     const auto children = frame.Children();
     for (std::uint32_t i = 0; i < children.Size(); i++) {
+        auto child = children.GetAt(i).try_as<xaml::FrameworkElement>();
+        if (child && Named(child, apple_ui::wide::kMiniAlbumCover)) return i + 1;
         if (children.GetAt(i).try_as<controls::Border>()) return i;
     }
     return children.Size();
@@ -255,6 +318,70 @@ bool Place(ArtworkMotionState& state, const controls::Panel& frame) {
     frame.Children().InsertAt(PlaceAmong(frame), state.element);
     state.frame = winrt::make_weak(frame);
     return true;
+}
+
+// The frame the video belongs in now, and the veil with it. The one found before is kept while Apple keeps it: the main
+// window's tree is too large to walk at each refresh. False: not laid out yet.
+bool Settle(ArtworkMotionState& state, const xaml::DependencyObject& root) {
+    const xaml::FrameworkElement cover = AlbumCover(state.album);
+    controls::Panel frame = state.frame.get();
+    if (cover) {
+        frame = media::VisualTreeHelper::GetParent(cover).try_as<controls::Panel>();
+    } else if (!frame || !frame.IsLoaded() || !state.element || state.element.Parent() != frame || state.album.veil) {
+        frame = root ? FindArtworkFrame(root, state.place) : nullptr;
+    }
+    if (!frame) return false;
+    Place(state, frame);
+    if (cover) {
+        ShowVeil(state.album);
+    } else {
+        RemoveVeil(state.album);
+    }
+    return true;
+}
+
+void ForgetAlbumView(MiniAlbumView& album) noexcept {
+    try {
+        if (auto cover = album.cover.get()) {
+            cover.UnregisterPropertyChangedCallback(xaml::UIElement::OpacityProperty(), album.coverToken);
+        }
+        if (auto band = album.band.get()) {
+            band.UnregisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), album.bandToken);
+        }
+    } catch (...) {
+        // The window is going: nothing calls back any more.
+    }
+    album.cover = nullptr;
+    album.band = nullptr;
+}
+
+// The view turns between two refreshes of the window: the video changes place with it.
+void WatchAlbumView(const std::shared_ptr<ArtworkMotionState>& state, const xaml::DependencyObject& root) {
+    MiniAlbumView& album = state->album;
+    if (!root || (album.cover.get() && album.band.get())) return;
+    ForgetAlbumView(album);
+    auto cover = FindBreadthFirst(root, kMiniSearchLimit, [](const auto& element) {
+        return Named(element, apple_ui::wide::kMiniAlbumCover);
+    });
+    auto band = FindBreadthFirst<controls::Panel>(root, kMiniSearchLimit, [](const auto& element) {
+        return Named(element, apple_ui::wide::kMiniAlbumBand);
+    });
+    if (!cover || !band) return;
+    album.cover = winrt::make_weak(cover);
+    album.band = winrt::make_weak(band);
+    std::weak_ptr<ArtworkMotionState> weak = state;
+    auto turned = [weak, weakRoot = winrt::make_weak(root)](auto&&, auto&&) noexcept {
+        TryEnqueueUi(dispatching::DispatcherQueue::GetForCurrentThread(), [weak, weakRoot]() noexcept {
+            try {
+                auto live = weak.lock();
+                if (live && live->element) Settle(*live, weakRoot.get());
+            } catch (...) {
+                // Work queued on Apple Music's thread: nothing may escape it.
+            }
+        });
+    };
+    album.coverToken = cover.RegisterPropertyChangedCallback(xaml::UIElement::OpacityProperty(), turned);
+    album.bandToken = band.RegisterPropertyChangedCallback(xaml::UIElement::VisibilityProperty(), turned);
 }
 
 // On the window's thread: this address is given up until another one comes, and the still cover shows again.
@@ -402,13 +529,8 @@ bool FollowArtworkMotion(std::shared_ptr<ArtworkMotionState>& state, MotionPlace
             state->failed = false;
             state->againAt.reset();
         }
-        // The frame found before, while Apple keeps it: the main window's tree is too large to walk at each refresh.
-        controls::Panel frame = state->frame.get();
-        if (!frame || !frame.IsLoaded() || !state->element || state->element.Parent() != frame) {
-            frame = root ? FindArtworkFrame(root, place) : nullptr;
-        }
-        if (!frame) return false;  // not laid out yet: the next refresh looks again
-        Place(*state, frame);
+        if (place == MotionPlace::Mini) WatchAlbumView(state, root);
+        if (!Settle(*state, root)) return false;  // not laid out yet: the next refresh looks again
         if (!state->loading && !state->player.Source()) {
             state->loading = true;
             Load(state->address, state->generation, state, dispatching::DispatcherQueue::GetForCurrentThread(), &journal);
@@ -428,6 +550,7 @@ void ReleaseArtworkMotion(std::shared_ptr<ArtworkMotionState>& state) noexcept {
     try {
         state->generation++;
         Remove(*state);
+        ForgetAlbumView(state->album);
     } catch (...) {
         // The window is going: nothing is left to give back.
     }
