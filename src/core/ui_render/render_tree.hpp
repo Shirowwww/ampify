@@ -57,6 +57,11 @@ bool IsForeignModName(std::string_view name);
 // True for a node of Ampify or of another mod: the discovery and the popup watch leave both alone.
 bool IsAmpifyOrModName(std::string_view name);
 
+// The name of the dialog that shows a popup of an extension. Its frame is WinUI's and themes dress it as Apple's dialogs
+// (`.dialog`); what the extension put in it stays out of their reach.
+std::string DialogName(std::string_view elementId, std::string_view nodeId);
+bool IsDialogName(std::string_view name);
+
 // What the Windows side does with one node.
 enum class PatchOp {
     Keep,     // same type and attributes: nothing to change on this node (its children may still change)

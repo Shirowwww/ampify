@@ -148,6 +148,7 @@ screen, so leave some rest between beats when you can.
 | `--art-2` | The most vivid one |
 | `--art-accent` | The same, made to read on your pages: for text, lines and bars. From 1.9.0 |
 | `--art-3` | A dark, vivid one, for backgrounds |
+| `--art-surface` | `--art-3` toned down, for a panel or a dialog people read on. From 2.0 |
 | `--art-text` | Black or white, whichever reads best on `--art-1` |
 | `--art-1-hex` and so on | Without `#`, to add an opacity: `#80var(--art-2-hex, FFFFFF)` |
 | `--art-luma`, `--art-sat` | How light and how colored the cover is, from 0 to 1 |

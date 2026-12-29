@@ -138,6 +138,12 @@ TEST_CASE(UiRender_ElementNamesAreSafeForXaml) {
     CHECK(IsOwnName("AmpifyThemeSection"));
     CHECK(!IsOwnName("AMExclusiveModeCard"));
     CHECK(IsForeignModName("AMExclusiveModeCard"));
+
+    // A dialog of Ampify's is the one own element a theme dresses.
+    CHECK(DialogName("bookmarks", "list") == "AMPIFY_bookmarks_list_dialog");
+    CHECK(IsDialogName(DialogName("bookmarks", "list")));
+    CHECK(!IsDialogName(ElementName("bookmarks", "list")));
+    CHECK(!IsDialogName("Apple_dialog"));
 }
 
 TEST_CASE(UiRender_AttributesReadAsTextNumberAndBoolean) {

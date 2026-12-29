@@ -591,7 +591,7 @@ void XamlTreeBackend::ThemeNewPage() noexcept {
     }
 }
 
-// Remembers each popup open now, except Ampify's own and another mod's. True when one of them has opened since the
+// Remembers each popup open now, except Ampify's own (its dialogs aside) and another mod's. True when one of them has opened since the
 // last look: WinUI puts a menu's entries back into it at each opening, and Apple Music sets their colours again.
 bool XamlTreeBackend::LearnPopups(const xaml::XamlRoot& root) {
     std::erase_if(m_popups, [](const auto& popup) { return !popup.get(); });
@@ -601,7 +601,7 @@ bool XamlTreeBackend::LearnPopups(const xaml::XamlRoot& root) {
         for (const primitives::Popup& popup : media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
             auto child = popup.Child().try_as<xaml::FrameworkElement>();
             std::string name = child ? Utf8(child.Name()) : std::string();
-            if (uirender::IsAmpifyOrModName(name)) continue;
+            if (uirender::IsAmpifyOrModName(name) && !uirender::IsDialogName(name)) continue;
             void* identity = winrt::get_abi(popup.as<winrt::Windows::Foundation::IUnknown>());
             open.push_back(identity);
             if (std::find(m_openPopups.begin(), m_openPopups.end(), identity) == m_openPopups.end()) opened = true;

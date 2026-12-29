@@ -52,6 +52,9 @@ const std::vector<ClassEntry> kClasses{
     {"dialog-scrim", {"Popup > Rectangle#SmokeLayerBackground"}},
     {"dialog-title", {"Border#BackgroundElement ContentControl#Title"}},
     {"dialog-content", {"Border#BackgroundElement ContentPresenter#Content"}},
+    {"dialog-body",
+     {"Border#BackgroundElement > Grid#DialogSpace > ScrollViewer#ContentScrollViewer > Border#Root > Grid > "
+      "ScrollContentPresenter > Grid"}},
     {"dialog-buttons", {"Border#BackgroundElement Grid#CommandSpace"}},
     {"dialog-primary", {"Border#BackgroundElement Grid#CommandSpace > Button#PrimaryButton"}},
     {"dialog-secondary", {"Border#BackgroundElement Grid#CommandSpace > Button#SecondaryButton"}},

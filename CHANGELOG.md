@@ -26,6 +26,13 @@ listening in a new way.
   It calms down in the quiet parts of a song and gets its full strength back in the loud ones.
 - Themes can put it anywhere with `content: fluid(...)`, the whole window included, and set its style, speed, turbulence,
   viscosity, colours and more. The options are in the docs.
+- Dialogs wear the theme: its page's color behind the buttons, its cards' behind the rest. They were the same grey in every
+  theme, Ampify's and Apple's alike.
+- Over an artwork background (Artwork colours, Glass, Artwork), dialogs, menus and the panels of extensions take the color
+  of the cover, and change with the song while they are open.
+- For theme makers: `.dialog` and the names after it reach Ampify's own dialogs too, `.dialog-body` is what lies behind
+  the title and the content, `--popup-background` colors the panels that float over the pages, and `--art-surface` is
+  the cover's color toned down for reading.
 - Lyrics style 1.2.0 can brighten the lines around the one being sung, which Apple Music draws very faint.
 - Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
   opened again.

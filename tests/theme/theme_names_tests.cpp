@@ -118,6 +118,8 @@ TEST_CASE(Names_DialogPartsAreFoundWhateverTheDialogsType) {
         {"dialog-scrim", "Popup Rectangle#SmokeLayerBackground"},
         {"dialog-title", kDialogSpace + " ScrollViewer#ContentScrollViewer Border#Root Grid ContentControl#Title"},
         {"dialog-content", kDialogSpace + " ScrollViewer#ContentScrollViewer Border#Root Grid ContentPresenter#Content"},
+        {"dialog-body", kDialogSpace + " ScrollViewer#ContentScrollViewer Border#Root Grid "
+                                       "ScrollContentPresenter#ScrollContentPresenter Grid"},
         {"dialog-buttons", kDialogSpace + " Grid#CommandSpace"},
         {"dialog-primary", kDialogSpace + " Grid#CommandSpace Button#PrimaryButton"},
         {"dialog-secondary", kDialogSpace + " Grid#CommandSpace Button#SecondaryButton"},

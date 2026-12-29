@@ -283,14 +283,19 @@ They open in popups: write `.flyout Slider`, as `.playbar .flyout` matches nothi
 
 ## Dialogs
 
-Dialogs are popups too: start the rule at the dialog (`.window .dialog` matches nothing).
+Dialogs are popups too: start the rule at the dialog (`.window .dialog` matches nothing). Ampify's own dialogs and those
+of extensions answer to the same names as Apple's.
+
+Without a rule, a dialog takes the theme's `SolidBackgroundFillColorBaseBrush` behind its buttons and its
+`CardBackgroundFillColorDefaultBrush` behind the rest, when these colors are opaque.
 
 | Class | Zone |
 |---|---|
 | `.dialog` | The box |
 | `.dialog-scrim` | Veil behind it |
 | `.dialog-title` | Title |
-| `.dialog-content` | Body |
+| `.dialog-body` | What is painted behind the title and the content |
+| `.dialog-content` | Content |
 | `.dialog-buttons` | Button row |
 | `.dialog-primary`, `.dialog-secondary`, `.dialog-close` | Main, second and close buttons |
 | `.dialog-checkbox` | A check box |

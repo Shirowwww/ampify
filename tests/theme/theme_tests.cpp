@@ -1670,6 +1670,28 @@ TEST_CASE(Theme_AcrylicSurfacesTakeTheCardColour) {
     CHECK(ResourceValue(clear, "AcrylicInAppFillColorDefaultBrush") == "ABSENT");
 }
 
+TEST_CASE(Theme_DialogsTakeThePageAndCardColours) {
+    MemoryFiles files;
+    files.files["colors.ini"] = "[Solid]\nSolidBackgroundFillColorBaseBrush = 0A0F1C\n"
+                                "CardBackgroundFillColorDefaultBrush = 141B2E\n\n"
+                                "[Veil]\nSolidBackgroundFillColorBaseBrush = 0A0F1C\n"
+                                "CardBackgroundFillColorDefaultBrush = 0DFFFFFF\n\n"
+                                "[Clear]\nSolidBackgroundFillColorBaseBrush = 800A0F1C\n\n"
+                                "[Own]\nSolidBackgroundFillColorBaseBrush = 0A0F1C\nContentDialogBackground = 112233\n";
+
+    // Every dialog kept Apple Music's grey over a blue page.
+    th::Theme solid = Load(files, {"Solid", nullptr, {}});
+    CHECK(ResourceValue(solid, "ContentDialogBackground") == "#FF0A0F1C");
+    CHECK(ResourceValue(solid, "ContentDialogTopOverlay") == "#FF141B2E");
+
+    // A see-through card leaves WinUI's veil, and a see-through page would show the window through the dialog.
+    th::Theme veil = Load(files, {"Veil", nullptr, {}});
+    CHECK(ResourceValue(veil, "ContentDialogBackground") == "#FF0A0F1C");
+    CHECK(ResourceValue(veil, "ContentDialogTopOverlay") == "ABSENT");
+    CHECK(ResourceValue(Load(files, {"Clear", nullptr, {}}), "ContentDialogBackground") == "ABSENT");
+    CHECK(ResourceValue(Load(files, {"Own", nullptr, {}}), "ContentDialogBackground") == "#FF112233");
+}
+
 TEST_CASE(Theme_PageHeaderFrostTakesThePageColour) {
     MemoryFiles files;
     files.files["colors.ini"] = "[Black]\nApplicationPageBackgroundThemeBrush = 000000\n\n"
@@ -7495,6 +7517,8 @@ TEST_CASE(Artwork_VariablesGiveReadableText) {
     CHECK(variables["art-1"] == "#f0e6c8");
     CHECK(variables["art-2"] == "#c82828");
     CHECK(variables["art-3"] == "#3c0a0a");
+    CHECK(variables["art-surface"] == "#210d10");
+    CHECK(variables["art-surface-hex"] == "210d10");
     CHECK(variables["art-text"] == "#000000");
     CHECK(variables["art-1-hex"] == "f0e6c8");
     ampify::ExtractedColors dark;

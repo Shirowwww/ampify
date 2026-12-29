@@ -100,7 +100,7 @@ controls::ContentDialog MakePopupDialog(UiService::Shared& shared, const Surface
     } else if (shared.probe.button) {
         dialog.CloseButtonStyle(shared.probe.button);
     }
-    Name(dialog, uirender::ElementName(surface.elementId, surface.nodeId) + "_dialog",
+    Name(dialog, uirender::DialogName(surface.elementId, surface.nodeId),
          surface.title.empty() ? surface.elementId : surface.title);
     dialog.Opened([](controls::ContentDialog const& sender, controls::ContentDialogOpenedEventArgs const&) noexcept {
         try {
@@ -190,7 +190,7 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
     if (surface.elementId == kReleaseNotesOwner) release = ReleaseScreenOf(shared.kit);
     if (release) {
         mounted.renderer = nullptr;
-        dialog = MakeWhatsNewDialog(shared, std::move(*release), uirender::ElementName(surface.elementId, surface.nodeId) + "_dialog",
+        dialog = MakeWhatsNewDialog(shared, std::move(*release), uirender::DialogName(surface.elementId, surface.nodeId),
                                     xamlRoot);
     } else {
         mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);

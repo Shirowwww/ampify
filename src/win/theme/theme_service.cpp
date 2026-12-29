@@ -486,6 +486,7 @@ void ThemeService::Run(HINSTANCE module) {
             if (std::shared_ptr<const theme::Theme> applied = ui->session.Applied(); applied != ui->shown) {
                 PublishFontRoles(theme::FontRolesJson(applied.get()));
                 PublishPanelRadius(applied ? PanelRadiusOf(applied->variables) : std::nullopt);
+                PublishPanelBackground(applied ? PanelBackgroundOf(applied->variables) : PanelBackground{});
                 const std::string* veil = nullptr;
                 if (applied) {
                     if (auto found = applied->variables.find("artwork-veil"); found != applied->variables.end()) {

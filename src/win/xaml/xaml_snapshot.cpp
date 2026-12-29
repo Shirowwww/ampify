@@ -59,6 +59,7 @@ struct XamlTreeBackend::Pending {
     int siblings;
     bool player = false;        // in one of Apple's player windows
     bool panelArtwork = false;  // the song's cover in a panel of Ampify's, alone: its panel is not a theme's
+    bool ownDialog = false;     // in the frame of a dialog of Ampify's: what its extension put in it is not a theme's
 };
 
 // One walk: the elements still to read, those read, and what Ampify looks for on the way.
@@ -239,7 +240,11 @@ void XamlTreeBackend::WalkTree(Walk& walk) {
         const int index = static_cast<int>(walk.nodes.size());
         LookFor(walk, item, *node, index);
         walk.nodes.push_back(*std::move(node));
-        if (!item.panelArtwork) AddChildren(walk, item, id, index, popup);
+        if (item.panelArtwork) continue;
+        const std::string& name = walk.nodes.back().name;
+        if (item.ownDialog && name == "Content") continue;
+        item.ownDialog = item.ownDialog || uirender::IsDialogName(name);
+        AddChildren(walk, item, id, index, popup);
     }
     theme::MarkPlayingRows(walk.nodes, walk.playingBars);
     if (m_watchStates) theme::MarkSelectedPresenters(walk.nodes);
@@ -336,12 +341,13 @@ void XamlTreeBackend::AddChildren(Walk& walk, const Pending& item, theme::NodeId
         }
         const int shown = static_cast<int>(own.size());
         for (int i = shown - 1; i >= 0; i--) {
-            walk.stack.push_back({own[i], index, item.depth + 1, i, shown, item.player});
+            walk.stack.push_back({own[i], index, item.depth + 1, i, shown, item.player, false, item.ownDialog});
         }
     } else {
         for (int i = count - 1; i >= 0; i--) {
             walk.stack.push_back(
-                {media::VisualTreeHelper::GetChild(item.object, i), index, item.depth + 1, i, count, item.player});
+                {media::VisualTreeHelper::GetChild(item.object, i), index, item.depth + 1, i, count, item.player, false,
+                 item.ownDialog});
         }
     }
     // A popup's content is not one of its visual children.

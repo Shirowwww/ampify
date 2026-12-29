@@ -320,12 +320,19 @@ std::map<std::string, std::string> ArtworkVariables(const ExtractedColors& color
     while (RelativeLuminance(dark) > kDarkestForWhiteText) {
         dark = {static_cast<uint8_t>(dark.r * 9 / 10), static_cast<uint8_t>(dark.g * 9 / 10), static_cast<uint8_t>(dark.b * 9 / 10)};
     }
+    // art-surface is art-3 toned down, at 40% over a near black: a panel or a dialog to read on, where an accent keeps its
+    // contrast too.
+    auto toned = [](uint8_t channel, int under) { return static_cast<uint8_t>((channel * 2 + under * 3) / 5); };
+    const Rgb surface{toned(dark.r, 0x10), toned(dark.g, 0x10), toned(dark.b, 0x14)};
     std::map<std::string, std::string> variables = {{"art-1", base.Hex()},
                                                     {"art-2", colors.vibrant.Hex()},
                                                     {"art-3", dark.Hex()},
+                                                    {"art-surface", surface.Hex()},
                                                     {"art-text", luminance > 0.179 ? "#000000" : "#ffffff"}};
     // The same without "#", so a theme can put an alpha in front: #40var(--art-1-hex).
-    for (const char* name : {"art-1", "art-2", "art-3"}) variables[std::string(name) + "-hex"] = variables[name].substr(1);
+    for (const char* name : {"art-1", "art-2", "art-3", "art-surface"}) {
+        variables[std::string(name) + "-hex"] = variables[name].substr(1);
+    }
     // Plain numbers from 0 to 1, for a theme's own choices: how light the artwork is, and how coloured.
     auto fraction = [](double value) {
         char text[16];

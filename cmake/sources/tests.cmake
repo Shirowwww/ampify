@@ -43,6 +43,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/ui/user_order_tests.cpp
     tests/ui/apple_names_tests.cpp
     tests/ui/page_history_tests.cpp
+    tests/ui/panel_background_tests.cpp
     tests/ui/caption_clearance_tests.cpp
     tests/ui/sidebar_groups_tests.cpp
     tests/ui/sidebar_entry_tests.cpp

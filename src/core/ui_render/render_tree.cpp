@@ -160,6 +160,14 @@ bool IsForeignModName(std::string_view name) {
 
 bool IsAmpifyOrModName(std::string_view name) { return IsOwnName(name) || IsForeignModName(name); }
 
+constexpr std::string_view kDialogSuffix = "_dialog";
+
+std::string DialogName(std::string_view elementId, std::string_view nodeId) {
+    return ElementName(elementId, nodeId) + std::string(kDialogSuffix);
+}
+
+bool IsDialogName(std::string_view name) { return IsOwnName(name) && name.ends_with(kDialogSuffix); }
+
 Patch Reconcile(const RenderNode* old, const RenderNode& next) {
     Patch patch;
     patch.node = &next;

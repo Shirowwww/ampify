@@ -221,6 +221,20 @@ void DefineAcrylicSurfaces(Colours& colours, const std::set<std::string>& owned)
     }
 }
 
+// WinUI fixes a dialog's colours as its dictionaries load, so Apple Music's dialogs and Ampify's stayed grey in every
+// theme. The theme's page is behind their buttons, its card under their content, as in its menus. Without an opaque card,
+// WinUI's own veil stays over the page's colour.
+void DefineDialogs(Colours& colours, const std::set<std::string>& owned) {
+    const Theme& theme = colours.theme;
+    constexpr const char* kPage = "SolidBackgroundFillColorBaseBrush";
+    constexpr const char* kCard = "CardBackgroundFillColorDefaultBrush";
+    std::optional<Argb> page = PageColour(theme.palette);
+    if (!page || page->a != 0xFF) return;
+    DefineDerived(colours, owned, kPage, "ContentDialogBackground", *page);
+    std::optional<Argb> card = theme.palette.Find(kCard);
+    if (card && card->a == 0xFF) DefineDerived(colours, owned, kCard, "ContentDialogTopOverlay", *card);
+}
+
 // The selected rows of song lists and cards of grids stay in Apple Music's grey unless a theme names them: Spicetify's
 // selected-row when the theme gives one, otherwise a veil of the accent (#33, #44, #55 as the themes that set them).
 void DefineSelectedRows(Colours& colours, const std::set<std::string>& owned) {
@@ -295,7 +309,7 @@ void DefineDerivedColors(Colours& colours) {
     std::vector<std::string> keys = XamlKeys(colours.theme.resourceDictionary);
     std::set<std::string> owned(keys.begin(), keys.end());
     for (auto define : {DefineAccentStates, DefineTextOnAccent, DefineAccentControls, DefineSelectedRows,
-                        DefineAcrylicSurfaces, DefinePageHeaderFrost, DefineAppleSecondaryText}) {
+                        DefineAcrylicSurfaces, DefineDialogs, DefinePageHeaderFrost, DefineAppleSecondaryText}) {
         define(colours, owned);
     }
 }

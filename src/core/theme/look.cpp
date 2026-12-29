@@ -42,7 +42,10 @@ std::string Hex(Argb color) { return "#" + ToXamlColor(color).substr(3); }
 std::map<std::string, std::string> SceneArtwork() {
     std::map<std::string, std::string> variables;
     const std::pair<const char*, Argb> colours[] = {
-        {"art-1", kSceneCover[1]}, {"art-2", kSceneCover[0]}, {"art-3", kSceneCover[2]}};
+        {"art-1", kSceneCover[1]},
+        {"art-2", kSceneCover[0]},
+        {"art-3", kSceneCover[2]},
+        {"art-surface", Blend(Argb{0xFF, 0x10, 0x10, 0x14}, kSceneCover[2], 0.4)}};
     for (const char* prefix : {"", "page-"}) {
         for (const auto& [name, color] : colours) {
             variables[std::string(prefix) + name] = Hex(color);

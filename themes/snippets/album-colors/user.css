@@ -283,6 +283,28 @@
         }
     }
 
+    :root {
+        --popup-background: light-dark(none, var(--art-surface, none));
+    }
+
+    /* What opens over the moving artwork, in the artwork's own dark colour: in the theme's flat one, it was a grey block
+       on a coloured page. A light scheme keeps the theme's light surfaces, for its dark text. */
+    @media (prefers-color-scheme: dark) {
+        .dialog,
+        .menu,
+        .flyout {
+            background: var(--art-surface, $CardBackgroundFillColorDefaultBrush);
+        }
+
+        .dialog-body {
+            background: transparent;
+        }
+
+        .dialog-buttons {
+            background: #40000000;
+        }
+    }
+
     .frost {
         visibility: collapsed;
     }

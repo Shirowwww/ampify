@@ -234,6 +234,34 @@ void OpenOverlay(WindowContext& context, const primitives::Popup& popup) {
 
 namespace {
 
+// What a panel over the pages is painted with: the theme's --popup-background (panel_radius.hpp), else its flyouts'.
+// `current` when it is that colour already, so that nothing changes on a panel that stays the same.
+media::Brush FloatingFill(const media::Brush& current, bool dark) {
+    std::optional<theme::Argb> named = PublishedPanelBackground(dark);
+    if (!named) return ThemeResource(L"AcrylicInAppFillColorDefaultBrush").try_as<media::Brush>();
+    const winrt::Windows::UI::Color colour{named->a, named->r, named->g, named->b};
+    auto solid = current.try_as<media::SolidColorBrush>();
+    return solid && solid.Color() == colour ? current : media::SolidColorBrush(colour);
+}
+
+void PaintFloating(const controls::Border& frame) {
+    media::Brush current = frame.Background();
+    media::Brush fill = FloatingFill(current, frame.ActualTheme() == xaml::ElementTheme::Dark);
+    if (!fill || fill == current) return;
+    motion::EaseBackground(frame);  // from one song's colour to the next
+    frame.Background(fill);
+}
+
+// The panels over the pages follow the theme and the song while they are open. One with a colour of its own keeps it
+// (FillPanelFrame).
+void PaintFloatingPanels(const WindowContext& context) {
+    if (!context.panelStack) return;
+    for (const xaml::UIElement& child : context.panelStack.Children()) {
+        auto frame = child.try_as<controls::Border>();
+        if (frame && !frame.Tag()) PaintFloating(frame);
+    }
+}
+
 // Docked, the column is the card: each panel's own card (MakeSurfaceFrame) loses its background, border and padding,
 // so a panel reads as part of the column. Floating again, the cards come back.
 void DressPanelFrames(WindowContext& context, bool docked) {
@@ -251,8 +279,8 @@ void DressPanelFrames(WindowContext& context, bool docked) {
             frame.Background(fill);
         } else if (docked) {
             frame.Background(media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
-        } else if (auto brush = ThemeResource(L"AcrylicInAppFillColorDefaultBrush").try_as<media::Brush>()) {
-            frame.Background(brush);
+        } else {
+            PaintFloating(frame);
         }
     }
 }
@@ -559,6 +587,7 @@ void PlacePanelPopup(WindowContext& context, const xaml::XamlRoot& root) {
         context.panelHost.BorderThickness(xaml::Thickness{});
         DressPanelFrames(context, false);
     }
+    PaintFloatingPanels(context);
     ContentArea area = FindContentArea(context, size.Height);
     double bottom = area.height > 0 ? area.top + area.height : static_cast<double>(size.Height);
     double right = area.width > 0 ? area.left + area.width : static_cast<double>(size.Width);
@@ -774,8 +803,8 @@ void FillPanelFrame(const WindowContext& context, MountedSurface& mounted) {
         mounted.filledRoot = nullptr;
         if (context.panelDocked) {
             frame.Background(media::SolidColorBrush(winrt::Windows::UI::Colors::Transparent()));
-        } else if (auto plain = ThemeResource(L"AcrylicInAppFillColorDefaultBrush").try_as<media::Brush>()) {
-            frame.Background(plain);
+        } else {
+            PaintFloating(frame);
         }
     }
     if (context.panelDocked && frame.Tag() && context.panelHost) {
