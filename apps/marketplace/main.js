@@ -1183,8 +1183,8 @@ function TopPicture({ item, large, open }) {
   return h("layer", { span: large ? 2 : 1, background: FAINT, cornerRadius: 10 },
     h("image", { src: item.preview, label: t("preview", { name: item.name }), fit: "cover", cornerRadius: 10,
                  ratio: large ? undefined : PICTURE_RATIO, onClick: open }),
-    h("stack", { inert: true, valign: "end", gap: 0, cornerRadius: 10, padding: large ? "90,22,18,22" : "50,16,13,16",
-                 background: "linear-gradient(#00000000, #D9000000)" },
+    h("stack", { inert: true, valign: "end", gap: 0, cornerRadius: 10, padding: large ? "140,22,18,22" : "80,16,13,16",
+                 background: "linear-gradient(#00000000, #EB000000)" },
       h(Text, { size: large ? 28 : 17, weight: 700, color: "#FFFFFF", maxLines: 1 }, item.name),
       h(Text, { size: large ? 14 : 12, color: "#D9FFFFFF", maxLines: large ? 2 : 1 }, lineOf(item.description))));
 }
