@@ -52,6 +52,7 @@ listening in a new way.
 - Bookmarks 1.1.0 shows its covers, has an entry in the sidebar, and plays a song again from the very second you marked.
 - Listening stats, New releases and Play history write numbers, dates and times as your language does.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.
+- Song panel 1.5.3 no longer says "1 songs in your library".
 
 ### Interface
 
