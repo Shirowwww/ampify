@@ -198,6 +198,10 @@ void StartPageSwap(const std::shared_ptr<WindowContext>& owner, PageMotion how, 
     });
 }
 
+// The opacity of a page that waits to come in. WinUI skips what is under an element at 0: a picture that opened during the
+// wait stayed blank for as long as the page did. This much shows nothing, and is drawn (0.001 is skipped too).
+constexpr double kUnseen = 0.004;
+
 void SwapApplePage(const std::shared_ptr<WindowContext>& owner, PageMotion how) {
     WindowContext& context = *owner;
     std::uint64_t run = ++context.swapRun;
@@ -206,8 +210,8 @@ void SwapApplePage(const std::shared_ptr<WindowContext>& owner, PageMotion how) 
         StartPageSwap(owner, how, run);
         return;
     }
-    if (context.pageHeader) context.pageHeader.Opacity(0);
-    page.Opacity(0);
+    if (context.pageHeader) context.pageHeader.Opacity(kUnseen);
+    page.Opacity(kUnseen);
     // The swap begins once, from the first frame drawn after the page loaded or, should that frame never come (a
     // window that stays minimised), from the timer: a page left hidden would still take the clicks over Apple's.
     struct Wait {

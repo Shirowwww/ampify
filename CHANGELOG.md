@@ -101,6 +101,7 @@ listening in a new way.
 - In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
 - Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put
   in order line up.
+- Pictures of an Ampify page no longer stay blank when you open it from a page of Apple Music.
 - The Repeat button no longer stays red once it is off.
 
 ### Marketplace
