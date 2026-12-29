@@ -16,6 +16,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 
+#include <functional>
 #include <mutex>
 #include <string_view>
 #include <utility>
@@ -43,6 +44,7 @@ using Inspectables = winrt::Windows::Foundation::Collections::IVector<winrt::Win
 enum Ordered { kPlaybar, kSidebarAdded, kOrderedCount };
 constexpr const wchar_t* kPanelNames[kOrderedCount] = {apple_ui::wide::kToggleButtons, own_ui::kSidebarEntries};
 constexpr std::string_view kAmpifyPrefix = own_ui::kPrefix;
+constexpr std::string_view kPlaybarMoreKey = "AMPIFY_ampify_playbar-more";  // MakePlaybarMore
 constexpr std::size_t kSearchLimit = 4000;
 constexpr std::size_t kLabelSearchLimit = 30;
 constexpr int kSearchEvery = 4;  // keep passes between two searches while the panel is missing
@@ -55,6 +57,7 @@ std::vector<std::string> g_appleSidebar;           // the sidebar's keys before 
 struct Kept {
     winrt::weak_ref<controls::Panel> panels[kOrderedCount];
     int ticks[kOrderedCount] = {};
+    std::function<void()> playbarMoved;
 };
 
 Kept& State() {
@@ -144,7 +147,7 @@ std::vector<OrderEntry> SidebarEntries() noexcept {
             const std::string key = EntryKey(item);
             if (key.empty()) continue;  // nothing stable to write it with
             std::string label = ItemLabel(item);
-            entries.push_back({key, label.empty() ? key : label});
+            entries.push_back({key, label.empty() ? key : label, item});
         }
     } catch (...) {
     }
@@ -162,9 +165,9 @@ std::vector<OrderEntry> EntriesOf(Ordered which, bool ampifyOnly) noexcept {
         if (!panel) return entries;
         for (const xaml::UIElement& child : panel.Children()) {
             std::string key = ButtonKey(child);
-            if (ampifyOnly && !key.starts_with(kAmpifyPrefix)) continue;
+            if (key == kPlaybarMoreKey || (ampifyOnly && !key.starts_with(kAmpifyPrefix))) continue;
             std::string label = ButtonsLabel(child);
-            entries.push_back({key, label.empty() ? key : label});
+            entries.push_back({key, label.empty() ? key : label, child.try_as<xaml::FrameworkElement>()});
         }
     } catch (...) {
     }
@@ -189,6 +192,7 @@ void KeepOrder(Ordered which) noexcept {
             std::lock_guard<std::mutex> lock(g_mutex);
             wanted = g_wanted[which].empty() ? g_first[which] : g_wanted[which];
         }
+        std::erase(wanted, kPlaybarMoreKey);  // always last (FoldPlaybarButtons)
         if (wanted.empty()) return;
         Kept& state = State();
         controls::Panel panel = PanelOf(which, state.ticks[which]++ % kSearchEvery == 0);
@@ -218,6 +222,7 @@ void KeepOrder(Ordered which) noexcept {
             if (!children.IndexOf(items[order[place]], now) || now == place) continue;
             children.Move(now, place);
         }
+        if (which == kPlaybar && state.playbarMoved) state.playbarMoved();
     } catch (...) {
         // The panel left the tree for a moment: the next pass finds it again.
     }
@@ -233,6 +238,7 @@ void SetSidebarAddedOrder(std::vector<std::string> keys) noexcept { SetOrder(kSi
 
 void KeepPlaybarOrder() noexcept { KeepOrder(kPlaybar); }
 void KeepSidebarAddedOrder() noexcept { KeepOrder(kSidebarAdded); }
+void OnPlaybarMoved(std::function<void()> act) { State().playbarMoved = std::move(act); }
 
 void NoteSidebarOrder(const std::vector<std::string>& keys) noexcept {
     std::lock_guard<std::mutex> lock(g_mutex);

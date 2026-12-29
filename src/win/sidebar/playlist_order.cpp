@@ -84,6 +84,13 @@ std::string NameOf(const IInspectable& item) {
     return {};
 }
 
+// The character Apple shows for "All Playlists" or "Favourite Songs"; empty for a playlist with a cover.
+std::string SymbolOf(const IInspectable& item) {
+    rt::Ref model(winrt::detach_abi(item.as<winrt::Windows::Foundation::IUnknown>()));
+    rt::Ref entry;
+    return rt::Query(model, rt::GuidOf(amp::kIidSidebarItem), entry) ? rt::ReadString(entry, amp::slot::kSidebarItemIcon) : std::string();
+}
+
 std::vector<std::string> NamesOf(const Items& items) {
     std::vector<std::string> names;
     for (const IInspectable& item : items) names.push_back(NameOf(item));
@@ -132,8 +139,9 @@ std::vector<OrderEntry> PlaylistEntries() noexcept {
     try {
         Items items = AppleList(TheState());
         if (!items) return entries;
-        for (const std::string& name : NamesOf(items)) {
-            if (!name.empty()) entries.push_back({name, name});
+        for (const IInspectable& item : items) {
+            const std::string name = NameOf(item);
+            if (!name.empty()) entries.push_back({name, name, nullptr, item, SymbolOf(item)});
         }
     } catch (...) {
         // The sidebar may be between two lists: the settings page shows none this time.

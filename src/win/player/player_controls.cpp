@@ -754,6 +754,22 @@ media::ImageSource QueueArtworkImage(uint64_t itemId, double pixels) noexcept {
     }
 }
 
+media::ImageSource SidebarItemImage(const winrt::Windows::Foundation::IInspectable& item, double pixels) noexcept {
+    try {
+        if (!item) return nullptr;
+        rt::Ref model(winrt::detach_abi(item.as<winrt::Windows::Foundation::IUnknown>()));
+        rt::Ref entry, object, artwork;
+        if (!rt::Query(model, rt::GuidOf(amp::kIidSidebarItem), entry) ||
+            FAILED(rt::CallSlot(entry, amp::slot::kSidebarItemArtwork, object.Put())) || !object ||
+            !rt::Query(object, rt::GuidOf(amp::kIidArtwork), artwork)) {
+            return nullptr;
+        }
+        return BrokerImage(artwork, pixels);
+    } catch (...) {
+        return nullptr;
+    }
+}
+
 std::string PlayingCatalogId() noexcept {
     try {
         rt::Ref item = PlayingItem();

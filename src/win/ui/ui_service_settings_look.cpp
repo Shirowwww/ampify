@@ -693,7 +693,7 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     hosts->snippets.Spacing(4);
     controls::StackPanel snippets = AddSettingsGroup(shared, *nav, "Snippets", "look.snippets", "look.snippetsHelp");
     hosts->snippetRow = AddSettingsRow(*nav, snippets, hosts->snippets, {});
-    AddOrderRows(shared, *nav, AddSettingsGroup(shared, *nav, "Order", "order.title", ""));
+    AddOrderGroup(shared, *nav);
     FillLook(shared, nav, *hosts);
 }
 

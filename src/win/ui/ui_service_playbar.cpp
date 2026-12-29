@@ -5,6 +5,7 @@
 
 #include "ui_service_detail.hpp"
 #include "../../core/ui_render/apple_symbols.hpp"
+#include "../sidebar/user_order.hpp"
 #include "../xaml/xaml_ending.hpp"
 
 namespace ampify::win::ui_service_detail {
@@ -502,10 +503,13 @@ void FoldPlaybarButtons(const UiEventSink& sink, const std::shared_ptr<WindowCon
         return;
     }
     if (!context->playbarMore) context->playbarMore = MakePlaybarMore(buttons.front()->button, sink, context);
+    // At the end of the bar, where the board of the settings page draws it, whatever came after it since.
     std::uint32_t index = 0;
     if (!toggles.Children().IndexOf(context->playbarMore, index)) {
         RemoveFromParent(context->playbarMore);
         toggles.Children().Append(context->playbarMore);
+    } else if (index + 1 < toggles.Children().Size()) {
+        toggles.Children().Move(index, toggles.Children().Size() - 1);
     }
     context->playbarMore.Visibility(xaml::Visibility::Visible);
 }
@@ -691,6 +695,7 @@ void FollowSongRoom(UiService::Shared& shared, const std::shared_ptr<WindowConte
     auto sized = [update](IInspectable const&, xaml::SizeChangedEventArgs const&) noexcept { update(); };
     song.SizeChanged(sized);
     togglesElement.SizeChanged(sized);
+    OnPlaybarMoved(update);  // other buttons are then the last ones, for the "More" menu
     // The window growing moves the toggles without resizing them: the bar's own size says so.
     if (auto bar = media::VisualTreeHelper::GetParent(togglesElement).try_as<xaml::FrameworkElement>()) {
         bar.SizeChanged(sized);

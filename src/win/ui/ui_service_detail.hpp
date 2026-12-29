@@ -85,6 +85,8 @@
 
 namespace ampify::win {
 
+class OrderBoard;  // order_board.hpp
+
 namespace ui_service_detail {
 
 namespace xaml = winrt::Microsoft::UI::Xaml;
@@ -534,6 +536,7 @@ struct SettingsNav {
     std::vector<Group> groups;
     std::vector<Pane> panes;
     std::shared_ptr<LookTab> look;                // the Look tab's scene and choices
+    std::shared_ptr<OrderBoard> order;            // the board of the Order group, whose handlers hold it weakly
     std::map<std::string, std::size_t> rowOfKey;  // the row of each of Ampify's own settings, by settings.txt key
     controls::AutoSuggestBox search{nullptr};
     controls::NavigationView tabs{nullptr};
@@ -718,8 +721,8 @@ controls::Button PlainButton();
 controls::TextBlock ReachLine(UiService::Shared& shared);
 // ui_service_backup.cpp
 void AddBackupRow(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows);
-// ui_service_order.cpp: the order of the sidebar's entries and of the playback bar's right buttons (user_order.cpp).
-void AddOrderRows(UiService::Shared& shared, SettingsNav& nav, const controls::StackPanel& rows);
+// ui_service_order.cpp: the Order group, a small Apple Music whose entries and buttons are dragged to their places.
+void AddOrderGroup(UiService::Shared& shared, SettingsNav& nav);
 void ShowSettingsState(UiService::Shared& shared, SettingsNav& nav, bool animate);
 
 // ui_service_panels.cpp
@@ -774,6 +777,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
                    const xaml::DependencyObject& content);
 
 // ui_service_sidebar.cpp
+xaml::FrameworkElement SidebarIcon(const UiControl& control, bool active);
 void ReleaseSidebarHost(WindowContext& context);
 void PlaceSidebarItem(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context, PlacedControl& placed,
                       const UiControl& control);

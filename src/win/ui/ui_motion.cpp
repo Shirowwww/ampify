@@ -61,6 +61,23 @@ void Enter(const xaml::UIElement& element, float rise, std::chrono::milliseconds
     }
 }
 
+void Slide(const xaml::UIElement& element, float dx, float dy, std::chrono::milliseconds duration) noexcept {
+    try {
+        if (!element || !MotionAllowed()) return;
+        comp::Visual visual = xaml::Hosting::ElementCompositionPreview::GetElementVisual(element);
+        xaml::Hosting::ElementCompositionPreview::SetIsTranslationEnabled(element, true);
+        comp::Compositor compositor = visual.Compositor();
+        comp::Vector3KeyFrameAnimation slide = compositor.CreateVector3KeyFrameAnimation();
+        slide.SetVector3Parameter(L"from", float3{dx, dy, 0});
+        slide.InsertExpressionKeyFrame(0, L"this.StartingValue + from");
+        slide.InsertKeyFrame(1, float3{0, 0, 0}, Easing(compositor));
+        slide.Duration(duration);
+        visual.StartAnimation(L"Translation", slide);
+    } catch (...) {
+        // Called from handlers inside Apple Music's XAML frame: nothing may escape.
+    }
+}
+
 namespace {
 
 constexpr std::chrono::milliseconds kLoaded{220};  // a picture showing once it is loaded

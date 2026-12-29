@@ -19,6 +19,7 @@
 
 #include "../sidebar/sidebar_selection.hpp"
 #include "../sidebar/user_order.hpp"
+#include "tree_search.hpp"
 #include "xaml_ending.hpp"
 #include "xaml_backend_detail.hpp"
 
@@ -163,6 +164,26 @@ void GiveSelectionBack(const controls::NavigationView& navigation) noexcept {
     }
 }
 
+// WinUI makes a moved entry again as for the open pane, whose margins cut its icon in the folded one: the state it gives
+// the entries as the pane folds is put on again.
+void FoldEntriesAgain(const controls::NavigationView& navigation) noexcept {
+    try {
+        if (navigation.IsPaneOpen() || navigation.DisplayMode() == controls::NavigationViewDisplayMode::Minimal) return;
+        for (const Inspectables& items : {navigation.MenuItems(), navigation.MenuItemsSource().try_as<Inspectables>()}) {
+            if (!items) continue;
+            for (const auto& entry : items) {
+                const auto presenter = FindDepthFirstNamed<controls::Control>(ShownEntry(navigation, entry),
+                                                                              L"NavigationViewItemPresenter", 3);
+                if (!presenter) continue;
+                xaml::VisualStateManager::GoToState(presenter, L"NotClosedCompactAndTopLevelItem", false);
+                xaml::VisualStateManager::GoToState(presenter, L"ClosedCompactAndTopLevelItem", false);
+            }
+        }
+    } catch (...) {
+        // The sidebar left the window meanwhile.
+    }
+}
+
 // WinUI shows a moved group open but without its entries until it is closed and opened again. Each step waits for the
 // layout of the one before. Opening a group empties the ones inside it the same way: they go second, once it is open.
 void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
@@ -171,6 +192,7 @@ void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
     Round().waiting = TryEnqueueUi(
         navigation.DispatcherQueue(), winrt::Microsoft::UI::Dispatching::DispatcherQueuePriority::Low, [navigation] {
             Round().waiting = false;
+            FoldEntriesAgain(navigation);
             CloseForNow(OuterGroups(navigation, true));
             NextInRound(navigation, [navigation] {
                 OpenAgain(OuterGroups(navigation, false));
@@ -178,6 +200,7 @@ void RefillGroupsAfterMove(const controls::NavigationView& navigation) {
                     RefillInnerGroups(navigation, [navigation] { return OuterGroups(navigation, true); }, [navigation] {
                         GiveSelectionBack(navigation);
                         RefillClosedGroupsOnceOpened(navigation);
+                        FoldEntriesAgain(navigation);
                     });
                 });
             });

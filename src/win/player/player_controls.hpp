@@ -52,6 +52,9 @@ long long ReadLyricsLineStart() noexcept;
 winrt::Microsoft::UI::Xaml::Media::ImageSource PlayingArtworkSource(double pixels) noexcept;
 // The same for the queue entry whose PlayQueueItemID is `itemId` (AppleArtworkSource), or null. Interface thread only.
 winrt::Microsoft::UI::Xaml::Media::ImageSource QueueArtworkImage(uint64_t itemId, double pixels) noexcept;
+// The same for the cover of a playlist of the sidebar (Apple's SidebarItem), or null.
+winrt::Microsoft::UI::Xaml::Media::ImageSource SidebarItemImage(const winrt::Windows::Foundation::IInspectable& item,
+                                                                double pixels) noexcept;
 // The catalog id (AdamId, digits) of the song playing, empty for a file that is not in the catalog. Interface thread only.
 std::string PlayingCatalogId() noexcept;
 // The song playing as Apple carries songs dragged or copied from its lists (SerializeContentDescriptors), library

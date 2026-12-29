@@ -15,7 +15,12 @@ listening in a new way.
 - Back up everything to one file, and put it back in one click: settings, themes and extensions, and now your play
   history, statistics and bookmarks too. It is in the Advanced tab, with an Undo. Sign-ins and tokens stay on your PC.
 - Reset, Reset all and Import of an element's settings can be undone.
-- A setting can be a keyboard shortcut: click it, press the keys. Escape cancels, Delete clears.
+- A setting can be a keyboard shortcut: click it, press the keys. Escape cancels, Delete clears. Keys that another
+  setting already has are refused, with its name.
+- Put the sidebar, your playlists and the playback bar's buttons in your own order on a small drawing of Apple Music, with
+  its icons: the sidebar down the left, the buttons along the bottom. Drag one, or move it with the arrow keys, and Apple
+  Music follows at once. What the bar has no room for is in its "…" menu. One button gives Apple's order back.
+- The icons of the folded sidebar stay whole after you move an entry. They were cut on the right.
 - The first time Apple Music opens with Ampify, you pick its look from pictures: Apple's own or one of five themes, with a
   larger preview beside them.
 
@@ -42,6 +47,10 @@ listening in a new way.
   the title and the content, `--popup-background` colors the panels that float over the pages, `--card-background` lets a
   snippet color the cards, and `--art-surface` is the cover's color toned down for reading.
 - Lyrics style 1.2.0 can brighten the lines around the one being sung, which Apple Music draws very faint.
+- What stands out over a page, such as a slider's thumb, takes the theme's lightest color. It stayed grey or white.
+- Fluent in light, with the moving background of Artwork colours: the pages stay light when you come from a dark theme.
+  They turned grey until the window was resized.
+- For theme makers: a see-through window on Windows' material gives its solid color as `--window-base`.
 - Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
   opened again.
 

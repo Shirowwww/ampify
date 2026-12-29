@@ -164,6 +164,7 @@ inline constexpr char kIidTitledComponent[] = "29691940-53DC-5C20-942F-29EB78F38
 inline constexpr char kIidContentDescriptorDriven[] = "0DB3EB30-B156-5201-AC4A-1326648C307B";  // CommonModels.
 inline constexpr char kIidContentDescriptor[] = "659506EB-E228-5A4A-B8A4-0AF7125FB4E5";        // CommonModels.
 inline constexpr char kIidLockup[] = "9FE979C2-14FE-57AF-AF3A-5A23505F16FF";                   // CommonModels.ILockup
+inline constexpr char kIidSidebarItem[] = "AE303922-AC4F-5E53-9E2A-4430974E2E6A";              // CommonModels, 1.1795
 
 // Collections of a given element type. A parameterized interface's identifier is the UUID version 5 of its signature
 // in the WinRT namespace 11F47AD5-7B73-42C0-ABAE-878B1E16ADEE: in Python, uuid.uuid5(namespace,
@@ -339,6 +340,9 @@ inline constexpr int kQueueItemSubtitle = 7;
 inline constexpr int kQueueItemDuration = 10;
 // CommonModels.ILockup, which PlayQueueItem implements.
 inline constexpr int kLockupArtwork = 6;
+// CommonModels.ISidebarItem: the character of Apple's font an entry has for icon, or its cover (a playlist).
+inline constexpr int kSidebarItemIcon = 6;
+inline constexpr int kSidebarItemArtwork = 28;
 inline constexpr int kTitledTitle = 6;
 inline constexpr int kDrivenContentDescriptor = 6;
 inline constexpr int kDescriptorAdamId = 21;
@@ -424,6 +428,8 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.Services.CommonModels.IPlayQueueItem", "get_Subtitle", slot::kQueueItemSubtitle},
     {"AMP.Services.CommonModels.IPlayQueueItem", "get_Duration", slot::kQueueItemDuration},
     {"AMP.Services.CommonModels.ILockup", "get_Artwork", slot::kLockupArtwork},
+    {"AMP.Services.CommonModels.ISidebarItem", "get_Icon", slot::kSidebarItemIcon},
+    {"AMP.Services.CommonModels.ISidebarItem", "get_Artwork", slot::kSidebarItemArtwork},
     {"AMP.Services.CommonModels.ITitledComponent", "get_Title", slot::kTitledTitle},
     {"AMP.Services.CommonModels.IContentDescriptorDriven", "get_ContentDescriptor", slot::kDrivenContentDescriptor},
     {"AMP.Services.CommonModels.IContentDescriptor", "get_AdamId", slot::kDescriptorAdamId},

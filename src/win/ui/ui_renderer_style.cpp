@@ -264,6 +264,15 @@ void DrawAsApple(const controls::FontIcon& icon, const IconLook& look) {
     icon.Glyph(winrt::hstring(units, 2));
 }
 
+xaml::FrameworkElement MakeAppleSymbol(const std::string& symbol, const IconLook& look) {
+    if (symbol.empty() || !HasAppleIconFont()) return nullptr;
+    auto icon = MakeIcon(symbol, look.size, L"TextFillColorPrimaryBrush").try_as<controls::FontIcon>();
+    if (!icon) return nullptr;
+    icon.FontWeight(winrt::Windows::UI::Text::FontWeight{look.weight});
+    icon.FontFamily(media::FontFamily(kAppleIconFont));
+    return icon;
+}
+
 xaml::FrameworkElement MakeButtonIcon(const std::string& icon, const wchar_t* brushKey, const IconLook& look) {
     xaml::FrameworkElement element = MakeIcon(icon, look.size, brushKey);
     if (auto glyph = element.try_as<controls::FontIcon>()) DrawAsApple(glyph, look);

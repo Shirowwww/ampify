@@ -7,15 +7,22 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include <functional>
 #include <string>
 #include <vector>
 
+#include <winrt/Microsoft.UI.Xaml.h>
+
 namespace ampify::win {
 
-// An entry as the settings page lists it: its key (what the order is written with) and what it says.
+// An entry as the settings page shows it: its key (what the order is written with), what it says, and where its icon
+// comes from: the entry itself, or Apple's model of a playlist, which the sidebar draws only once in sight.
 struct OrderEntry {
     std::string key;
     std::string label;
+    winrt::Microsoft::UI::Xaml::FrameworkElement element{nullptr};
+    winrt::Windows::Foundation::IInspectable playlist{nullptr};
+    std::string symbol;  // the playlist's icon when it has one instead of a cover: a character of Apple's font
 };
 
 // The top-level entries of the sidebar, as they stand now. Key: the x:Name, else Apple's AutomationId.
@@ -33,6 +40,8 @@ std::vector<OrderEntry> SidebarAddedEntries() noexcept;
 // them in the main window. With no order, a pass puts back the one the children had, if it had moved them.
 void SetPlaybarOrder(std::vector<std::string> keys) noexcept;
 void KeepPlaybarOrder() noexcept;
+// `act` runs each time KeepPlaybarOrder moved a button: the bar keeps its size, so nothing else tells it.
+void OnPlaybarMoved(std::function<void()> act);
 void SetSidebarAddedOrder(std::vector<std::string> keys) noexcept;
 void KeepSidebarAddedOrder() noexcept;
 

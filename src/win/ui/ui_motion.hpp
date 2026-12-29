@@ -27,6 +27,11 @@ inline constexpr float kRise = 8;                         // how far content com
 void Enter(const winrt::Microsoft::UI::Xaml::UIElement& element, float rise = kRise,
            std::chrono::milliseconds duration = kSwitch) noexcept;
 
+// `element` was just given another place: it comes to it from `dx`, `dy` away, where it stood. A move that starts before
+// the last one ended goes on from where the element shows.
+void Slide(const winrt::Microsoft::UI::Xaml::UIElement& element, float dx, float dy,
+           std::chrono::milliseconds duration = kSwitch) noexcept;
+
 // The arrival of a node of an extension (its `enter`, or a rise for what a page adds while it is open). On the element's
 // own properties rather than its hand-out visual, which would make a later `scale` of the node throw.
 void Arrive(const winrt::Microsoft::UI::Xaml::FrameworkElement& element, const uirender::Entrance& entrance) noexcept;

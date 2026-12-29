@@ -85,8 +85,6 @@ void ReleaseSidebarHost(WindowContext& context) {
     context.sidebarOriginal = nullptr;
 }
 
-namespace {
-
 // The icon of a sidebar entry, in the text brush like Apple Music's own icons (the Marketplace gives Ampify's logo as
 // an SVG), or in the accent while the entry is on.
 xaml::FrameworkElement SidebarIcon(const UiControl& control, bool active) {
@@ -105,6 +103,8 @@ xaml::FrameworkElement SidebarIcon(const UiControl& control, bool active) {
     icon.VerticalAlignment(xaml::VerticalAlignment::Center);
     return icon;
 }
+
+namespace {
 
 // The inside of a sidebar entry: the icon and the label, and a bar at the left edge like Apple Music's own selected item.
 // An entry that is on takes the accent colour. The icon is drawn again with the colour, so a state change rebuilds it.

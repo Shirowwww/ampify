@@ -120,11 +120,15 @@ winrt::Windows::Foundation::IInspectable LoadKitXaml(const std::wstring& text) n
 // An icon from SVG text (Path shapes filled with the theme brush `brushKey`) or a glyph (FontIcon), or null.
 winrt::Microsoft::UI::Xaml::FrameworkElement MakeIconElement(const std::string& icon, double size, const wchar_t* brushKey);
 
-// How Apple draws the icon of a button: its size, and the weight of its strokes.
+// How Apple draws an icon: its size, and the weight of its strokes.
 struct IconLook {
     double size = 16;
     std::uint16_t weight = 600;  // most of Apple's buttons (1.1795)
 };
+
+// A character of Apple's own icon font (its models give their icons so), in the text's colour, or null when this Apple
+// Music does not ship the font.
+winrt::Microsoft::UI::Xaml::FrameworkElement MakeAppleSymbol(const std::string& symbol, const IconLook& look);
 
 // The look of the icon `button` shows, the default one when it has none.
 IconLook IconLookOf(const winrt::Microsoft::UI::Xaml::DependencyObject& button);
