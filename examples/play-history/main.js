@@ -346,7 +346,10 @@ function playsNow(entry) {
   return Boolean(track) && entry === entries[0] && entry.title === cut(track.title) && entry.artist === cut(track.artist);
 }
 
-const NEXT_LOOK = { next: "\uE710", queued: "\uE73E", refused: "\uE783" };  // Add, CheckMark, Error in Segoe Fluent Icons
+// A list with its first line about to play: a plus would say "add to the library", as in Apple Music.
+const NEXT_ICON = '<svg viewBox="0 0 24 24"><path d="M3 4.4v6.2a.6.6 0 0 0 .92.5l4.8-3.1a.6.6 0 0 0 0-1l-4.8-3.1a.6.6 0 0 0-.92.5z' +
+  'M12 6.6h8a.9.9 0 0 1 0 1.8h-8a.9.9 0 0 1 0-1.8zM4 13.1h16a.9.9 0 0 1 0 1.8H4a.9.9 0 0 1 0-1.8zM4 18.6h16a.9.9 0 0 1 0 1.8H4a.9.9 0 0 1 0-1.8z"/></svg>';
+const NEXT_LOOK = { next: NEXT_ICON, queued: "\uE73E", refused: "\uE783" };  // CheckMark, Error in Segoe Fluent Icons
 
 // Puts the song right after the one playing, and says for a moment whether Apple Music took it.
 function NextButton({ entry }) {
