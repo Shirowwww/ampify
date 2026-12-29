@@ -57,6 +57,7 @@
 #include "../../core/base/i18n.hpp"
 #include "../../core/ui/page_history.hpp"
 #include "../../core/ui/panel_radius.hpp"
+#include "../../core/ui/sidebar_entry.hpp"
 #include "../../core/base/json.hpp"
 #include "../../core/base/settings.hpp"
 #include "../../core/ui/song_room.hpp"
@@ -415,7 +416,8 @@ struct WindowContext : WindowContent, std::enable_shared_from_this<WindowContext
     // (FitFoldedList).
     winrt::weak_ref<controls::ScrollViewer> sidebarScroll;
     winrt::event_token sidebarScrollSize{};
-    double sidebarEntryCut = 0;
+    EntryCut sidebarEntryCut;
+    bool foldedListQueued = false;  // FitFoldedList waits for the layout pass to end
     std::set<std::string> closedPanels;
     std::optional<PageRoute> route;
     bool pageClosed = false;

@@ -8,6 +8,7 @@
 #include "../../core/kit/kit_layout.hpp"
 #include "../../core/ui/sidebar_entry.hpp"
 #include "../../core/ui/sidebar_hold.hpp"
+#include "../xaml/xaml_ending.hpp"
 
 #include <limits>
 
@@ -44,7 +45,7 @@ void StopFollowingSidebarPane(WindowContext& context) {
     }
     context.sidebarScroll = winrt::weak_ref<controls::ScrollViewer>{nullptr};
     context.sidebarScrollSize = {};
-    context.sidebarEntryCut = 0;
+    context.sidebarEntryCut = {};
     context.sidebarNavigation = winrt::weak_ref<controls::NavigationView>{nullptr};
     context.sidebarAppleIcon = winrt::weak_ref<xaml::FrameworkElement>{nullptr};
     context.sidebarPaneToken = 0;
@@ -389,16 +390,37 @@ void FitFoldedList(WindowContext& context) {
         // The content's own height: the extent stretches to the viewport, and would never show a spare.
         auto content = scroll.Content().try_as<xaml::UIElement>();
         const double room = scroll.ViewportHeight() - (content ? content.DesiredSize().Height : 0);
-        each = ampify::EntryCutEach(context.sidebarEntryCut * entries.size(), std::max(0.0, -room), std::max(0.0, room),
-                                    static_cast<int>(entries.size()), kMaxEntryCut);
+        const int count = static_cast<int>(entries.size());
+        const double wanted = ampify::EntryCutEach(context.sidebarEntryCut.Each() * count, std::max(0.0, -room),
+                                                   std::max(0.0, room), count, kMaxEntryCut);
+        each = context.sidebarEntryCut.Settle(wanted, navigation.ActualHeight(), count);
+    } else {
+        context.sidebarEntryCut = {};
     }
-    context.sidebarEntryCut = each;
     for (PlacedControl* placed : entries) {
         const double height = placed->button.Height();
         const double full = std::isfinite(height) ? height : kEntryHeight;
         const double wanted = each > 0 ? full - each : std::numeric_limits<double>::infinity();
         if (placed->button.MaxHeight() != wanted) placed->button.MaxHeight(wanted);
     }
+}
+
+// Fits the list once the layout pass is over. Within the pass its heights are not yet those of the step just taken: at
+// some window heights the entries went back and forth until WinUI ended Apple Music for a layout cycle, at each start.
+void QueueFoldedList(const std::shared_ptr<WindowContext>& context) {
+    if (context->foldedListQueued || !context->dispatcher) return;
+    WeakContext weakContext = context;
+    context->foldedListQueued =
+        TryEnqueueUi(context->dispatcher, dispatching::DispatcherQueuePriority::Low, [weakContext]() noexcept {
+            try {
+                auto live = weakContext.lock();
+                if (!live) return;
+                live->foldedListQueued = false;
+                FitFoldedList(*live);
+            } catch (...) {
+                // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+            }
+        });
 }
 
 // The pane opened, folded or changed mode: every entry of the list follows it at once, not at the next walk.
@@ -447,7 +469,7 @@ void FollowSidebarPane(const WeakShared& weakShared, const std::shared_ptr<Windo
         context->sidebarScroll = winrt::make_weak(scroll);
         context->sidebarScrollSize = scroll.SizeChanged([weakContext](IInspectable const&, xaml::SizeChangedEventArgs const&) noexcept {
             try {
-                if (auto live = weakContext.lock()) FitFoldedList(*live);
+                if (auto live = weakContext.lock()) QueueFoldedList(live);
             } catch (...) {
                 // A handler runs inside Apple Music's XAML frame: nothing may escape it.
             }

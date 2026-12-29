@@ -74,6 +74,8 @@ listening in a new way.
   sidebar opened.
 - After Cupertino's bar at the bottom, another theme gets its whole song display: it stayed narrow until a restart.
 - In a narrow window, the volume button is whole again: the song's display covered half of it.
+- Apple Music no longer closes by itself at start with a folded sidebar, several Ampify pages in it and a window of an
+  unlucky height. Ampify then stayed off, taken for the cause of the crash, which it was.
 - In a narrow window, the sidebar opens on Ampify's pages: it closed as soon as it opened.
 - Settings: a search no longer leaves the lines between the groups it hides, a failed export says so, and the lists you put
   in order line up.

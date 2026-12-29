@@ -109,6 +109,23 @@ TEST_CASE(SidebarEntry_CutNeverPassesItsLimitOrNeedsNoEntry) {
     CHECK(ampify::EntryCutEach(0, 20, 0, 0, 8) == 0);
 }
 
+TEST_CASE(SidebarEntry_CutSettlesWhenItsMeasuresGoBackAndForth) {
+    ampify::EntryCut cut;
+    int changes = 0;
+    for (int i = 0; i < 100; i++) {
+        const double before = cut.Each();
+        if (cut.Settle(i % 2 ? 0 : 4, 720, 5) != before) changes++;
+    }
+    CHECK(changes < 10);
+    CHECK(cut.Each() == 4);
+}
+
+TEST_CASE(SidebarEntry_CutIsGivenBackAgainInAnotherWindowHeight) {
+    ampify::EntryCut cut;
+    for (int i = 0; i < 20; i++) cut.Settle(i % 2 ? 0 : 4, 720, 5);
+    CHECK(cut.Settle(0, 900, 5) == 0);
+}
+
 TEST_CASE(SidebarEntry_LayoutChangesWhenTheIconShiftChanges) {
     CHECK(ampify::EntryLayoutChanged({false, false, 40, 0}, {false, false, 40, 1.5}));
     CHECK(!ampify::EntryLayoutChanged({true, false, kAuto, 1.5}, {true, false, kAuto, 1.5}));

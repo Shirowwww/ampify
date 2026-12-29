@@ -35,6 +35,32 @@ inline double EntryCutEach(double cutNow, double deficit, double spare, int entr
     return std::min(maxCut, std::ceil(wanted / entries));
 }
 
+// What each entry gives back now, held steady. WinUI only estimates the height of the items it has not drawn yet, so
+// the cut asked for can go up and down in a window that does not move. For one window height and number of entries it
+// is given back kCutReturns times, then it only grows: it always settles.
+class EntryCut {
+public:
+    static constexpr int kCutReturns = 3;
+
+    double Each() const { return each_; }
+
+    double Settle(double wanted, double windowHeight, int entries) {
+        if (windowHeight != windowHeight_ || entries != entries_) {
+            windowHeight_ = windowHeight;
+            entries_ = entries;
+            returns_ = 0;
+        }
+        if (wanted < each_ && ++returns_ > kCutReturns) return each_;
+        return each_ = wanted;
+    }
+
+private:
+    double each_ = 0;
+    double windowHeight_ = 0;
+    int entries_ = 0;
+    int returns_ = 0;
+};
+
 // What an entry's button shows: the pane state, whether it is on, its width (NaN when open, the width is automatic),
 // and how far its icon is moved onto Apple's axis.
 struct EntryLayout {
