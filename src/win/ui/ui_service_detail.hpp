@@ -493,6 +493,7 @@ struct SettingsFold {
     controls::Expander expander{nullptr};
     std::string key;                                 // "<kind>:<id>"
     std::vector<settings_panel::SettingText> texts;  // its name, then each of its settings, for the search
+    xaml::FrameworkElement divider{nullptr};         // the line above it, null for the first of its row
 };
 
 // The tabs and the search of the Ampify page: each tab shows one pane, a pane holds groups (a heading and a card), a

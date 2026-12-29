@@ -84,11 +84,13 @@ void ExportElementSettings(UiService::Shared& shared, const uirender::ModEntry& 
     std::string text = settings_panel::ExportSettings(kind, mod.id, current.settings, ValuesOf(current));
     std::filesystem::path file = shared.kit / "exports" / (kind + "-" + mod.id + ".json");
     if (!SaveText(file, text)) {
-        shared.journal.Write("Settings: could not write " + PathToUtf8(file));
+        std::string failed = i18n::Text("settings.exportFailed", {{"path", PathToUtf8(file)}});
+        shared.journal.Write(failed);
+        say(failed);
         return;
     }
-    if (!CopyText(text)) shared.journal.Write("Settings: the clipboard refused the copy of \"" + mod.id + "\"");
-    std::string done = i18n::Text("settings.exported", {{"id", mod.id}, {"path", PathToUtf8(file)}});
+    std::string done = i18n::Text(CopyText(text) ? "settings.exported" : "settings.exportedOnly",
+                                  {{"name", mod.NameIn(i18n::Language())}, {"path", PathToUtf8(file)}});
     shared.journal.Write(done);
     say(done);
 }
@@ -118,7 +120,7 @@ void ImportElementSettings(UiService::Shared& shared, const uirender::ModEntry& 
         refuse(i18n::Text("settings.importFailed", {{"error", error}}));
         return;
     }
-    std::string done = i18n::Text("settings.imported", {{"id", mod.id}});
+    std::string done = i18n::Text("settings.imported", {{"name", mod.NameIn(i18n::Language())}});
     shared.journal.Write(done);
     refresh(done);
 }

@@ -191,11 +191,14 @@ bool ShowRow(UiService::Shared& shared, SettingsNav::Row& row, const std::string
     bool searching = !query.empty();
     bool own = searching ? Matches(row.text, query) : !row.text.label.empty();
     bool any = own;
+    bool firstFold = true;
     for (SettingsFold& fold : row.folds) {
         bool open = shared.openFolds.contains(fold.key);
         bool shown = !searching || own || AnyMatches(fold.texts, query);
         if (searching && !own && shown) open = true;
         fold.expander.Visibility(Show(shown));
+        if (fold.divider) fold.divider.Visibility(Show(shown && !firstFold));
+        if (shown) firstFold = false;
         if (fold.expander.IsExpanded() != open) fold.expander.IsExpanded(open);
         any = any || shown;
     }

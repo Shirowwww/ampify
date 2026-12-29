@@ -128,7 +128,10 @@ void FollowValues(UiService::Shared& shared, const std::weak_ptr<SettingsCard>& 
     }
 }
 
-// Writes one declared setting from the card (SetElementSetting).
+void SayUnder(SettingsCard& card, const std::string& line);
+
+// Writes one declared setting from the card (SetElementSetting). A failure shows under the card's toolbar: the control
+// keeps what was asked, which settings.txt does not hold.
 void CommitSetting(UiService::Shared& shared, const SettingOwner& owner, const std::string& key, const std::string& value) {
     std::string error;
     const std::string& id = owner.element.id;
@@ -140,6 +143,7 @@ void CommitSetting(UiService::Shared& shared, const SettingOwner& owner, const s
                              AfterWrite(owner.element));
     } else {
         shared.journal.Write("Settings: could not change \"" + id + "\" " + key + ": " + error);
+        if (auto card = owner.card.lock()) SayUnder(*card, i18n::Text("settings.notSaved", {{"error", error}}));
     }
 }
 
@@ -413,12 +417,14 @@ controls::Button ResetButton(UiService::Shared& shared, SettingsCard& card, cons
             pending->erase(key);
             WritePending(*pending);  // the card is filled again from settings.txt, and these sliders go
             std::string error;
+            std::string notice;
             if (uirender::ResetElementValues(owner->kit, kind, id, {key}, error)) {
                 owner->journal.Write("Settings: \"" + id + "\" " + key + " back to its default from the Ampify page");
             } else {
                 owner->journal.Write("Settings: could not reset \"" + id + "\" " + key + ": " + error);
+                notice = i18n::Text("settings.notSaved", {{"error", error}});
             }
-            refresh("");
+            refresh(notice);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
@@ -551,10 +557,10 @@ void ResetAll(UiService::Shared& shared, const uirender::ModEntry& mod, const Se
     std::string error;
     if (!uirender::ResetElementValues(shared.kit, ToString(mod.kind), mod.id, {}, error)) {
         shared.journal.Write("Settings: could not reset \"" + mod.id + "\": " + error);
-        refresh("");
+        refresh(i18n::Text("settings.notSaved", {{"error", error}}));
         return;
     }
-    std::string done = i18n::Text("settings.resetDone", {{"id", mod.id}});
+    std::string done = i18n::Text("settings.resetDone", {{"name", mod.NameIn(i18n::Language())}});
     shared.journal.Write(done);
     refresh(done);
 }

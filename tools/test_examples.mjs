@@ -2627,7 +2627,7 @@ const marketCopy = (id, kind, permissions = [], extra = {}) =>
 // The Marketplace against a fake ampify: each command changes the state `market --json` gives back, as the real one.
 // Its pages open as the kernel opens them: navigating mounts the page anew, and back() is the arrow of the page header.
 function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = {}, language = "en", readmes = {},
-                           fresh = [], bothPages = false, answer = null, held = null } = {}) {
+                           fresh = [], bothPages = false, answer = null, held = null, stored = new Map() } = {}) {
   const react = fakeReact();
   // answer: what `market --json` prints instead of the state. held: the commands wait there, each one a function that
   // lets it end.
@@ -2707,6 +2707,8 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
         show(path);
       },
     },
+    storage: { get: (key, fallback) => (stored.has(key) ? structuredClone(stored.get(key)) : fallback),
+               set: (key, value) => stored.set(key, structuredClone(value)), remove: (key) => stored.delete(key) },
     i18n: fakeI18n(language),  // English unless a test asks for French
     icons: { get: (name) => `<svg data-icon="${name}"/>` },
   };
@@ -2778,6 +2780,42 @@ test("the Marketplace marks an element new in the catalog until its page is open
   await settle();
   buttonIn(page.tree, "Extensions").onClick();
   assert.ok(!textsOf(cardOf(page, "Fresh")).includes("New"), "the mark is gone once opened");
+});
+
+test("the Marketplace does not mark as new what is installed already", async () => {
+  const { page } = fakeMarketplace({ catalog: [marketEntry("fresh", "extension")], fresh: ["fresh"],
+                                     installed: [marketCopy("fresh", "extension", [], { enabled: true })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  assert.ok(!textsOf(cardOf(page, "Fresh")).includes("New"));
+});
+
+test("an element with an update waiting can still be turned off, from its page", async () => {
+  const { world, page } = fakeMarketplace({ catalog: [marketEntry("late", "extension", [], "2.0.0")],
+                                            installed: [marketCopy("late", "extension", [], { enabled: true })] });
+  await settle();
+  buttonIn(page.tree, "Extensions").onClick();
+  openCard(page, "Late");
+  await settle();
+  assert.ok(buttonIn(page.tree, "Update"), "the update keeps the main button");
+  buttonIn(page.tree, "Turn off").onClick();
+  await settle();
+  assert.deepEqual(world.commands, ["extension disable late"]);
+});
+
+test("a search finds a name without its accents, and by its English name", async () => {
+  const { page } = fakeMarketplace({ language: "fr", catalog: [
+    { ...marketEntry("crossfade", "extension"), translations: { fr: { name: "Fondu enchaîné", description: "Mélange deux titres." } } },
+    marketEntry("other", "extension")] });
+  await settle();
+  const search = (text) => {
+    allNodes(page.tree).find((node) => node.type === "textfield").onChange({ value: text });
+    return textsOf(page.tree).includes("Fondu enchaîné");
+  };
+  assert.ok(search("enchaine"));
+  assert.ok(search("MELANGE"));
+  assert.ok(search("crossfade"));
+  assert.ok(!search("equalizer"));
 });
 
 test("the Marketplace labels a number setting on its slider, like the menu of a choice setting", async () => {
@@ -3297,6 +3335,24 @@ test("a search looks in every kind, whatever the tab", async () => {
   allNodes(page.tree).find((node) => node.type === "textfield").onChange({ value: "night" });
   assert.ok(cardOf(page, "Night") && cardOf(page, "Nightcore"));
   assert.ok(!cardOf(page, "Day"));
+});
+
+test("what is tried can still be taken back after Apple Music starts again", async () => {
+  const stored = new Map();
+  const first = fakeMarketplace({ catalog: [marketEntry("night", "theme")], stored });
+  await settle();
+  buttonIn(first.page.tree, "Themes").onClick();
+  openCard(first.page, "Night");
+  await settle();
+  buttonIn(first.page.tree, "Try it").onClick();
+  await settle();
+  const again = fakeMarketplace({ catalog: [marketEntry("night", "theme")], installed: [marketCopy("night", "theme")], theme: "night", stored });
+  await settle();
+  assert.ok(textsOf(again.page.tree).includes("You are trying Night."));
+  buttonIn(again.page.tree, "Undo").onClick();
+  await settle();
+  assert.deepEqual(again.world.commands, ["theme clear", "remove night --yes"]);
+  assert.equal(stored.size, 0);
 });
 
 test("trying an element puts it on, and Undo takes back all of it", async () => {

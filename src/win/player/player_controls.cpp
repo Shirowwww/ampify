@@ -125,13 +125,12 @@ T FindFirst(const xaml::DependencyObject& root) {
     return FindBreadthFirst<T>(root, kSearchLimit, [&](const T& found) { return found != root; });
 }
 
-// On when Apple checks the button or shows its dot ("ShuffleButtonDot", "RepeatButtonDot").
+// On when Apple checks the button or lights its dot (DotLit).
 bool IsOn(const xaml::FrameworkElement& source) {
     if (auto toggle = source.try_as<controls::Primitives::ToggleButton>()) {
         if (auto checked = toggle.IsChecked()) return checked.Value();
     }
-    auto dot = FindNamed(source, std::wstring(source.Name()) + L"Dot");
-    return dot && dot.Visibility() == xaml::Visibility::Visible && dot.Opacity() > 0;
+    return DotLit(FindNamed(source, std::wstring(source.Name()) + L"Dot"));
 }
 
 // The fill of a dot that is a shape with a plain colour, else nothing.
@@ -585,12 +584,6 @@ std::string DescribeRepeat(const xaml::FrameworkElement& button, const controls:
 
 // Apple keeps the repeat button's dot "visible" in every state and only makes its fill transparent while repeat is
 // off (seen on 1.1792: #00FFFFFF off, the accent colour on). A button without such a dot falls back to IsOn.
-bool RepeatOn(const xaml::FrameworkElement& button) {
-    auto dot = FindNamed(button, std::wstring(button.Name()) + L"Dot");
-    if (!DotFill(dot)) return IsOn(button);
-    return DotLit(dot);
-}
-
 
 std::mutex g_volumeProblemLock;
 std::string g_volumeProblem;
@@ -635,7 +628,7 @@ MainPlayerModes ReadMainPlayerModes() noexcept {
                                          : static_cast<unsigned>(glyph[0]);
             }
             bool one = modes.repeatGlyph != 0 && modes.repeatGlyph == kRepeatOneGlyph;
-            modes.repeat = !RepeatOn(repeat) ? 0 : (one ? 2 : 1);
+            modes.repeat = !IsOn(repeat) ? 0 : (one ? 2 : 1);
             modes.detail = DescribeRepeat(repeat, icon);
         }
     } catch (...) {

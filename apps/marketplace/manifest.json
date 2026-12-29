@@ -10,5 +10,5 @@
   "kitApi": "1.0",
   "main": "main.js",
   "icon": "icon.svg",
-  "permissions": ["kit.manage", "ui.page", "ui.sidebar", "ui.window"]
+  "permissions": ["kit.manage", "storage", "ui.page", "ui.sidebar", "ui.window"]
 }

@@ -329,8 +329,10 @@ void FillLook(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav
     hosts.snippets.Children().Clear();
     nav->rows[hosts.snippetRow].folds.clear();
     for (const uirender::ModEntry& snippet : uirender::EnabledSnippetSettings(shared.kit)) {
-        if (hosts.snippets.Children().Size() > 0) hosts.snippets.Children().Append(MakeDivider());
+        const xaml::FrameworkElement divider = hosts.snippets.Children().Size() > 0 ? MakeDivider() : nullptr;
+        if (divider) hosts.snippets.Children().Append(divider);
         hosts.snippets.Children().Append(AddSettingsFold(shared, nav, hosts.snippetRow, snippet, true));
+        nav->rows[hosts.snippetRow].folds.back().divider = divider;
     }
     ShowSettingsState(shared, *nav, false);
     RefreshReach(shared);  // the tab's own rings and pictures too

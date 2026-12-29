@@ -235,7 +235,7 @@ void AddOrderRow(UiService::Shared& shared, SettingsNav& nav, const controls::St
     buttons.VerticalAlignment(xaml::VerticalAlignment::Top);
     auto up = IconButton(shared, kUpGlyph, "order.up", prefix + "Up");
     auto down = IconButton(shared, kDownGlyph, "order.down", prefix + "Down");
-    controls::Button reset;
+    controls::Button reset;  // under the list: beside it, its text set the width of each list's column
     if (shared.probe.button) reset.Style(shared.probe.button);
     reset.Content(winrt::box_value(Wide(i18n::Text(kind.reset))));
     Name(reset, prefix + "Reset", i18n::Text(kind.reset));
@@ -259,13 +259,16 @@ void AddOrderRow(UiService::Shared& shared, SettingsNav& nav, const controls::St
     });
     buttons.Children().Append(up);
     buttons.Children().Append(down);
-    buttons.Children().Append(reset);
 
+    controls::StackPanel moved;
+    moved.Orientation(controls::Orientation::Horizontal);
+    moved.Spacing(8);
+    moved.Children().Append(list);
+    moved.Children().Append(buttons);
     controls::StackPanel control;
-    control.Orientation(controls::Orientation::Horizontal);
     control.Spacing(8);
-    control.Children().Append(list);
-    control.Children().Append(buttons);
+    control.Children().Append(moved);
+    control.Children().Append(reset);
     const std::string label = i18n::Text(kind.label);
     const std::string help = i18n::Text(kind.help);
     AddSettingsRow(nav, rows, SettingsLabelledRow(shared, label, help, control), {label, help});

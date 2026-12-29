@@ -989,9 +989,13 @@ function itemsOf(state) {
   const installed = state.installed.filter((item) => !(item.kind === "app" && item.id === "marketplace"));
   const keyOf = (item) => item.kind + ":" + item.id;
   const copies = new Map(installed.map((item) => [keyOf(item), item]));
-  // The catalog's elements that came since an earlier reading and were not opened yet (ampify market --json).
+  // The catalog's elements that came since an earlier reading and were not opened yet (ampify market --json). What is
+  // installed is known already.
   const fresh = new Set(state.new || []);
-  const items = state.catalog.map((entry) => ({ ...merge(entry, copies.get(keyOf(entry))), fresh: fresh.has(entry.id) }));
+  const items = state.catalog.map((entry) => {
+    const copy = copies.get(keyOf(entry));
+    return { ...merge(entry, copy), fresh: !copy && fresh.has(entry.id) };
+  });
   const listed = new Set(state.catalog.map(keyOf));
   installed.filter((item) => !listed.has(keyOf(item))).forEach((item) => items.push(merge(null, item)));
   return items.sort((a, b) => a.sortName.localeCompare(b.sortName));
@@ -1058,10 +1062,13 @@ function topOf(items) {
   return topKeys.map((key) => items.find((item) => item.key === key)).filter(Boolean);
 }
 
+// Without accents nor case: "theme" finds "Thème". The catalog's English name and description are searched too.
+const plain = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 const matches = (item, search) => {
-  const wanted = search.trim().toLowerCase();
-  return !wanted || [item.name, item.id, item.description, item.author, item.tags.join(" ")]
-    .some((field) => String(field).toLowerCase().includes(wanted));
+  const wanted = plain(search).trim();
+  const source = item.entry || item.installed;
+  return !wanted || [item.name, item.sortName, item.id, item.description, source.description, item.author, item.tags.join(" ")]
+    .some((field) => plain(field).includes(wanted));
 };
 
 // What a card says under the name: the start of the description, up to where it reads as a whole.
@@ -1507,6 +1514,8 @@ function Details({ item, activeTheme, scheme, busy, act, message, trial }) {
   const trying = Boolean(trial) && trial.some((step) => step.key === item.key);
   // Trying is for what can be taken back whole: something not installed yet, or a theme in place of the one in use.
   const canTry = item.installed ? item.installed.valid && item.kind === "theme" && !active && !item.update : true;
+  // An update takes the main button: what is on can still be turned off without it.
+  const canTurnOff = Boolean(item.update) && (item.kind === "theme" ? active : item.installed.enabled);
   const actions = trying ? h(TrialActions, { busy, act }) : h("row", { gap: 8 },
     !item.installed ? null
       : confirm
@@ -1515,6 +1524,8 @@ function Details({ item, activeTheme, scheme, busy, act, message, trial }) {
         : h(ButtonTertiary, { label: t("action.uninstall"), disabled: busy || !removable,
                               tooltip: removable ? "" : t("uninstall.themeFirst"), onClick: () => setConfirm(true) }),
     canTry ? h(Button, { label: t("action.try"), disabled: busy, onClick: () => act.try(item) }) : null,
+    canTurnOff ? h(Button, { label: t("action.turnOff"), disabled: busy,
+                             onClick: item.kind === "theme" ? act.clearTheme : () => act.toggle(item, false) }) : null,
     h(MainAction, { item, activeTheme, busy, act }));
   const heading = h("stack", { gap: 6, grow: true, valign: "center" },
     h(Text, { variant: "title" }, item.name),
@@ -1606,10 +1617,12 @@ const readers = new Set();  // each mounted page hears a new reading: the list i
 const tell = (change) => readers.forEach((read) => read(change));
 
 // What is being tried, in order: each one's key, kind and name, and the ampify commands that take it back (`undo`).
-// Null for nothing.
-let trial = null;
+// Null for nothing. Stored: what is tried stays on when Apple Music closes, and can still be taken back afterwards.
+let trial = Ampify.storage.get("trial", null);
 function setTrial(next) {
   trial = next && next.length ? next : null;
+  if (trial) Ampify.storage.set("trial", trial);
+  else Ampify.storage.remove("trial");
   tell({ trial });
 }
 const triedNames = (steps) => steps.filter((step, index) => step.kind !== "theme" || !steps.slice(index + 1).some((later) => later.kind === "theme"))
