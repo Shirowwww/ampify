@@ -259,7 +259,7 @@
     };
     const start = () => {
       clearInterval(timer);
-      const alone = !picked && !held && inView && !reducedMotion.matches && !document.hidden;
+      const alone = !picked && !held && !stage.dataset.filming && inView && !reducedMotion.matches && !document.hidden;
       if (alone) timer = setInterval(() => show(current + 1), ROTATE_MS);
     };
     const hold = (value) => { held = value; start(); };
@@ -273,6 +273,7 @@
     stage.addEventListener("pointerleave", () => hold(false));
     stage.addEventListener("focusin", () => hold(true));
     stage.addEventListener("focusout", () => hold(false));
+    stage.addEventListener("film", start);
     document.addEventListener("visibilitychange", start);
     reducedMotion.addEventListener("change", start);
     if ("IntersectionObserver" in window) {
@@ -283,6 +284,56 @@
   }
 
   // A silent loop plays while it is on screen; with less motion asked for, its picture stays.
+  // The film takes the place of the theme shown, and gives it back at its end, on Close, Escape or a theme picked. It is
+  // loaded only when asked for; without this script its link opens the file.
+  function initFilm(link) {
+    const stage = document.getElementById("film");
+    const frame = stage && stage.querySelector(".window");
+    if (!frame) return;
+    let shown = null;
+    const change = (filming) => {
+      if (filming) stage.dataset.filming = "1";
+      else delete stage.dataset.filming;
+      stage.dispatchEvent(new Event("film"));
+    };
+    const close = () => {
+      if (!shown) return;
+      const { video, button } = shown;
+      const focused = frame.contains(document.activeElement);
+      shown = null;
+      video.pause();
+      video.remove();
+      button.remove();
+      change(false);
+      if (focused) link.focus({ preventScroll: true });
+    };
+    const open = () => {
+      stage.scrollIntoView({ behavior: reducedMotion.matches ? "auto" : "smooth", block: "start" });
+      if (!shown) {
+        const video = el("video", { src: link.href, poster: link.dataset.poster, controls: "", playsinline: "", "aria-label": link.textContent.trim() });
+        const button = el("button", { type: "button", class: "film-close", "aria-label": link.dataset.close });
+        button.addEventListener("click", close);
+        video.addEventListener("ended", async () => {
+          if (document.fullscreenElement === video) await document.exitFullscreen().catch(() => {});
+          close();
+        });
+        frame.append(video, button);
+        shown = { video, button };
+        change(true);
+      }
+      shown.video.focus({ preventScroll: true });
+      shown.video.play().catch(() => {});   // a page opened on #film has no click yet: the player waits, with its controls
+    };
+    link.addEventListener("click", (event) => {
+      if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      open();
+    });
+    stage.addEventListener("click", (event) => { if (event.target.closest("[data-look]")) close(); });
+    document.addEventListener("keydown", (event) => { if (event.key === "Escape" && !document.fullscreenElement) close(); });
+    if (location.hash === "#film") open();
+  }
+
   function initLoop(video) {
     if (!("IntersectionObserver" in window)) return;
     let seen = false;
@@ -706,6 +757,7 @@
     initReveal();
     initSections();
     document.querySelectorAll("[data-looks]").forEach(initLooks);
+    document.querySelectorAll("[data-film]").forEach(initFilm);
     document.querySelectorAll("[data-loop]").forEach(initLoop);
     document.querySelectorAll("[data-gallery]").forEach(initGallery);
     document.querySelectorAll("[data-strip]").forEach(initStrip);

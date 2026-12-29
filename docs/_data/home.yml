@@ -4,6 +4,7 @@ en:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: No administrator rights. Ampify then loads with Apple Music each time it starts, and `ampify restore` turns it off.
   or_zip: or download the installer
+  film: "See Ampify in 55 seconds"
   theme_label: Theme shown
   try: "Pick a theme. This page puts it on too."
   full:
@@ -60,6 +61,7 @@ fr:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Sans droits d'administrateur. Ampify se charge ensuite avec Apple Music à chaque démarrage, et `ampify restore` le coupe.
   or_zip: ou téléchargez l'installateur
+  film: "Ampify en 55 secondes"
   theme_label: Thème affiché
   try: "Choisissez un thème : cette page le porte aussi."
   full:
@@ -116,6 +118,7 @@ it:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Senza diritti di amministratore. Ampify si carica poi insieme ad Apple Music a ogni avvio, e `ampify restore` lo spegne.
   or_zip: oppure scarica il programma di installazione
+  film: "Ampify in 55 secondi"
   theme_label: Tema mostrato
   try: "Scegli un tema: lo indossa anche questa pagina."
   full:
@@ -172,6 +175,7 @@ ko:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: 관리자 권한이 필요 없습니다. 이후 Ampify는 Apple Music이 시작될 때마다 함께 로드되며, `ampify restore`로 끌 수 있습니다.
   or_zip: 또는 설치 프로그램 다운로드
+  film: "55초로 보는 Ampify"
   theme_label: 표시된 테마
   try: "테마를 고르면 이 페이지도 함께 바뀝니다."
   full:
@@ -228,6 +232,7 @@ de:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Ohne Administratorrechte. Ampify lädt danach bei jedem Start zusammen mit Apple Music, und `ampify restore` schaltet es aus.
   or_zip: oder das Installationsprogramm herunterladen
+  film: "Ampify in 55 Sekunden"
   theme_label: Angezeigtes Design
   try: "Wählen Sie ein Design: Diese Seite trägt es mit."
   full:
@@ -284,6 +289,7 @@ es:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Sin derechos de administrador. Ampify se carga después con Apple Music en cada inicio, y `ampify restore` lo apaga.
   or_zip: o descarga el instalador
+  film: "Ampify en 55 segundos"
   theme_label: Tema mostrado
   try: "Elige un tema: esta página también se lo pone."
   full:
@@ -340,6 +346,7 @@ pt:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Sem direitos de administrador. Depois, o Ampify carrega junto com o Apple Music a cada abertura, e `ampify restore` o desliga.
   or_zip: ou baixe o instalador
+  film: "O Ampify em 55 segundos"
   theme_label: Tema exibido
   try: "Escolha um tema: esta página também o veste."
   full:
@@ -396,6 +403,7 @@ ru:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: Права администратора не нужны. Дальше Ampify загружается вместе с Apple Music при каждом запуске, а `ampify restore` его отключает.
   or_zip: или скачайте установщик
+  film: "Ampify за 55 секунд"
   theme_label: Показана тема
   try: "Выберите тему: эта страница тоже её наденет."
   full:
@@ -452,6 +460,7 @@ ja:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: 管理者権限は不要です。Ampify はそのあと Apple Music の起動のたびに一緒に読み込まれ、`ampify restore` でオフにできます。
   or_zip: またはインストーラーをダウンロード
+  film: "55秒でわかるAmpify"
   theme_label: 表示中のテーマ
   try: "テーマを選ぶと、このページも同じ色になります。"
   full:
@@ -508,6 +517,7 @@ zh:
   install_cmd: irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 | iex
   install_note: 无需管理员权限。之后每次启动 Apple Music 时，Ampify 都会随之加载；`ampify restore` 可以把它关掉。
   or_zip: 或下载安装程序
+  film: "55 秒看懂 Ampify"
   theme_label: 当前显示的主题
   try: "选一个主题，这个页面也会跟着换上。"
   full:

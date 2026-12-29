@@ -16,7 +16,7 @@ and its sync.
 
 ### [Download](https://github.com/Shirowwww/ampify/releases/latest) &nbsp;·&nbsp; [Website](https://shirowwww.github.io/ampify/) &nbsp;·&nbsp; [Themes](https://shirowwww.github.io/ampify/themes.html) &nbsp;·&nbsp; [Extensions](https://shirowwww.github.io/ampify/extensions.html) &nbsp;·&nbsp; [Docs](https://shirowwww.github.io/ampify/documentation.html)
 
-<img src="docs/assets/banner.webp" width="100%" alt="Apple Music with the Glass theme, in front of Artwork and Cosy">
+<a href="https://shirowwww.github.io/ampify/#film"><img src="docs/assets/readme/film.webp" width="100%" alt="Watch the video: Ampify in 55 seconds"></a>
 
 </div>
 
@@ -61,9 +61,9 @@ powershell -ExecutionPolicy Bypass -File install.ps1
 <td width="50%" valign="top"><img src="docs/assets/readme/themes.webp" alt="The same album page going through eight themes"><br>
 <b>Change the whole look.</b> Nine themes and 21 colour schemes: Apple's Liquid Glass, Apple Music as on a Mac, a
 Windows 11 app, Catppuccin, Nord... Spicetify <code>color.ini</code> palettes work too.</td>
-<td width="50%" valign="top"><img src="docs/assets/readme/fullscreen.webp" alt="The full-screen player, its cover moving to the beat"><br>
-<b>Bring full screen to life.</b> The cover pulses on the beat, and albums that have an animated cover play it. Or go the
-other way: a pure black background with only the artwork.</td>
+<td width="50%" valign="top"><img src="docs/assets/readme/fullscreen.webp" alt="The full-screen player: a fluid in the colours of the cover flows behind it"><br>
+<b>Bring full screen to life.</b> A fluid in the colours of the album flows with the music, and the cover pulses on the
+beat. Or go the other way: a pure black background with only the artwork.</td>
 </tr>
 <tr>
 <td width="50%" valign="top"><img src="docs/assets/readme/look.webp" alt="The pointer going over the themes in the settings, a small Apple Music beside them taking on each one"><br>

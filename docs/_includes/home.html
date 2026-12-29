@@ -21,7 +21,9 @@ before the script runs; site.js sets the others from each button's data-look. {%
         <a href="https://github.com/Shirowwww/ampify/releases/latest">{{ h.or_zip }}</a>.</p>
     </div>
   </div>
-  <figure class="stage" data-looks>
+  <a class="film-open" href="{{ pics }}film.mp4" data-film data-poster="{{ pics }}film.webp" data-close="{{ t.close }}">
+    <span><img src="{{ pics }}film-320.webp" alt="" width="320" height="180"></span>{{ h.film }}</a>
+  <figure class="stage" id="film" data-looks>
     <div class="window">
       {%- for look in looks %}
       <img src="{{ pics }}{{ look.id }}.webp" srcset="{{ pics }}{{ look.id }}-800.webp 800w, {{ pics }}{{ look.id }}.webp 1600w"

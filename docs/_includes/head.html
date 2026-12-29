@@ -74,6 +74,9 @@ description of the software as data (JSON-LD). {%- endcomment -%}
    "codeRepository": "https://github.com/{{ site.repository }}", "programmingLanguage": ["C++", "JavaScript", "TypeScript"],
    "license": "https://polyformproject.org/licenses/noncommercial/1.0.0/", "targetProduct": {"@id": "{{ home_url }}#app"},
    "author": {"@id": "{{ home_url }}#author"}},
+  {"@type": "VideoObject", "name": {{ site.data.home[page.lang].film | jsonify }}, "description": {{ seo_desc | jsonify }},
+   "thumbnailUrl": "{{ '/assets/home/film.webp' | absolute_url }}", "contentUrl": "{{ '/assets/home/film.mp4' | absolute_url }}",
+   "uploadDate": "2026-12-30T00:00:00Z", "duration": "PT55S", "publisher": {"@id": "{{ home_url }}#author"}},
   {"@type": "Person", "@id": "{{ home_url }}#author", "name": "Shirowwww", "url": "https://github.com/Shirowwww"},
   {"@type": "WebSite", "@id": "{{ home_url }}#website", "url": "{{ home_url }}", "name": "Ampify",
    "inLanguage": {{ t.hreflang | jsonify }}, "about": {"@id": "{{ home_url }}#app"}, "publisher": {"@id": "{{ home_url }}#author"}}
