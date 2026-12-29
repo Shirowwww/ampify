@@ -50,8 +50,9 @@ inline std::optional<double> PublishedPanelRadius() {
 // The colour of a floating panel in each mode, where the theme names one; else it is the one of the theme's menus.
 using PanelBackground = theme::ModeColours;
 
-inline PanelBackground PanelBackgroundOf(const std::map<std::string, std::string>& variables) {
-    return theme::ModeColoursOf(variables, "popup-background");
+inline PanelBackground PanelBackgroundOf(const std::map<std::string, std::string>& variables,
+                                         const theme::Palette& palette = {}) {
+    return theme::ModeColoursOf(variables, "popup-background", palette);
 }
 
 // Each colour packed as 0xAARRGGBB, 0 for none: a panel nothing paints could not be read.

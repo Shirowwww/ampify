@@ -21,6 +21,15 @@ TEST_CASE(PanelBackground_LightDarkNamesAModeAlone) {
     CHECK(PanelBackgroundOf({{"popup-background", "light-dark("}}) == PanelBackground{});
 }
 
+TEST_CASE(PanelBackground_TakesTheNamesOfTheThemesPalette) {
+    theme::Palette palette;
+    palette.Define("card", *theme::ParseColor("#2A2530"));
+    CHECK(PanelBackgroundOf({{"popup-background", "$card"}}, palette).dark == theme::ParseColor("#2A2530"));
+    const PanelBackground light = PanelBackgroundOf({{"popup-background", "light-dark($Card, none)"}}, palette);
+    CHECK(light.light == theme::ParseColor("#2A2530") && !light.dark);
+    CHECK(PanelBackgroundOf({{"popup-background", "$missing"}}, palette) == PanelBackground{});
+}
+
 TEST_CASE(PanelBackground_IsReadBackAsPublished) {
     PublishPanelBackground(PanelBackgroundOf({{"popup-background", "light-dark(#80F0E6C8, #210d10)"}}));
     CHECK(PublishedPanelBackground(false) == theme::ParseColor("#80F0E6C8"));

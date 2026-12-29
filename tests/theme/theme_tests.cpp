@@ -4075,6 +4075,19 @@ TEST_CASE(Theme_BottomBarMakesRoomForTheTimesUnderThePointer) {
     CHECK(Assigned(th::LoadTheme("test", "C:/themes/test", files, options), line, "Margin") == "0,0,0,0");
 }
 
+// Progress line shows the times where a theme hides them: its room for them holds under the pointer too.
+TEST_CASE(Snippets_ProgressLineKeepsItsRoomForTheTimesUnderThePointer) {
+    const std::filesystem::path folder =
+        std::filesystem::path(AMPIFY_SOURCE_DIR) / "themes" / "snippets" / "progress-line";
+    th::FolderFiles files(folder);
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    options.settings["times"] = "Always";
+    const th::Theme snippet = th::LoadSnippet("progress-line", folder.generic_string(), files, nullptr, options);
+    CHECK(Assigned(snippet, ".track-line:nth-child(2)", "Margin") == "0,0,84,0");
+    CHECK(Assigned(snippet, ".lcd:hover .track-line:nth-child(2)", "Margin") == "0,0,84,0");
+}
+
 // apple.topbar = search tells themes the strip at the window's top is taken (topbar-room); off, or unset, says nothing.
 TEST_CASE(Theme_TopbarRoomFollowsAmpifysTopBar) {
     MemoryFiles files;
@@ -5420,6 +5433,7 @@ TEST_CASE(Snippets_PaintTheCardsOfTheMode) {
     CHECK(cardWith(":root { --card-background: light-dark(#80FFFFFF, #14FFFFFF); }") == "#14FFFFFF");
     CHECK(cardWith(":root { --card-background: light-dark(#80FFFFFF, none); }") == "#FF2A2530");
     CHECK(cardWith("Page { opacity: 1; }") == "#FF2A2530");
+    CHECK(cardWith(":root { --card-background: $SolidBackgroundFillColorBaseBrush; }") == "#FF1E1A22");
 }
 
 // A theme's own equalizer in the display and the equalizer snippet on: the theme's stays as the theme draws it, and the

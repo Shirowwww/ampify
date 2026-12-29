@@ -31,7 +31,7 @@ void AddLayer(const Theme& source, int layer, Theme& composed) {
 // the theme paints them: WinUI's own are a veil already.
 void PaintCards(Theme& composed) {
     if (!composed.dark) return;
-    const ModeColours wanted = ModeColoursOf(composed.variables, "card-background");
+    const ModeColours wanted = ModeColoursOf(composed.variables, "card-background", composed.palette);
     const std::optional<Argb>& colour = *composed.dark ? wanted.dark : wanted.light;
     if (!colour) return;
     constexpr const char* kCards[] = {"CardBackgroundFillColorDefaultBrush", "CardBackgroundFillColorSecondaryBrush",
