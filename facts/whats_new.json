@@ -121,6 +121,140 @@
         "kind": "cover"
       },
       "opens": "marketplace"
+    },
+    {
+      "title": {
+        "en": "Every window in your colours",
+        "fr": "Chaque fenêtre à vos couleurs",
+        "de": "Jedes Fenster in deinen Farben",
+        "es": "Cada ventana con tus colores",
+        "pt": "Cada janela nas suas cores",
+        "ru": "Каждое окно в ваших цветах",
+        "ja": "どのウインドウもあなたの色に",
+        "zh": "每个窗口都换上你的颜色",
+        "it": "Ogni finestra nei tuoi colori",
+        "ko": "모든 창을 나만의 색으로"
+      },
+      "text": {
+        "en": "Dialogs, menus and panels wear your theme. Over an artwork background they take the colour of the cover, and change with the song while they are open.",
+        "fr": "Fenêtres, menus et panneaux portent votre thème. Sur un fond tiré de la pochette, ils en prennent la couleur et changent avec le morceau, même ouverts.",
+        "de": "Dialoge, Menüs und Seitenleisten tragen dein Theme. Über einem Cover-Hintergrund nehmen sie dessen Farbe an und wechseln mit dem Song, auch wenn sie offen sind.",
+        "es": "Ventanas, menús y paneles llevan tu tema. Sobre un fondo de portada toman su color y cambian con la canción, incluso abiertos.",
+        "pt": "Janelas, menus e painéis usam o seu tema. Sobre um fundo de capa, pegam a cor dela e mudam com a música, mesmo abertos.",
+        "ru": "Окна, меню и панели следуют вашей теме. На фоне из обложки они берут её цвет и меняются вместе с песней, даже когда открыты.",
+        "ja": "ダイアログ、メニュー、パネルがテーマの色になります。アートワークの背景ではその色をまとい、開いたままでも曲に合わせて変わります。",
+        "zh": "对话框、菜单和面板都会换上你的主题。使用封面背景时，它们会取封面的颜色，即使开着也会随歌曲变化。",
+        "it": "Finestre, menu e pannelli indossano il tuo tema. Su uno sfondo preso dalla copertina ne prendono il colore e cambiano con il brano, anche da aperti.",
+        "ko": "대화 상자, 메뉴, 패널이 테마의 색을 입습니다. 앨범 아트 배경에서는 커버의 색을 띠고, 열려 있는 동안에도 곡에 따라 바뀝니다."
+      },
+      "scene": {
+        "kind": "window"
+      }
+    },
+    {
+      "title": {
+        "en": "Lyrics you can read ahead",
+        "fr": "Des paroles lisibles d'avance",
+        "de": "Songtexte zum Vorauslesen",
+        "es": "Letras que se leen de antemano",
+        "pt": "Letras para ler antes",
+        "ru": "Текст, который видно заранее",
+        "ja": "先まで読める歌詞",
+        "zh": "看得清下一句的歌词",
+        "it": "Testi leggibili in anticipo",
+        "ko": "다음 줄까지 잘 보이는 가사"
+      },
+      "text": {
+        "en": "Apple Music draws the lines around the one being sung very faint. The Lyrics style snippet can now brighten them, as much as you like.",
+        "fr": "Apple Music affiche très pâles les lignes autour de celle qui est chantée. Le snippet Style des paroles peut maintenant les éclaircir, autant que vous voulez.",
+        "de": "Apple Music zeigt die Zeilen um die gesungene herum sehr blass. Das Snippet Songtext-Stil kann sie jetzt aufhellen, so weit du willst.",
+        "es": "Apple Music muestra muy tenues las líneas que rodean la que suena. El snippet Estilo de la letra ya puede aclararlas, tanto como quieras.",
+        "pt": "O Apple Music mostra bem apagadas as linhas em volta da que está sendo cantada. O snippet Estilo da letra agora pode clareá-las, o quanto você quiser.",
+        "ru": "Apple Music рисует строки вокруг той, что поётся, очень бледными. Сниппет «Стиль текста песни» теперь может сделать их ярче, насколько захотите.",
+        "ja": "Apple Music では、歌っている行の前後がとても薄く表示されます。スニペット「歌詞のスタイル」で、好きな明るさにできるようになりました。",
+        "zh": "Apple Music 会把正在演唱那一行前后的歌词显示得很淡。“歌词样式”片段现在可以把它们调亮，亮度由你决定。",
+        "it": "Apple Music mostra molto sbiadite le righe attorno a quella cantata. Lo snippet Stile dei testi ora può schiarirle, quanto vuoi.",
+        "ko": "Apple Music은 지금 부르는 줄 앞뒤의 가사를 아주 흐리게 보여 줍니다. 이제 ‘가사 스타일’ 스니펫으로 원하는 만큼 밝게 할 수 있습니다."
+      },
+      "scene": {
+        "kind": "lyrics"
+      },
+      "opens": "marketplace"
+    },
+    {
+      "title": {
+        "en": "New releases and history, redone",
+        "fr": "Sorties et historique, refaits",
+        "de": "Neuerscheinungen und Verlauf, neu gemacht",
+        "es": "Lanzamientos e historial, renovados",
+        "pt": "Lançamentos e histórico, refeitos",
+        "ru": "Новые релизы и история, заново",
+        "ja": "新作リリースと再生履歴を一新",
+        "zh": "新发行与播放历史，焕然一新",
+        "it": "Uscite e cronologia, rifatte",
+        "ko": "신규 발매와 재생 기록, 새 단장"
+      },
+      "text": {
+        "en": "New releases opens on the artist you play most, then goes week by week. Play history can be searched, and each song has a button to play it next.",
+        "fr": "Nouvelles sorties s'ouvre sur l'artiste que vous écoutez le plus, puis va semaine par semaine. L'historique a une recherche, et un bouton pour lire un morceau ensuite.",
+        "de": "Neuerscheinungen beginnt mit deinem meistgehörten Künstler und geht dann Woche für Woche weiter. Der Verlauf lässt sich durchsuchen und spielt Songs als Nächstes.",
+        "es": "Nuevos lanzamientos empieza por el artista que más escuchas y sigue semana a semana. El historial tiene búsqueda y un botón para poner una canción a continuación.",
+        "pt": "Lançamentos abre com o artista que você mais ouve e segue semana a semana. O histórico tem busca e um botão para tocar a música em seguida.",
+        "ru": "«Новые релизы» начинаются с артиста, которого вы слушаете чаще всего, дальше по неделям. В истории есть поиск и кнопка, которая ставит песню следующей.",
+        "ja": "新作リリースは、いちばん聴くアーティストから始まり、週ごとに並びます。再生履歴は検索でき、各曲のボタンで次に再生できます。",
+        "zh": "新发行先展示你最常听的艺人，再按周排列。播放历史可以搜索，每首歌都有“下一首播放”按钮。",
+        "it": "Nuove uscite si apre sull'artista che ascolti di più, poi va settimana per settimana. La cronologia ha una ricerca e un pulsante per riprodurre un brano dopo.",
+        "ko": "신규 발매는 가장 많이 듣는 아티스트로 시작해 주별로 이어집니다. 재생 기록은 검색할 수 있고, 곡마다 다음에 재생 버튼이 있습니다."
+      },
+      "scene": {
+        "kind": "icon",
+        "glyph": "E735"
+      },
+      "opens": "marketplace"
+    },
+    {
+      "title": {
+        "en": "Discord shows the right song",
+        "fr": "Discord montre le bon morceau",
+        "de": "Discord zeigt den richtigen Song",
+        "es": "Discord muestra la canción correcta",
+        "pt": "O Discord mostra a música certa",
+        "ru": "Discord показывает ту самую песню",
+        "ja": "Discord に正しい曲が出る",
+        "zh": "Discord 显示正确的歌曲",
+        "it": "Discord mostra il brano giusto",
+        "ko": "Discord에 정확한 곡 표시"
+      },
+      "text": {
+        "en": "The very version you play, explicit or clean, with the cover you see in the player, even for your own files. All of it shows a second or two after the song starts.",
+        "fr": "La version que vous écoutez, explicite ou non, avec la pochette du lecteur, même pour vos fichiers. Le tout s'affiche une seconde ou deux après le début.",
+        "de": "Genau die Version, die läuft, explizit oder nicht, mit dem Cover aus dem Player, auch bei eigenen Dateien. Alles erscheint ein, zwei Sekunden nach dem Start.",
+        "es": "La versión exacta que suena, explícita o no, con la portada del reproductor, también en tus archivos. Todo aparece uno o dos segundos después de empezar.",
+        "pt": "A versão exata que está tocando, explícita ou não, com a capa do player, até nos seus arquivos. Tudo aparece um ou dois segundos depois do início.",
+        "ru": "Именно та версия, что играет, с пометкой Explicit или без, и обложка из плеера, даже для ваших файлов. Всё появляется через секунду-две после начала.",
+        "ja": "再生中のバージョンそのもの（エクスプリシットかどうかも）と、プレーヤーに出ているカバーを表示。自分のファイルでも、曲が始まって1、2秒で出ます。",
+        "zh": "显示你正在听的那个版本（无论是否为露骨版），以及播放器中的封面，本地文件也一样。歌曲开始后一两秒就会显示。",
+        "it": "Proprio la versione che ascolti, esplicita o no, con la copertina del player, anche per i tuoi file. Tutto compare un secondo o due dopo l'inizio.",
+        "ko": "지금 듣는 바로 그 버전(노골적 표현 여부까지)과 플레이어의 커버를 보여 줍니다. 내 파일도 마찬가지이고, 곡이 시작된 뒤 1~2초면 나타납니다."
+      },
+      "scene": {
+        "kind": "card",
+        "title": "Short n' Sweet",
+        "detail": "Sabrina Carpenter",
+        "button": {
+          "en": "Play on Apple Music",
+          "fr": "Écouter sur Apple Music",
+          "de": "Auf Apple Music anhören",
+          "es": "Escuchar en Apple Music",
+          "pt": "Ouvir no Apple Music",
+          "ru": "Слушать в Apple Music",
+          "ja": "Apple Music で聴く",
+          "zh": "在 Apple Music 上收听",
+          "it": "Ascolta su Apple Music",
+          "ko": "Apple Music에서 듣기"
+        }
+      },
+      "opens": "marketplace"
     }
   ]
 }

@@ -106,7 +106,7 @@ CMake turns them into headers. `scripts/install.ps1` keeps its own copies, check
 ## What's new after an update
 
 Once after an update, the kernel shows the release's highlights, then its `CHANGELOG.md` section (`## X.Y.Z (date)`) under
-**All changes**, with those of the releases the person skipped. No section, no panel. The highlights, four at most, are in `facts/whats_new.json`:
+**All changes**, with those of the releases the person skipped. No section, no panel. The highlights, eight at most, are in `facts/whats_new.json`:
 
 ```bash
 python tools/whats_new.py new 1.9.9   # starts the file, with drafts from the top of CHANGELOG.md

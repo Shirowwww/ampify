@@ -7,6 +7,7 @@
 
 Each highlight has a title, a text, a picture and, when there is something to open, "opens". Pictures ("scene"):
 {"kind": "cover"}, {"kind": "number", "from": 70, "to": 2, "unit": "%"}, {"kind": "tiles"}, {"kind": "looks"}, {"kind": "bars"},
+{"kind": "lyrics"}, {"kind": "window"},
 {"kind": "card", "title": "", "detail": "", "button": ""} and {"kind": "icon", "glyph": "E8D6"} (Segoe Fluent Icons).
 A text is one string for every language, or one string per language code.
 """
@@ -19,10 +20,10 @@ import sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILE = os.path.join(ROOT, "facts", "whats_new.json")
-MOST = 4  # kMostHighlights, src/core/kit/release_screen.hpp
+MOST = 8  # kMostHighlights, src/core/kit/release_screen.hpp
 LONGEST = {"title": 48, "text": 170}  # one line and three lines of the panel
 SCENES = {"cover": [], "number": ["from", "to"], "tiles": [], "card": ["title", "detail"], "icon": ["glyph"],
-          "looks": [], "bars": []}
+          "looks": [], "bars": [], "lyrics": [], "window": []}
 TARGETS = ("marketplace", "settings")
 COMMENT = ("What the panel shown after an update puts forward, in every language. tools/whats_new.py starts this file, "
            "checks it and shows it in Apple Music. The full list of changes stays in CHANGELOG.md.")

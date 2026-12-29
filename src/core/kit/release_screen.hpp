@@ -1,6 +1,6 @@
 #pragma once
 
-// What the panel shown after an update puts forward: three or four things of the release, each with a short text, a
+// What the panel shown after an update puts forward: up to eight things of the release, each with a short text, a
 // picture drawn from a few values, and a way to it. facts/whats_new.json holds them in every language and
 // tools/whats_new.py checks it. The full list of changes stays the release's section of CHANGELOG.md. Portable.
 
@@ -21,6 +21,8 @@ struct ReleaseScene {
         Icon,    // one symbol of Segoe Fluent Icons
         Looks,   // a small Apple Music that goes from one look to the next
         Bars,    // a chart that grows
+        Lyrics,  // lines of text, lit one after the other
+        Window,  // a small dialog that takes one cover's colours, then the next one's
     };
     Kind kind = Kind::Cover;
     double from = 0, to = 0;
@@ -43,7 +45,7 @@ struct ReleaseScreen {
     std::vector<ReleaseHighlight> highlights;
 };
 
-inline constexpr std::size_t kMostHighlights = 4;
+inline constexpr std::size_t kMostHighlights = 8;
 
 // The file's text in `language`, English where that one is missing. Nothing for a text that is not such a file or that
 // has no highlight: the panel then shows the list of changes alone.
