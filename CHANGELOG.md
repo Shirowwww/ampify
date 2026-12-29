@@ -32,6 +32,9 @@ listening in a new way.
 
 ### Extensions
 
+- Discord presence 1.2.6 shows the very version playing (the explicit album, not the clean one of the same name), the cover
+  you see in the player for your files and the covers you changed, and a new song's title, time and cover together, a
+  second or two after it starts (#47).
 - Discord presence 1.2.5: the button under the status reads "Play on Apple Music".
 - New releases 1.0.4 and Play history 1.0.3 write numbers and dates as your language does.
 - Play history shows a music note, no longer a white square, for a song without a cover.
