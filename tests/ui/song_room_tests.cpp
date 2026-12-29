@@ -30,6 +30,14 @@ TEST_CASE(SongRoom_AMarginSomeoneElseWroteBecomesTheBase) {
     CHECK(SameEdges(margin.Base(kThemeMargin), kThemeMargin));
 }
 
+// 48 a button, as in the bar.
+TEST_CASE(SongRoom_TheButtonsStayLighterThanTheSong) {
+    CHECK(ampify::BalancedRoom(460, 10 * 48) < 0);  // ten beside a medium display: the last ones fold
+    CHECK(ampify::BalancedRoom(460, 7 * 48) >= 0);
+    CHECK(ampify::BalancedRoom(460, 7 * 48) < 48);  // and none comes back at once
+    CHECK(ampify::BalancedRoom(560, 9 * 48) >= 0);  // a wide window shows more
+}
+
 TEST_CASE(SongRoom_NothingToReleaseBeforeAnyFit) {
     SongMargin margin;
     CHECK(!margin.Release(kApple).has_value());

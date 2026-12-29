@@ -1,6 +1,7 @@
 #pragma once
 // The right margin Ampify gives the playback bar's song so that it ends short of the toggles (FitSongRoom in
-// src/win/ui/ui_service_playbar.cpp), told apart from the margin the layout gives it: Apple's, or a theme's.
+// src/win/ui/ui_service_playbar.cpp), told apart from the margin the layout gives it: Apple's, or a theme's. And the
+// room those buttons may take beside a song that stands across the bar from them.
 
 #include <algorithm>
 #include <cmath>
@@ -13,6 +14,13 @@
 namespace ampify {
 
 using uirender::Edges;
+
+// With the song on the left and the buttons on the right, the bar looks even when the buttons weigh about what the
+// artwork and the names do, which is less than the display: it keeps an empty end for long titles.
+inline constexpr double kButtonsShare = 0.8;
+
+// What the buttons may still take beside that song, negative when they take too much.
+inline double BalancedRoom(double song, double buttons) { return song * kButtonsShare - buttons; }
 
 inline bool SameEdges(const Edges& a, const Edges& b) {
     constexpr double kTolerance = 0.5;  // layout rounding

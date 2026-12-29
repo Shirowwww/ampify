@@ -354,7 +354,8 @@ double SlotRoom(const xaml::FrameworkElement& toggles) {
 // The toggles' spare room, negative when they lack some: their slot's (SlotRoom), their distance less
 // kPlaybarClearance to what stands left of them (the transport, and Apple's display unless Ampify fits the song
 // itself: FitSongRoom keeps that one clear), and, while the display takes what the toggles leave it (no width from the
-// theme), its width less kDisplayRoom.
+// theme), its width less kDisplayRoom. Across the transport from a song the theme sizes, they also stay in balance with
+// it (BalancedRoom); a song that takes what they leave would grow with each folded button, and never settle.
 std::optional<double> PlaybarRoom(const WindowContext& context, const xaml::FrameworkElement& toggles) {
     if (toggles.ActualWidth() <= 0) return std::nullopt;
     double room = SlotRoom(toggles) - context.togglesOverhang;
@@ -373,20 +374,27 @@ std::optional<double> PlaybarRoom(const WindowContext& context, const xaml::Fram
         double wanted = std::min({kDisplayRoom, display.MaxWidth(), song.MaxWidth()});
         room = std::min(room, display.ActualWidth() - wanted);
     }
+    xaml::FrameworkElement transport = context.transport.get();
+    if (display && song && transport && display.ActualWidth() > 0 && !std::isnan(song.Width())) {
+        const double middle = LeftOf(transport);
+        if (LeftOf(display) < middle && middle < togglesLeft) {
+            room = std::min(room, BalancedRoom(display.ActualWidth(), toggles.ActualWidth()));
+        }
+    }
     if (std::isinf(room)) return std::nullopt;
     return room;
 }
 
-// Ampify's clickable buttons among the toggles, in their order (PlacedBefore).
+// Ampify's clickable buttons among the toggles, from left to right: the order the user gave them (user_order.hpp).
 std::vector<PlacedControl*> PlaybarButtons(WindowContext& context, const controls::Panel& toggles) {
-    std::vector<PlacedControl*> buttons;
+    std::map<std::uint32_t, PlacedControl*> places;
     for (auto& [key, placed] : context.placed) {
         std::uint32_t index = 0;
         if (!placed.button || !placed.clickable || placed.elementId.empty()) continue;
-        if (toggles.Children().IndexOf(placed.button, index)) buttons.push_back(&placed);
+        if (toggles.Children().IndexOf(placed.button, index)) places.emplace(index, &placed);
     }
-    std::sort(buttons.begin(), buttons.end(),
-              [](const PlacedControl* a, const PlacedControl* b) { return PlacedBefore(*a, b->elementId, b->id); });
+    std::vector<PlacedControl*> buttons;
+    for (const auto& [index, placed] : places) buttons.push_back(placed);
     return buttons;
 }
 
@@ -447,7 +455,7 @@ controls::Button MakePlaybarMore(const controls::Button& model, const UiEventSin
     return more;
 }
 
-// In a narrow window, Ampify's buttons go one by one into a "More" button, the last one first,
+// When the bar lacks room (PlaybarRoom), Ampify's buttons go one by one into a "More" button, the last one first,
 // and come back as the room does, so the bar keeps room for the song and the transport. Apple's own buttons stay. One
 // step per call: the layout that follows calls again (SizeChanged). Folding a single button would gain nothing.
 void FoldPlaybarButtons(const UiEventSink& sink, const std::shared_ptr<WindowContext>& context) {
@@ -455,12 +463,8 @@ void FoldPlaybarButtons(const UiEventSink& sink, const std::shared_ptr<WindowCon
     auto toggles = togglesElement.try_as<controls::Panel>();
     if (!toggles) return;
     std::vector<PlacedControl*> buttons = PlaybarButtons(*context, toggles);
-    auto shown = std::find_if(buttons.rbegin(), buttons.rend(), [](const PlacedControl* p) { return !p->folded; });
-    auto folded = std::find_if(buttons.begin(), buttons.end(), [](const PlacedControl* p) { return p->folded; });
-    auto countFolded = [&buttons]() {
-        return static_cast<std::size_t>(
-            std::count_if(buttons.begin(), buttons.end(), [](const PlacedControl* p) { return p->folded; }));
-    };
+    auto isFolded = [](const PlacedControl* p) { return p->folded; };
+    auto countFolded = [&]() { return static_cast<std::size_t>(std::count_if(buttons.begin(), buttons.end(), isFolded)); };
     std::size_t foldedCount = countFolded();
     std::optional<double> room = PlaybarRoom(*context, togglesElement);
     auto fold = [](PlacedControl& placed) {
@@ -472,6 +476,13 @@ void FoldPlaybarButtons(const UiEventSink& sink, const std::shared_ptr<WindowCon
         placed.folded = false;
         placed.button.Visibility(xaml::Visibility::Visible);
     };
+    // The user moved a button since: as many stay in the menu, again the last ones.
+    for (std::size_t place = 0; place < buttons.size(); place++) {
+        const bool last = place >= buttons.size() - foldedCount;
+        if (last != buttons[place]->folded) last ? fold(*buttons[place]) : unfold(*buttons[place]);
+    }
+    auto shown = std::find_if_not(buttons.rbegin(), buttons.rend(), isFolded);
+    auto folded = std::find_if(buttons.begin(), buttons.end(), isFolded);
     if (room && *room < 0 && shown != buttons.rend()) {
         if (foldedCount == 0) {
             if (buttons.size() < 2) return;
