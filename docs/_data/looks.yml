@@ -1,0 +1,9 @@
+# The themes the home page can wear: the colours of each picture in assets/home/, as the theme shows them there.
+- { id: glass, name: Glass, bg: "#1f1206", raise: "#33200c", raise2: "#422b12", line: "#4a3318", line2: "#6b4b22", ink: "#fff6e9", muted: "#d3b992", accent: "#f2b544", over: "#1f1206", radius: 22 }
+- { id: cosy, name: Cosy, bg: "#18151a", raise: "#221d25", raise2: "#2f2936", line: "#322b38", line2: "#4a4152", ink: "#f3ede7", muted: "#b5aab0", accent: "#f0a77c", over: "#18151a", radius: 14 }
+- { id: greenroom, name: Greenroom, bg: "#000000", raise: "#121212", raise2: "#1f1f1f", line: "#242424", line2: "#3a3a3a", ink: "#ffffff", muted: "#b3b3b3", accent: "#1ed760", over: "#000000", radius: 8 }
+- { id: artwork, name: Artwork, bg: "#1b2436", raise: "#2c3a55", raise2: "#3a4b6b", line: "#394965", line2: "#55698c", ink: "#f5f5f7", muted: "#b5c0d6", accent: "#f5a9c0", over: "#1b2436", radius: 18 }
+- { id: palettes, name: Palettes, bg: "#11111b", raise: "#1e1e2e", raise2: "#313244", line: "#2a2b3c", line2: "#45475a", ink: "#cdd6f4", muted: "#a6adc8", accent: "#cba6f7", over: "#11111b", radius: 12 }
+- { id: cinema, name: Cinema, bg: "#000000", raise: "#0e1316", raise2: "#1a2227", line: "#1f282d", line2: "#36434b", ink: "#f4f1ea", muted: "#a4a9ac", accent: "#e8e2d6", over: "#000000", radius: 20 }
+- { id: cupertino, name: Cupertino, bg: "#2a0916", raise: "#421228", raise2: "#571b37", line: "#5a1d3a", line2: "#7a3352", ink: "#fff3f6", muted: "#d9aabb", accent: "#ff6a80", over: "#2a0916", radius: 20 }
+- { id: fluent, name: Fluent, bg: "#1a1a1a", raise: "#272727", raise2: "#333333", line: "#333333", line2: "#4a4a4a", ink: "#ffffff", muted: "#c5c5c5", accent: "#60cdff", over: "#001c2b", radius: 6 }

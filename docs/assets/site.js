@@ -1,4 +1,4 @@
-// The site's behaviours: copy buttons, the theme carousel of the home page, smooth scrolling, reveal on scroll, and
+// The site's behaviours: copy buttons, the theme the home page wears, smooth scrolling, reveal on scroll, and
 // the Marketplace, which reads the public catalog and reads it again while the page stays open. Everything from the
 // catalog is put in the page as text, never as HTML.
 (() => {
@@ -104,36 +104,57 @@
     document.querySelectorAll("[data-reveal-children]").forEach((parent) => [...parent.children].forEach(reveal));
   }
 
-  // The home page's window shows one theme at a time; the chips pick one, and it moves on alone unless the visitor
-  // points at it, focuses it, has asked for less motion, or the tab is hidden. The glow behind follows the theme.
-  function initRotator(stage) {
+  // The home page wears the theme its window shows. A click picks one for good; until then the next one comes alone, but
+  // only while the window is in view, so the colours never change under someone reading further down.
+  function initLooks(stage) {
     const images = [...stage.querySelectorAll(".window img[data-theme-id]")];
-    const glows = [...stage.querySelectorAll(".glow img")];
-    const chips = [...stage.querySelectorAll("button[data-show]")];
-    if (images.length < 2) return;
+    const buttons = [...stage.querySelectorAll("button[data-look]")];
+    const looks = buttons.map((button) => JSON.parse(button.dataset.look));
+    const bar = document.querySelector('meta[name="theme-color"]');
+    if (images.length < 2 || images.length !== looks.length) return;
     let current = 0;
     let timer = 0;
+    let picked = false;
     let held = false;
+    let inView = true;
 
-    const show = (index) => {
-      current = (index + images.length) % images.length;
-      images.forEach((img, i) => {
-        img.classList.toggle("on", i === current);
-        if (i === current) img.loading = "eager";
-      });
-      glows.forEach((img, i) => img.classList.toggle("on", i === current));
-      chips.forEach((chip) => chip.setAttribute("aria-pressed", String(chip.dataset.show === images[current].dataset.themeId)));
+    const wear = (look) => {
+      const colours = {
+        "--bg": look.bg, "--raise": look.raise, "--raise-2": look.raise2, "--raise-3": look.raise2, "--line": look.line,
+        "--line-2": look.line2, "--ink": look.ink, "--muted": look.muted, "--accent": look.accent,
+        "--accent-ink": look.over, "--corner": `${look.radius}px`,
+      };
+      for (const [name, value] of Object.entries(colours)) document.documentElement.style.setProperty(name, value);
+      if (bar) bar.content = look.bg;
     };
-    const stop = () => { clearInterval(timer); timer = 0; };
+    // The picture first: a page that changes colour around the old theme would look broken on a slow line.
+    const show = async (index) => {
+      const next = (index + images.length) % images.length;
+      if (next === current) return;
+      const before = current;
+      current = next;
+      images[next].loading = "eager";
+      await images[next].decode().catch(() => {});
+      if (current !== next) return;
+      stage.querySelector(".window").classList.add("live");
+      images.forEach((img, i) => {
+        img.classList.toggle("on", i === next);
+        img.classList.toggle("was", i === before);
+      });
+      buttons.forEach((button, i) => button.setAttribute("aria-pressed", String(i === next)));
+      wear(looks[next]);
+    };
     const start = () => {
-      stop();
-      if (!held && !reducedMotion.matches && !document.hidden) timer = setInterval(() => show(current + 1), ROTATE_MS);
+      clearInterval(timer);
+      const alone = !picked && !held && inView && !reducedMotion.matches && !document.hidden;
+      if (alone) timer = setInterval(() => show(current + 1), ROTATE_MS);
     };
     const hold = (value) => { held = value; start(); };
 
-    chips.forEach((chip) => chip.addEventListener("click", () => {
-      show(images.findIndex((img) => img.dataset.themeId === chip.dataset.show));
-      hold(true);
+    buttons.forEach((button, i) => button.addEventListener("click", () => {
+      picked = true;
+      start();
+      show(i);
     }));
     stage.addEventListener("pointerenter", () => hold(true));
     stage.addEventListener("pointerleave", () => hold(false));
@@ -141,7 +162,23 @@
     stage.addEventListener("focusout", () => hold(false));
     document.addEventListener("visibilitychange", start);
     reducedMotion.addEventListener("change", start);
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; start(); }, { threshold: 0.5 })
+        .observe(stage.querySelector(".window"));
+    }
     start();
+  }
+
+  // A silent loop plays while it is on screen; with less motion asked for, its picture stays.
+  function initLoop(video) {
+    if (!("IntersectionObserver" in window)) return;
+    let seen = false;
+    const update = () => {
+      if (seen && !reducedMotion.matches) video.play().catch(() => {});
+      else video.pause();
+    };
+    new IntersectionObserver(([entry]) => { seen = entry.isIntersecting; update(); }, { threshold: 0.2 }).observe(video);
+    reducedMotion.addEventListener("change", update);
   }
 
   function initSmoothScroll() {
@@ -523,18 +560,15 @@
     schedule();
   }
 
-  // The home page's strip: a few elements of the live catalog with a picture, taken in turn from each kind the hero
-  // does not already show.
+  // The home page's strip: a few elements of the live catalog with a picture, the most telling ones first.
   async function initStrip(strip) {
     const STRIP_SIZE = 6;
+    const STRIP_FIRST = ["discord-presence", "artwork-beat", "mini-player", "automix", "artist-backdrop", "sing"];
     try {
       const { items } = await readCatalog();
-      const queues = ["snippet", "extension", "app"].map((kind) => items.filter((it) => it.tab === kind && isImage(it.preview)));
-      const picks = [];
-      for (let i = 0; picks.length < STRIP_SIZE && queues.some((q) => q.length); i++) {
-        const queue = queues[i % queues.length];
-        if (queue.length) picks.push(queue.shift());
-      }
+      const shown = items.filter((it) => isImage(it.preview) && it.tab !== "theme");
+      const picks = [...STRIP_FIRST.map((id) => shown.find((it) => it.id === id)).filter(Boolean),
+        ...shown.filter((it) => !STRIP_FIRST.includes(it.id))].slice(0, STRIP_SIZE);
       const base = strip.dataset.market;
       strip.replaceChildren(...picks.map((item, i) => {
         const link = el("a", { class: "strip-item", href: `${base}#${encodeURIComponent(item.id)}` }, [
@@ -556,7 +590,8 @@
     initRepoLinks();
     initReveal();
     initSections();
-    document.querySelectorAll("[data-rotate]").forEach(initRotator);
+    document.querySelectorAll("[data-looks]").forEach(initLooks);
+    document.querySelectorAll("[data-loop]").forEach(initLoop);
     document.querySelectorAll("[data-gallery]").forEach(initGallery);
     document.querySelectorAll("[data-strip]").forEach(initStrip);
     initSmoothScroll();

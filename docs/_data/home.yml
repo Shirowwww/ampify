@@ -5,26 +5,41 @@ en:
   install_note: No administrator rights. Ampify then loads with Apple Music each time it starts, and `ampify restore` turns it off.
   or_zip: or download the installer
   theme_label: Theme shown
-  get_title: What changes in Apple Music
-  get:
-    - name: Themes
-      text: Glass panels, the song's artwork behind everything, a Windows 11 look, rounded or square corners. Pick one in the Marketplace inside Apple Music and it applies at once.
-      fact: 10 themes, 28 schemes, 12 snippets
-    - name: Discord and Last.fm
-      text: Your Discord status shows the song, its artwork and a progress bar. The scrobbler sends what you play to Last.fm.
-      fact: One click each in the Marketplace
-    - name: Apps
-      text: Pages in the sidebar for your listening stats (hours, plays, top artists, songs and albums) and for the new releases of the artists you play.
-      fact: Listening stats, New releases
-    - name: Lyrics your way
-      text: Choose how many lines show around the sung one, centre them or keep them left, blur the others or leave them sharp, on a dark or artwork background.
-      fact: In the pane and in full screen
-    - name: AutoMix
-      text: "Each song flows into the next where Apple's own AutoMix does it on a Mac. Songs that dance are brought to one tempo, and others ring out under the next one."
-      fact: Off by default, one switch
-    - name: Still Apple Music
-      text: Lossless, Dolby Atmos, your library and its sync, and whatever Apple adds to the app keep working. An Atmos leveler plays Atmos songs as loud as stereo ones.
-      fact: Apple's package is never changed
+  try: "Pick a theme. This page puts it on too."
+  full:
+    title: "Full screen that moves"
+    text: "The background flows in the album's colours, and the cover pulses on the beat. Prefer it quiet? Keep the artwork alone on black."
+  pages:
+    title: "Your listening gets its own pages"
+    list:
+      - pic: stats
+        name: "Listening stats"
+        text: "Your hours, the albums you wear out, and a picture of your year to share."
+      - pic: new
+        name: "New releases"
+        text: "Albums and singles from the artists you play."
+      - pic: history
+        name: "Play history"
+        text: "Every song played on this PC, with a search."
+  panel:
+    title: "All about the song, right beside it"
+    text: "Lyrics lit word by word, tempo, key, credits and what plays next, next to the page you are on."
+  also:
+    - name: "AutoMix"
+      text: "Each song flows into the next, as Apple does it on a Mac."
+    - name: "Sing"
+      text: "Turn the singer down and take over."
+    - name: "Discord"
+      text: "Your status shows the song, its cover and its progress."
+    - name: "Last.fm"
+      text: "What you play is scrobbled, with nothing else to run."
+    - name: "Lyrics"
+      text: "How many lines, centred or not, blurred or sharp."
+    - name: "Fixes"
+      text: "Songs stuck at 0:00, Lossless that cuts out, blurry lyrics."
+  look:
+    title: "See it before you pick it"
+    text: "In the settings, a small Apple Music takes on each theme, bar and accent colour as you point at it. Undo takes a choice back."
   market_title: The Marketplace
   market_text: Themes, snippets, extensions and apps, each with a picture of what it does. This page reads the same catalog as Apple Music, so what you see here is what you can install now.
   market_total: "{n} elements in the catalog"
@@ -46,26 +61,41 @@ fr:
   install_note: Sans droits d'administrateur. Ampify se charge ensuite avec Apple Music à chaque démarrage, et `ampify restore` le coupe.
   or_zip: ou téléchargez l'installateur
   theme_label: Thème affiché
-  get_title: Ce qui change dans Apple Music
-  get:
-    - name: Thèmes
-      text: Panneaux en verre, la pochette du morceau derrière tout, un style Windows 11, des coins arrondis ou carrés. Choisissez-en un dans le Marketplace, dans Apple Music, il s'applique tout de suite.
-      fact: 10 thèmes, 28 schémas, 12 snippets
-    - name: Discord et Last.fm
-      text: Votre statut Discord montre le morceau, sa pochette et une barre de progression. Le scrobbler envoie ce que vous écoutez à Last.fm.
-      fact: Un clic chacun dans le Marketplace
-    - name: Apps
-      text: Des pages dans la barre latérale pour vos statistiques d'écoute (heures, écoutes, artistes, morceaux et albums préférés) et pour les nouveautés des artistes que vous écoutez.
-      fact: Statistiques d'écoute, Nouvelles sorties
-    - name: Les paroles à votre façon
-      text: Choisissez combien de lignes entourent celle qui est chantée, centrées ou à gauche, floutez les autres ou gardez-les nettes, sur un fond sombre ou tiré de la pochette.
-      fact: Dans le panneau et en plein écran
-    - name: AutoMix
-      text: "Chaque morceau s'enchaîne dans le suivant là où le fait l'AutoMix d'Apple sur Mac. Les morceaux qui dansent passent au même tempo, et les autres résonnent sous le suivant."
-      fact: Désactivé par défaut, un seul bouton
-    - name: Toujours Apple Music
-      text: Lossless, Dolby Atmos, votre bibliothèque et sa synchro, et tout ce qu'Apple ajoute à l'app continuent de marcher. Un niveleur joue les morceaux Atmos aussi fort que la stéréo.
-      fact: Le paquet d'Apple n'est jamais modifié
+  try: "Choisissez un thème : cette page le porte aussi."
+  full:
+    title: "Un plein écran qui bouge"
+    text: "Le fond ondule aux couleurs de l'album et la pochette bat avec le rythme. Vous préférez le calme ? Gardez la pochette seule sur du noir."
+  pages:
+    title: "Vos écoutes ont leurs propres pages"
+    list:
+      - pic: stats
+        name: "Statistiques d'écoute"
+        text: "Vos heures, les albums que vous usez, et une image de votre année à partager."
+      - pic: new
+        name: "Nouvelles sorties"
+        text: "Les albums et singles des artistes que vous écoutez."
+      - pic: history
+        name: "Historique d'écoute"
+        text: "Tout ce qui est passé sur ce PC, avec une recherche."
+  panel:
+    title: "Tout sur le morceau, juste à côté"
+    text: "Paroles éclairées mot à mot, tempo, tonalité, crédits et suite de la file, à côté de la page où vous êtes."
+  also:
+    - name: "AutoMix"
+      text: "Chaque morceau s'enchaîne dans le suivant, comme le fait Apple sur Mac."
+    - name: "Sing"
+      text: "Baissez la voix du chanteur et prenez le micro."
+    - name: "Discord"
+      text: "Votre statut montre le morceau, sa pochette et sa progression."
+    - name: "Last.fm"
+      text: "Vos écoutes sont scrobblées, sans rien lancer d'autre."
+    - name: "Paroles"
+      text: "Combien de lignes, centrées ou non, floues ou nettes."
+    - name: "Corrections"
+      text: "Morceaux bloqués à 0:00, Lossless qui coupe, paroles floues."
+  look:
+    title: "Voyez avant de choisir"
+    text: "Dans les réglages, un petit Apple Music prend chaque thème, barre et couleur que vous survolez. Annuler revient en arrière."
   market_title: Le Marketplace
   market_text: "Des thèmes, des snippets, des extensions et des apps, chacun avec une image de ce qu'il fait. Cette page lit le même catalogue qu'Apple Music, donc ce que vous voyez ici s'installe dès maintenant."
   market_total: "{n} éléments dans le catalogue"
@@ -87,26 +117,41 @@ it:
   install_note: Senza diritti di amministratore. Ampify si carica poi insieme ad Apple Music a ogni avvio, e `ampify restore` lo spegne.
   or_zip: oppure scarica il programma di installazione
   theme_label: Tema mostrato
-  get_title: Cosa cambia in Apple Music
-  get:
-    - name: Temi
-      text: Pannelli di vetro, la copertina del brano dietro a tutto, uno stile Windows 11, angoli arrotondati o squadrati. Scegline uno nel Marketplace dentro Apple Music e si applica subito.
-      fact: 10 temi, 28 schemi, 12 snippet
-    - name: Discord e Last.fm
-      text: Il tuo stato su Discord mostra il brano, la copertina e una barra di avanzamento. Lo scrobbler invia a Last.fm quello che ascolti.
-      fact: Un clic ciascuno nel Marketplace
-    - name: App
-      text: Pagine nella barra laterale per le tue statistiche di ascolto (ore, ascolti, artisti, brani e album preferiti) e per le novità degli artisti che ascolti.
-      fact: Statistiche di ascolto, Novità
-    - name: Testi a modo tuo
-      text: Scegli quante righe mostrare intorno a quella cantata, centrate o a sinistra, sfoca le altre o lasciale nitide, su uno sfondo scuro o preso dalla copertina.
-      fact: Nel pannello e a schermo intero
-    - name: AutoMix
-      text: "Ogni brano passa nel successivo dove lo fa l'AutoMix di Apple su Mac. I brani ballabili vengono portati allo stesso tempo, gli altri risuonano sotto il successivo."
-      fact: Spento di default, un solo interruttore
-    - name: Sempre Apple Music
-      text: Lossless, Dolby Atmos, la tua libreria con la sincronizzazione e tutto ciò che Apple aggiunge all'app continuano a funzionare. Un livellatore porta i brani Atmos al volume della stereo.
-      fact: Il pacchetto di Apple non viene mai modificato
+  try: "Scegli un tema: lo indossa anche questa pagina."
+  full:
+    title: "Uno schermo intero che si muove"
+    text: "Lo sfondo scorre nei colori dell'album e la copertina pulsa a tempo. Preferisci la calma? Tieni solo la copertina sul nero."
+  pages:
+    title: "I tuoi ascolti hanno le loro pagine"
+    list:
+      - pic: stats
+        name: "Statistiche di ascolto"
+        text: "Le tue ore, gli album che consumi e un'immagine del tuo anno da condividere."
+      - pic: new
+        name: "Nuove uscite"
+        text: "Album e singoli degli artisti che ascolti."
+      - pic: history
+        name: "Cronologia di ascolto"
+        text: "Ogni brano riprodotto su questo PC, con la ricerca."
+  panel:
+    title: "Tutto sul brano, proprio accanto"
+    text: "Testo illuminato parola per parola, tempo, tonalità, crediti e cosa viene dopo, accanto alla pagina in cui sei."
+  also:
+    - name: "AutoMix"
+      text: "Ogni brano sfuma nel successivo, come fa Apple sul Mac."
+    - name: "Sing"
+      text: "Abbassa la voce del cantante e prendi il suo posto."
+    - name: "Discord"
+      text: "Il tuo stato mostra il brano, la copertina e l'avanzamento."
+    - name: "Last.fm"
+      text: "Scrobbling di ciò che ascolti, senza avviare altro."
+    - name: "Testi"
+      text: "Quante righe, centrate o no, sfocate o nitide."
+    - name: "Correzioni"
+      text: "Brani fermi a 0:00, Lossless che si interrompe, testi sfocati."
+  look:
+    title: "Guardalo prima di sceglierlo"
+    text: "Nelle impostazioni, un piccolo Apple Music prova ogni tema, barra e colore su cui passi. Annulla torna indietro."
   market_title: Il Marketplace
   market_text: Temi, snippet, estensioni e app, ognuno con un'immagine di quello che fa. Questa pagina legge lo stesso catalogo di Apple Music, quindi quello che vedi qui si installa subito.
   market_total: "{n} elementi nel catalogo"
@@ -128,26 +173,41 @@ ko:
   install_note: 관리자 권한이 필요 없습니다. 이후 Ampify는 Apple Music이 시작될 때마다 함께 로드되며, `ampify restore`로 끌 수 있습니다.
   or_zip: 또는 설치 프로그램 다운로드
   theme_label: 표시된 테마
-  get_title: Apple Music에서 달라지는 점
-  get:
-    - name: 테마
-      text: 유리 패널, 모든 것 뒤에 깔리는 현재 곡의 앨범 아트, Windows 11 스타일, 둥글거나 각진 모서리. Apple Music 안의 Marketplace에서 하나 고르면 바로 적용됩니다.
-      fact: 테마 10개, 구성표 28개, 스니펫 12개
-    - name: Discord와 Last.fm
-      text: Discord 상태에 지금 듣는 곡, 앨범 아트, 진행 막대가 표시됩니다. 스크로블러는 듣는 곡을 Last.fm에 보냅니다.
-      fact: Marketplace에서 각각 클릭 한 번
-    - name: 앱
-      text: 사이드바에 청취 통계(시간, 재생 수, 자주 듣는 아티스트, 곡, 앨범)와 즐겨 듣는 아티스트의 신곡을 보여 주는 페이지가 생깁니다.
-      fact: 청취 통계, 신곡
-    - name: 원하는 대로 보는 가사
-      text: 부르고 있는 줄 주변에 몇 줄을 보일지 정하고, 가운데 또는 왼쪽으로 맞추고, 나머지 줄을 흐리게 하거나 선명하게 두고, 어두운 배경이나 앨범 아트 배경을 고를 수 있습니다.
-      fact: 가사 패널과 전체 화면 모두
-    - name: AutoMix
-      text: Mac의 Apple AutoMix와 같은 지점에서 곡과 곡을 이어 줍니다. 춤추기 좋은 곡은 템포를 하나로 맞추고, 다른 곡은 다음 곡 아래에서 여운을 남깁니다.
-      fact: 기본값은 꺼짐, 스위치 하나
-    - name: 그대로 Apple Music
-      text: 무손실, Dolby Atmos, 라이브러리와 동기화, 그리고 Apple이 앱에 새로 더하는 기능도 그대로 작동합니다. Atmos 레벨러는 Atmos 곡을 스테레오 곡과 같은 음량으로 재생합니다.
-      fact: Apple 패키지는 절대 수정하지 않습니다
+  try: "테마를 고르면 이 페이지도 함께 바뀝니다."
+  full:
+    title: "움직이는 전체 화면"
+    text: "배경이 앨범 색으로 흐르고 커버가 비트에 맞춰 뜁니다. 조용한 화면이 좋다면 검은 배경에 커버만 남기세요."
+  pages:
+    title: "내 감상 기록을 위한 페이지"
+    list:
+      - pic: stats
+        name: "청취 통계"
+        text: "들은 시간, 가장 많이 들은 앨범, 그리고 공유할 수 있는 올해의 이미지."
+      - pic: new
+        name: "신규 발매"
+        text: "즐겨 듣는 아티스트의 앨범과 싱글."
+      - pic: history
+        name: "재생 기록"
+        text: "이 PC에서 재생한 모든 곡을 검색할 수 있습니다."
+  panel:
+    title: "곡의 모든 것을 바로 옆에"
+    text: "단어마다 빛나는 가사, 템포, 조성, 크레딧, 다음 곡을 지금 보는 페이지 옆에서 봅니다."
+  also:
+    - name: "AutoMix"
+      text: "Mac의 Apple Music처럼 곡이 다음 곡으로 이어집니다."
+    - name: "Sing"
+      text: "보컬을 줄이고 직접 불러 보세요."
+    - name: "Discord"
+      text: "상태에 곡, 커버, 진행 상황이 표시됩니다."
+    - name: "Last.fm"
+      text: "다른 프로그램 없이 들은 곡을 스크로블합니다."
+    - name: "가사"
+      text: "줄 수, 가운데 정렬, 흐림 여부를 고릅니다."
+    - name: "문제 해결"
+      text: "0:00에서 멈추는 곡, 끊기는 무손실, 흐린 가사."
+  look:
+    title: "고르기 전에 미리 보기"
+    text: "설정에서 가리키는 테마, 재생 바, 강조 색을 작은 Apple Music이 바로 보여 줍니다. 실행 취소로 되돌릴 수 있습니다."
   market_title: Marketplace
   market_text: 테마, 스니펫, 확장 기능, 앱이 각각 무엇을 하는지 보여 주는 이미지와 함께 있습니다. 이 페이지는 Apple Music과 같은 카탈로그를 읽으므로, 여기서 보이는 것은 지금 바로 설치할 수 있습니다.
   market_total: "카탈로그의 요소 {n}개"
@@ -169,26 +229,41 @@ de:
   install_note: Ohne Administratorrechte. Ampify lädt danach bei jedem Start zusammen mit Apple Music, und `ampify restore` schaltet es aus.
   or_zip: oder das Installationsprogramm herunterladen
   theme_label: Angezeigtes Design
-  get_title: Was sich in Apple Music ändert
-  get:
-    - name: Designs
-      text: Glasflächen, das Cover des Titels hinter allem, ein Windows-11-Look, runde oder eckige Ecken. Wählen Sie eines im Marketplace in Apple Music, und es gilt sofort.
-      fact: 10 Designs, 28 Schemata, 12 Snippets
-    - name: Discord und Last.fm
-      text: Ihr Discord-Status zeigt den Titel, sein Cover und einen Fortschrittsbalken. Der Scrobbler schickt, was Sie hören, an Last.fm.
-      fact: Je ein Klick im Marketplace
-    - name: Apps
-      text: Seiten in der Seitenleiste für Ihre Hörstatistik (Stunden, Wiedergaben, meistgehörte Künstler, Titel und Alben) und für die Neuerscheinungen der Künstler, die Sie hören.
-      fact: Hörstatistik, Neuerscheinungen
-    - name: Songtexte nach Ihrem Geschmack
-      text: Wählen Sie, wie viele Zeilen um die gesungene stehen, zentriert oder linksbündig, die anderen weichgezeichnet oder scharf, auf dunklem Grund oder auf dem Cover.
-      fact: Im Bereich und im Vollbild
-    - name: AutoMix
-      text: "Jeder Titel geht dort in den nächsten über, wo es Apples AutoMix auf dem Mac tut. Tanzbare Titel werden auf ein Tempo gebracht, andere klingen unter dem nächsten aus."
-      fact: Standardmäßig aus, ein Schalter
-    - name: Weiter Apple Music
-      text: Lossless, Dolby Atmos, Ihre Mediathek samt Sync und alles, was Apple der App hinzufügt, funktioniert weiter. Ein Leveler spielt Atmos-Titel so laut wie Stereo-Titel.
-      fact: Das Paket von Apple wird nie verändert
+  try: "Wählen Sie ein Design: Diese Seite trägt es mit."
+  full:
+    title: "Vollbild, das sich bewegt"
+    text: "Der Hintergrund fließt in den Farben des Albums, das Cover pulsiert im Takt. Lieber ruhig? Dann bleibt nur das Cover auf Schwarz."
+  pages:
+    title: "Eigene Seiten für Ihre Musik"
+    list:
+      - pic: stats
+        name: "Hörstatistik"
+        text: "Ihre Stunden, Ihre meistgehörten Alben und ein Bild Ihres Jahres zum Teilen."
+      - pic: new
+        name: "Neuerscheinungen"
+        text: "Alben und Singles der Künstler, die Sie hören."
+      - pic: history
+        name: "Wiedergabeverlauf"
+        text: "Jeder Titel, der auf diesem PC lief, mit Suche."
+  panel:
+    title: "Alles zum Titel, gleich daneben"
+    text: "Songtext Wort für Wort, Tempo, Tonart, Mitwirkende und was als Nächstes kommt, neben der geöffneten Seite."
+  also:
+    - name: "AutoMix"
+      text: "Jeder Titel geht in den nächsten über, wie bei Apple auf dem Mac."
+    - name: "Sing"
+      text: "Stimme leiser drehen und selbst singen."
+    - name: "Discord"
+      text: "Ihr Status zeigt Titel, Cover und Fortschritt."
+    - name: "Last.fm"
+      text: "Was Sie hören, wird gescrobbelt, ohne weiteres Programm."
+    - name: "Songtexte"
+      text: "Wie viele Zeilen, zentriert oder nicht, unscharf oder klar."
+    - name: "Korrekturen"
+      text: "Titel, die bei 0:00 hängen, Aussetzer bei Lossless, unscharfe Songtexte."
+  look:
+    title: "Erst sehen, dann wählen"
+    text: "In den Einstellungen zeigt ein kleines Apple Music jedes Design, jede Leiste und jede Farbe, auf die Sie zeigen. Rückgängig nimmt eine Wahl zurück."
   market_title: Der Marketplace
   market_text: Designs, Snippets, Erweiterungen und Apps, jedes mit einem Bild von dem, was es tut. Diese Seite liest denselben Katalog wie Apple Music, was Sie hier sehen, können Sie also jetzt installieren.
   market_total: "{n} Elemente im Katalog"
@@ -210,26 +285,41 @@ es:
   install_note: Sin derechos de administrador. Ampify se carga después con Apple Music en cada inicio, y `ampify restore` lo apaga.
   or_zip: o descarga el instalador
   theme_label: Tema mostrado
-  get_title: Qué cambia en Apple Music
-  get:
-    - name: Temas
-      text: Paneles de cristal, la portada de la canción detrás de todo, un aspecto Windows 11, esquinas redondeadas o cuadradas. Elige uno en el Marketplace, dentro de Apple Music, y se aplica al instante.
-      fact: 10 temas, 28 esquemas, 12 snippets
-    - name: Discord y Last.fm
-      text: Tu estado de Discord muestra la canción, su portada y una barra de progreso. El scrobbler envía lo que escuchas a Last.fm.
-      fact: Un clic para cada uno en el Marketplace
-    - name: Apps
-      text: Páginas en la barra lateral con tus estadísticas de escucha (horas, reproducciones, artistas, canciones y álbumes favoritos) y con los lanzamientos nuevos de los artistas que escuchas.
-      fact: Estadísticas de escucha, Novedades
-    - name: Las letras a tu manera
-      text: Elige cuántas líneas rodean a la que se canta, centradas o a la izquierda, las demás desenfocadas o nítidas, sobre fondo oscuro o con la portada.
-      fact: En el panel y a pantalla completa
-    - name: AutoMix
-      text: "Cada canción enlaza con la siguiente donde lo hace el AutoMix de Apple en un Mac. Las canciones bailables se llevan a un mismo tempo y las demás se apagan bajo la siguiente."
-      fact: Desactivado por defecto, un solo interruptor
-    - name: Sigue siendo Apple Music
-      text: Lossless, Dolby Atmos, tu biblioteca y su sincronización, y todo lo que Apple añada a la app siguen funcionando. Un igualador hace que las canciones Atmos suenen tan fuerte como las estéreo.
-      fact: El paquete de Apple nunca se modifica
+  try: "Elige un tema: esta página también se lo pone."
+  full:
+    title: "Una pantalla completa que se mueve"
+    text: "El fondo fluye con los colores del álbum y la portada late con el ritmo. ¿Prefieres calma? Deja solo la portada sobre negro."
+  pages:
+    title: "Lo que escuchas tiene sus propias páginas"
+    list:
+      - pic: stats
+        name: "Estadísticas de escucha"
+        text: "Tus horas, los álbumes que más repites y una imagen de tu año para compartir."
+      - pic: new
+        name: "Nuevos lanzamientos"
+        text: "Álbumes y sencillos de los artistas que escuchas."
+      - pic: history
+        name: "Historial de reproducción"
+        text: "Todo lo que ha sonado en este PC, con buscador."
+  panel:
+    title: "Todo sobre la canción, justo al lado"
+    text: "Letra iluminada palabra por palabra, tempo, tonalidad, créditos y lo que viene después, junto a la página en la que estás."
+  also:
+    - name: "AutoMix"
+      text: "Cada canción se funde con la siguiente, como hace Apple en el Mac."
+    - name: "Sing"
+      text: "Baja la voz del cantante y canta tú."
+    - name: "Discord"
+      text: "Tu estado muestra la canción, su portada y su progreso."
+    - name: "Last.fm"
+      text: "Lo que escuchas se envía a Last.fm, sin abrir nada más."
+    - name: "Letras"
+      text: "Cuántas líneas, centradas o no, borrosas o nítidas."
+    - name: "Arreglos"
+      text: "Canciones paradas en 0:00, cortes en Lossless, letras borrosas."
+  look:
+    title: "Míralo antes de elegirlo"
+    text: "En los ajustes, un pequeño Apple Music prueba cada tema, barra y color que señalas. Deshacer vuelve atrás."
   market_title: El Marketplace
   market_text: Temas, snippets, extensiones y apps, cada uno con una imagen de lo que hace. Esta página lee el mismo catálogo que Apple Music, así que lo que ves aquí se puede instalar ya.
   market_total: "{n} elementos en el catálogo"
@@ -251,26 +341,41 @@ pt:
   install_note: Sem direitos de administrador. Depois, o Ampify carrega junto com o Apple Music a cada abertura, e `ampify restore` o desliga.
   or_zip: ou baixe o instalador
   theme_label: Tema exibido
-  get_title: O que muda no Apple Music
-  get:
-    - name: Temas
-      text: Painéis de vidro, a capa da música atrás de tudo, um visual Windows 11, cantos arredondados ou retos. Escolha um no Marketplace, dentro do Apple Music, e ele vale na hora.
-      fact: 10 temas, 28 esquemas, 12 snippets
-    - name: Discord e Last.fm
-      text: Seu status do Discord mostra a música, a capa e uma barra de progresso. O scrobbler envia o que você ouve para o Last.fm.
-      fact: Um clique para cada um no Marketplace
-    - name: Apps
-      text: Páginas na barra lateral com suas estatísticas de audição (horas, reproduções, artistas, músicas e álbuns mais ouvidos) e com os lançamentos dos artistas que você ouve.
-      fact: Estatísticas de audição, Lançamentos
-    - name: As letras do seu jeito
-      text: Escolha quantas linhas ficam em volta da que está sendo cantada, centralizadas ou à esquerda, as outras desfocadas ou nítidas, sobre fundo escuro ou com a capa.
-      fact: No painel e em tela cheia
-    - name: AutoMix
-      text: "Cada música emenda na seguinte onde o AutoMix da Apple faz isso no Mac. Músicas dançantes vão para o mesmo andamento, e as outras ressoam sob a seguinte."
-      fact: Desligado por padrão, um só interruptor
-    - name: Continua sendo o Apple Music
-      text: Lossless, Dolby Atmos, a sua biblioteca com a sincronização e tudo o que a Apple acrescentar ao app continuam funcionando. Um nivelador faz as músicas em Atmos tocarem tão alto quanto as estéreo.
-      fact: O pacote da Apple nunca é alterado
+  try: "Escolha um tema: esta página também o veste."
+  full:
+    title: "Uma tela cheia que se move"
+    text: "O fundo flui nas cores do álbum e a capa pulsa no ritmo. Prefere calma? Deixe só a capa sobre o preto."
+  pages:
+    title: "O que você ouve ganha páginas próprias"
+    list:
+      - pic: stats
+        name: "Estatísticas de audição"
+        text: "Suas horas, os álbuns que você mais repete e uma imagem do seu ano para compartilhar."
+      - pic: new
+        name: "Lançamentos"
+        text: "Álbuns e singles dos artistas que você ouve."
+      - pic: history
+        name: "Histórico de reprodução"
+        text: "Tudo o que tocou neste PC, com busca."
+  panel:
+    title: "Tudo sobre a música, bem ao lado"
+    text: "Letra iluminada palavra por palavra, tempo, tom, créditos e o que vem depois, ao lado da página em que você está."
+  also:
+    - name: "AutoMix"
+      text: "Cada música emenda na próxima, como a Apple faz no Mac."
+    - name: "Sing"
+      text: "Abaixe a voz do cantor e assuma o microfone."
+    - name: "Discord"
+      text: "Seu status mostra a música, a capa e o andamento."
+    - name: "Last.fm"
+      text: "O que você ouve vai para o Last.fm, sem abrir mais nada."
+    - name: "Letras"
+      text: "Quantas linhas, centralizadas ou não, desfocadas ou nítidas."
+    - name: "Correções"
+      text: "Músicas presas em 0:00, cortes no Lossless, letras borradas."
+  look:
+    title: "Veja antes de escolher"
+    text: "Nos ajustes, um pequeno Apple Music veste cada tema, barra e cor que você aponta. Desfazer volta atrás."
   market_title: O Marketplace
   market_text: Temas, snippets, extensões e apps, cada um com uma imagem do que faz. Esta página lê o mesmo catálogo do Apple Music, então o que você vê aqui dá para instalar agora.
   market_total: "{n} elementos no catálogo"
@@ -292,26 +397,41 @@ ru:
   install_note: Права администратора не нужны. Дальше Ampify загружается вместе с Apple Music при каждом запуске, а `ampify restore` его отключает.
   or_zip: или скачайте установщик
   theme_label: Показана тема
-  get_title: Что меняется в Apple Music
-  get:
-    - name: Темы
-      text: Стеклянные панели, обложка трека за всем интерфейсом, вид в стиле Windows 11, скруглённые или прямые углы. Выберите тему в Marketplace прямо в Apple Music, и она сразу применится.
-      fact: 10 тем, 28 схем, 12 сниппетов
-    - name: Discord и Last.fm
-      text: Статус в Discord показывает трек, его обложку и полосу прогресса. Скробблер отправляет в Last.fm то, что вы слушаете.
-      fact: По одному клику в Marketplace
-    - name: Приложения
-      text: Страницы в боковой панели со статистикой прослушивания (часы, прослушивания, топ исполнителей, треков и альбомов) и с новинками исполнителей, которых вы слушаете.
-      fact: Статистика прослушивания, Новинки
-    - name: Тексты по-вашему
-      text: Выберите, сколько строк показывать вокруг той, что поётся, выровняйте их по центру или по левому краю, размойте остальные или оставьте чёткими, на тёмном фоне или на фоне обложки.
-      fact: В панели и на весь экран
-    - name: AutoMix
-      text: Каждый трек переходит в следующий там же, где это делает AutoMix от Apple на Mac. Танцевальные треки приводятся к одному темпу, остальные дозвучивают под следующим.
-      fact: По умолчанию выключен, один переключатель
-    - name: Всё тот же Apple Music
-      text: Lossless, Dolby Atmos, ваша медиатека с синхронизацией и всё, что Apple добавляет в приложение, продолжает работать. Выравниватель Atmos делает треки Atmos такими же громкими, как стереотреки.
-      fact: Пакет Apple никогда не меняется
+  try: "Выберите тему: эта страница тоже её наденет."
+  full:
+    title: "Полный экран, который движется"
+    text: "Фон переливается цветами альбома, а обложка пульсирует в такт. Хочется тишины? Оставьте одну обложку на чёрном."
+  pages:
+    title: "Отдельные страницы для вашей музыки"
+    list:
+      - pic: stats
+        name: "Статистика прослушиваний"
+        text: "Ваши часы, самые заслушанные альбомы и картинка года, которой можно поделиться."
+      - pic: new
+        name: "Новые релизы"
+        text: "Альбомы и синглы артистов, которых вы слушаете."
+      - pic: history
+        name: "История прослушивания"
+        text: "Всё, что играло на этом ПК, с поиском."
+  panel:
+    title: "Всё о песне прямо рядом"
+    text: "Текст, который загорается по словам, темп, тональность, авторы и что будет дальше, рядом с открытой страницей."
+  also:
+    - name: "AutoMix"
+      text: "Песня переходит в следующую, как у Apple на Mac."
+    - name: "Sing"
+      text: "Убавьте голос певца и спойте сами."
+    - name: "Discord"
+      text: "В статусе видны песня, обложка и прогресс."
+    - name: "Last.fm"
+      text: "Всё, что вы слушаете, скробблится без других программ."
+    - name: "Тексты"
+      text: "Сколько строк, по центру или нет, размытые или чёткие."
+    - name: "Исправления"
+      text: "Песни, застрявшие на 0:00, обрывы Lossless, размытые тексты."
+  look:
+    title: "Сначала посмотрите, потом выбирайте"
+    text: "В настройках маленький Apple Music примеряет каждую тему, панель и цвет, на которые вы наводите курсор. Отмена вернёт всё назад."
   market_title: Marketplace
   market_text: Темы, сниппеты, расширения и приложения, у каждого есть картинка с тем, что он делает. Эта страница читает тот же каталог, что и Apple Music, так что всё, что вы здесь видите, можно установить прямо сейчас.
   market_total: "Элементов в каталоге: {n}"
@@ -333,26 +453,41 @@ ja:
   install_note: 管理者権限は不要です。Ampify はそのあと Apple Music の起動のたびに一緒に読み込まれ、`ampify restore` でオフにできます。
   or_zip: またはインストーラーをダウンロード
   theme_label: 表示中のテーマ
-  get_title: Apple Music で変わること
-  get:
-    - name: テーマ
-      text: ガラスのパネル、すべての背後に広がる曲のアートワーク、Windows 11 風の見た目、丸い角や四角い角。Apple Music の中の Marketplace で選べば、すぐに反映されます。
-      fact: テーマ 10 種、スキーム 28 種、スニペット 12 個
-    - name: Discord と Last.fm
-      text: Discord のステータスに、曲、アートワーク、進行バーを表示します。スクロブラーは、聴いた曲を Last.fm に送ります。
-      fact: Marketplace でそれぞれワンクリック
-    - name: アプリ
-      text: サイドバーに、再生の統計 (時間、再生回数、よく聴くアーティスト、曲、アルバム) のページと、聴いているアーティストの新作のページが加わります。
-      fact: 再生の統計、新作
-    - name: 歌詞を好みの形に
-      text: 歌われている行の前後に何行表示するか、中央にそろえるか左にそろえるか、ほかの行をぼかすかくっきり見せるか、背景を暗くするかアートワークにするかを選べます。
-      fact: パネルでもフルスクリーンでも
-    - name: AutoMix
-      text: Mac の Apple 純正 AutoMix と同じ位置で、曲から曲へつながります。踊れる曲どうしはテンポをひとつに合わせ、ほかの曲は次の曲の下で余韻を残します。
-      fact: 初期設定はオフ、スイッチ 1 つ
-    - name: やっぱり Apple Music
-      text: ロスレス、Dolby Atmos、ライブラリとその同期、Apple がアプリに加える新機能は、そのまま使えます。Atmos レベラーが、Atmos の曲をステレオの曲と同じ音量にそろえます。
-      fact: Apple のパッケージは変更しません
+  try: "テーマを選ぶと、このページも同じ色になります。"
+  full:
+    title: "動くフルスクリーン"
+    text: "背景がアルバムの色で流れ、アートワークがビートに合わせて脈打ちます。静かなほうがよければ、黒地にアートワークだけにできます。"
+  pages:
+    title: "聴いた音楽のための専用ページ"
+    list:
+      - pic: stats
+        name: "再生の統計"
+        text: "聴いた時間、よく聴くアルバム、共有できる一年の画像。"
+      - pic: new
+        name: "新作リリース"
+        text: "よく聴くアーティストのアルバムとシングル。"
+      - pic: history
+        name: "再生履歴"
+        text: "この PC で再生したすべての曲を検索できます。"
+  panel:
+    title: "曲のすべてを、すぐ横に"
+    text: "単語ごとに光る歌詞、テンポ、キー、クレジット、次の曲を、今見ているページの横に表示します。"
+  also:
+    - name: "AutoMix"
+      text: "Mac の Apple Music のように、曲が次の曲へつながります。"
+    - name: "Sing"
+      text: "ボーカルを下げて、自分で歌えます。"
+    - name: "Discord"
+      text: "ステータスに曲、アートワーク、再生位置が出ます。"
+    - name: "Last.fm"
+      text: "ほかのアプリなしで再生をスクロブルします。"
+    - name: "歌詞"
+      text: "行数、中央寄せ、ぼかしの有無を選べます。"
+    - name: "不具合の修正"
+      text: "0:00 で止まる曲、途切れるロスレス、ぼやけた歌詞。"
+  look:
+    title: "見てから選ぶ"
+    text: "設定では、ポインタを合わせたテーマ、バー、アクセントカラーを小さな Apple Music が試着します。元に戻すこともできます。"
   market_title: Marketplace
   market_text: テーマ、スニペット、拡張機能、アプリを、それぞれ何をするかがわかる画像つきで。このページは Apple Music と同じカタログを読むので、ここに見えるものは今すぐインストールできます。
   market_total: "カタログの項目 {n} 件"
@@ -374,26 +509,41 @@ zh:
   install_note: 无需管理员权限。之后每次启动 Apple Music 时，Ampify 都会随之加载；`ampify restore` 可以把它关掉。
   or_zip: 或下载安装程序
   theme_label: 当前显示的主题
-  get_title: Apple Music 会有什么变化
-  get:
-    - name: 主题
-      text: 玻璃质感的面板，歌曲封面铺在一切之后，Windows 11 风格，圆角或直角。在 Apple Music 里的 Marketplace 中选一个，立刻生效。
-      fact: 10 个主题、28 种配色、12 个代码片段
-    - name: Discord 和 Last.fm
-      text: Discord 状态会显示当前歌曲、封面和进度条。scrobbler 会把你播放的歌曲发送到 Last.fm。
-      fact: 在 Marketplace 中各点一下即可
-    - name: 应用
-      text: 侧边栏里的页面，用来看你的收听统计（时长、播放次数、常听的艺人、歌曲和专辑），以及你常听艺人的新发行。
-      fact: 收听统计、新发行
-    - name: 歌词由你定
-      text: 选择正在演唱的那一行前后显示几行，居中还是靠左，其余行模糊还是保持清晰，背景用深色还是封面。
-      fact: 侧边面板和全屏中都适用
-    - name: AutoMix
-      text: 在与 Mac 上 Apple 自家 AutoMix 相同的位置衔接歌曲。适合跳舞的歌曲会统一到同一速度，其他歌曲则在下一首之下留下余音。
-      fact: 默认关闭，只有一个开关
-    - name: 依然是 Apple Music
-      text: 无损音质、杜比全景声、资料库及其同步，以及 Apple 日后给应用加的功能，都照常工作。全景声均衡器让全景声歌曲和立体声歌曲一样响。
-      fact: 绝不改动 Apple 的程序包
+  try: "选一个主题，这个页面也会跟着换上。"
+  full:
+    title: "会动的全屏"
+    text: "背景以专辑的颜色流动，封面随节拍跳动。喜欢安静？也可以只在黑底上留下封面。"
+  pages:
+    title: "为你的收听准备的页面"
+    list:
+      - pic: stats
+        name: "收听统计"
+        text: "你的收听时长、最常听的专辑，以及可以分享的年度图片。"
+      - pic: new
+        name: "新发行"
+        text: "你常听的艺人的新专辑和单曲。"
+      - pic: history
+        name: "播放历史"
+        text: "这台电脑上播放过的每一首歌，可以搜索。"
+  panel:
+    title: "歌曲的一切，就在旁边"
+    text: "逐字点亮的歌词、速度、调性、制作信息和接下来的歌，就在你正在看的页面旁边。"
+  also:
+    - name: "AutoMix"
+      text: "歌曲自然接到下一首，就像 Mac 上的 Apple Music。"
+    - name: "Sing"
+      text: "调低人声，换你来唱。"
+    - name: "Discord"
+      text: "状态显示歌曲、封面和进度。"
+    - name: "Last.fm"
+      text: "自动记录你播放的歌曲，无需其他程序。"
+    - name: "歌词"
+      text: "显示几行、是否居中、模糊还是清晰。"
+    - name: "修复"
+      text: "卡在 0:00 的歌曲、无损音频中断、模糊的歌词。"
+  look:
+    title: "先看到，再选择"
+    text: "在设置里，指向哪个主题、播放栏或强调色，小小的 Apple Music 就换上哪个。撤销可以恢复。"
   market_title: Marketplace
   market_text: 主题、代码片段、扩展和应用，每一项都配有说明它做什么的图片。这个页面读取的和 Apple Music 是同一个目录，所以这里看到的，现在就能安装。
   market_total: "目录中有 {n} 个项目"

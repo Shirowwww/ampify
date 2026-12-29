@@ -1,11 +1,17 @@
 {%- assign h = site.data.home[page.lang] -%}
 {%- assign t = site.data.site[page.lang] -%}
 {%- assign root = t.root -%}
-{%- assign shots = "glass:Glass,palettes:Palettes,cinema:Cinema,artwork:Artwork,greenroom:Greenroom,fluent:Fluent" | split: "," -%}
-{%- assign raw = "https://raw.githubusercontent.com/Shirowwww/ampify/main/themes/" -%}
+{%- assign looks = site.data.looks -%}
+{%- assign first = looks | first -%}
+{%- assign pics = '/assets/home/' | relative_url -%}
+{%- comment -%} The page wears the theme shown: its colours and its corners. The first one is set here, so nothing flashes
+before the script runs; site.js sets the others from each button's data-look. {%- endcomment -%}
+<style>:root { --bg: {{ first.bg }}; --raise: {{ first.raise }}; --raise-2: {{ first.raise2 }}; --raise-3: {{ first.raise2 }};
+  --line: {{ first.line }}; --line-2: {{ first.line2 }}; --ink: {{ first.ink }}; --muted: {{ first.muted }}; --accent: {{ first.accent }};
+  --accent-ink: {{ first.over }}; --corner: {{ first.radius }}px; }</style>
 <section class="hero" aria-labelledby="hero-title">
+  <h1 id="hero-title">{{ h.title }}</h1>
   <div class="hero-text">
-    <h1 id="hero-title">{{ h.title }}</h1>
     <p class="lede">{{ h.lede }}</p>
     <div class="install">
       <p class="install-line">{{ t.install_line }}</p>
@@ -15,52 +21,79 @@
         <a href="https://github.com/Shirowwww/ampify/releases/latest">{{ h.or_zip }}</a>.</p>
     </div>
   </div>
-  <figure class="stage" data-rotate>
-    {%- comment -%} The current theme's picture, blurred and faint behind the window: the page takes the colours of
-    the theme shown, the way Ampify's themes take the colours of the song. {%- endcomment -%}
-    <div class="glow" aria-hidden="true">
-      {%- for shot in shots -%}{%- assign s = shot | split: ":" -%}
-      <img src="{{ raw }}{{ s[0] }}/preview.jpg" alt="" width="64" height="36" loading="lazy"{% if forloop.first %} class="on"{% endif %}>
-      {%- endfor -%}
-    </div>
+  <figure class="stage" data-looks>
     <div class="window">
-      {%- for shot in shots -%}{%- assign s = shot | split: ":" -%}
-      <img src="{{ raw }}{{ s[0] }}/preview.jpg" alt="Apple Music with the {{ s[1] }} theme" width="1280" height="720"
-        {% if forloop.first %}class="on" fetchpriority="high"{% else %}loading="lazy"{% endif %} data-theme-id="{{ s[0] }}">
-      {%- endfor -%}
+      {%- for look in looks %}
+      <img src="{{ pics }}{{ look.id }}.webp" srcset="{{ pics }}{{ look.id }}-800.webp 800w, {{ pics }}{{ look.id }}.webp 1600w"
+        sizes="(max-width: 1260px) 100vw, 1260px" alt="Apple Music, {{ look.name }}" width="1600" height="900"
+        {% if forloop.first %}class="on" fetchpriority="high"{% else %}loading="lazy"{% endif %} data-theme-id="{{ look.id }}">
+      {%- endfor %}
     </div>
     <figcaption>
-      <span class="label">{{ h.theme_label }}</span>
-      <span class="chips" role="group" aria-label="{{ h.theme_label }}">
-      {%- for shot in shots -%}{%- assign s = shot | split: ":" -%}
-        <button type="button" data-show="{{ s[0] }}"{% if forloop.first %} aria-pressed="true"{% else %} aria-pressed="false"{% endif %}>{{ s[1] }}</button>
-      {%- endfor -%}
-      </span>
+      <p>{{ h.try }}</p>
+      <div class="looks" role="group" aria-label="{{ h.theme_label }}">
+      {%- for look in looks %}
+        <button type="button" data-show="{{ look.id }}" data-look='{{ look | jsonify }}' aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}"
+          style="--b:{{ look.bg }};--s:{{ look.raise }};--l:{{ look.line2 }};--a:{{ look.accent }};--r:{{ look.radius | divided_by: 3 }}px"><i aria-hidden="true"></i>{{ look.name }}</button>
+      {%- endfor %}
+      </div>
     </figcaption>
   </figure>
 </section>
 
-<section class="get" aria-labelledby="get-title">
-  <h2 id="get-title" data-reveal>{{ h.get_title }}</h2>
-  <ol class="get-list" data-reveal-children>
-  {%- for item in h.get -%}
-    <li>
-      <h3>{{ item.name }}</h3>
-      <p>{{ item.text }}</p>
-      <p class="fact">{{ item.fact }}</p>
-    </li>
-  {%- endfor -%}
-  </ol>
-  {%- assign guide = '/guide.html' -%}{%- if page.lang == "fr" -%}{%- assign guide = '/fr/guide.html' -%}{%- endif %}
-  <p class="guide-line" data-reveal>{{ h.guide_line }} <a href="{{ guide | relative_url }}">{{ t.guide }} →</a></p>
+<section class="moves" aria-labelledby="moves-title">
+  <video data-loop muted loop playsinline preload="none" width="960" height="540" poster="{{ pics }}fluid.webp" aria-label="{{ h.full.title }}">
+    <source src="{{ pics }}fluid.webm" type="video/webm"><source src="{{ pics }}fluid.mp4" type="video/mp4">
+  </video>
+  <div class="words" data-reveal>
+    <h2 id="moves-title">{{ h.full.title }}</h2>
+    <p>{{ h.full.text }}</p>
+  </div>
+</section>
+
+<section class="pages" aria-labelledby="pages-title">
+  <h2 id="pages-title" data-reveal>{{ h.pages.title }}</h2>
+  <div class="pages-in" data-reveal-children>
+  {%- for item in h.pages.list %}
+    <figure>
+      <img src="{{ pics }}{{ item.pic }}.webp" srcset="{{ pics }}{{ item.pic }}-800.webp 800w, {{ pics }}{{ item.pic }}.webp 1600w"
+        sizes="(max-width: 960px) 100vw, {% if forloop.first %}1260px{% else %}620px{% endif %}" alt="" width="1600" height="900" loading="lazy">
+      <figcaption><h3>{{ item.name }}</h3><p>{{ item.text }}</p></figcaption>
+    </figure>
+  {%- endfor %}
+  </div>
+</section>
+
+<section class="song" aria-labelledby="song-title">
+  <div class="song-text">
+    <div class="words" data-reveal>
+      <h2 id="song-title">{{ h.panel.title }}</h2>
+      <p>{{ h.panel.text }}</p>
+    </div>
+    <dl class="also" data-reveal-children>
+    {%- for item in h.also %}
+      <div><dt>{{ item.name }}</dt><dd>{{ item.text }}</dd></div>
+    {%- endfor %}
+    </dl>
+  </div>
+  <img data-reveal src="{{ pics }}panel.webp" alt="" width="472" height="829" loading="lazy">
+</section>
+
+<section class="pick" aria-labelledby="pick-title">
+  <div class="words" data-reveal>
+    <h2 id="pick-title">{{ h.look.title }}</h2>
+    <p>{{ h.look.text }}</p>
+  </div>
+  <img data-reveal src="{{ pics }}look.webp" srcset="{{ pics }}look-800.webp 800w, {{ pics }}look.webp 1600w"
+    sizes="(max-width: 960px) 100vw, 800px" alt="" width="1600" height="900" loading="lazy">
 </section>
 
 <section class="market" aria-labelledby="market-title">
   <div class="market-text" data-reveal>
     <h2 id="market-title">{{ h.market_title }}</h2>
     <p>{{ h.market_text }}</p>
-    <p class="total" data-total="{{ h.market_total }}"></p>
-    <p><a class="button" href="{{ root | append: 'marketplace.html' | relative_url }}">{{ h.market_cta }}</a></p>
+    <p class="market-go"><a class="button" href="{{ root | append: 'marketplace.html' | relative_url }}">{{ h.market_cta }}</a>
+      <span class="total" data-total="{{ h.market_total }}"></span></p>
   </div>
   <div class="strip" data-strip data-market="{{ root | append: 'marketplace.html' | relative_url }}"></div>
 </section>
@@ -72,16 +105,16 @@
     <p><a class="button ghost" href="{{ root | append: 'create.html' | relative_url }}">{{ h.make_cta }}</a></p>
   </div>
   <div class="code-pair" data-reveal-children>
-<pre class="code" aria-label="user.css"><span class="file">themes/my-theme/user.css</span><code>.sidebar {
-  background: $card;
-  corner-radius: 12px;
+<pre class="code" aria-label="user.css"><span class="file">themes/my-theme/user.css</span><code><b>.sidebar</b> {
+  background: <em>$card</em>;
+  corner-radius: <em>12px</em>;
 }
-.play-button:hover {
-  transform: scale(1.08);
-  transition: transform 160ms ease-out;
+<b>.play-button:hover</b> {
+  transform: <em>scale(1.08)</em>;
+  transition: <em>transform 160ms ease-out</em>;
 }</code></pre>
-<pre class="code" aria-label="main.js"><span class="file">extensions/now-title/main.js</span><code>Ampify.player.on("trackchange", (state) =&gt; {
-  Ampify.notify({
+<pre class="code" aria-label="main.js"><span class="file">extensions/now-title/main.js</span><code>Ampify.player.<b>on</b>(<em>"trackchange"</em>, (state) =&gt; {
+  Ampify.<b>notify</b>({
     title: state.track.title,
     text: state.track.artist,
   });
@@ -94,4 +127,6 @@
   <ul data-reveal-children>
   {%- for line in h.safe -%}<li>{{ line }}</li>{%- endfor -%}
   </ul>
+  {%- assign guide = '/guide.html' -%}{%- if page.lang == "fr" -%}{%- assign guide = '/fr/guide.html' -%}{%- endif %}
+  <p class="guide-line" data-reveal>{{ h.guide_line }} <a href="{{ guide | relative_url }}">{{ t.guide }} →</a></p>
 </section>
