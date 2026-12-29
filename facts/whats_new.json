@@ -94,6 +94,37 @@
     },
     {
       "title": {
+        "en": "Your own order",
+        "fr": "Dans l'ordre que vous voulez",
+        "de": "In deiner Reihenfolge",
+        "es": "En el orden que quieras",
+        "pt": "Na ordem que você quiser",
+        "ru": "В вашем порядке",
+        "ja": "好きな順番に",
+        "zh": "顺序由你决定",
+        "it": "Nell'ordine che vuoi",
+        "ko": "원하는 순서대로"
+      },
+      "text": {
+        "en": "Settings > Look has a small drawing of Apple Music. Drag a playlist, a sidebar entry or a playback button on it, and Apple Music follows at once.",
+        "fr": "Réglages > Apparence montre un petit dessin d'Apple Music. Glissez-y une playlist, une entrée de la barre latérale ou un bouton de lecture : Apple Music suit aussitôt.",
+        "de": "Einstellungen > Darstellung zeigt Apple Music als kleine Zeichnung. Zieh darin eine Playlist, einen Eintrag der Seitenleiste oder eine Taste: Apple Music folgt sofort.",
+        "es": "Ajustes > Aspecto tiene un pequeño dibujo de Apple Music. Arrastra en él una lista, una entrada de la barra lateral o un botón, y Apple Music te sigue al instante.",
+        "pt": "Ajustes > Aparência tem um pequeno desenho do Apple Music. Arraste nele uma playlist, um item da barra lateral ou um botão, e o Apple Music acompanha na hora.",
+        "ru": "В «Оформлении» есть маленький рисунок Apple Music. Перетащите на нём плейлист, пункт боковой панели или кнопку, и Apple Music сразу повторит.",
+        "ja": "設定の「外観」に Apple Music の小さな図があります。プレイリスト、サイドバーの項目、再生ボタンをドラッグすると、Apple Music もすぐに並び替わります。",
+        "zh": "设置中的“外观”里有一张小小的 Apple Music 示意图。在上面拖动播放列表、边栏项目或播放按钮，Apple Music 会立即跟着变。",
+        "it": "Impostazioni > Aspetto ha un piccolo disegno di Apple Music. Trascina una playlist, una voce della barra laterale o un pulsante, e Apple Music ti segue subito.",
+        "ko": "설정의 ‘모양’에 작은 Apple Music 그림이 있습니다. 재생목록, 사이드바 항목, 재생 버튼을 끌어 옮기면 Apple Music도 바로 따라 바뀝니다."
+      },
+      "scene": {
+        "kind": "icon",
+        "glyph": "E7C2"
+      },
+      "opens": "settings"
+    },
+    {
+      "title": {
         "en": "A fluid background behind the music",
         "fr": "Un fond fluide derrière la musique",
         "de": "Ein fließender Hintergrund zur Musik",
@@ -150,36 +181,6 @@
       "scene": {
         "kind": "window"
       }
-    },
-    {
-      "title": {
-        "en": "Lyrics you can read ahead",
-        "fr": "Des paroles lisibles d'avance",
-        "de": "Songtexte zum Vorauslesen",
-        "es": "Letras que se leen de antemano",
-        "pt": "Letras para ler antes",
-        "ru": "Текст, который видно заранее",
-        "ja": "先まで読める歌詞",
-        "zh": "看得清下一句的歌词",
-        "it": "Testi leggibili in anticipo",
-        "ko": "다음 줄까지 잘 보이는 가사"
-      },
-      "text": {
-        "en": "Apple Music draws the lines around the one being sung very faint. The Lyrics style snippet can now brighten them, as much as you like.",
-        "fr": "Apple Music affiche très pâles les lignes autour de celle qui est chantée. Le snippet Style des paroles peut maintenant les éclaircir, autant que vous voulez.",
-        "de": "Apple Music zeigt die Zeilen um die gesungene herum sehr blass. Das Snippet Songtext-Stil kann sie jetzt aufhellen, so weit du willst.",
-        "es": "Apple Music muestra muy tenues las líneas que rodean la que suena. El snippet Estilo de la letra ya puede aclararlas, tanto como quieras.",
-        "pt": "O Apple Music mostra bem apagadas as linhas em volta da que está sendo cantada. O snippet Estilo da letra agora pode clareá-las, o quanto você quiser.",
-        "ru": "Apple Music рисует строки вокруг той, что поётся, очень бледными. Сниппет «Стиль текста песни» теперь может сделать их ярче, насколько захотите.",
-        "ja": "Apple Music では、歌っている行の前後がとても薄く表示されます。スニペット「歌詞のスタイル」で、好きな明るさにできるようになりました。",
-        "zh": "Apple Music 会把正在演唱那一行前后的歌词显示得很淡。“歌词样式”片段现在可以把它们调亮，亮度由你决定。",
-        "it": "Apple Music mostra molto sbiadite le righe attorno a quella cantata. Lo snippet Stile dei testi ora può schiarirle, quanto vuoi.",
-        "ko": "Apple Music은 지금 부르는 줄 앞뒤의 가사를 아주 흐리게 보여 줍니다. 이제 ‘가사 스타일’ 스니펫으로 원하는 만큼 밝게 할 수 있습니다."
-      },
-      "scene": {
-        "kind": "lyrics"
-      },
-      "opens": "marketplace"
     },
     {
       "title": {
