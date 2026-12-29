@@ -21,6 +21,7 @@ constexpr std::size_t kMiniSlots = 2;     // buttons of kMiniButtonWidth in the 
 constexpr double kStarGlyphSize = 15;     // the size of Apple's glyphs in the mini player's transport row
 constexpr double kAlbumBand = 38;         // above the controls in the album view, level with Apple's shrink button
 constexpr double kHostMargin = 8;         // from the display's bottom (and right edge when it has no third column)
+constexpr double kPairShift = 6;          // two buttons fill that column: their last glyph then ends where the time does
 // The star reads Apple's state this often: a click, Apple's own menus and a new song all change it.
 constexpr auto kStarWatch = std::chrono::milliseconds(1000);
 constexpr auto kStarHold = std::chrono::milliseconds(2500);  // Apple applies a favourite within this time
@@ -142,14 +143,21 @@ void FollowMiniStar(UiService::Shared& shared, const std::shared_ptr<WindowConte
 
 namespace {
 
+// Centred in the display's last column; two buttons a little to the left.
+void AlignInColumn(const controls::StackPanel& host) {
+    const double shift = host.Children().Size() >= kMiniSlots ? kPairShift : 0;
+    const xaml::Thickness margin{-shift, 0, shift, kHostMargin};
+    if (host.Margin() != margin) host.Margin(margin);
+}
+
 // Right of the song, in the display's last column, under the caption buttons (which show under the pointer).
 void PlaceInDisplay(const controls::StackPanel& host, const controls::Grid& display) {
     host.VerticalAlignment(xaml::VerticalAlignment::Bottom);
-    host.Margin(xaml::Thickness{0, 0, 0, kHostMargin});
     std::int32_t columns = static_cast<std::int32_t>(display.ColumnDefinitions().Size());
     if (columns >= 3) {
         controls::Grid::SetColumn(host, columns - 1);
         host.HorizontalAlignment(xaml::HorizontalAlignment::Center);
+        AlignInColumn(host);
     } else {
         controls::Grid::SetColumnSpan(host, std::max(columns, 1));
         host.HorizontalAlignment(xaml::HorizontalAlignment::Right);
@@ -224,6 +232,10 @@ void FollowMiniPlayer(UiService::Shared& shared, const std::shared_ptr<WindowCon
     FollowAudioBadge(shared, context);
     FollowMiniStar(shared, context, content, wish.favorite);
     FollowPlayerRow(shared, context, surfaces);
+    if (auto host = context->miniHost; host && host.VerticalAlignment() == xaml::VerticalAlignment::Bottom &&
+                                       host.HorizontalAlignment() == xaml::HorizontalAlignment::Center) {
+        AlignInColumn(host);  // a button came or went
+    }
     context->miniWindow =
         FollowMiniOpacity(WindowHandle(context->window.get()), wish.opacity, context->miniWindow, &shared.journal);
     const bool animatedCover = wish.motion.empty() && cover.places.mini;

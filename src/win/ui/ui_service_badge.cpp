@@ -3,7 +3,7 @@
 // element asks (Ampify.ui.playbar.audioBadge): its words, its screen reader name and, after Apple's own Lossless mark,
 // the element's icon. Apple's objects are changed in place and given back as they were: the words, the name, and the
 // width of the mark's canvas, from which Ampify's icon is taken out again. Only while Apple shows its Lossless mark: a
-// Dolby badge is left alone.
+// Dolby badge is left alone. Where the badge follows the artist (bottom-bar), the artist leaves the icon its room.
 
 #if defined(AMPIFY_WITH_XAML)
 
@@ -33,11 +33,13 @@ constexpr wchar_t kPathOpen[] = L"<Path xmlns='http://schemas.microsoft.com/winf
 
 // One change made to Apple's badge or flyout, and what it held before.
 struct Patch {
-    enum class Kind { Text, Name, Icon } kind = Kind::Text;
-    xaml::DependencyObject target{nullptr};  // Text: a TextBlock; Name: the badge's button; Icon: Ampify's path
+    enum class Kind { Text, Name, Icon, Room } kind = Kind::Text;
+    // Text: a TextBlock; Name: the badge's button; Icon: Ampify's path; Room: what the artist's line scrolls
+    xaml::DependencyObject target{nullptr};
     controls::Canvas canvas{nullptr};        // Icon: Apple's mark it was put in
     winrt::hstring apple;                    // Text, Name: Apple's words
     double appleWidth = 0;                   // Icon: the canvas's width before (NaN: sized by its layout)
+    xaml::Thickness margin{};                // Room: Apple's margin
     std::int64_t token = 0;                  // Text, Name: the callback that keeps the words while Apple writes again
     bool inFlyout = false;                   // made in the flyout, which Apple may build again at each opening
 };
@@ -187,6 +189,10 @@ void Restore(Patch& patch) {
         patch.canvas.Width(patch.appleWidth);
         return;
     }
+    if (patch.kind == Patch::Kind::Room) {
+        patch.target.as<xaml::FrameworkElement>().Margin(patch.margin);
+        return;
+    }
     if (patch.kind == Patch::Kind::Text) {
         auto text = patch.target.as<controls::TextBlock>();
         text.UnregisterPropertyChangedCallback(controls::TextBlock::TextProperty(), patch.token);
@@ -278,6 +284,51 @@ void PatchFlyout(const std::shared_ptr<AudioBadgeState>& state, const xaml::Depe
     }
 }
 
+// Every element from the mark up to the badge shows: Apple keeps a compact mark and one with words, one collapsed.
+bool ShownIn(const controls::Canvas& mark, const xaml::FrameworkElement& badge) {
+    for (xaml::DependencyObject node = mark; node && node != badge; node = media::VisualTreeHelper::GetParent(node)) {
+        auto element = node.try_as<xaml::UIElement>();
+        if (element && element.Visibility() != xaml::Visibility::Visible) return false;
+    }
+    return true;
+}
+
+// What the artist's line holds, when a layout put the badge in that line. Null elsewhere.
+xaml::FrameworkElement ArtistBeside(const xaml::FrameworkElement& badge) {
+    auto line = media::VisualTreeHelper::GetParent(badge).try_as<controls::Panel>();
+    if (!line) return nullptr;
+    for (const xaml::UIElement& child : line.Children()) {
+        auto artist = child.try_as<xaml::FrameworkElement>();
+        if (!artist || artist.Name() != apple_ui::wide::kArtistTicker) continue;
+        if (media::VisualTreeHelper::GetChildrenCount(artist) == 0) return nullptr;
+        return media::VisualTreeHelper::GetChild(artist, 0).try_as<xaml::FrameworkElement>();
+    }
+    return nullptr;
+}
+
+// The layout keeps the width of Apple's mark after the artist: the icon beside it covered the artist's last letter.
+void MakeRoom(AudioBadgeState& state, const xaml::FrameworkElement& badge) {
+    double width = 0;
+    for (const Patch& patch : state.patches) {
+        if (patch.kind == Patch::Kind::Icon && !patch.inFlyout && ShownIn(patch.canvas, badge)) {
+            width = patch.target.as<xaml::FrameworkElement>().Width();
+        }
+    }
+    const xaml::FrameworkElement artist = width > 0 ? ArtistBeside(badge) : nullptr;
+    RestoreSome(state, [&](const Patch& patch) { return patch.kind == Patch::Kind::Room && patch.target != artist; });
+    if (!artist) return;
+    if (!PatchOf(state, artist, Patch::Kind::Room)) {
+        Patch patch;
+        patch.kind = Patch::Kind::Room;
+        patch.target = artist;
+        patch.margin = artist.Margin();
+        state.patches.push_back(std::move(patch));
+    }
+    xaml::Thickness margin = PatchOf(state, artist, Patch::Kind::Room)->margin;
+    margin.Right += width;
+    if (artist.Margin() != margin) artist.Margin(margin);
+}
+
 void WatchFlyout(const std::shared_ptr<AudioBadgeState>& state, const controls::Button& button) {
     if (state->opened) return;
     auto flyout = button.Flyout();
@@ -326,6 +377,7 @@ void Apply(const std::shared_ptr<AudioBadgeState>& state) noexcept {
         if (!state->wanted.icon.empty()) {
             for (const controls::Canvas& mark : marks) AddIcon(*state, mark, false);
         }
+        MakeRoom(*state, control);
     } catch (...) {
         // Nothing may escape into Apple Music's XAML frame.
     }
