@@ -4059,6 +4059,22 @@ TEST_CASE(Theme_BottomBarHidesApplesLogoByItsOpacity) {
     CHECK(Assigned(theme, "NowPlayingControl#LCD Image#Apple", "Visibility") == "ABSENT");
 }
 
+// Under the pointer, Apple shows the times at the end of the artist's line: a long album name ran under them. Centred,
+// they are at the ends of the progress line and the artist keeps its room.
+TEST_CASE(Theme_BottomBarMakesRoomForTheTimesUnderThePointer) {
+    const std::string line = ".lcd:hover .track-line:nth-child(2)";
+    MemoryFiles files;
+    files.files["user.css"] = "@import \"ampify:bottom-bar\";\n";
+    th::LoadOptions options;
+    options.playbar = "bottom";
+    CHECK(Assigned(th::LoadTheme("test", "C:/themes/test", files, options), line, "Margin") == "0,0,84,0");
+    options.playbar = "centred";
+    CHECK(Assigned(th::LoadTheme("test", "C:/themes/test", files, options), line, "Margin") == "ABSENT");
+    files.files["user.css"] = ":root { --times-room: 0; }\n@import \"ampify:bottom-bar\";\n";
+    options.playbar = "bottom";
+    CHECK(Assigned(th::LoadTheme("test", "C:/themes/test", files, options), line, "Margin") == "0,0,0,0");
+}
+
 // apple.topbar = search tells themes the strip at the window's top is taken (topbar-room); off, or unset, says nothing.
 TEST_CASE(Theme_TopbarRoomFollowsAmpifysTopBar) {
     MemoryFiles files;

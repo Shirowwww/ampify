@@ -167,11 +167,17 @@
     }
 }
 
-/* Hidden in every layout: at the top Apple shows them under the pointer, and the centred bar keeps them visible. */
+/* Hidden in every layout: Apple shows them again under the pointer, over their visibility, and the centred bar keeps them
+   visible. The opacity holds. */
 @setting times = Hidden {
+    :root {
+        --times-room: 0;
+    }
+
     .current-time,
     .duration {
         visibility: collapsed;
+        opacity: 0;
     }
 }
 

@@ -57,6 +57,7 @@ For finer work:
 | `--song-width-centred`, `--song-width-centred-medium` | `400`, `340` | The same with `centre-bar`, over 1600 pixels and under. Narrower, it reads `-folded`, `-narrow` and `-small` too, with `350` (`330` at 1200), `315` and `250` of its own |
 | `--song-over-line` | `0` | `centre-bar`: how far a song without the display's box may run on over the line. Ampify always ends it short of the buttons. Add `--line-scale: 1`, so the line keeps its length when the user gives the song more room |
 | `--line-inset`, `--time-room`, `--transport-lift` | The song's width; `40`; `12` | `centre-bar`: the line's sides, room for the times, space above the line |
+| `--times-room` | `84` | `bottom-bar`: what the artist's line leaves to the times under the pointer. `0` if your theme hides them |
 
 The user can replace `--panel-radius` and `--gap` in Ampify's settings, so use the variables rather than numbers.
 

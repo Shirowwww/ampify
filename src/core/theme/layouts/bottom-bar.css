@@ -154,8 +154,15 @@ StackPanel#NowPlayingToggleButtons > StackPanel > ToggleButton {
 }
 
 /* Apple shows the elapsed and remaining times under the pointer, at the bottom corners of the title block: with the
-   title and artist at the left, they covered the artist. Both go to the right end of the artist's line, side by side.
-   What shows them there (a theme, Progress line) ends that line short of them. */
+   title and artist at the left, they covered the artist. Both go to the right end of the artist's line, side by side,
+   and that line makes room for them while the pointer is there. A theme that shows them otherwise says how much with
+   --times-room: 0 when it hides them. Centred, they are at the ends of the progress line. */
+@setting bar-position != Centred {
+    .lcd:hover .track-line:nth-child(2) {
+        margin: 0 var(--times-room, 84) 0 0;
+    }
+}
+
 .current-time {
     horizontal-alignment: right;
     margin: 0 48 0 0;

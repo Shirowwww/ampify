@@ -70,6 +70,8 @@ listening in a new way.
   room in the settings no longer squeezes it out.
 - With the bar at the bottom, a long title goes on to the buttons instead of being cut beside empty room, and the star and
   the Lossless or Dolby badge stand next to the names. At the top, the artist gets the room Apple left on each side.
+- With the bar at the bottom, a long artist or album name makes room for the times shown under the pointer. They were
+  written over it. Cosy no longer shows them there when they are set to Hidden.
 - The playback bar at the bottom stays centred while the window grows. It stood to the right for three seconds when the
   sidebar opened.
 - After Cupertino's bar at the bottom, another theme gets its whole song display: it stayed narrow until a restart.
