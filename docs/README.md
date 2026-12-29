@@ -53,15 +53,4 @@ New here? Read [Getting started](getting-started.md): five minutes, from the ins
 | [Offline bench](development/offline-bench.md) | Try a theme on a saved interface tree |
 | [Changelog](../CHANGELOG.md) · [Credits](../CREDITS.md) | Version history, and the projects Ampify builds on |
 
-## Where your data lives
-
-Everything is in `%USERPROFILE%\Ampify`. Ampify never writes into Apple Music's own files.
-
-| What | Where |
-|---|---|
-| Settings | `settings.txt`, `sidebar.json`, `home.json` |
-| Themes, snippets, extensions, apps | `themes\`, `snippets\`, `extensions\`, `apps\` |
-| What an extension saved | `storage\`, `output\` |
-| Logs and reports | `logs\`, `reports\` |
-| Backups and settings profiles | `backups\`, `profiles\` |
-| Can be downloaded again | `cache\`, `downloads\`, `updates\`, `sing\` |
+Your settings, themes and reports are in `%USERPROFILE%\Ampify`: [where your files live](settings.md#where-your-files-live).

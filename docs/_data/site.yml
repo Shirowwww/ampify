@@ -3,6 +3,9 @@
 # in _config.yml's defaults; the language menu lists every block in the order of `languages`.
 languages: [en, fr, de, es, pt, ru, ja, zh, it, ko]
 en:
+  search_docs: "Search the guides"
+  search_none: "Nothing found. Try another word."
+  edit_page: "Edit this page on GitHub"
   all_guides: "All guides"
   on_page: "On this page"
   previous: "Previous"
@@ -64,6 +67,9 @@ en:
     developer: "Developers"
     other: "Other"
 fr:
+  search_docs: "Chercher dans les guides"
+  search_none: "Rien trouvé. Essayez un autre mot."
+  edit_page: "Modifier cette page sur GitHub"
   all_guides: "Tous les guides"
   on_page: "Sur cette page"
   previous: "Précédent"
@@ -125,6 +131,9 @@ fr:
     developer: "Développeurs"
     other: "Autres"
 it:
+  search_docs: "Cerca nelle guide"
+  search_none: "Nessun risultato. Prova un'altra parola."
+  edit_page: "Modifica questa pagina su GitHub"
   all_guides: "Tutte le guide"
   on_page: "In questa pagina"
   previous: "Precedente"
@@ -186,6 +195,9 @@ it:
     developer: "Entwickler"
     other: "Altro"
 ko:
+  search_docs: "가이드 검색"
+  search_none: "결과가 없습니다. 다른 단어로 찾아보세요."
+  edit_page: "GitHub에서 이 페이지 수정"
   all_guides: "모든 가이드"
   on_page: "이 페이지의 내용"
   previous: "이전"
@@ -247,6 +259,9 @@ ko:
     developer: "Desarrolladores"
     other: "기타"
 de:
+  search_docs: "Anleitungen durchsuchen"
+  search_none: "Nichts gefunden. Versuchen Sie ein anderes Wort."
+  edit_page: "Diese Seite auf GitHub bearbeiten"
   all_guides: "Alle Anleitungen"
   on_page: "Auf dieser Seite"
   previous: "Zurück"
@@ -308,6 +323,9 @@ de:
     developer: "Desenvolvedores"
     other: "Weitere"
 es:
+  search_docs: "Buscar en las guías"
+  search_none: "Sin resultados. Prueba con otra palabra."
+  edit_page: "Editar esta página en GitHub"
   all_guides: "Todas las guías"
   on_page: "En esta página"
   previous: "Anterior"
@@ -369,6 +387,9 @@ es:
     developer: "Разработчикам"
     other: "Otros"
 pt:
+  search_docs: "Buscar nos guias"
+  search_none: "Nada encontrado. Tente outra palavra."
+  edit_page: "Editar esta página no GitHub"
   all_guides: "Todos os guias"
   on_page: "Nesta página"
   previous: "Anterior"
@@ -430,6 +451,9 @@ pt:
     developer: "開発者向け"
     other: "Outros"
 ru:
+  search_docs: "Поиск по руководствам"
+  search_none: "Ничего не найдено. Попробуйте другое слово."
+  edit_page: "Изменить эту страницу на GitHub"
   all_guides: "Все руководства"
   on_page: "На этой странице"
   previous: "Назад"
@@ -491,6 +515,9 @@ ru:
     developer: "开发者"
     other: "Другое"
 ja:
+  search_docs: "ガイドを検索"
+  search_none: "見つかりません。別の言葉でお試しください。"
+  edit_page: "このページを GitHub で編集"
   all_guides: "すべてのガイド"
   on_page: "このページの内容"
   previous: "前へ"
@@ -552,6 +579,9 @@ ja:
     developer: "Sviluppatori"
     other: "その他"
 zh:
+  search_docs: "搜索指南"
+  search_none: "没有找到，换个词试试。"
+  edit_page: "在 GitHub 上编辑此页"
   all_guides: "所有指南"
   on_page: "本页内容"
   previous: "上一页"

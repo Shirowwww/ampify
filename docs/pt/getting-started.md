@@ -50,6 +50,8 @@ Logo depois de instalar, o Apple Music continua igual. Para mudar:
 2. Em **Temas**, clique em **Instalar** no que você quiser. Ele vale na hora.
 3. Se o tema tiver vários esquemas de cores, como Dark e Light, escolha um no menu dele.
 
+![O Marketplace no Apple Music](../assets/home/market.webp)
+
 | Palavra | O que é |
 |---|---|
 | Tema | Muda a aparência do Apple Music. Um de cada vez |
@@ -79,6 +81,11 @@ Abra as **configurações do Apple Music > Ampify**. Cada mudança vale na hora,
 | Avançado | Rede, fiabilidade, atualizações e ajuda |
 
 A barra de reprodução pode ficar no topo ou embaixo com qualquer tema: **Aparência > Barra de reprodução**.
+
+Em **Aparência**, uma pequena janela mostra o que cada opção faz quando o ponteiro passa por cima. Clique para ficar
+com ela; **Desfazer** volta à anterior.
+
+![A aba Aparência, com os temas e a pequena janela de amostra](../assets/home/look.webp)
 
 ## Escolher o idioma
 

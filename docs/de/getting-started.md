@@ -50,6 +50,8 @@ Direkt nach der Installation sieht Apple Music aus wie vorher. So ändern Sie da
 2. Klicken Sie unter **Designs** beim gewünschten Design auf **Installieren**. Es gilt sofort.
 3. Hat es mehrere Farbschemata, etwa Dark und Light, wählen Sie eines in seinem Menü.
 
+![Der Marketplace in Apple Music](../assets/home/market.webp)
+
 | Wort | Bedeutung |
 |---|---|
 | Design | Ändert das Aussehen von Apple Music. Immer nur eines |
@@ -80,6 +82,11 @@ anderen an.
 | Erweitert | Netzwerk, Zuverlässigkeit, Updates und Hilfe |
 
 Die Wiedergabeleiste kann bei jedem Design oben oder unten stehen: **Darstellung > Wiedergabeleiste**.
+
+In **Darstellung** zeigt ein kleines Fenster, was eine Auswahl bewirkt, sobald der Zeiger darüber steht. Ein Klick
+übernimmt sie, **Rückgängig** nimmt sie zurück.
+
+![Der Reiter Darstellung mit den Designs und dem kleinen Vorschaufenster](../assets/home/look.webp)
 
 ## Die Sprache wählen
 

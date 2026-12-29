@@ -44,14 +44,26 @@ It applies to the lyrics pane and to Apple's full-screen player.
 
 ## Can I see my listening stats?
 
-[Listening stats](market/listening-stats.html) counts your hours, plays and top artists, songs and albums.
-[Play history](market/play-history.html) lists what you played, and [New releases](market/new-releases.html) shows new
-music from your artists.
+Yes. [Listening stats](market/listening-stats.html) adds a page with your hours, a wall of the albums you play most, your
+top artists and songs, and a picture of your year to share.
+
+![The Listening stats page in Apple Music](assets/home/stats.webp)
+
+[Play history](market/play-history.html) lists what you played, with a search.
+[New releases](market/new-releases.html) shows new music from your artists.
+
+## Can the full-screen player move with the music?
+
+Yes. [Full-screen background](market/fullscreen-background.html) makes the background flow in the album's colors, or
+keeps it plain. [Artwork on the beat](market/artwork-beat.html) makes the cover pulse, and
+[Animated cover](market/animated-cover.html) plays the moving covers some albums have.
 
 ## What else can Ampify add?
 
 - [AutoMix](market/automix.html): songs flow into each other as Apple's own AutoMix mixes them on a Mac.
 - [Sing](market/sing.html): karaoke, with the singer's voice turned down.
+- [Song panel](market/song-panel.html): lyrics, tempo, key and credits beside the page you are on.
+- [Bookmarks](market/bookmarks.html): marks a moment of a song and plays it again from there.
 - [Mini player](market/mini-player.html): Apple's mini player behind a shortcut.
 - [Sleep timer](market/sleep-timer.html), [A-B loop](market/ab-loop.html),
   [playback speed](market/playback-speed.html) and [keyboard shortcuts](market/keyboard-skip.html).

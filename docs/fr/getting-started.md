@@ -51,6 +51,8 @@ Juste après l'installation, Apple Music n'a pas changé. Pour changer ça :
 2. Sous **Thèmes**, cliquez sur **Installer** pour celui qui vous plaît. Il s'applique tout de suite.
 3. S'il propose plusieurs jeux de couleurs, par exemple Dark et Light, choisissez-en un dans son menu.
 
+![Le Marketplace dans Apple Music](../assets/home/market.webp)
+
 | Mot | Ce que c'est |
 |---|---|
 | Thème | Change l'apparence d'Apple Music. Un seul à la fois |
@@ -85,6 +87,11 @@ porte sur tous les onglets.
 | Avancé | Réseau, fiabilité, mises à jour et aide |
 
 La barre de lecture peut se placer en haut ou en bas quel que soit le thème : **Apparence > Barre de lecture**.
+
+Dans **Apparence**, une petite fenêtre montre ce que fait chaque choix quand le pointeur passe dessus. Cliquez pour le
+garder ; **Annuler** revient au précédent.
+
+![L'onglet Apparence : les thèmes en images, et la petite fenêtre qui montre chaque choix](../assets/home/look.webp)
 
 ## Choisir la langue
 

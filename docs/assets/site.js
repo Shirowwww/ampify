@@ -1,6 +1,6 @@
-// The site's behaviours: copy buttons, the theme the home page wears, smooth scrolling, reveal on scroll, and
-// the Marketplace, which reads the public catalog and reads it again while the page stays open. Everything from the
-// catalog is put in the page as text, never as HTML.
+// The site's behaviours: copy buttons, the documentation's search, the theme the home page wears, smooth scrolling,
+// reveal on scroll, and the Marketplace, which reads the public catalog and reads it again while the page stays open.
+// Everything from the catalog is put in the page as text, never as HTML.
 (() => {
   "use strict";
 
@@ -77,6 +77,119 @@
       const target = document.getElementById(button.dataset.copy);
       if (target) wireCopy(button, () => target.textContent.trim());
     }
+  }
+
+  // ---- Documentation -----------------------------------------------------------------------------------------------
+
+  // Every code block gets a copy button, and every section heading a link to itself.
+  function initDoc() {
+    const { copy, copied } = document.body.dataset;
+    for (const pre of document.querySelectorAll(".prose pre")) {
+      const box = el("div", { class: "codebox" });
+      pre.replaceWith(box);
+      const button = el("button", { type: "button", class: "copy", "data-done": copied, text: copy });
+      box.append(pre, button);
+      wireCopy(button, () => pre.textContent.trimEnd());
+    }
+    for (const heading of document.querySelectorAll(".prose :is(h2, h3)[id]")) {
+      heading.append(el("a", { class: "here", href: `#${heading.id}`, "aria-label": heading.textContent, text: "#" }));
+    }
+  }
+
+  const plain = (text) => text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+
+  /** The sections that hold every word asked for, the ones that name it in their title first. */
+  function findSections(index, query) {
+    const FOUND_MAX = 8;
+    const words = plain(query).split(/\s+/).filter(Boolean);
+    if (!words.length) return [];
+    const score = ({ page, heading, text }) => words.reduce((sum, word) => {
+      const points = (heading.startsWith(word) ? 9 : heading.includes(word) ? 6 : 0) + (page.includes(word) ? 3 : 0) + (text.includes(word) ? 1 : 0);
+      return points ? sum + points : -Infinity;
+    }, 0);
+    return index.map((entry) => ({ entry, points: score(entry) })).filter(({ points }) => points > 0)
+      .sort((a, b) => b.points - a.points).slice(0, FOUND_MAX).map(({ entry }) => entry);
+  }
+
+  // The words around the first match, with every match marked.
+  function excerpt(text, words) {
+    const BEFORE = 40;
+    const LENGTH = 150;
+    const low = plain(text);
+    // Accents dropped from `low` would shift its places; the text is then shown from its start.
+    const same = low.length === text.length;
+    const first = same ? Math.min(...words.map((w) => low.indexOf(w)).filter((i) => i >= 0), Infinity) : 0;
+    const from = Number.isFinite(first) && first > BEFORE ? text.indexOf(" ", first - BEFORE) + 1 : 0;
+    const part = text.slice(from, from + LENGTH);
+    const node = el("span", { text: from ? "… " : "" });
+    let at = 0;
+    while (same && at < part.length) {
+      const next = words.map((w) => [low.slice(from, from + LENGTH).indexOf(w, at), w.length]).filter(([i]) => i >= 0).sort((a, b) => a[0] - b[0])[0];
+      if (!next) break;
+      node.append(part.slice(at, next[0]), el("mark", { text: part.slice(next[0], next[0] + next[1]) }));
+      at = next[0] + next[1];
+    }
+    node.append(part.slice(at), from + LENGTH < text.length ? "…" : "");
+    return node;
+  }
+
+  function initFind(form) {
+    const input = form.querySelector("input");
+    const list = form.querySelector(".found");
+    let loading = null;
+    let at = -1;
+    const load = () => {
+      loading = loading || fetch(form.dataset.find).then((r) => (r.ok ? r.json() : Promise.reject(new Error(String(r.status)))))
+        .then((rows) => rows.map(([url, title, name, body]) => ({ url, title, name, body, page: plain(title), heading: plain(name), text: plain(body) })))
+        .catch((error) => { loading = null; throw error; });
+      return loading;
+    };
+    const point = (index) => {
+      const links = [...list.querySelectorAll("a")];
+      if (!links.length) return;
+      at = (index + links.length) % links.length;
+      links.forEach((link, i) => link.classList.toggle("at", i === at));
+      links[at].scrollIntoView({ block: "nearest" });
+    };
+    const show = async () => {
+      const query = input.value.trim();
+      if (!query) { list.hidden = true; return; }
+      let index;
+      try { index = await load(); } catch { index = []; }
+      if (input.value.trim() !== query) return;
+      const words = plain(query).split(/\s+/).filter(Boolean);
+      const rows = findSections(index, query).map(({ url, title, name, body }) => el("li", {}, [
+        el("a", { href: url }, [el("strong", { text: name }), title === name ? null : el("small", { text: title }), excerpt(body, words)]),
+      ]));
+      list.replaceChildren(...(rows.length ? rows : [el("li", { class: "none", role: "status", text: form.dataset.none })]));
+      list.hidden = false;
+      at = -1;
+      if (rows.length) point(0);
+    };
+    input.addEventListener("focus", () => { load().catch(() => {}); show(); });
+    input.addEventListener("input", show);
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "ArrowDown") point(at + 1);
+      else if (event.key === "ArrowUp") point(at - 1);
+      else if (event.key === "Escape") { list.hidden = true; input.blur(); } else return;
+      event.preventDefault();
+    });
+    form.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const link = list.querySelector("a.at");
+      if (link && !list.hidden) { location.href = link.href; list.hidden = true; }
+    });
+    document.addEventListener("pointerdown", (event) => { if (!form.contains(event.target)) list.hidden = true; });
+    form.addEventListener("focusout", (event) => { if (event.relatedTarget && !form.contains(event.relatedTarget)) list.hidden = true; });
+    list.addEventListener("click", () => { list.hidden = true; });
+    document.addEventListener("keydown", (event) => {
+      const typing = event.target.closest && event.target.closest("input, textarea, select, [contenteditable]");
+      const asked = (event.key === "/" && !typing && !event.ctrlKey && !event.altKey && !event.metaKey) || (event.key === "k" && (event.ctrlKey || event.metaKey));
+      if (!asked) return;
+      event.preventDefault();
+      input.focus();
+      input.select();
+    });
   }
 
   // ---- Motion -----------------------------------------------------------------------------------------------------
@@ -588,6 +701,8 @@
   document.addEventListener("DOMContentLoaded", () => {
     initCopyButtons();
     initRepoLinks();
+    initDoc();
+    document.querySelectorAll("[data-find]").forEach(initFind);
     initReveal();
     initSections();
     document.querySelectorAll("[data-looks]").forEach(initLooks);

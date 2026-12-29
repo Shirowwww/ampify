@@ -24,7 +24,9 @@ sitemap: false
 
 - Themes and colour schemes, switched without a restart, from Apple's Liquid Glass look to a Windows 11 look.
 - Discord Rich Presence (song, artwork, progress bar, buttons) and a Last.fm scrobbler.
-- Lyrics styles in the pane and in full screen; listening stats; new releases of the artists you play.
+- Lyrics styles in the pane and in full screen; a full screen whose background flows in the album's colours.
+- Pages for listening stats, new releases of the artists you play and the play history; bookmarks; a panel with the
+  lyrics, tempo, key and credits of the song.
 - AutoMix: the transitions between songs that Apple's own AutoMix makes on a Mac. Sing: turns the singer's voice down.
 - A-B loop, sleep timer, global shortcuts, playback speed, an Atmos leveler, the playback bar at the top, the bottom
   or centred.

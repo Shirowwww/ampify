@@ -50,6 +50,8 @@ Recién instalado, Apple Music se ve igual que antes. Para cambiarlo:
 2. En **Temas**, pulsa **Instalar** en el que te guste. Se aplica al momento.
 3. Si trae varias combinaciones de colores, como Dark y Light, elige una en su menú.
 
+![El Marketplace en Apple Music](../assets/home/market.webp)
+
 | Palabra | Qué es |
 |---|---|
 | Tema | Cambia el aspecto de Apple Music. Solo uno a la vez |
@@ -81,6 +83,11 @@ pestañas.
 | Avanzado | Red, fiabilidad, actualizaciones y ayuda |
 
 La barra de reproducción puede ir arriba o abajo con cualquier tema: **Aspecto > Barra de reproducción**.
+
+En **Aspecto**, una pequeña ventana muestra lo que hace cada opción al pasar el puntero por encima. Haz clic para
+quedártela; **Deshacer** vuelve a la anterior.
+
+![La pestaña Aspecto, con los temas y la pequeña ventana de muestra](../assets/home/look.webp)
 
 ## Elegir el idioma
 

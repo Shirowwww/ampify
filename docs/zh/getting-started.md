@@ -47,6 +47,8 @@ irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 
 2. 在**主题**下，点你喜欢的主题上的**安装**。立即生效。
 3. 如果主题有多种配色，比如 Dark 和 Light，在它的菜单里选一种。
 
+![Apple Music 里的 Marketplace](../assets/home/market.webp)
+
 | 名词 | 含义 |
 |---|---|
 | 主题 | 改变 Apple Music 的外观。一次只能用一个 |
@@ -76,6 +78,10 @@ irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 
 | 高级 | 网络、稳定性、更新和帮助 |
 
 任何主题下，播放栏都可以放在顶部或底部：**外观 > 播放栏**。
+
+在**外观**里，指向某个选项时，小窗口会显示它的效果。点击即可保留，**撤销**会恢复上一个。
+
+![“外观”标签页：主题图片和预览每个选项的小窗口](../assets/home/look.webp)
 
 ## 选择语言
 

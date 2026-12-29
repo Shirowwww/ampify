@@ -1,0 +1,27 @@
+---
+layout: null
+sitemap: false
+---
+{%- comment -%} What the documentation's search reads: one line per section of every guide, then one per element of the
+Marketplace. [address, page, heading, text] {%- endcomment -%}
+[
+{%- for group in site.data.guides -%}{%- for item in group.items -%}
+  {%- assign guide = site.pages | where: "url", item.url | first -%}
+  {%- assign pieces = guide.content | markdownify | split: "<h" -%}
+  {%- for piece in pieces -%}
+    {%- assign lead = piece | slice: 1, 5 -%}
+    {%- if lead == ' id="' -%}
+      {%- assign head = piece | split: "</h" | first -%}
+      {%- assign slug = head | split: 'id="' | last | split: '"' | first -%}
+      {%- assign level = piece | slice: 0, 1 -%}
+      {%- capture address -%}{{ item.url | relative_url }}{% if level != "1" %}#{{ slug }}{% endif %}{%- endcapture -%}
+      {%- assign heading = "<h" | append: head | strip_html | strip -%}
+      {%- assign text = "<h" | append: piece | strip_html | normalize_whitespace | remove_first: heading | strip -%}
+[{{ address | jsonify }},{{ item.label | jsonify }},{{ heading | jsonify }},{{ text | jsonify }}],
+    {%- endif -%}
+  {%- endfor -%}
+{%- endfor -%}{%- endfor -%}
+{%- for element in site.items -%}
+[{{ element.url | relative_url | jsonify }},"Marketplace",{{ element.title | jsonify }},{{ element.description | jsonify }}]{% unless forloop.last %},{% endunless %}
+{%- endfor -%}
+]

@@ -29,8 +29,9 @@ It downloads the latest release, checks it and starts the installer.
 2. Right-click it, **Extract All**. The installer does not work from inside the zip.
 3. Double-click `ampify_setup.exe` in the new folder.
 
-If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**: Ampify is not code-signed yet.
-Another message? See [Troubleshooting](troubleshooting.md#windows-or-an-antivirus-blocks-ampify).
+> [!NOTE]
+> If Windows shows "Windows protected your PC", click **More info**, then **Run anyway**: Ampify is not code-signed yet.
+> Another message? See [Troubleshooting](troubleshooting.md#windows-or-an-antivirus-blocks-ampify).
 
 ## Open Apple Music
 
@@ -48,6 +49,8 @@ Apple Music looks the same right after the install. To change that:
 2. Under **Themes**, click **Install** on the one you like. It is in use at once.
 3. If the theme has several color schemes, such as Dark and Light, pick one in its menu.
 
+![The Marketplace in Apple Music: the elements in front, then the themes](assets/home/market.webp)
+
 | Word | What it means |
 |---|---|
 | Theme | Changes how Apple Music looks. One at a time |
@@ -61,11 +64,16 @@ Apple Music looks the same right after the install. To change that:
 
 Install them from the Marketplace. An extension that needs a permission shows it before you accept.
 
-Playback guard, which restarts a song Apple Music leaves stuck, comes with Ampify and is already on. So does the
-**Level Dolby Atmos songs** switch, off by default: it brings quiet Dolby Atmos songs to the loudness of the others.
+Good ones to start with: [Discord presence](https://shirowwww.github.io/ampify/market/discord-presence.html), [AutoMix](https://shirowwww.github.io/ampify/market/automix.html),
+[Listening stats](https://shirowwww.github.io/ampify/market/listening-stats.html) and [Sing](https://shirowwww.github.io/ampify/market/sing.html).
 
-Under **Dolby Atmos on each output**, pick stereo for the outputs where Dolby Atmos does not suit you, your speakers for
-instance, and keep it on your headphones.
+Three things come with Ampify, in **Settings > Ampify > Sound and extensions**:
+
+| Setting | What it does |
+|---|---|
+| Playback guard | Restarts a song Apple Music leaves stuck. On from the start |
+| Level Dolby Atmos songs | Brings quiet Dolby Atmos songs to the loudness of the others. Off from the start |
+| Dolby Atmos on each output | Stereo on your speakers and Dolby Atmos on your headphones, for instance |
 
 ## Change the settings
 
@@ -81,6 +89,8 @@ Open Apple Music's **Settings > Ampify**. A change applies at once, and the sear
 
 In **Look**, a small window shows what each choice does as the pointer passes over it. Click to keep it, and **Undo** gives
 the last one back.
+
+![The Look tab: the themes with their pictures, and the small window that shows each choice](assets/home/look.webp)
 
 ## Choose the language
 

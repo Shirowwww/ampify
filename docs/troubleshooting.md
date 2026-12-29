@@ -38,9 +38,11 @@ the published one when this prints the same code.
 Get-FileHash ampify-*-windows-x64.zip
 ```
 
-**Smart App Control** is in Windows Security > App & browser control. While it is on, Windows will not run Ampify. On
-some versions of Windows it cannot be turned back on without a reset, so read Microsoft's note there before you
-decide.
+**Smart App Control** is in Windows Security > App & browser control. While it is on, Windows will not run Ampify.
+
+> [!WARNING]
+> On some versions of Windows, Smart App Control cannot be turned back on without a reset. Read Microsoft's note there
+> before you decide.
 
 ## Apple Music does not open at all
 

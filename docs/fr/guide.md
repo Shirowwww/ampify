@@ -51,10 +51,20 @@ le fond. Le réglage vaut pour le panneau des paroles comme pour le lecteur plei
 albums préférés. [Historique d'écoute](../market/play-history.html) liste ce que vous avez écouté, et
 [Nouvelles sorties](../market/new-releases.html) montre les dernières sorties de vos artistes.
 
+![La page Statistiques d'écoute dans Apple Music](../assets/home/stats.webp)
+
+## Le plein écran peut-il bouger avec la musique ?
+
+Oui. [Fond du plein écran](../market/fullscreen-background.html) fait onduler le fond aux couleurs de l'album, ou le
+garde uni. [Pochettes en rythme](../market/artwork-beat.html) fait battre la pochette, et
+[Pochette animée](../market/animated-cover.html) lit les pochettes animées de certains albums.
+
 ## Qu'est-ce qu'Ampify peut ajouter d'autre ?
 
 - [AutoMix](../market/automix.html) : les morceaux s'enchaînent comme avec l'AutoMix d'Apple sur Mac.
 - [Chanter](../market/sing.html) : un mode karaoké qui baisse la voix du chanteur.
+- [Panneau du morceau](../market/song-panel.html) : paroles, tempo, tonalité et crédits à côté de la page ouverte.
+- [Signets](../market/bookmarks.html) : marque un instant d'un morceau et le rejoue à partir de là.
 - [Mini-lecteur](../market/mini-player.html) : le mini lecteur d'Apple derrière un raccourci.
 - [Minuterie de veille](../market/sleep-timer.html), [boucle A-B](../market/ab-loop.html),
   [vitesse de lecture](../market/playback-speed.html) et [raccourcis clavier](../market/keyboard-skip.html).

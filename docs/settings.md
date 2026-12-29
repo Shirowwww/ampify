@@ -117,3 +117,16 @@ The settings page writes `sidebar.json`; you can edit it. `home.json` does the s
 ```
 
 With `"reorder": true`, list every entry: the list gives the order.
+
+## Where your files live
+
+Everything is in `%USERPROFILE%\Ampify`. Ampify never writes into Apple Music's own files.
+
+| What | Where |
+|---|---|
+| Settings | `settings.txt`, `sidebar.json`, `home.json` |
+| Themes, snippets, extensions, apps | `themes\`, `snippets\`, `extensions\`, `apps\` |
+| What an extension saved | `storage\`, `output\` |
+| Logs and reports | `logs\`, `reports\` |
+| Backups and settings profiles | `backups\`, `profiles\` |
+| Can be downloaded again | `cache\`, `downloads\`, `updates\`, `sing\` |

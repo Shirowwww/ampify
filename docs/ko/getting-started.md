@@ -49,6 +49,8 @@ irm https://raw.githubusercontent.com/Shirowwww/ampify/main/scripts/install.ps1 
 2. **테마**에서 마음에 드는 테마의 **설치**를 누르세요. 바로 적용됩니다.
 3. Dark와 Light처럼 색상 구성표가 여러 개라면 테마의 메뉴에서 고르세요.
 
+![Apple Music 안의 Marketplace](../assets/home/market.webp)
+
 | 용어 | 뜻 |
 |---|---|
 | 테마 | Apple Music의 모양을 바꿉니다. 한 번에 하나만 씁니다 |
@@ -78,6 +80,10 @@ Apple Music의 **설정 > Ampify**를 여세요. 바꾼 내용은 바로 적용�
 | 고급 | 네트워크, 안정성, 업데이트, 도움말 |
 
 재생 막대는 어떤 테마에서든 위나 아래에 둘 수 있습니다. **모양 > 재생 막대**에서 고르세요.
+
+**모양**에서는 포인터를 올린 항목의 효과를 작은 창이 보여 줍니다. 클릭하면 적용되고, **실행 취소**로 이전 상태로 돌아갑니다.
+
+![모양 탭: 테마 그림과 선택을 미리 보여 주는 작은 창](../assets/home/look.webp)
 
 ## 언어 선택
 

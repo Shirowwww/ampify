@@ -101,7 +101,8 @@ description of the software as data (JSON-LD). {%- endcomment -%}
 <link rel="preconnect" href="https://raw.githubusercontent.com" crossorigin>
 <link rel="stylesheet" href="{{ '/assets/site.css' | relative_url }}">
 </head>
-<body class="{{ include.kind }}" data-base="{{ '/' | relative_url }}" data-repo="https://github.com/{{ site.repository }}">
+<body class="{{ include.kind }}" data-base="{{ '/' | relative_url }}" data-repo="https://github.com/{{ site.repository }}"
+  data-copy="{{ t.copy }}" data-copied="{{ t.copied }}">
 <a class="skip" href="#main">{{ t.skip }}</a>
 <header class="top">
   <div class="top-in">

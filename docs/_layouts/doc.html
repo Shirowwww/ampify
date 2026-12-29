@@ -36,19 +36,39 @@ right. On a narrow screen both lists fold above the text. {%- endcomment -%}
   {%- endfor -%}
 {%- endcapture -%}
 {%- assign section_count = sections | split: "<li" | size | minus: 1 -%}
+{%- capture find -%}
+  <form class="find" role="search" data-find="{{ '/search.json' | relative_url }}" data-none="{{ t.search_none }}">
+    <input type="search" placeholder="{{ t.search_docs }}" aria-label="{{ t.search_docs }}" autocomplete="off" spellcheck="false"><kbd aria-hidden="true">/</kbd>
+    <ul class="found" hidden data-lenis-prevent></ul>
+  </form>
+{%- endcapture -%}
+{%- comment -%} GitHub's callouts, which kramdown leaves as text. {%- endcomment -%}
+{%- capture note -%}<blockquote class="callout"><p>{%- endcapture -%}{%- capture warning -%}<blockquote class="callout warn"><p>{%- endcapture -%}
+{%- capture quote -%}<blockquote>
+  <p>{%- endcapture -%}
+{%- assign quote_note = quote | append: "[!NOTE]" -%}{%- assign quote_warning = quote | append: "[!WARNING]" -%}
+{%- assign text = content | replace: quote_note, note | replace: quote_warning, warning -%}
 {% include head.html kind="doc" %}
-<div class="doc-shell">
+<div class="doc-shell{% if page.wide %} wide{% endif %}">
+  {%- unless page.wide %}
   <aside class="guides" data-lenis-prevent><nav aria-label="{{ t.all_guides }}">{{ guides }}</nav></aside>
+  {%- endunless %}
   <main id="main" class="doc-main">
+    {{ find }}
+    {%- unless page.wide %}
     <details class="fold guides-fold"><summary>{{ t.all_guides }}</summary><nav aria-label="{{ t.all_guides }}">{{ guides }}</nav></details>
+    {%- endunless %}
     <article class="prose">
-{%- if section_count >= 3 -%}
+{%- if section_count >= 3 and page.wide != true -%}
   {%- capture fold -%}<details class="fold toc-fold"><summary>{{ t.on_page }}</summary><ul class="toc">{{ sections }}</ul></details><h2 {% endcapture -%}
-{{ content | replace_first: "<h2 ", fold }}
+{{ text | replace_first: "<h2 ", fold }}
 {%- else -%}
-{{ content }}
+{{ text }}
 {%- endif -%}
     </article>
+    {%- unless page.wide %}
+    <p class="edit"><a href="https://github.com/{{ site.repository }}/edit/dev/docs/{{ page.path }}">{{ t.edit_page }}</a></p>
+    {%- endunless %}
     {%- if prev_url or next_url %}
     <nav class="pager" aria-label="{{ t.previous }}, {{ t.next }}">
       {%- if prev_url %}
@@ -60,7 +80,7 @@ right. On a narrow screen both lists fold above the text. {%- endcomment -%}
     </nav>
     {%- endif %}
   </main>
-  {%- if section_count >= 3 %}
+  {%- if section_count >= 3 and page.wide != true %}
   <aside class="on-page" data-lenis-prevent><nav aria-label="{{ t.on_page }}"><p class="guides-title">{{ t.on_page }}</p><ul class="toc">{{ sections }}</ul></nav></aside>
   {%- endif %}
 </div>

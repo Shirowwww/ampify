@@ -83,7 +83,7 @@ fr:
   also:
     - name: "AutoMix"
       text: "Chaque morceau s'enchaîne dans le suivant, comme le fait Apple sur Mac."
-    - name: "Sing"
+    - name: "Chanter"
       text: "Baissez la voix du chanteur et prenez le micro."
     - name: "Discord"
       text: "Votre statut montre le morceau, sa pochette et sa progression."
@@ -139,7 +139,7 @@ it:
   also:
     - name: "AutoMix"
       text: "Ogni brano sfuma nel successivo, come fa Apple sul Mac."
-    - name: "Sing"
+    - name: "Canta"
       text: "Abbassa la voce del cantante e prendi il suo posto."
     - name: "Discord"
       text: "Il tuo stato mostra il brano, la copertina e l'avanzamento."
@@ -195,7 +195,7 @@ ko:
   also:
     - name: "AutoMix"
       text: "Mac의 Apple Music처럼 곡이 다음 곡으로 이어집니다."
-    - name: "Sing"
+    - name: "노래하기"
       text: "보컬을 줄이고 직접 불러 보세요."
     - name: "Discord"
       text: "상태에 곡, 커버, 진행 상황이 표시됩니다."
@@ -251,7 +251,7 @@ de:
   also:
     - name: "AutoMix"
       text: "Jeder Titel geht in den nächsten über, wie bei Apple auf dem Mac."
-    - name: "Sing"
+    - name: "Singen"
       text: "Stimme leiser drehen und selbst singen."
     - name: "Discord"
       text: "Ihr Status zeigt Titel, Cover und Fortschritt."
@@ -307,7 +307,7 @@ es:
   also:
     - name: "AutoMix"
       text: "Cada canción se funde con la siguiente, como hace Apple en el Mac."
-    - name: "Sing"
+    - name: "Cantar"
       text: "Baja la voz del cantante y canta tú."
     - name: "Discord"
       text: "Tu estado muestra la canción, su portada y su progreso."
@@ -363,7 +363,7 @@ pt:
   also:
     - name: "AutoMix"
       text: "Cada música emenda na próxima, como a Apple faz no Mac."
-    - name: "Sing"
+    - name: "Cantar"
       text: "Abaixe a voz do cantor e assuma o microfone."
     - name: "Discord"
       text: "Seu status mostra a música, a capa e o andamento."
@@ -419,7 +419,7 @@ ru:
   also:
     - name: "AutoMix"
       text: "Песня переходит в следующую, как у Apple на Mac."
-    - name: "Sing"
+    - name: "Петь"
       text: "Убавьте голос певца и спойте сами."
     - name: "Discord"
       text: "В статусе видны песня, обложка и прогресс."
@@ -475,7 +475,7 @@ ja:
   also:
     - name: "AutoMix"
       text: "Mac の Apple Music のように、曲が次の曲へつながります。"
-    - name: "Sing"
+    - name: "歌う"
       text: "ボーカルを下げて、自分で歌えます。"
     - name: "Discord"
       text: "ステータスに曲、アートワーク、再生位置が出ます。"
@@ -531,7 +531,7 @@ zh:
   also:
     - name: "AutoMix"
       text: "歌曲自然接到下一首，就像 Mac 上的 Apple Music。"
-    - name: "Sing"
+    - name: "演唱"
       text: "调低人声，换你来唱。"
     - name: "Discord"
       text: "状态显示歌曲、封面和进度。"
