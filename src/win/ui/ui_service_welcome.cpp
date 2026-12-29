@@ -27,6 +27,7 @@ constexpr double kPadding = 28;
 constexpr double kNarrow = 760;       // under it the large scene goes
 constexpr double kNarrowPanel = 460;  // the panel without it
 constexpr double kLeastTile = 150;
+constexpr double kScrollBarRoom = 16;
 
 struct Welcome {
     std::vector<LookTab::Option> tiles;  // Apple Music's own, then FirstLooks()
@@ -149,13 +150,17 @@ controls::StackPanel BuildHead() {
     return head;
 }
 
-// The large scene, then the tiles.
+// The large scene, then the tiles, which scroll on their own in a short window: the scene stays in sight, smaller.
 controls::Grid BuildLooks(const State& state, const std::filesystem::path& kit) {
     controls::Grid looks = TwoColumns(kSceneWidth);
     looks.ColumnSpacing(24);
     state->scene = std::make_shared<LookScene>(kSceneWidth);
     state->scene->Show(LookAt(kit, 0));
-    state->aside = state->scene->Root();
+    controls::Viewbox large;
+    large.StretchDirection(controls::StretchDirection::DownOnly);
+    large.HorizontalAlignment(xaml::HorizontalAlignment::Left);
+    large.Child(state->scene->Root());
+    state->aside = large;
     state->aside.VerticalAlignment(xaml::VerticalAlignment::Top);
     state->aside.Margin(xaml::Thickness{0, 4, 0, 0});  // level with the pictures of the tiles, inside their rings
     automation::AutomationProperties::SetAccessibilityView(state->aside, automation::Peers::AccessibilityView::Raw);
@@ -167,8 +172,15 @@ controls::Grid BuildLooks(const State& state, const std::filesystem::path& kit) 
         cells.push_back(state->tiles.back().button);
     }
     controls::Grid tiles = MakeCells(cells, 2, kLeastTile, 6);
-    controls::Grid::SetColumn(tiles, 1);
-    looks.Children().Append(tiles);
+    controls::ScrollViewer list;
+    list.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
+    list.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
+    // The scroll bar stands in the panel's padding, not over the tiles.
+    tiles.Margin(xaml::Thickness{0, 0, kScrollBarRoom, 0});
+    list.Margin(xaml::Thickness{0, 0, -kScrollBarRoom, 0});
+    list.Content(tiles);
+    controls::Grid::SetColumn(list, 1);
+    looks.Children().Append(list);
     return looks;
 }
 
@@ -247,10 +259,7 @@ controls::ContentDialog MakeWelcomeDialog(UiService::Shared& shared, const std::
         row.Height(xaml::GridLength{1, unit});
         state->root.RowDefinitions().Append(row);
     }
-    controls::ScrollViewer looks;
-    looks.HorizontalScrollBarVisibility(controls::ScrollBarVisibility::Disabled);
-    looks.VerticalScrollBarVisibility(controls::ScrollBarVisibility::Auto);
-    looks.Content(BuildLooks(state, shared.kit));
+    controls::Grid looks = BuildLooks(state, shared.kit);
     controls::Grid::SetRow(looks, 1);
     controls::Grid foot = BuildFoot(shared, state, dialog);
     controls::Grid::SetRow(foot, 2);
