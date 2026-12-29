@@ -23,6 +23,13 @@ struct LibraryItemId {
 
 // Empty when `text` is not such an id, or names no item (a persistent id of 0).
 std::optional<LibraryItemId> ParseLibraryItemId(std::string_view text);
+// The persistent id of the song `text` names, 0 when it is no song's.
+uint64_t LibrarySongOf(std::string_view text);
+
+// A persistent id as the elements read it: 16 hexadecimal digits, as Apple writes it; a JavaScript number cannot hold 64
+// bits. ParsePersistentId gives 0 for anything else.
+std::string PersistentIdText(uint64_t id);
+uint64_t ParsePersistentId(std::string_view text);
 
 // The id Apple gives a library song, and the JSON of its content descriptor (IContentDescriptorStatics), which
 // StartOrQueuePlaybackArgs takes as its start item.

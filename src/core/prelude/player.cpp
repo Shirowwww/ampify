@@ -170,7 +170,7 @@ const char kPlayer[] = R"AMPIFYJS(
       },
       add(trackId, options) {
         const position = options && options.position !== undefined ? String(options.position) : "";
-        return native.queueAdd(queueId(trackId, "queue.add expects a track id"), position);
+        return native.queueAdd(queueId(trackId, "queue.add expects a track id"), position, Boolean(options && options.library));
       },
       remove(itemId) {
         return native.queueRemove(queueId(itemId, "queue.remove expects the id of a queue entry"));

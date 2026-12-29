@@ -90,6 +90,7 @@ Json QueueJson(const QueueSnapshot& snapshot, bool available) {
         entry.emplace_back("durationMs", Json(static_cast<double>(item.durationMs)));
         entry.emplace_back("section", Json(std::string(QueueSectionName(item.section))));
         entry.emplace_back("catalogId", Json(item.catalogId));
+        entry.emplace_back("libraryId", Json(item.libraryId));
         entry.emplace_back("artwork", Json(item.artwork));
         items.emplace_back(std::move(entry));
     }

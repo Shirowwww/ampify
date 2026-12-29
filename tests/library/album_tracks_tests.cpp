@@ -50,6 +50,17 @@ TEST_CASE(AlbumTracks_WritesASongAsAppleSerializesIt) {
     CHECK(song && song->database == 7 && song->persistent == 9 && song->kind == "eSong");
 }
 
+TEST_CASE(AlbumTracks_ReadsTheIdsOfASong) {
+    CHECK(ampify::LibrarySongOf("DBID:0x1-PID:0xce79c44b65f9d11f-PPID:0xbdd9c34ede472418-PIPID:0x7560e39b5a5a7768-IKIND:eSong") ==
+          0xce79c44b65f9d11full);
+    CHECK(ampify::LibrarySongOf("DBID:0x1-PID:0x2-PPID:0x0-PIPID:0x0-IKIND:eAlbum") == 0);
+    CHECK(ampify::LibrarySongOf("1440833098") == 0);
+    CHECK(ampify::PersistentIdText(0x2A) == "000000000000002A");
+    CHECK(ampify::ParsePersistentId("CE79C44B65F9D11F") == 0xce79c44b65f9d11full);
+    CHECK(ampify::ParsePersistentId("ce79c44b65f9d11g") == 0);
+    CHECK(ampify::ParsePersistentId("1440833098") == 0);
+}
+
 TEST_CASE(AlbumTracks_KeepsTheAlbumsTracksInTrackListOrder) {
     std::vector<ampify::LibraryTrack> library = {
         Track(1, 50, 10, "Crystal"), Track(2, 60, 1, "Other album"), Track(3, 50, 0, "B, no number"),

@@ -169,7 +169,7 @@ picture.copy()         // permission clipboard.write
 picture.save("week.png")  // permission fs.output: in output\<id>\, shown in Explorer
 ```
 
-An item is a `box` (a colour or a gradient), an `image` (an artwork address of Apple Music) or a `text` (`size`, `weight`,
+An item is a `box` (a colour or a gradient), an `image` (an artwork address of Apple Music, or a cover `Ampify.library.artwork` gave) or a `text` (`size`, `weight`,
 `spacing`, `color`, `align`, `maxLines`), the last one on top. 64 items, 2160 pixels a side. The promise rejects with the
 reason when the description cannot be drawn.
 

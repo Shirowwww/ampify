@@ -16,6 +16,7 @@
 #include "../../core/kit/output_files.hpp"
 #include "airplay_service.hpp"
 #include "discord_ipc.hpp"
+#include "library_artwork.hpp"
 #include "midi.hpp"
 #include "remote_server.hpp"
 #include "tray.hpp"
@@ -309,6 +310,10 @@ bool Services::WriteOutputText(const std::string& elementId, const std::string& 
 }
 
 std::filesystem::path Services::LibraryFile() { return AppleLibraryFile(); }
+
+std::filesystem::path Services::ArtworkFile(uint64_t persistentId) {
+    return LibraryArtwork(AppleLibraryFile(), persistentId);
+}
 
 void Services::Service() {
     EnsureStarted();

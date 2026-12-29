@@ -108,6 +108,7 @@ type QueueItem = {
   durationMs: number;
   section: "history" | "current" | "next-added" | "next" | "autoplay" | "unknown";
   catalogId: string;  // the song's Apple Music catalog id, "" for an imported file
+  libraryId: string;  // its persistentId in the library, "" when it is not there
   artwork: string;    // an image node's src: an https address, "artwork:<id>" (Apple's loader), or ""
 };
 type QueueState = { available: boolean; complete: boolean; source: string; reason: string; items: QueueItem[] };
@@ -385,7 +386,7 @@ declare const Ampify: {
     decreaseVolume(step?: number): boolean;
     queue: {
       list(): QueueState;
-      add(catalogId: string | number, options?: { position?: "next" | "last" }): boolean;  // false before Apple Music 1.1795
+      add(catalogId: string | number, options?: { position?: "next" | "last"; library?: boolean }): boolean;  // library: a libraryId; false before Apple Music 1.1795
       remove(itemId: string | number): boolean;
       move(itemId: string | number, beforeItemId: string | number): boolean;  // right before the other entry
     };
@@ -578,7 +579,10 @@ declare const Ampify: {
   };
   lyrics: { current(): Promise<Lyrics | null> };  // Ampify.player.lyrics() as a promise
   // permission library.read; rejects when Apple Music's library file cannot be read
-  library: { tracks(): Promise<LibraryTrack[]> };
+  library: {
+    tracks(): Promise<LibraryTrack[]>;
+    artwork(persistentId: string): Promise<string>;  // an image node's src, or ""; player.read is enough
+  };
 
   // 5.8 Link between an app and its extension [provisional]
   link: {

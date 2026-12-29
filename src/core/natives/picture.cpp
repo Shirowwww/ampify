@@ -1,5 +1,5 @@
 // Natives of the module picture (src/core/prelude/picture.cpp). Drawing takes no permission: its images come from Apple's
-// image server alone, and the file stays in the element's cache folder. Copying takes clipboard.write, saving fs.output.
+// image server or from the covers of the user's library, and the file stays in the element's cache folder. Copying takes clipboard.write, saving fs.output.
 
 #include "../ui/picture.hpp"
 
@@ -15,12 +15,20 @@
 #include "../base/text_util.hpp"
 #include "../kit/output_files.hpp"
 #include "http.hpp"
+#include "library.hpp"
 
 namespace ampify::natives {
 
 namespace {
 
 constexpr int kHttpOk = 200;
+
+// A cover Ampify.library.artwork gave: a file of the folder Apple Music keeps them in, never one from elsewhere.
+bool IsLibraryArtwork(Host& host, const std::string& address) {
+    LibraryHost* library = host.Capability<LibraryHost>();
+    if (!library || address.empty()) return false;
+    return Utf8ToPath(address).parent_path() == library->LibraryFile().parent_path() / "artwork";
+}
 
 // The artworks of the last picture: another colour or shape of it draws them again.
 class ArtworkShelf {
@@ -31,10 +39,12 @@ public:
             std::lock_guard<std::mutex> guard(m_mutex);
             if (const auto kept = m_files.find(url); kept != m_files.end()) return kept->second;
         }
-        HttpResponse got = host.HttpGet(url);
-        if (got.status != kHttpOk) return {};
+        std::string bytes;
+        if (IsLibraryArtwork(host, url)) bytes = ReadWholeFile(Utf8ToPath(url)).value_or("");
+        else if (HttpResponse got = host.HttpGet(url); got.status == kHttpOk) bytes = std::move(got.text);
+        if (bytes.empty()) return {};
         std::lock_guard<std::mutex> guard(m_mutex);
-        return m_files.insert_or_assign(url, std::move(got.text)).first->second;
+        return m_files.insert_or_assign(url, std::move(bytes)).first->second;
     }
     // Lets go of the artworks `picture` does not show. Any thread.
     void KeepOnly(const Picture& picture) {
@@ -79,12 +89,13 @@ struct PictureNatives : ScriptBridge {
         std::string error = "an object is expected";
         std::optional<Picture> picture = description ? ReadPicture(*description, &error) : std::nullopt;
         if (!picture) return Throw(ctx, "TypeError", "picture.draw: " + error);
-        for (const PictureItem& item : picture->items) {
-            if (item.kind != PictureItem::Kind::Image || IsArtworkAddress(item.text)) continue;
-            return Throw(ctx, "TypeError", "picture.draw: an image is an artwork of Apple Music (https://*.mzstatic.com)");
-        }
         ScriptExtension* ext = Owner(ctx);
         Host* host = &HostOf(ext);
+        for (const PictureItem& item : picture->items) {
+            if (item.kind != PictureItem::Kind::Image || IsArtworkAddress(item.text) || IsLibraryArtwork(*host, item.text)) continue;
+            return Throw(ctx, "TypeError", "picture.draw: an image is an artwork of Apple Music (https://*.mzstatic.com) or "
+                                           "one Ampify.library.artwork gave");
+        }
         PictureHost* painter = host->Capability<PictureHost>();
         const uint32_t id = SubmitHttp(ext, [host, painter, element = ext->id(), picture = *std::move(picture)] {
             return natives::Draw(*host, painter, element, picture);

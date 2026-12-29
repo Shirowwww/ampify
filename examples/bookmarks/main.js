@@ -85,7 +85,7 @@ const plain = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "
 const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
 
 // Storage: bookmarks = [{ title, added, kind?, id?, cover? }] for an item, [{ title, artist, positionMs, added, catalogId?,
-// cover? }] for a moment, oldest first.
+// libraryId?, cover? }] for a moment, oldest first. libraryId: a file of the user's own, which Apple's catalog does not have.
 let bookmarks = Ampify.storage.get("bookmarks", []);
 const watchers = new Set();
 
@@ -107,31 +107,34 @@ function addItem(title, item) {
   return true;
 }
 
-// The playing song's catalog id from the queue's current item, which must be that song. "" when Apple gives none.
-function playingCatalogId(track) {
-  if (!track) return "";
+// What the queue's current item, which must be that song, says of the song playing: { catalogId }, { libraryId } for a file
+// of the user's own, or {} when Apple gives neither.
+function playingIds(track) {
+  if (!track) return {};
   try {
     const queue = Ampify.player.queue.list();
     const items = queue && Array.isArray(queue.items) ? queue.items : [];
     const current = items.find((item) => item && item.section === "current");
-    if (!current || plain(current.title) !== plain(track.title)) return "";
-    return CATALOG_ID.test(String(current.catalogId || "")) ? String(current.catalogId) : "";
+    if (!current || plain(current.title) !== plain(track.title)) return {};
+    if (CATALOG_ID.test(String(current.catalogId || ""))) return { catalogId: String(current.catalogId) };
+    return current.libraryId ? { libraryId: current.libraryId } : {};
   } catch (error) {
-    Ampify.log("no catalog id for \"" + track.title + "\": " + (error && error.message));
-    return "";
+    Ampify.log("no id for \"" + track.title + "\": " + (error && error.message));
+    return {};
   }
 }
+
+const playingCatalogId = (track) => playingIds(track).catalogId || "";
 
 // Whether there was a song to keep.
 function addMoment() {
   const state = Ampify.player.state();
   const track = state.track;
   if (!track || !cut(track.title)) return false;
-  const catalogId = playingCatalogId(track);
   const cover = String(track.artwork || "").startsWith("https://") ? track.artwork : "";
   save([...bookmarks, {
     title: cut(track.title), artist: cut(track.artist), positionMs: Math.max(0, Math.round(state.positionMs || 0)),
-    ...(catalogId ? { catalogId } : {}), ...(cover ? { cover } : {}), added: Date.now(),
+    ...playingIds(track), ...(cover ? { cover } : {}), added: Date.now(),
   }]);
   return true;
 }
@@ -160,9 +163,12 @@ async function findCovers(shown) {
     const wanted = wantedOf(bookmark);
     if (bookmark.cover || !wanted || asked.has(bookmark.added)) continue;
     asked.add(bookmark.added);
-    const found = await Ampify.music.find(wanted, { size: COVER_SIZE });
-    const right = found && found.artwork && (isMoment(bookmark) || String(found.id) === bookmark.id);
-    if (right) save(bookmarks.map((known) => (known.added === bookmark.added && known.title === bookmark.title ? { ...known, cover: found.artwork } : known)));
+    let cover = bookmark.libraryId ? await Ampify.library.artwork(bookmark.libraryId) : "";
+    if (!cover) {
+      const found = await Ampify.music.find(wanted, { size: COVER_SIZE });
+      if (found && (isMoment(bookmark) || String(found.id) === bookmark.id)) cover = found.artwork;
+    }
+    if (cover) save(bookmarks.map((known) => (known.added === bookmark.added && known.title === bookmark.title ? { ...known, cover } : known)));
   }
 }
 
@@ -177,7 +183,7 @@ function onNowPlaying(moment, track, catalogId) {
 
 function canOpen(bookmark, track, catalogId) {
   if (!isMoment(bookmark)) return Boolean(bookmark.kind && bookmark.id);
-  return Boolean(bookmark.catalogId) || onNowPlaying(bookmark, track, catalogId);
+  return Boolean(bookmark.catalogId || bookmark.libraryId) || onNowPlaying(bookmark, track, catalogId);
 }
 
 let awaited = null;  // { moment, until }: the moment to go to once its song plays
@@ -187,16 +193,17 @@ let awaited = null;  // { moment, until }: the moment to go to once its song pla
 async function goBack(moment) {
   const { track } = Ampify.player.state();
   if (onNowPlaying(moment, track, playingCatalogId(track))) return void Ampify.player.seek(moment.positionMs);
-  if (!moment.catalogId) return;
+  const library = !moment.catalogId && Boolean(moment.libraryId);
+  if (!moment.catalogId && !library) return;
   awaited = { moment, until: Date.now() + WAITED_MS };
   let taken = false;
   try {
-    taken = Boolean(track) && (await Ampify.player.queue.add(moment.catalogId, { position: "next" }));
+    taken = Boolean(track) && (await Ampify.player.queue.add(moment.catalogId || moment.libraryId, { position: "next", library }));
   } catch (error) {
     Ampify.log("not queued: " + (error && error.message));
   }
   if (taken) Ampify.player.next();
-  else Ampify.http.open(linkOf("song", moment.catalogId));
+  else if (moment.catalogId) Ampify.http.open(linkOf("song", moment.catalogId));
 }
 
 // By its names too: Apple may play another version of the song asked, under another id.

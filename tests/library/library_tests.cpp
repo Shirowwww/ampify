@@ -161,6 +161,7 @@ std::string Envelope(const std::string& payload, uint32_t cryptBytes) {
     std::string file = Record("hfma", 0xa0);
     Put32(file, 4, 0xa0);
     file.replace(0x10, 9, "1.7.0.155");
+    file.replace(0x30, 8, std::string("\x1c\xe4\xdc\xf2\xa3\xb9\x4f\xf7", 8));  // the id of the library
     Put32(file, 0x54, cryptBytes);
     file += payload;
     Put32(file, 8, static_cast<uint32_t>(file.size()));
@@ -337,12 +338,36 @@ TEST_CASE(LibraryModule_ListsTracksWithThePermission) {
         return f.Logged("tracks 2 0123456789ABCDEF 10 Artiste plays 40 skips 1 ms 162677 dates true never 0");
     }));
 
+    CHECK(ampify::LibraryDatabaseId(f.host.libraryFile) == 0xf74fb9a3f2dce41cull);
+
     f.host.libraryFile = dir / "missing.musicdb";
+    CHECK(ampify::LibraryDatabaseId(f.host.libraryFile) == 0);
     auto missing = f.Make("library-missing", R"(
         Ampify.library.tracks().catch((e) => Ampify.log("missing " + e.message));
     )", R"("library.read")");
     CHECK(missing->Start());
     CHECK(ampify::test::PumpUntil(*missing, [&] { return f.Logged("missing library.tracks: no Apple Music library"); }));
+}
+
+TEST_CASE(LibraryModule_GivesThePictureOfASong) {
+    ampify::test::ServiceFixture<> f;
+    f.host.libraryFile = fs::path("music") / "Library.musicdb";
+    const char* script = R"(
+        Ampify.library.artwork("0123456789ABCDEF").then((src) => Ampify.log("cover " + src.endsWith("cover.jpeg")));
+        Ampify.library.artwork("0000000000000001").then((src) => Ampify.log("none <" + src + ">"));
+        try { Ampify.library.artwork("12").catch((e) => Ampify.log("bad " + e.name)); } catch (e) { Ampify.log("bad " + e.name); }
+    )";
+    // The id comes from the queue as well as from the tracks: the permission of either will do.
+    auto element = f.Make("artwork-player", script, R"("player.read")");
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("cover true") && f.Logged("none <>"); }));
+    CHECK(f.Logged("bad TypeError"));
+    auto denied = f.Make("artwork-denied", R"(
+        try { Ampify.library.artwork("0123456789ABCDEF").catch((e) => Ampify.log("denied " + e.name)); }
+        catch (e) { Ampify.log("denied " + e.name); }
+    )");
+    CHECK(denied->Start());
+    CHECK(ampify::test::PumpUntil(*denied, [&] { return f.Logged("denied PermissionDenied"); }));
 }
 
 // Set AMPIFY_MUSICDB to a copy of a real Library.musicdb to check the reader on it: it prints what it found.

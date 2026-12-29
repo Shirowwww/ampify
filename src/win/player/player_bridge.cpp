@@ -7,6 +7,7 @@
 #include <tuple>
 
 #include "../../core/base/settings_catalog.hpp"
+#include "../../core/library/album_tracks.hpp"
 #include "../../core/player/engine_queue.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "agent_commands.hpp"
@@ -405,7 +406,8 @@ QueueSnapshot PlayerBridge::Queue() {
 }
 
 QueueResult PlayerBridge::AddToQueue(const std::string& trackId, QueuePosition position) {
-    if (!IsCatalogId(trackId)) return {false, "not an Apple Music catalog id (digits only): " + trackId};
+    const bool ofLibrary = LibrarySongOf(trackId) != 0;
+    if (!ofLibrary && !IsCatalogId(trackId)) return {false, "not an Apple Music catalog id (digits only): " + trackId};
     if (m_process != "ui") return {false, "only the elements of Apple Music's window can add to the queue"};
     std::string failure;
     const unsigned long long until = GetTickCount64() + kQueueChangeTimeoutMs;  // the element waits: one limit for all
@@ -413,7 +415,9 @@ QueueResult PlayerBridge::AddToQueue(const std::string& trackId, QueuePosition p
     if (!before) return {false, failure};
     std::set<uint64_t> known;
     for (const AmpQueueEntry& entry : *before) known.insert(entry.id);
-    if (!IsCommandDone(Ask(QueueSongCommand(trackId, position, ++m_commandId), failure))) {
+    const std::string command = ofLibrary ? QueueLibrarySongCommand(trackId, position, ++m_commandId)
+                                          : QueueSongCommand(trackId, position, ++m_commandId);
+    if (!IsCommandDone(Ask(command, failure))) {
         return {false, failure.empty() ? "Apple refused the song" : failure};
     }
     // Apple answers before it has looked the song up: it is in the queue once a new entry shows.
@@ -425,7 +429,8 @@ QueueResult PlayerBridge::AddToQueue(const std::string& trackId, QueuePosition p
         }
         Sleep(kQueueCheckMs);
     }
-    return {false, "Apple did not add " + trackId + " within 3 s: it may not be in the catalog of this country"};
+    return {false, "Apple did not add " + trackId + " within 3 s: it may not be in " +
+                       (ofLibrary ? "the library any more" : "the catalog of this country")};
 }
 
 std::string PlayerBridge::Ask(const std::string& command, std::string& failure) {

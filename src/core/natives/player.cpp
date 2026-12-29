@@ -5,10 +5,13 @@
 #include "../api/module.hpp"
 #include "../base/base64.hpp"
 #include "../extensions/image_host.hpp"
+#include "../library/album_tracks.hpp"
+#include "../library/musicdb.hpp"
 #include "../player/lyrics_host.hpp"
 #include "../player/player_modes.hpp"
 #include "../player/player_queue.hpp"
 #include "../player/player_state.hpp"
+#include "library.hpp"
 
 namespace ampify::natives {
 
@@ -168,8 +171,9 @@ struct PlayerNatives : ScriptBridge {
         return JS_NewStringLen(ctx, json.data(), json.size());
     }
 
-    // native.queueAdd(trackId, position) and native.queueRemove(itemId): true when the host changed the queue. A
-    // refusal goes to the journal with its reason, so that the author sees why.
+    // native.queueAdd(trackId, position, library) and native.queueRemove(itemId): true when the host changed the queue.
+    // A refusal goes to the journal with its reason, so that the author sees why. With `library`, trackId is the
+    // persistent id of a song of the library.
     AMPIFY_NATIVE(QueueAdd) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -179,6 +183,12 @@ struct PlayerNatives : ScriptBridge {
         QueuePosition position;
         if (!ParseQueuePosition(String(ctx, argc, argv, 1).value_or(""), position)) {
             return Throw(ctx, "RangeError", "queue.add: position \"next\" or \"last\"");
+        }
+        if (argc > 2 && JS_ToBool(ctx, argv[2]) > 0) {
+            const uint64_t song = ParsePersistentId(id);
+            if (song == 0) return Throw(ctx, "TypeError", "queue.add expects a song's persistentId with library: true");
+            LibraryHost* library = HostOf(ext).Capability<LibraryHost>();
+            id = SongLibraryItemId(library ? LibraryDatabaseId(library->LibraryFile()) : 0, song);
         }
         return Answer(ctx, ext, "queue.add", [&](QueueHost& queue) { return queue.AddToQueue(id, position); });
     }
@@ -232,7 +242,7 @@ void DefinePlayer(api::NativeScope& scope) {
     scope.Function("playerLyrics", PlayerNatives::PlayerLyrics, 0);
     scope.Function("playerArtwork", PlayerNatives::PlayerArtwork, 0);
     scope.Function("queueList", PlayerNatives::QueueList, 0);
-    scope.Function("queueAdd", PlayerNatives::QueueAdd, 2);
+    scope.Function("queueAdd", PlayerNatives::QueueAdd, 3);
     scope.Function("queueRemove", PlayerNatives::QueueRemove, 1);
     scope.Function("queueMove", PlayerNatives::QueueMove, 2);
 }

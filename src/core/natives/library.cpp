@@ -4,14 +4,14 @@
 
 #include "library.hpp"
 
-#include <cinttypes>
-#include <cstdio>
 #include <mutex>
 #include <system_error>
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
 #include "../base/json.hpp"
+#include "../base/text_util.hpp"
+#include "../library/album_tracks.hpp"
 #include "../library/musicdb.hpp"
 
 namespace ampify::natives {
@@ -29,13 +29,6 @@ struct LibraryCache {
 LibraryCache& Cache() {
     static LibraryCache cache;
     return cache;
-}
-
-// Apple writes persistent ids as 16 hexadecimal digits; a JavaScript number cannot hold 64 bits.
-std::string PersistentIdText(uint64_t id) {
-    char text[17];
-    std::snprintf(text, sizeof text, "%016" PRIX64, id);
-    return text;
 }
 
 std::string TracksJson(const std::vector<LibraryTrack>& tracks) {
@@ -97,12 +90,28 @@ struct LibraryNatives : ScriptBridge {
         });
         return RequestStarted(ctx, id);
     }
+
+    // native.libraryArtwork(persistentId): starts looking for the song's picture and returns the request's id. The
+    // answer comes back as dispatch.http: status 200 and its path, "" without one. An id comes from the queue
+    // (player.read) or from the tracks (library.read): either permission will do.
+    AMPIFY_NATIVE(Artwork) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!ext->manifest().HasPermission("player.read") && !Require(ctx, ext, "library.read", &failure)) return failure;
+        const uint64_t song = ParsePersistentId(String(ctx, argc, argv, 0).value_or(""));
+        if (song == 0) return Throw(ctx, "TypeError", "library.artwork expects a song's persistentId");
+        LibraryHost* library = HostOf(ext).Capability<LibraryHost>();
+        return RequestStarted(ctx, SubmitHttp(ext, [library, song]() -> HttpResponse {
+            return {200, library ? PathToUtf8(library->ArtworkFile(song)) : std::string()};
+        }));
+    }
 };
 
 }  // namespace
 
 void DefineLibrary(api::NativeScope& scope) {
     scope.Function("libraryTracks", LibraryNatives::Tracks, 0);
+    scope.Function("libraryArtwork", LibraryNatives::Artwork, 1);
 }
 
 }  // namespace ampify::natives

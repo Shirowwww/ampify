@@ -75,6 +75,7 @@ struct AmpQueueEntry {
     std::string subtitle;     // IPlayQueueItem.Subtitle, the artist
     int64_t durationRaw = 0;  // IPlayQueueItem.Duration, in kQueueDurationUnit
     std::string catalogId;    // IContentDescriptor.AdamId, empty for a file that is not in the catalog
+    uint64_t libraryId = 0;   // the persistent id of the song in the user's library, 0 when it is not there
     ArtworkReading artwork;   // ILockup.Artwork of the PlayQueueItem; every field may be missing
     bool hasArtwork = false;  // ILockup.Artwork gave an IArtwork, whatever its fields
 };

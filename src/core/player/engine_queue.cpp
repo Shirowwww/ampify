@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "../airplay/plist.hpp"
+#include "../library/album_tracks.hpp"
 
 namespace ampify {
 
@@ -85,18 +86,29 @@ std::optional<AmpQueueEntry> ReadEntry(const Plist& item, int32_t sectionKind) {
     if (seconds && seconds->type == Plist::Type::Real) entry.durationRaw = std::llround(seconds->real * 1000);
     const std::string catalogId = TextOf(Path(&item, {"descriptor", "identifiers", "storeAdamID"}));
     if (IsCatalogId(catalogId)) entry.catalogId = catalogId;
+    entry.libraryId = LibrarySongOf(TextOf(Path(&item, {"descriptor", "identifiers", "libraryItemID"})));
     return entry;
 }
 
+const char* ActionOf(QueuePosition position) { return position == QueuePosition::Next ? "queueNext" : "queueLater"; }
+
 }  // namespace
 
+std::string QueueLibrarySongCommand(const std::string& itemId, QueuePosition position, int64_t commandId) {
+    Plist song = Plist::Dict({{"kind", Plist::String("song")},
+                              {"identifiers", Plist::Dict({{"libraryItemID", Plist::String(itemId)}})}});
+    Plist library = Plist::Dict({{"action", Plist::String(ActionOf(position))},
+                                 {"shuffle", Plist::String("off")},
+                                 {"items", Plist::Array({std::move(song)})}});
+    return Command(kPlayOrQueue, commandId, Plist::Dict({{"libraryParams", std::move(library)}}));
+}
+
 std::string QueueSongCommand(const std::string& catalogId, QueuePosition position, int64_t commandId) {
-    const char* action = position == QueuePosition::Next ? "queueNext" : "queueLater";
     Plist song = Plist::Dict({{"id", Plist::String(catalogId)},
                               {"playParams", Plist::Dict({{"id", Plist::String(catalogId)},
                                                           {"kind", Plist::String("song")}})}});
     return Command(kPlayOrQueue, commandId,
-                   Plist::Dict({{"action", Plist::String(action)},
+                   Plist::Dict({{"action", Plist::String(ActionOf(position))},
                                 {"storeParams", Plist::Dict({{"items", Plist::Array({std::move(song)})}})}}));
 }
 

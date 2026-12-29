@@ -399,7 +399,7 @@ function readLibrary(done) {
     (tracks) => {
       // Every track, played or not, for the details of a song counted on this device; the tops keep the played ones.
       library = tracks.map((track) => ({
-        title: track.title, artist: track.artist, album: track.album, albumArtist: track.albumArtist || "",
+        id: track.persistentId || "", title: track.title, artist: track.artist, album: track.album, albumArtist: track.albumArtist || "",
         year: track.year || 0, genre: track.genre || "", durationMs: track.durationMs || 0,
         plays: track.playCount || 0, ms: (track.playCount || 0) * (track.durationMs || 0),
         last: track.lastPlayed || 0, added: track.dateAdded || 0,
@@ -527,7 +527,7 @@ const PICTURE_SIZE = 600;
 const PICTURE_DAYS = 30;
 const MAX_PICTURES = 500;
 const ASKED_AT_ONCE = 3;  // of the 4 requests an element may have
-let pictures = Ampify.cache.get("pictures", {});
+let pictures = Ampify.cache.get("covers", {});  // "pictures" before 1.2, without those of one's own files
 let waiting = [];
 let asking = 0;
 let unanswered = new Set();
@@ -553,18 +553,29 @@ function askPictures(targets) {
   while (asking < ASKED_AT_ONCE && waiting.length > 0) askNext(waiting.shift());
 }
 
+// The cover Apple Music keeps for a file of one's own, which its catalog does not have; null without one.
+async function ownPicture({ kind, name, artist }) {
+  if (kind === "artist") return null;
+  await new Promise(readLibrary);
+  const song = library.find((track) => track.id && [track.artist, track.albumArtist].includes(artist) &&
+    (kind === "album" ? track.album : track.title) === name);
+  const artwork = song ? await Ampify.library.artwork(song.id) : "";
+  return artwork ? { artwork, url: "" } : null;
+}
+
 function askNext(target) {
   const key = pictureKey(target);
   asking += 1;
   unanswered.add(key);  // while it is asked, and after a failure
-  Ampify.music.find({ kind: target.kind, name: target.name, artist: target.artist || "" }, { size: PICTURE_SIZE }).then((found) => {
+  Ampify.music.find({ kind: target.kind, name: target.name, artist: target.artist || "" }, { size: PICTURE_SIZE })
+  .then((found) => (found && found.artwork ? found : ownPicture(target))).then((found) => {
     unanswered.delete(key);
     const kept = Object.entries(pictures).sort((a, b) => b[1].at - a[1].at).slice(0, MAX_PICTURES - 1);
     pictures = { ...Object.fromEntries(kept), [key]: { at: Date.now(), found } };
   }, (error) => Ampify.log("no artwork: " + error.message)).then(() => {
     asking -= 1;
     if (waiting.length > 0) return askPictures([]);
-    if (asking === 0) Ampify.cache.set("pictures", pictures);
+    if (asking === 0) Ampify.cache.set("covers", pictures);
     if (onPictures) onPictures();
   });
 }
@@ -800,9 +811,9 @@ const COVER = 1200;
 const BRIGHTEST = 120;  // of 255, the brightest channel white text stays readable over
 
 // The liveliest dark colour of the first cover, dark enough for white text: the picture matches its albums. null
-// without a cover, or when it does not load.
+// without a cover, or when it does not load. Of Apple's covers alone: a colour is not read in a file of one's own.
 async function coverColor(albums) {
-  const found = albums.map(pictureOf).find(Boolean);
+  const found = albums.map(pictureOf).find((picture) => picture && picture.artwork.startsWith("https://"));
   if (!found) return null;
   const { DARK_VIBRANT } = await Ampify.color.fromArtwork(sized(found.artwork, 100));
   const values = [1, 3, 5].map((at) => parseInt(DARK_VIBRANT.slice(at, at + 2), 16));

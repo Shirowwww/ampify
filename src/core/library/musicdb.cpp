@@ -8,6 +8,7 @@
 #include <chrono>
 #include <climits>
 #include <ctime>
+#include <fstream>
 #include <optional>
 #include <system_error>
 
@@ -37,6 +38,7 @@ constexpr int64_t kMacEpochToUnixSeconds = 2082844800;  // 1904-01-01 to 1970-01
 constexpr size_t kEnvelopeMinBytes = 0x58;
 constexpr size_t kEnvelopeHeaderBytes = 4;
 constexpr size_t kEnvelopeFileBytes = 8;
+constexpr size_t kEnvelopeDatabase = 0x30;
 constexpr size_t kEnvelopeCryptBytes = 0x54;
 
 // Section (hsma): header length at 4, total length at 16.
@@ -306,6 +308,13 @@ MusicDbResult ReadMusicDb(const std::filesystem::path& file) {
     std::optional<std::string> bytes = ReadWholeFile(file);
     if (!bytes) return Failure("the Apple Music library could not be read");
     return ParseMusicDb(*bytes);
+}
+
+uint64_t LibraryDatabaseId(const std::filesystem::path& file) {
+    std::string head(kEnvelopeMinBytes, '\0');
+    std::ifstream stream(file, std::ios::binary);
+    if (!stream.read(head.data(), static_cast<std::streamsize>(head.size())) || !head.starts_with("hfma")) return 0;
+    return U64(head, kEnvelopeDatabase);
 }
 
 }  // namespace ampify

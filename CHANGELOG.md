@@ -64,6 +64,8 @@ listening in a new way.
   marks what came out since your last visit, and lists what is announced.
 - Play history 1.1.0 has a new page too, with a search, your days one after the other, and a button on each line that plays
   the song next.
+- Your own music files have their cover in Play history, Listening stats and Bookmarks, and the button that plays them next.
+  In Play history, a file listed before gets both the next time you play it.
 - Bookmarks 1.1.0 shows its covers, has an entry in the sidebar, and plays a song again from the very second you marked.
 - Listening stats, New releases and Play history write numbers, dates and times as your language does.
 - New releases has a name of its own in French, Spanish, Italian and Russian, where it was called like Apple's own tab.

@@ -11,6 +11,7 @@
 
 #include "amp_abi.hpp"
 #include "../base/md5.hpp"
+#include "../library/album_tracks.hpp"
 
 namespace ampify {
 
@@ -267,6 +268,7 @@ QueueItem QueueItemFromAmp(const AmpQueueEntry& entry) {
     item.durationMs = AmpTimeToMs(entry.durationRaw, kQueueDurationUnit);
     item.section = QueueSectionFromKind(entry.sectionKind);
     item.catalogId = entry.catalogId;
+    if (entry.libraryId != 0) item.libraryId = PersistentIdText(entry.libraryId);
     // Apple Music 1.1792 keeps its covers' addresses internal: Apple's loader then draws the entry's cover.
     item.artwork = ArtworkAddress(entry.artwork);
     if (item.artwork.empty() && entry.hasArtwork) item.artwork = AppleArtworkSource({entry.id});

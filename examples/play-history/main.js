@@ -112,7 +112,8 @@ const CATALOG_ID = /^\d{1,19}$/;
 
 const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
 
-// Storage: entries = [{ title, artist, album, at, catalogId?, cover?, link? }], newest first.
+// Storage: entries = [{ title, artist, album, at, catalogId?, libraryId?, cover?, link? }], newest first. libraryId: a file
+// of the user's own, which Apple's catalog does not have; its cover is a file of Apple Music's library.
 let entries = Ampify.storage.get("entries", []);
 const watchers = new Set();
 let current = null;  // { key, heardMs, positionMs, logged }
@@ -123,30 +124,41 @@ function save(next) {
   watchers.forEach((watcher) => watcher());
 }
 
-// The playing song's catalog id from the queue's current item, which must be that song. "" when Apple gives none
-// (its queue stays empty until its Up Next panel has opened once).
+// What the queue's current item, which must be that song, says of the song playing: { catalogId }, { libraryId } for a file
+// of the user's own, or {} when Apple gives neither.
 const plain = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase()
   .replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-function playingCatalogId(track) {
+function playingIds(track) {
   try {
     const queue = Ampify.player.queue.list();
     const items = queue && Array.isArray(queue.items) ? queue.items : [];
     const playing = items.find((item) => item && item.section === "current");
-    if (!playing || plain(playing.title) !== plain(track.title)) return "";
-    return CATALOG_ID.test(String(playing.catalogId || "")) ? String(playing.catalogId) : "";
+    if (!playing || plain(playing.title) !== plain(track.title)) return {};
+    if (CATALOG_ID.test(String(playing.catalogId || ""))) return { catalogId: String(playing.catalogId) };
+    return playing.libraryId ? { libraryId: playing.libraryId } : {};
   } catch (error) {
-    Ampify.log("no catalog id: " + (error && error.message));
-    return "";
+    Ampify.log("no id: " + (error && error.message));
+    return {};
   }
 }
 
+const sameSong = (one, other) => one.title === other.title && one.artist === other.artist && one.album === other.album;
+
+// The cover of a file of one's own, for this play and those listed before.
+async function findOwnCover(entry) {
+  const cover = await Ampify.library.artwork(entry.libraryId);
+  save(entries.map((known) => (sameSong(known, entry) && !known.catalogId
+    ? { ...known, libraryId: entry.libraryId, ...(known.cover || cover ? { cover: known.cover || cover } : {}) } : known)));
+}
+
 function log(track) {
-  const catalogId = playingCatalogId(track);
   const cover = String(track.artwork || "").startsWith("https://") ? track.artwork : "";
-  save([{
+  const entry = {
     title: cut(track.title), artist: cut(track.artist), album: cut(track.album), at: Date.now(),
-    ...(catalogId ? { catalogId } : {}), ...(cover ? { cover } : {}),
-  }, ...entries]);
+    ...playingIds(track), ...(cover ? { cover } : {}),
+  };
+  save([entry, ...entries]);
+  if (entry.libraryId) findOwnCover(entry).catch((error) => Ampify.log("no cover: " + (error && error.message)));
 }
 
 // The newest line is this very play, listed before the element started again (a setting changed): it was listed
@@ -297,12 +309,13 @@ function open(entry) {
   else if (entry.catalogId) Ampify.http.open(Ampify.uri.build("song", entry.catalogId, { storefront: storefront() }));
 }
 
-// Apple's id of the song, kept with the play or read in its link (".../album/x/123?i=456"); "" when neither has it.
-const songId = (entry) => entry.catalogId || (/[?&]i=(\d{1,19})(?:&|$)/.exec(entry.link || "") || [])[1] || "";
+// The id of the song, kept with the play or read in its link (".../album/x/123?i=456"); "" when neither has it.
+const songId = (entry) => entry.catalogId || entry.libraryId || (/[?&]i=(\d{1,19})(?:&|$)/.exec(entry.link || "") || [])[1] || "";
 
 async function playNext(entry) {
   try {
-    return Boolean(await Ampify.player.queue.add(songId(entry), { position: "next" }));
+    const library = !entry.catalogId && Boolean(entry.libraryId);
+    return Boolean(await Ampify.player.queue.add(songId(entry), { position: "next", library }));
   } catch (error) {
     Ampify.log("not queued: " + (error && error.message));
     return false;
@@ -391,13 +404,18 @@ const searched = (words) => {
   });
 };
 
+// Where the page opens. Turning it opens it again, from its top: its state starts over, with this.
+const FIRST_VIEW = { start: 0, words: "" };
+let opensOn = FIRST_VIEW;
+
 function HistoryPage() {
   const [, setStamp] = useState(0);
-  const [start, setStart] = useState(0);
+  const [start, setStart] = useState(opensOn.start);
   const [confirming, setConfirming] = useState(false);
   const [cleared, setCleared] = useState(null);  // what the last clearing took, for as long as the page stays
-  const [words, setWords] = useState("");
+  const [words, setWords] = useState(opensOn.words);
   useEffect(() => {
+    opensOn = FIRST_VIEW;
     const watcher = () => setStamp((n) => n + 1);
     watchers.add(watcher);
     return () => watchers.delete(watcher);
@@ -438,6 +456,11 @@ function HistoryPage() {
     setWords(String(value || ""));
     setStart(0);
   };
+  // The buttons are under the lines: the next ones show from the first.
+  const turnTo = (next) => {
+    opensOn = { start: next, words };
+    Ampify.ui.navigate("/play-history");
+  };
   return h("stack", { gap: 22, padding: "0,8,32,0" },
     h("row", { gap: 16 },
       h("stack", { width: 300 }, h(TextField, { placeholder: t("search"), value: words, onChange: search })),
@@ -445,11 +468,11 @@ function HistoryPage() {
       undoButton || h(Button, { key: "clear", label: t(confirming ? "confirm" : "clear"), variant: "secondary", onClick: clear })),
     ...(found.length === 0 ? [h(Text, { size: 15 }, t("noMatch"))] : daysOf(found, shown).map((day) => h(Day, { key: day.key, day }))),
     found.length <= PAGE_SIZE ? null : h("row", { gap: 8 },
-      h(Button, { label: t("newer"), variant: "secondary", disabled: first === 0, onClick: () => setStart(Math.max(0, first - PAGE_SIZE)) }),
+      h(Button, { label: t("newer"), variant: "secondary", disabled: first === 0, onClick: () => turnTo(Math.max(0, first - PAGE_SIZE)) }),
       h(Text, { variant: "caption", grow: true, align: "center", valign: "center" },
         t("page", { from: first + 1, to: first + shown.length, count: Ampify.i18n.number(found.length) })),
       h(Button, { label: t("older"), variant: "secondary", disabled: first + PAGE_SIZE >= found.length,
-                  onClick: () => setStart(first + PAGE_SIZE) })));
+                  onClick: () => turnTo(first + PAGE_SIZE) })));
 }
 
 const timer = setInterval(tick, TICK_MS);

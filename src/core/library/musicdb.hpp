@@ -47,6 +47,10 @@ inline constexpr size_t kMaxLibraryTextBytes = 4096;  // a longer title, artist 
 // Reads the whole file at `file`.
 MusicDbResult ReadMusicDb(const std::filesystem::path& file);
 
+// The id of the library itself, at the head of `file`; 0 when it cannot be read. With a song's persistent id, it makes
+// the id Apple gives a song of the library (SongLibraryItemId, album_tracks.hpp).
+uint64_t LibraryDatabaseId(const std::filesystem::path& file);
+
 // The tracks of the bytes of a Library.musicdb file.
 MusicDbResult ParseMusicDb(std::string_view file);
 

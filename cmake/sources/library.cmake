@@ -4,3 +4,6 @@
 list(APPEND AMPIFY_CORE_SOURCES src/core/library/inflate.cpp src/core/library/musicdb.cpp
      src/core/library/album_tracks.cpp src/core/prelude/library.cpp src/core/natives/library.cpp)
 list(APPEND AMPIFY_TESTS_SOURCES tests/library/library_tests.cpp tests/library/album_tracks_tests.cpp)
+# The covers of the library's songs (Ampify.library.artwork), through the SQLite of Windows.
+list(APPEND AMPIFY_WIN_SOURCES src/win/system/library_artwork.cpp)
+list(APPEND AMPIFY_TESTS_WIN_SOURCES tests/win/library_artwork_tests.cpp)

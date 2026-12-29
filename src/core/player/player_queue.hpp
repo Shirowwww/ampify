@@ -29,6 +29,7 @@ struct QueueItem {
     // The entry's cover for an image node's src: its https address (about 1000 px), or an AppleArtworkSource when
     // Apple keeps the address internal; empty when the entry has no cover.
     std::string artwork;
+    std::string libraryId;  // its persistent id in the user's library (PersistentIdText); empty when it is not there
 };
 
 // A cover that Apple's own loader draws, named in an image node's src instead of an address: the song playing
@@ -62,7 +63,8 @@ struct QueueHost {
     virtual ~QueueHost() = default;
 
     virtual QueueSnapshot Queue() = 0;
-    // `trackId` is an Apple Music catalog id (IsCatalogId).
+    // `trackId` is an Apple Music catalog id (IsCatalogId), or the id Apple gives a song of the library
+    // (SongLibraryItemId).
     virtual QueueResult AddToQueue(const std::string& trackId, QueuePosition position) = 0;
     // `itemId` is a QueueItem::id.
     virtual QueueResult RemoveFromQueue(const std::string& itemId) = 0;
@@ -89,7 +91,7 @@ bool IsCatalogId(std::string_view id);
 bool ParseQueuePosition(std::string_view text, QueuePosition& position);
 
 // What Ampify.player.queue.list() returns: { available, complete, source, reason, items: [{ id, title, artist,
-// album, durationMs, section, catalogId }] }. `available` is false when the host has no queue service at all.
+// album, durationMs, section, catalogId, libraryId, artwork }] }. `available` is false when the host has no queue service at all.
 Json QueueJson(const QueueSnapshot& snapshot, bool available);
 
 }  // namespace ampify

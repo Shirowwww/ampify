@@ -49,6 +49,18 @@ TEST_CASE(EngineQueue_ReadsTheEntriesInApplesOrder) {
     CHECK((*entries)[2].catalogId.empty());
 }
 
+TEST_CASE(EngineQueue_KnowsAFileOfOnesOwnByItsLibraryId) {
+    const std::string itemId = "DBID:0x1-PID:0xce79c44b65f9d11f-PPID:0x5-PIPID:0x6-IKIND:eSong";
+    Plist file = Plist::Dict({{"pqiID", Plist::Int(4)}, {"line1", Plist::String("A file")},
+                              {"descriptor", Plist::Dict({{"identifiers", Plist::Dict({{"libraryItemID", Plist::String(itemId)}})}})}});
+    const auto entries = ampify::QueueInAnswer(Hex(Plist::Dict({{"err", Plist::Int(0)},
+        {"responseDict", Plist::Dict({{"Sections", Plist::Array({Section("current", {std::move(file)})})}})}})));
+    CHECK(entries && entries->size() == 1);
+    if (!entries || entries->size() != 1) return;
+    CHECK((*entries)[0].catalogId.empty());
+    CHECK(ampify::QueueItemFromAmp((*entries)[0]).libraryId == "CE79C44B65F9D11F");
+}
+
 TEST_CASE(EngineQueue_AnErrorOrAnotherTextIsNoQueue) {
     CHECK(!ampify::QueueInAnswer(Hex(QueueAnswer(-50))));
     CHECK(!ampify::QueueInAnswer("not hexadecimal"));

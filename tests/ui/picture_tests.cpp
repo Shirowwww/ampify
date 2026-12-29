@@ -1,6 +1,7 @@
 // Ampify.picture: what a description may ask for, and the files kept for it.
 
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <string>
 #include <vector>
@@ -134,6 +135,26 @@ TEST_CASE(Picture_TakesApplesArtworksAlone) {
     CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("[share] refused picture.draw: an image is an artwork of Apple Music"); }));
     CHECK(f.host.RequestCount() == 0);
     CHECK(!f.Logged("[share] drawn"));
+    element->Stop();
+}
+
+TEST_CASE(Picture_TakesTheCoversOfTheLibraryAndNoOtherFile) {
+    ampify::test::ServiceFixture<PainterHost> f;
+    ampify::test::ScratchDir folder("library-covers");
+    std::filesystem::create_directories(folder.path() / "artwork");
+    std::ofstream(folder.path() / "artwork" / "a_sk1.png") << "own cover";
+    std::ofstream(folder.path() / "other.png") << "not a cover";
+    f.host.pictures = folder.path() / "pictures";
+    f.host.libraryFile = folder.path() / "Library.musicdb";
+    const std::string root = folder.path().generic_string();
+    auto element = f.Make("share", R"(
+        const draw = (image) => Ampify.picture.draw({ width: 100, height: 100, background: "#000000", items: [{ image, width: 10, height: 10 }] });
+        draw(")" + root + R"(/artwork/a_sk1.png").then(() => Ampify.log("drawn"), (e) => Ampify.log("failed " + e.message));
+        for (const image of [")" + root + R"(/other.png", ")" + root + R"(/artwork/../other.png"]) draw(image).then(() => Ampify.log("wrong"), () => Ampify.log("refused"));)");
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("[share] drawn") && f.Logged("[share] refused"); }));
+    CHECK(!f.Logged("[share] wrong") && f.host.RequestCount() == 0);
+    CHECK(f.host.images.size() == 1 && f.host.images[0] == "own cover");
     element->Stop();
 }
 

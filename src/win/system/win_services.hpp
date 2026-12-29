@@ -84,6 +84,7 @@ public:
     bool WriteOutputText(const std::string& elementId, const std::string& name, const std::string& text,
                          std::string* error) override;
     std::filesystem::path LibraryFile() override;
+    std::filesystem::path ArtworkFile(uint64_t persistentId) override;
 
     // For the tests: what a device, the icon or a remote client would send.
     void InjectMidi(uint32_t packed);

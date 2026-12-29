@@ -8,6 +8,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "../../core/library/album_tracks.hpp"
 #include "../../core/player/amp_abi.hpp"
 #include "amp_item.hpp"
 #include "../system/win_common.hpp"
@@ -376,7 +377,10 @@ std::optional<AmpQueueEntry> ReadQueueEntry(const rt::Ref& model, int32_t sectio
     if (rt::Query(model, rt::GuidOf(amp::kIidTitledComponent), titled)) {
         entry.title = rt::ReadString(titled, slot::kTitledTitle);
     }
-    if (rt::Ref descriptor = ContentDescriptorOf(model)) entry.catalogId = rt::ReadString(descriptor, slot::kDescriptorAdamId);
+    if (rt::Ref descriptor = ContentDescriptorOf(model)) {
+        entry.catalogId = rt::ReadString(descriptor, slot::kDescriptorAdamId);
+        entry.libraryId = LibrarySongOf(DescriptorIdentifier(descriptor));
+    }
     // The same Artwork object as the now playing item's.
     if (rt::Ref artwork = QueueEntryArtwork(model)) {
         entry.artwork = ReadArtworkObject(artwork);

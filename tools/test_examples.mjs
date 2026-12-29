@@ -1788,7 +1788,10 @@ function statsAmpify({ stored = new Map(), period = "all", tracks = [], find = (
       },
     },
     cache: { get: (key, fallback) => world.cached.get(key) ?? fallback, set: (key, value) => world.cached.set(key, structuredClone(value)) },
-    library: { tracks: () => (need("library.read"), world.reads++, Promise.resolve(world.tracks)) },
+    library: {
+      tracks: () => (need("library.read"), world.reads++, Promise.resolve(world.tracks)),
+      artwork: async (id) => (need("library.read"), id === "2A" ? "C:\\Music\\artwork\\A1_sk1.png" : ""),
+    },
     music: { find: async (what) => (world.found.push(what), world.find(what)) },
     color: { fromArtwork: async () => ({ DARK_VIBRANT: "#C83020" }) },
     picture: {
@@ -1978,6 +1981,18 @@ test("listening-stats puts an album with guests together, under its own cover", 
   assert.deepEqual(fake.world.found.filter(({ kind }) => kind === "album").map(({ name, artist }) => [name, artist]).slice(0, 1), [["Utopia", "Travis Scott"]]);
 });
 
+test("listening-stats shows the cover of one's own files, which Apple's catalog does not have", async () => {
+  const track = (title, album, id) => ({ persistentId: id, title, artist: "X", album, albumArtist: "", playCount: 3, durationMs: 60000 });
+  const fake = statsAmpify({ effects: true, tracks: [track("One", "Mine", "2A"), track("Two", "Bare", "2B")] });
+  for (let drawn = 0; drawn < 2; drawn++) {  // the library read, then the covers of what it shows
+    fake.draw();
+    for (let i = 0; i < 20; i++) await settle();
+  }
+  const shown = statsNodes(fake.draw()).filter((node) => node.type === "image").map((node) => node.props.src);
+  assert.ok(shown.length > 0 && shown.every((src) => src === "C:\\Music\\artwork\\A1_sk1.png"), shown.join(" "));
+  assert.equal(await fake.context.coverColor([{ kind: "album", name: "Mine", artist: "X" }]), null, "its colour is not read");
+});
+
 test("listening-stats draws the picture to share with its covers, its total and its artists", async () => {
   const { stored, year } = fullStats();
   const fake = statsAmpify({ stored, period: year, effects: true,
@@ -2075,7 +2090,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
     if (!granted.has(permission)) throw new Error(`PermissionDenied: ${permission}`);
     used.add(permission);
   };
-  const world = { state: null, intervals: [], listeners: {}, entries: [], opened: [], gets: [], effects: [], states: new Map(), added: [], takes: true };
+  const world = { state: null, intervals: [], listeners: {}, entries: [], opened: [], gets: [], effects: [], states: new Map(), added: [], navigated: [], takes: true };
   const Ampify = {
     React: {
       h: (type, props, ...children) => ({ type, props: props ?? {}, children }),
@@ -2104,7 +2119,7 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
       on: (name, fn) => (world.listeners[name] = fn),
       queue: {
         list: () => (need("player.read"), { available: true, items: queue }),
-        add: async (id, { position }) => (need("player.control"), world.added.push([id, position]), world.takes),
+        add: async (id, { position, library }) => (need("player.control"), world.added.push([id, position, ...(library ? ["library"] : [])]), world.takes),
       },
     },
     http: {
@@ -2115,8 +2130,9 @@ function historyAmpify({ stored = new Map(), queue = [], replies = () => ({ stat
       },
       open: (url) => (need("network:" + new URL(url).host), world.opened.push(url), true),
     },
+    library: { artwork: async (id) => (need("player.read"), id === "CE79C44B65F9D11F" ? "C:\\Music\\artwork\\A1_sk1.png" : "") },
     uri: { build: (kind, id, { storefront }) => `https://music.apple.com/${storefront}/${kind}/_/${id}` },
-    ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), world.entries.push(item)) }, navigate: () => {} },
+    ui: { sidebar: { addItem: (item) => (need("ui.sidebar"), world.entries.push(item)) }, navigate: (path) => (world.navigated.push(path), world.states.clear()) },  // a page opened again starts over
     onStop: () => {},
   };
   const context = { Ampify, Date: clock, setInterval: (fn, ms) => world.intervals.push({ fn, ms }) - 1, clearInterval: () => {}, setTimeout: () => 0, clearTimeout: () => {} };
@@ -2278,6 +2294,24 @@ test("play-history keeps the catalog id of the queue's current song, never anoth
   assert.equal(other.stored.get("entries")[0].catalogId, undefined, "the queue's current item is another song");
 });
 
+test("play-history gives a file of one's own its cover and its button, on the lines before too", async () => {
+  const file = { title: "Telekinesis", artist: "Travis Scott", album: "Utopia" };
+  const before = [{ ...file, at: 5 }, { ...file, album: "Live", at: 4 }, { ...file, at: 3, cover: "https://x.mzstatic.com/a.jpg" }];
+  const queue = [{ section: "current", title: file.title, catalogId: "", libraryId: "CE79C44B65F9D11F" }];
+  const fake = historyAmpify({ queue, stored: new Map([["entries", before]]) });
+  fake.world.state = { playing: true, positionMs: 0, track: { id: "t-1", queueItemId: 1, ...file } };
+  fake.tick(2);
+  await settle();
+  const [played, same, other, covered] = fake.stored.get("entries");
+  assert.equal(played.cover, "C:\\Music\\artwork\\A1_sk1.png");
+  assert.deepEqual([same.cover, same.libraryId], [played.cover, "CE79C44B65F9D11F"]);
+  assert.deepEqual([other.cover, other.libraryId], [undefined, undefined], "another album is another song");
+  assert.equal(covered.cover, "https://x.mzstatic.com/a.jpg", "the cover it had stays");
+  findNodes(fake.draw(), (node) => node.type === "Button" && node.props.icon)[0].props.onClick();
+  await settle();
+  assert.deepEqual(fake.world.added, [["CE79C44B65F9D11F", "next", "library"]]);
+});
+
 const historyEntries = () => new Map([["entries", [
   { title: "Capuche", artist: "Ninho", album: "A", at: 3000 },
   { title: "Lucid Dreams", artist: "Juice WRLD", album: "B", at: 2000, catalogId: "42" },
@@ -2424,6 +2458,14 @@ test("play-history shows a page of 22 lines under their day, under 300 nodes, an
   page = fake.draw();
   texts = historyTexts(page);
   assert.ok(texts.includes("Song 22") && texts.includes("23–44 of 1,000"));
+  assert.deepEqual(fake.world.navigated, ["/play-history"], "from the top of the page");
+  findNodes(page, (node) => node.type === "TextField")[0].props.onChange("song 9");
+  page = fake.draw();
+  button("Older").props.onClick();
+  page = fake.draw();
+  assert.ok(historyTexts(page).includes("23–44 of 271"), "in what was searched");
+  findNodes(page, (node) => node.type === "TextField")[0].props.onChange("");
+  page = fake.draw();
 
   button("Clear the history").props.onClick();
   page = fake.draw();

@@ -503,7 +503,7 @@ TEST_CASE(PlayerQueue_JsonSaysWhatTheHostKnows) {
     CHECK(ampify::QueueJson(snapshot, true).Dump() ==
           R"({"available":true,"complete":false,"source":"apple","reason":"partielle","items":[{"id":"42",)"
           R"("title":"Title","artist":"Artist","album":"Album","durationMs":180000,"section":"current",)"
-          R"("catalogId":"1440833098","artwork":""}]})");
+          R"("catalogId":"1440833098","libraryId":"","artwork":""}]})");
     std::string none = ampify::QueueJson(ampify::QueueSnapshot{}, false).Dump();
     CHECK(none.find(R"("available":false)") != std::string::npos);
     CHECK(none.find(R"("items":[])") != std::string::npos);
@@ -592,6 +592,8 @@ TEST_CASE(PlayerQueue_ListNeedsPlayerReadAndWritesNeedPlayerControl) {
     auto writer = f.MakeWithQueue("qwrite", R"("player.control")", R"(
         Ampify.log("add " + Ampify.player.queue.add("1440833098", { position: "next" }));
         Ampify.log("add2 " + Ampify.player.queue.add(12));
+        Ampify.log("add3 " + Ampify.player.queue.add("CE79C44B65F9D11F", { position: "next", library: true }));
+        try { Ampify.player.queue.add("12", { library: true }); } catch (e) { Ampify.log("notlibrary " + e.name); }
         Ampify.log("remove " + Ampify.player.queue.remove("7"));
         try { Ampify.player.queue.add("x", { position: "first" }); } catch (e) { Ampify.log("pos " + e.name); }
         try { Ampify.player.queue.add(); } catch (e) { Ampify.log("noid " + e.name); }
@@ -606,9 +608,11 @@ TEST_CASE(PlayerQueue_ListNeedsPlayerReadAndWritesNeedPlayerControl) {
     CHECK(f.Logged("[qwrite] pos RangeError"));
     CHECK(f.Logged("[qwrite] noid TypeError"));
     CHECK(f.Logged("[qwrite] badid TypeError"));
-    CHECK(f.queueHost.added.size() == 2);
+    CHECK(f.Logged("[qwrite] add3 true") && f.Logged("[qwrite] notlibrary TypeError"));
+    CHECK(f.queueHost.added.size() == 3);
     CHECK(f.queueHost.added[0] == "1440833098|next");
     CHECK(f.queueHost.added[1] == "12|last");
+    CHECK(f.queueHost.added[2] == "DBID:0x0-PID:0xce79c44b65f9d11f-PPID:0x0-PIPID:0x0-IKIND:eSong|next");
     CHECK(f.queueHost.removed.size() == 1 && f.queueHost.removed[0] == "7");
     CHECK(f.Logged("[qwrite] move true"));
     CHECK(f.Logged("[qwrite] nobefore TypeError"));

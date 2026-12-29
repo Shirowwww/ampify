@@ -124,10 +124,11 @@ last choice stays.
 ```js
 Ampify.player.queue.list()
 // { available, complete, source, reason,
-//   items: [{ id, title, artist, album, durationMs, section, catalogId, artwork }] }
+//   items: [{ id, title, artist, album, durationMs, section, catalogId, libraryId, artwork }] }
 Ampify.player.queue.remove(itemId)                   // preview, entries still to come
 Ampify.player.queue.move(itemId, beforeItemId)       // preview (since 1.6)
 Ampify.player.queue.add(catalogId, { position })     // a catalog song, "next" or "last" (since 1.8.8)
+Ampify.player.queue.add(libraryId, { position, library: true })  // a song of the library (since 2.0)
 ```
 
 - `section` is `history`, `current`, `next-added`, `next` or `autoplay`. 500 entries at most.
@@ -135,6 +136,8 @@ Ampify.player.queue.add(catalogId, { position })     // a catalog song, "next" o
   `complete: false` and a `reason`.
 - `move` needs two entries still to come and waits up to 3 s for Apple. To reorder all, move each before the last.
 - `add` answers `true` once Apple has taken the song. It needs Apple Music 1.1795, and an extension running in its window.
+- `catalogId` is `""` for a file of the user's own. `libraryId` then names it: its `persistentId` in the library, `""` for a
+  song that is not there (since 2.0).
 - `list()` may show the old order for a moment after a move: work with ids, not positions.
 
 `artwork` goes straight into an [`image` node](api-interface.md#nodes): an https address, `"artwork:<id>"` or `""`.
@@ -232,16 +235,20 @@ Ampify.music.beat({ source: "sound" })   // from the bass alone; "song": from Ap
 
 ## Library
 
-*Preview*, permission `library.read`.
+*Preview*, permission `library.read`; `player.read` is enough for `artwork`.
 
 ```js
 Ampify.library.tracks()            // Promise: track[]
 // { persistentId, title, artist, album, albumArtist, genre, composer, year, trackNumber, discNumber,
 //   albumId, playCount, skipCount, lastPlayed, dateAdded, durationMs }
+Ampify.library.artwork(persistentId)  // Promise: an image node's src, or "" (since 2.0)
 ```
 
 It reads Apple Music's library file, so counts update a little after a play. Ids are 16 hexadecimal digits, dates are
 Unix times in ms. Unknown texts are `""`, unknown numbers 0. An unreadable file rejects the promise.
+
+`artwork` is the cover Apple Music keeps on the PC, the user's own files included. It is the path of a file, which an
+[`image` node](api-interface.md#nodes) and [`picture.draw`](api-services.md) take; it cannot be read otherwise.
 
 ## Go to the song
 

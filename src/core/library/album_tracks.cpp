@@ -44,6 +44,23 @@ std::optional<LibraryItemId> ParseLibraryItemId(std::string_view text) {
     return id;
 }
 
+uint64_t LibrarySongOf(std::string_view text) {
+    const std::optional<LibraryItemId> item = ParseLibraryItemId(text);
+    return item && item->kind == "eSong" ? item->persistent : 0;
+}
+
+std::string PersistentIdText(uint64_t id) {
+    char text[17];
+    std::snprintf(text, sizeof text, "%016" PRIX64, id);
+    return text;
+}
+
+uint64_t ParsePersistentId(std::string_view text) {
+    uint64_t id = 0;
+    auto [end, error] = std::from_chars(text.data(), text.data() + text.size(), id, 16);
+    return text.size() == 16 && error == std::errc() && end == text.data() + text.size() ? id : 0;
+}
+
 std::string SongLibraryItemId(uint64_t database, uint64_t song) {
     return "DBID:" + Hex(database) + "-PID:" + Hex(song) + "-PPID:0x0-PIPID:0x0-IKIND:eSong";
 }

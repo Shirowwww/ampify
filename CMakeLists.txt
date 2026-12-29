@@ -154,7 +154,7 @@ if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
     target_compile_definitions(ampify_win PUBLIC WIN32_LEAN_AND_MEAN NOMINMAX)
     # mfuuid only holds Media Foundation's GUIDs: its DLLs are loaded when a video is read (src/win/artwork/video_loop.cpp).
     # dxgi: whether an NVIDIA card is there for Sing's engines (src/win/audio/nvidia_card.cpp).
-    target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 dnsapi winmm windowscodecs
+    target_link_libraries(ampify_win PUBLIC ole32 shell32 user32 comctl32 advapi32 psapi winhttp ws2_32 dnsapi winmm windowscodecs winsqlite3
                           mfuuid dxgi ampify_core)
     target_link_libraries(ampify_win PRIVATE ampify_webp)
 

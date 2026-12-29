@@ -122,6 +122,9 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
         return WriteOutputFile(outputRoot, elementId, name, text, error);
     }
     std::filesystem::path LibraryFile() override { return libraryFile; }
+    std::filesystem::path ArtworkFile(uint64_t persistentId) override {
+        return persistentId == 0x0123456789ABCDEFull ? libraryFile.parent_path() / "cover.jpeg" : std::filesystem::path();
+    }
     // An empty video stands for one the host cannot read.
     std::optional<std::string> LoopFromVideo(const std::string& video, const LoopHost::Options& options,
                                             std::string* error) override {

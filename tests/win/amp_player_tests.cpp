@@ -448,6 +448,11 @@ HRESULT STDMETHODCALLTYPE DescriptorAdamId(Facet* self, HSTRING* out) {  // ICon
     *out = MakeString(Owning(entries, &EntryFake::descriptor, self).catalogId);
     return S_OK;
 }
+HRESULT STDMETHODCALLTYPE DescriptorIdentifier(Facet* self, HSTRING* out) {  // MakeIdentifier, 17
+    const std::wstring id = Owning(entries, &EntryFake::descriptor, self).catalogId;
+    *out = MakeString(id.empty() ? L"DBID:0x1-PID:0x2a-PPID:0x0-PIPID:0x0-IKIND:eSong" : id.c_str());
+    return S_OK;
+}
 HRESULT STDMETHODCALLTYPE DescriptorCanonicalId(Facet* self, HSTRING* out) {  // get_CanonicalId, 22
     std::wstring id = Owning(entries, &EntryFake::descriptor, self).catalogId;
     *out = MakeString(id.empty() ? L"" : (L"c:" + id).c_str());
@@ -563,6 +568,7 @@ void Build() {
     entryVt.slots[10] = Fn(&EntryDuration);
     titledVt.slots[6] = Fn(&EntryTitle);
     drivenVt.slots[6] = Fn(&EntryDescriptor);
+    descriptorVt.slots[17] = Fn(&DescriptorIdentifier);
     descriptorVt.slots[21] = Fn(&DescriptorAdamId);
     descriptorVt.slots[22] = Fn(&DescriptorCanonicalId);
     descriptorVt.slots[11] = Fn(&DescriptorFlag<11>);
@@ -946,7 +952,8 @@ TEST_CASE(PlayerBridge_ListsApplesWholeQueueSectionBySection) {
     CHECK(queue.items[1].title == "Now" && queue.items[1].section == ampify::QueueSection::Current);
     CHECK(queue.items[2].artist == "Artist C" && queue.items[2].durationMs == 240'000);
     CHECK(queue.items[2].catalogId == "1003" && queue.items[2].section == ampify::QueueSection::Next);
-    CHECK(queue.items[3].catalogId.empty());
+    CHECK(queue.items[2].libraryId.empty());
+    CHECK(queue.items[3].catalogId.empty() && queue.items[3].libraryId == "000000000000002A");
     CHECK(log.str().find("queue read through AMP.Services.PlayQueue (4 entries)") != std::string::npos);
     CHECK(g.unexpected == 0);
 }
@@ -1095,9 +1102,11 @@ TEST_CASE(PlayerBridge_AddsASongThroughApplesEngineAndSaysWhyNot) {
     std::string trouble;
     int commands = 0;
     ampify::win::PlayerBridgeOptions options = TestOptions(&keys);
-    options.agentCommand = [&](const std::string&, std::string& failure) {
+    std::string sent;
+    options.agentCommand = [&](const std::string& command, std::string& failure) {
         using ampify::airplay::Plist;
         const bool isSong = ++commands % 3 == 2;  // the queue is read, the song sent, the queue read again
+        if (isSong) sent = command;
         if (isSong && takesSongs) added.push_back(Plist::Dict({{"pqiID", Plist::Int(commands)}}));
         failure = trouble;
         Plist section = Plist::Dict({{"kind", Plist::String("manual")}, {"items", Plist::Array(added)}});
@@ -1109,13 +1118,17 @@ TEST_CASE(PlayerBridge_AddsASongThroughApplesEngineAndSaysWhyNot) {
     ampify::win::PlayerBridge bridge("ui", settings, journal, options);
     CHECK(bridge.AddToQueue("1440833098", ampify::QueuePosition::Next).ok);
     CHECK(commands == 3);
+    CHECK(sent.find(HexOf("storeParams")) != std::string::npos);
+    CHECK(bridge.AddToQueue("DBID:0x1-PID:0x2-PPID:0x0-PIPID:0x0-IKIND:eSong", ampify::QueuePosition::Next).ok);
+    CHECK(sent.find(HexOf("libraryParams")) != std::string::npos && sent.find(HexOf("queueNext")) != std::string::npos);
+    CHECK(commands == 6);
     takesSongs = false;
     CHECK(bridge.AddToQueue("1440833098", ampify::QueuePosition::Last).reason == "Apple refused the song");
     CHECK(bridge.AddToQueue("abc", ampify::QueuePosition::Next).reason.find("catalog id") != std::string::npos);
-    CHECK(commands == 5);
+    CHECK(commands == 8);
 
     ampify::win::PlayerBridge engine("engine", settings, journal, options);
-    CHECK(!engine.AddToQueue("1440833098", ampify::QueuePosition::Next).ok && commands == 5);
+    CHECK(!engine.AddToQueue("1440833098", ampify::QueuePosition::Next).ok && commands == 8);
     CHECK(g.unexpected == 0);
 }
 
