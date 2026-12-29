@@ -32,6 +32,11 @@ bool AnyMatches(const std::vector<settings_panel::SettingText>& texts, const std
     return !settings_panel::MatchingSettings(texts, query).empty();
 }
 
+// WinUI's own inset of an Expander's header. Its template reads it before the fold's resources: the header takes it back.
+constexpr double kExpanderHeaderInset = 16;
+// The height of WinUI's chevron: enough for a header of one line, where an Expander keeps 48.
+constexpr double kBareFoldHeight = 32;
+
 // The Expander is WinUI's own (its slide and chevron come with it, and themes colour it through its Expander*
 // brushes); inside a card it drops its own card look and lines up with the rows.
 void FlattenFold(const controls::Expander& fold) {
@@ -57,6 +62,7 @@ std::string CountText(std::size_t count) {
 xaml::FrameworkElement FoldHeader(UiService::Shared& shared, const uirender::ModEntry& mod, bool named, const std::string& title) {
     controls::Grid header;
     header.ColumnSpacing(16);
+    header.Margin(xaml::Thickness{-kExpanderHeaderInset, 0, 0, 0});
     controls::ColumnDefinition text;
     text.Width(xaml::GridLength{1.0, xaml::GridUnitType::Star});
     controls::ColumnDefinition count;
@@ -268,6 +274,7 @@ controls::Expander AddSettingsFold(UiService::Shared& shared, const std::shared_
                                    const uirender::ModEntry& mod, bool named, const std::string& title) {
     controls::Expander fold;
     FlattenFold(fold);
+    if (!named) fold.MinHeight(kBareFoldHeight);
     fold.HorizontalAlignment(xaml::HorizontalAlignment::Stretch);
     fold.HorizontalContentAlignment(xaml::HorizontalAlignment::Stretch);
     std::string key = std::string(ToString(mod.kind)) + ":" + mod.id;
