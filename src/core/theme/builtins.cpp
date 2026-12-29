@@ -247,7 +247,12 @@ const std::vector<ClassEntry> kClasses{
      {"Grid#ContainerDetailHeaderLockupRegularContent > Grid > StackPanel > Grid > TextBlock",
       "Grid#AlbumDetailHeaderLockupContent > Grid > StackPanel > TextBlock"}},
     {"add-description-button", {"Button#AddDescriptionButton"}},
-    {"share-button", {"Button#ShareButton"}},
+    // Nameless on Apple's own pages: the first of the pair it makes with the More button, at the header's right.
+    {"share-button",
+     {"Button#ShareButton",
+      "Grid#AlbumDetailHeaderLockupContent > Grid > Grid > StackPanel:nth-child(2) > Button:first-child:not(:last-child)",
+      "Grid#PlaylistDetailHeaderLockupContent > Grid > Grid > StackPanel:nth-child(2) > Button:first-child:not(:last-child)",
+      "Grid#ArtistDetailHeaderContent > StackPanel > Button:first-child:not(:last-child)"}},
     {"lossless-badge", {"Canvas#LosslessImage"}},
     {"digital-master-badge", {"Canvas#DigitalMasterImage"}},
     // The end of the line under an album's title: its dot and the run of formats after it (Lossless, Hi-Res Lossless,

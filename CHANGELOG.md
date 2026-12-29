@@ -54,6 +54,7 @@ listening in a new way.
 - For theme makers: a see-through window on Windows' material gives its solid color as `--window-base`.
 - Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
   opened again.
+- Declutter hides Share on albums, playlists and artists too. `.share-button` names it on those pages.
 
 ### Extensions
 

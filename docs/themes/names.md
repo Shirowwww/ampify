@@ -171,7 +171,7 @@ Style Apple Music's zones by short names, written as CSS classes.
 | `.album-description` | Description |
 | `.album-artist` | Artist link, blue by default |
 | `.add-description-button` | Add a playlist description |
-| `.share-button` | Share |
+| `.share-button` | Share, on an album, a playlist or an artist |
 | `.lossless-badge`, `.digital-master-badge` | Those two badges |
 | `.audio-formats` | Formats at the end of the album's info line |
 | `.motion-artwork` | Moving artwork |
