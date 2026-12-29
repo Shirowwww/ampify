@@ -559,7 +559,7 @@ struct BackupRow {
     controls::Button restore{nullptr};
     controls::Button undo{nullptr};
     controls::TextBlock line{nullptr};
-    controls::Grid result;  // the line and Undo, under the row
+    controls::Grid result{nullptr};  // the line and Undo, under the row
 };
 
 using SharedPtr = std::shared_ptr<UiService::Shared>;

@@ -223,6 +223,7 @@ void AddBackupRow(UiService::Shared& shared, SettingsNav& nav, const controls::S
     buttons.Children().Append(row.restore);
 
     // The line takes the room there is and wraps; Undo stays at its right.
+    row.result = controls::Grid();
     row.result.ColumnSpacing(16);
     row.result.Margin(xaml::Thickness{0, 8, 0, 0});
     controls::ColumnDefinition text;

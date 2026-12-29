@@ -47,6 +47,15 @@ def line_of(text, position):
     return text.count("\n", 0, position) + 1
 
 
+class TheServiceStartsWithoutXaml(unittest.TestCase):
+    def test_what_it_keeps_makes_no_control(self):
+        # UiService::Shared is built on the kernel's thread, before Apple Music's interface: a member of a XAML type
+        # without {nullptr} creates the control there, and Apple Music closes at start.
+        with open(os.path.join(WIN, "ui", "ui_service_detail.hpp"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertEqual(re.findall(r"(?m)^    (?:controls|xaml|media|shapes|dispatching)::[\w:]+ \w+(?:, \w+)*;.*$", text), [])
+
+
 class InterfaceWorkStopsWhenXamlEnds(unittest.TestCase):
     def test_queued_tasks_go_through_try_enqueue_ui(self):
         self.assertEqual(offences(RAW_ENQUEUE), [])
