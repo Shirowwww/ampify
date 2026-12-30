@@ -1,10 +1,15 @@
 # Changelog
 
-## Unreleased
+## 2.0.1 (2026-12-30)
+
+Stops Apple Music from freezing when its home page stays open for a long time.
 
 - Apple Music no longer fills the graphics card's memory when it stays open on the home page. Each time a moving artwork
   started over, Windows kept a little video memory, up to several gigabytes in an hour, and the app could stop answering.
   It happened without Ampify too.
+- The keys and tokens typed in an app's settings stay out of exports and profiles, like those of the extensions.
+- The Marketplace shows the right theme when another one is put on during an install or an update.
+- Uninstalling Ampify right after an update of Apple Music is no longer refused.
 
 ## 2.0.0 (2026-12-30)
 
