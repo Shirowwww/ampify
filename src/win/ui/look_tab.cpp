@@ -220,6 +220,14 @@ controls::Grid LookTab::Lay(const xaml::FrameworkElement& groups) {
     Arrange(0);
 
     std::weak_ptr<LookTab> weak = weak_from_this();
+    // A theme may keep its accent from its dark variant to its light one: the window's mode tells of that one.
+    m_grid.ActualThemeChanged([weak](xaml::FrameworkElement const&, IInspectable const&) noexcept {
+        try {
+            if (auto tab = weak.lock()) tab->RefreshIfMoved();
+        } catch (...) {
+            // A handler runs inside Apple Music's XAML frame: nothing may escape it.
+        }
+    });
     m_grid.SizeChanged([weak](IInspectable const&, xaml::SizeChangedEventArgs const& args) noexcept {
         try {
             auto tab = weak.lock();
@@ -386,7 +394,9 @@ theme::SettingsChange LookTab::Meant(const theme::SettingsChange& change, const 
 
 void LookTab::Preview(const theme::SettingsChange& change, const std::string& name) {
     m_rest.Stop();
-    m_scene->Show(LookWith(change));
+    const theme::Look look = LookWith(change);
+    if (change.empty()) m_current = look;
+    m_scene->Show(look);
     std::string caption = name;
     if (caption.empty()) {
         const std::string active = ActiveThemeId(Now());
@@ -471,6 +481,11 @@ void LookTab::Refresh() {
             if (option.draw) option.draw(LookWith(Meant(option.change, option.theme)));
         }
     }
+}
+
+void LookTab::RefreshIfMoved() {
+    const std::shared_ptr<theme::LookReader> reading = Reading();
+    if (LookWith({}) != m_current) Refresh();
 }
 
 }  // namespace ampify::win::ui_service_detail

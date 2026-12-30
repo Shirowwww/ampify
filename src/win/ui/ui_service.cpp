@@ -6,6 +6,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_service_detail.hpp"
+#include "look_tab.hpp"
 #include "../xaml/xaml_ending.hpp"
 #include "../apple/apple_tweak.hpp"
 #include "../lyrics/lyrics_window.hpp"
@@ -612,6 +613,12 @@ void QueueAccentCheck(const std::shared_ptr<UiService::Shared>& shared) {
             live->accentSeen = now;
             for (auto& item : live->placed) item.second.restain = item.second.active;
             QueueRefresh(weakShared, live);
+            try {
+                auto shared = weakShared.lock();
+                if (shared && shared->settingsNav && shared->settingsNav->look) shared->settingsNav->look->RefreshIfMoved();
+            } catch (...) {
+                // The page went with its window: a new one is drawn as things are.
+            }
         });
     }
 }

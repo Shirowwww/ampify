@@ -43,6 +43,8 @@ public:
     void Choose(const theme::SettingsChange& change, const std::string& name);
     // settings.txt changed: the rings, the scene and the options' own pictures follow.
     void Refresh();
+    // The same when the look came from elsewhere: Windows' mode, the schedule, the command line. Nothing otherwise.
+    void RefreshIfMoved();
 
     // settings.txt with what was clicked and is still to be written.
     Settings Now() const;
@@ -72,6 +74,7 @@ private:
     std::map<std::string, Question> m_questions;
     mutable std::weak_ptr<theme::LookReader> m_reader;
     std::shared_ptr<LookScene> m_scene;
+    std::optional<theme::Look> m_current;  // the one in use, as last drawn
     controls::Grid m_aside{nullptr};
     controls::StackPanel m_under{nullptr};  // what stands under the scene, beside it in a narrow page
     controls::TextBlock m_caption{nullptr};
