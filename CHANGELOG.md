@@ -30,6 +30,8 @@ listening in a new way.
 - Listening stats 1.2.0 is a new page: your listening time in large, a wall of artwork where what you play most is the
   largest, your days and hours as charts that grow as the page opens.
 - Share makes a picture of your week, your month or your year, square or tall, to copy or to save.
+- With a large library, the page of an artist, an album or a song opens about ten times faster. Albums it could not find on
+  Apple Music are found, and the arrow goes back from a song to the artist or album you came from.
 
 ### Themes
 
@@ -79,6 +81,9 @@ listening in a new way.
 - Keyboard shortcuts 1.1.0 (it was "Skip tracks from the keyboard"): choose the keys for next, previous, play and pause,
   volume, mute and the mini player.
 - Playback speed: the Normal speed button keeps its frame when it can be clicked.
+- Last.fm scrobbler 1.0.9 loses no play when 200 are already waiting to be sent.
+- Skip list 1.1.4 imports a long list, where nothing came in.
+- A long title with an emoji no longer keeps Play history, Bookmarks and Skip list from saving.
 
 ### Interface
 
@@ -152,6 +157,20 @@ listening in a new way.
 - The first song no longer goes silent after about 15 seconds when Apple Music's licence file has grown large (#54).
   Past 10 MB, Ampify renames it before Apple Music opens, and Apple Music starts a new one. It leaves the file alone when
   you have songs downloaded or no internet. Settings > Ampify > Advanced can turn it off.
+
+### Fixes
+
+- Apple Music no longer closes when a live radio plays on an AirPlay device.
+- When Apple Music updates itself as you close it, Ampify is still there the next time you open it. You had to sign out of
+  Windows first.
+- Installing and updating work while another Windows user has Apple Music open.
+- `ampify restore` and `ampify import` put everything back or change nothing. A damaged element is left out instead of
+  stopping the rest, and names in Cyrillic, Japanese and other scripts are accepted.
+- Extensions read libraries of up to 100,000 songs. They got nothing past about 25,000.
+- An album open in the grid follows the window's width.
+- When you show only a few lines of the lyrics, the next song keeps them too, even with as many lines as the last one.
+- Two playlists with the same name keep their places when you move another one.
+- A theme stays on while another program holds its file.
 
 ## 1.9.8 (2026-12-28)
 
