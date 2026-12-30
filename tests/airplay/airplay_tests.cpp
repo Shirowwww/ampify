@@ -2,6 +2,7 @@
 // libraries pyatv runs on (srptools 1.0.1 for SRP, Python's hmac for HKDF-SHA512, plistlib for binary plists), and
 // round trips of the codecs.
 
+#include <limits>
 #include <optional>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include "../../src/core/airplay/plist.hpp"
 #include "../../src/core/airplay/rtsp.hpp"
 #include "../../src/core/airplay/srp.hpp"
+#include "../../src/core/base/json.hpp"
 #include "airplay_support.hpp"
 #include "../test.hpp"
 
@@ -251,6 +253,20 @@ TEST_CASE(AirPlay_MrpStateFollowsSetStateUpdatesAndVolume) {
     CHECK(NowPlayingJson(state.now(), 0) ==
           R"({"title":"Renamed","artist":"Artist","album":"Album","state":"playing","positionMs":10000,"durationMs":200000,"volume":50})");
     CHECK(state.Handle("\xff\xff") == MrpState::kNone);
+}
+
+TEST_CASE(AirPlay_ALiveStreamWithoutALengthStillGivesJson) {
+    using namespace ampify::test::airplay;
+    const double endless = std::numeric_limits<double>::infinity();
+    MrpState state;
+    state.Handle(SetState("Radio", "Artist", "Album", endless, 1));
+    CHECK(NowPlayingJson(state.now(), 0) ==
+          R"({"title":"Radio","artist":"Artist","album":"Album","state":"playing","positionMs":10000,"durationMs":0,"volume":null})");
+    CHECK(state.Handle(VolumeChange(std::numeric_limits<float>::quiet_NaN(), "UID")) == MrpState::kNone);
+    NowPlaying odd;
+    odd.elapsedSeconds = endless;
+    odd.volume = endless;
+    CHECK(ampify::Json::Parse(NowPlayingJson(odd, 0)).has_value());
 }
 
 TEST_CASE(AirPlay_MrpMessagesHaveTheirTypeAndExtension) {

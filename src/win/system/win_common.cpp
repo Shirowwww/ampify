@@ -215,6 +215,8 @@ bool IsElevated() {
 
 std::vector<DWORD> ProcessIdsNamed(const wchar_t* imageName) {
     std::vector<DWORD> found;
+    DWORD own = 0;  // session 0 (a service, a remote shell) has no apps of its own: it sees every session's
+    ProcessIdToSessionId(GetCurrentProcessId(), &own);
     HANDLE snapshot = CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0);
     if (snapshot == INVALID_HANDLE_VALUE) return found;
 
@@ -222,7 +224,10 @@ std::vector<DWORD> ProcessIdsNamed(const wchar_t* imageName) {
     entry.dwSize = sizeof(entry);
     if (Process32FirstW(snapshot, &entry)) {
         do {
-            if (_wcsicmp(entry.szExeFile, imageName) == 0) found.push_back(entry.th32ProcessID);
+            if (_wcsicmp(entry.szExeFile, imageName) != 0) continue;
+            DWORD session = 0;
+            if (own != 0 && ProcessIdToSessionId(entry.th32ProcessID, &session) && session != own) continue;
+            found.push_back(entry.th32ProcessID);
         } while (Process32NextW(snapshot, &entry));
     }
     CloseHandle(snapshot);

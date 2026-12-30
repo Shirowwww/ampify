@@ -74,7 +74,8 @@ bool StartProcess(const wchar_t* application, const std::wstring& commandLine, D
 // True when this process runs with administrator rights.
 bool IsElevated();
 
-// Ids of the running processes whose image file name is `imageName`, whatever folder they run from.
+// Ids of the running processes whose image file name is `imageName`, whatever folder they run from. Those of another
+// Windows session are left out: another user's Apple Music can neither be closed from here nor holds our files.
 std::vector<DWORD> ProcessIdsNamed(const wchar_t* imageName);
 
 // The image file names of the running processes, in UTF-8, each once. Empty when they cannot be listed.

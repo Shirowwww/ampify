@@ -36,8 +36,8 @@ launcher (`--attach`):
 4. writes `logs\attach.log` and exits.
 
 The registration lives under `HKCU\Software\Classes\PackagesDebug\<package full name>` and belongs to one Apple Music
-version; the next sign-in sets it again. If it names a missing launcher, Apple Music cannot start at all, so uninstall
-and `ampify restore` remove it first.
+version; the next sign-in sets it again, and so does the launcher a minute after Apple Music closes. If it names a
+missing launcher, Apple Music cannot start at all, so uninstall and `ampify restore` remove it first.
 
 When Windows refuses the registration, a resident launcher (`--background`) watches for `AppleMusic.exe` and injects
 it. `ampify launch` does the same once and starts Apple Music.

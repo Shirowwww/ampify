@@ -78,6 +78,19 @@ TEST_CASE(WinCommon_Utf8RoundTrips) {
     CHECK(ampify::win::ToUtf8(L"").empty());
 }
 
+// Windows runs one csrss.exe in each session, session 0 included: only this session's may be listed.
+TEST_CASE(WinCommon_ProcessesOfOtherSessionsAreNotListed) {
+    DWORD own = 0;
+    REQUIRE(ProcessIdToSessionId(GetCurrentProcessId(), &own));
+    if (own == 0) return;  // no desktop of its own: every session is listed
+    const std::vector<DWORD> ids = ampify::win::ProcessIdsNamed(L"csrss.exe");
+    CHECK(!ids.empty());
+    for (DWORD id : ids) {
+        DWORD session = 0;
+        CHECK(ProcessIdToSessionId(id, &session) && session == own);
+    }
+}
+
 TEST_CASE(WinCommon_ProcessWatchSeesAProgramStartAndEnd) {
     wchar_t temp[MAX_PATH];
     GetTempPathW(MAX_PATH, temp);

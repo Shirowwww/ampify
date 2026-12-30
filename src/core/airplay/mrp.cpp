@@ -281,6 +281,12 @@ std::string StateName(const NowPlaying& now) {
     }
 }
 
+// JSON has no number for the endless length of a live stream, nor for one a device got wrong: 0, as for an unknown one.
+static Json Milliseconds(double seconds) {
+    const double ms = std::round(seconds * 1000);
+    return Json(std::isfinite(ms) && ms > 0 ? ms : 0.0);
+}
+
 std::string NowPlayingJson(const NowPlaying& now, double nowUnixSeconds) {
     double position = now.elapsedSeconds;
     if (now.playbackState == 1 && now.elapsedAtCocoa > 0 && now.rate != 0) {
@@ -292,9 +298,9 @@ std::string NowPlayingJson(const NowPlaying& now, double nowUnixSeconds) {
     out.Set("artist", Json(now.artist));
     out.Set("album", Json(now.album));
     out.Set("state", Json(StateName(now)));
-    out.Set("positionMs", Json(std::round(std::max(0.0, position) * 1000)));
-    out.Set("durationMs", Json(std::round(std::max(0.0, now.durationSeconds) * 1000)));
-    out.Set("volume", now.volume < 0 ? Json() : Json(std::round(now.volume * 100)));
+    out.Set("positionMs", Milliseconds(position));
+    out.Set("durationMs", Milliseconds(now.durationSeconds));
+    out.Set("volume", std::isfinite(now.volume) && now.volume >= 0 ? Json(std::round(now.volume * 100)) : Json());
     return out.Dump();
 }
 
@@ -329,7 +335,7 @@ unsigned MrpState::Handle(std::string_view message, std::string* identifier) {
                 if (field.number == 1) volume = AsFloat(field.value);
                 if (field.number == 3) device = std::string(field.bytes);
             });
-            if (volume < 0 || (!m_deviceUid.empty() && device != m_deviceUid)) return kNone;
+            if (!std::isfinite(volume) || volume < 0 || (!m_deviceUid.empty() && device != m_deviceUid)) return kNone;
             m_now.volume = volume;
             return kVolume;
         }
@@ -395,7 +401,6 @@ void MrpState::Refresh() {
             }
         });
     }
-    if (std::isnan(next.durationSeconds)) next.durationSeconds = 0;
     m_now = next;
 }
 

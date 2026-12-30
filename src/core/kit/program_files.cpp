@@ -2,6 +2,7 @@
 
 #include <system_error>
 
+#include "../base/shared_file.hpp"
 #include "../base/text_util.hpp"
 #include "kit_layout.hpp"
 
@@ -74,6 +75,9 @@ std::string ReplaceProgramFiles(const std::vector<ProgramFile>& files) {
             RemoveCopies(files);
             return "cannot copy to " + PathToUtf8(file.destination) + " (" + reason + ")";
         }
+        // Windows writes a rename down before the bytes of a new file: a power cut would leave an empty launcher, and
+        // Apple Music, which Windows starts through it, would not open any more.
+        FlushToDisk(With(file.destination, ".new"));
     }
     std::vector<Replaced> done;
     for (const ProgramFile& file : files) {

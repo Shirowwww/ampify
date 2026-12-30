@@ -777,6 +777,16 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
     return loaded ? 0 : 1;
 }
 
+// Windows' setting names one version of Apple Music: after an update of it, which waits for Apple Music to close, the
+// next start would come without Ampify until the next sign-in.
+void FollowAppleMusicUpdate(ampify::Journal& journal) {
+    const std::wstring fullName = ampify::win::AppleMusicFullName();
+    if (fullName.empty() || !ampify::win::BackgroundRegistered() || ampify::win::BackgroundRunning()) return;
+    const HRESULT hr = ampify::win::EnableAttach(fullName, ampify::win::ExecutablePath());
+    journal.Write(SUCCEEDED(hr) ? "Windows starts the launcher with " + ToNarrow(fullName) + " from now on"
+                                : "Windows refused to start the launcher with Apple Music (" + HResultText(hr) + ")");
+}
+
 // Nothing stays in the background once Apple Music has closed, and the look at sign-in never comes on a PC only put to
 // sleep, or comes too early where Apple Music opens with Windows: the launcher of this session does it at its end.
 void UpdateAfterSession(ampify::Journal& journal, DWORD processId) {
@@ -787,6 +797,7 @@ void UpdateAfterSession(ampify::Journal& journal, DWORD processId) {
     if (process) CloseHandle(process);
     if (stop) CloseHandle(stop);  // before ampify runs: an update waits for it to be gone
     if (!ended || ampify::win::ProcessWatch(ampify::kAppleMusicImageW).Running()) return;
+    FollowAppleMusicUpdate(journal);
     AutoUpdater updater;
     updater.StartOnce(journal);
 }
