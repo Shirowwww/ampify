@@ -160,6 +160,8 @@ listening in a new way.
 
 ### Fixes
 
+- The names under the albums and playlists stay readable after you go back to Apple Music's own look. They turned black on the
+  dark page.
 - Apple Music no longer closes when a live radio plays on an AirPlay device.
 - When Apple Music updates itself as you close it, Ampify is still there the next time you open it. You had to sign out of
   Windows first.

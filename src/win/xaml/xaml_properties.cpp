@@ -209,6 +209,7 @@ std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::De
         } else if (value.kind == theme::ValueKind::Opaque) {
             // Null too: an element that had no brush gets none again. Apple Music may have changed it under `own()`.
             target = followed ? apple : m_kept.Find(value).try_as<media::Brush>();
+            if (*target) NoteGivenBack(*target);
         }
         if (!target) return false;
 
