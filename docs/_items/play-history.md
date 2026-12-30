@@ -5,13 +5,13 @@ title: "Play history"
 element: "app"
 tab: "app"
 shelf: "other"
-version: "1.0.2"
+version: "1.1.0"
 author: "Shirowwww"
 description: "Every song played on this PC, newest first, stations such as Discovery included: Apple Music shows no history for them. Each line opens the song in Apple Music."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/play-history-1.0.2.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/play-history-1.1.0.jpg"
 tags: ["history", "stations"]
-permissions: ["player.read", "storage", "ui.page", "ui.sidebar", "network:music.apple.com", "network:amp-api.music.apple.com", "network:itunes.apple.com"]
-min_ampify: "1.3.0"
+permissions: ["player.read", "player.control", "storage", "ui.page", "ui.sidebar", "network:music.apple.com", "network:amp-api.music.apple.com", "network:itunes.apple.com"]
+min_ampify: "2.0.0"
 source: "https://github.com/Shirowwww/ampify-catalog/tree/main/sources/play-history"
 excerpt_separator: ""
 ---
@@ -23,8 +23,10 @@ one.
 
 - Every song played on this PC, newest first and grouped by day, whatever started it: an album, a playlist or a
   station.
-- Its cover, title, artist, album and the time it started. A click opens the song in Apple Music.
-- Thirty songs per page; the list keeps the last 1,000 plays. "Clear the history" empties it (click twice).
+- Its cover, title, artist, album and the time it started. A click opens the song in Apple Music, and "+" plays it right
+  after the current one.
+- A search through the whole list, by title, artist or album.
+- The list keeps the last 1,000 plays. "Clear the history" empties it (click twice).
 
 ## How it counts
 

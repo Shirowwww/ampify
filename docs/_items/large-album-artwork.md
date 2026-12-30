@@ -5,10 +5,10 @@ title: "Large album artwork"
 element: "snippet"
 tab: "snippet"
 shelf: "artwork"
-version: "1.1.1"
+version: "1.1.2"
 author: "Shirowwww"
 description: "Makes the cover at the top of album and playlist pages bigger than Apple's, from 120 to 360 pixels, and loads it sharp at that size."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/large-album-artwork-1.1.1.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/large-album-artwork-1.1.2.jpg"
 tags: ["artwork", "layout"]
 permissions: []
 min_ampify: "1.3.0"

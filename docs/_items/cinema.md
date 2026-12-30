@@ -5,13 +5,13 @@ title: "Cinema"
 element: "theme"
 tab: "theme"
 shelf: "artwork"
-version: "1.4.3"
+version: "1.4.4"
 author: "Shirowwww"
 description: "A dark room with one screen: deep black, the pages in a centred column with wide margins, and the playback bar as a floating capsule under it, tinted by the artwork of the song."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/cinema-1.4.3.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/cinema-1.4.4.jpg"
 tags: ["dark", "layout", "artwork", "minimal", "black"]
 permissions: []
-min_ampify: "1.3.0"
+min_ampify: "2.0.0"
 source: "https://github.com/Shirowwww/ampify-catalog/tree/main/sources/cinema"
 excerpt_separator: ""
 ---

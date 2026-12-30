@@ -5,10 +5,10 @@ title: "Skip list"
 element: "extension"
 tab: "extension"
 shelf: "queue"
-version: "1.1.3"
+version: "1.1.4"
 author: "Shirowwww"
 description: "Never hear a song, album or artist again, like Spicetify's Trash Bin and Auto Skip. Add from the context menu or the playback bar, manage the list from the main menu, optionally skip live versions, remixes and intros, and export or import the list as JSON."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/skip-list-1.1.3.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/skip-list-1.1.4.jpg"
 tags: ["skip", "filter"]
 permissions: ["player.read", "player.control", "storage", "ui.menu", "ui.playbar", "ui.popup"]
 min_ampify: "1.3.0"
