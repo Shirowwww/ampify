@@ -251,7 +251,7 @@ std::string ActiveThemeId(const Settings& settings) {
 bool IsSecretSetting(std::string_view key) {
     const KitSetting* row = FindKitSetting(key);
     if (row && row->secret) return true;
-    if (!key.starts_with("extensions.")) return false;
+    if (!key.starts_with("extensions.") && !key.starts_with("apps.")) return false;
     std::string name = ToLowerAscii(key.substr(key.rfind('.') + 1));
     std::erase_if(name, [](char c) { return c == '_' || c == '-'; });
     constexpr std::string_view kEndings[] = {"apikey", "secret", "sessionkey", "session", "token", "password"};

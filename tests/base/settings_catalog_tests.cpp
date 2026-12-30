@@ -157,6 +157,7 @@ TEST_CASE(SettingsCatalog_TurningTheRemoteOnCreatesItsSecretTokenOnce) {
 TEST_CASE(SettingsCatalog_WhatAnExtensionSignsInWithIsSecret) {
     for (const char* key : {"apiKey", "apiSecret", "sessionKey", "session_key", "token", "webToken"}) {
         CHECK(ampify::IsSecretSetting(std::string("extensions.scrobbler.") + key));
+        CHECK(ampify::IsSecretSetting(std::string("apps.radio.") + key));
     }
     for (const char* key : {"extensions.keyboard-skip.nextKey", "extensions.scrobbler.enabled", "extensions.token-list.columns",
                             "snippets.album-colors.reach", "theme.active"}) {

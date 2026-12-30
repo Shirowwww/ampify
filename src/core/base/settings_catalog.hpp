@@ -70,7 +70,7 @@ std::string OfferedValues(std::string_view key);
 // theme.active, with an empty value and `none` (in any case) both meaning no theme.
 std::string ActiveThemeId(const Settings& settings);
 
-// remote.token, and what an extension asks for under a name such as apiKey or sessionKey (extensions.scrobbler.apiKey).
+// remote.token, and what an extension or an app asks for under a name such as apiKey or sessionKey (extensions.scrobbler.apiKey).
 bool IsSecretSetting(std::string_view key);
 
 // A new remote.token while the stored one is missing or not valid, else nothing: the command line and the kernel
