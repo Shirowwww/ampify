@@ -389,6 +389,7 @@ const daysOf = (period) => dayNames(period === "week" ? 7 : KEEP_DAYS);
 // opens, then kept for LIBRARY_MS, the last reading shown meanwhile; null until read, [] when the library cannot be
 // read, which the next page tries again. Pages opened during the read share it.
 let library = null;
+let played = [];  // its songs with a play, the same list until the next reading
 let libraryAt = 0;
 let libraryFailed = false;
 let libraryRead = null;
@@ -404,6 +405,7 @@ function readLibrary(done) {
         plays: track.playCount || 0, ms: (track.playCount || 0) * (track.durationMs || 0),
         last: track.lastPlayed || 0, added: track.dateAdded || 0,
       }));
+      played = library.filter((song) => song.plays > 0);
       libraryFailed = false;
       libraryAt = Date.now();
       libraryRead = null;
@@ -444,7 +446,6 @@ function summaryOf(period) {
       .map((song) => ({ ...song, plays: song.years[period][0], ms: song.years[period][1] }));
     return { songs, hours: years[period] || noHours() };
   }
-  const played = (library || []).filter((song) => song.plays > 0);
   return { songs: played.length > 0 ? played : counted, hours: all.hours || noHours() };
 }
 
@@ -454,21 +455,46 @@ function ranked(songs, keyOf) {
   for (const song of songs) {
     const key = keyOf(song);
     if (!key) continue;
-    const group = groups.get(key) || { key, plays: 0, ms: 0, best: song };
-    groups.set(key, { ...group, plays: group.plays + song.plays, ms: group.ms + song.ms, best: song.ms > group.best.ms ? song : group.best });
+    if (!groups.has(key)) groups.set(key, { key, plays: 0, ms: 0, best: song });
+    const group = groups.get(key);  // changed in place: a copy for each song of a library takes long
+    group.plays += song.plays;
+    group.ms += song.ms;
+    if (song.ms > group.best.ms) group.best = song;
   }
   return [...groups.values()].sort((a, b) => b.ms - a.ms);
 }
 
 // "A & B", "A, B", "A feat. B": A. An album whose songs have different guests stays one album.
 const firstCredited = (artist) => String(artist || "").split(/\s*(?:&|,|\bfeat\.?|\bft\.?)\s*/i)[0];
-const albumKey = (song) => song.album && song.album + "\n" + firstCredited(song.albumArtist || song.artist).toLowerCase();
+// An answer worked out once for each text: a library has far fewer artists and albums than songs.
+function remembered(answer) {
+  const known = new Map();
+  return (text) => {
+    if (!known.has(text)) known.set(text, answer(text));
+    return known.get(text);
+  };
+}
+function albumKeys() {
+  const first = remembered((artist) => firstCredited(artist).toLowerCase());
+  return (song) => song.album && song.album + "\n" + first(song.albumArtist || song.artist);
+}
 
 const topArtists = (songs, count) => ranked(songs, (song) => song.artist).slice(0, count)
   .map((group) => ({ kind: "artist", name: group.key, plays: group.plays, ms: group.ms }));
-const topAlbums = (songs, count) => ranked(songs, albumKey).slice(0, count)
+const topAlbums = (songs, count) => ranked(songs, albumKeys()).slice(0, count)
   .map((group) => ({ kind: "album", name: group.best.album, artist: group.best.albumArtist || group.best.artist, plays: group.plays, ms: group.ms }));
-const topSongs = (songs, count) => songs.filter((song) => song.plays > 0).sort((a, b) => b.plays - a.plays || b.ms - a.ms).slice(0, count);
+// Sorted as they come rather than all at the end: only a few of a whole library are kept.
+function topSongs(songs, count) {
+  const order = (a, b) => b.plays - a.plays || b.ms - a.ms;
+  const top = [];
+  for (const song of songs) {
+    if (!(song.plays > 0) || (top.length === count && order(song, top[count - 1]) >= 0)) continue;
+    top.push(song);
+    top.sort(order);
+    if (top.length > count) top.pop();
+  }
+  return top;
+}
 
 // The artists first heard during the last 4 weeks: neither counted before on this PC, nor in the library already. null
 // while the counts are too young to tell.
@@ -509,14 +535,24 @@ function remark(period, listened) {
   return inARow >= 2 ? t("inARow", { days: number(inARow) }) : "";
 }
 
+// The totals and the tops of a list of songs. Kept for the last list: the library's stays the same between two readings,
+// while the page is drawn again every 30 seconds.
+let summed = { of: null, sums: null };
+function sumsOf(songs) {
+  if (summed.of !== songs) {
+    summed = { of: songs, sums: {
+      listened: sumOf(songs, "ms"), plays: sumOf(songs, "plays"), songCount: songs.filter((song) => song.plays > 0).length,
+      artists: topArtists(songs, TOP), albums: topAlbums(songs, WALL), songs: topSongs(songs, TOP),
+    } };
+  }
+  return summed.sums;
+}
+
 // Everything the page shows of a period.
 function viewOf(period) {
   const { songs, hours } = summaryOf(period);
-  const listened = sumOf(songs, "ms");
-  return {
-    period, hours, listened, plays: sumOf(songs, "plays"), songCount: songs.filter((song) => song.plays > 0).length,
-    artists: topArtists(songs, TOP), albums: topAlbums(songs, WALL), songs: topSongs(songs, TOP), remark: remark(period, listened),
-  };
+  const sums = sumsOf(songs);
+  return { period, hours, ...sums, remark: remark(period, sums.listened) };
 }
 
 // --- Artworks --------------------------------------------------------------------------------------------------------
@@ -936,6 +972,8 @@ const same = (a, b) => {
   const raw = String(a || "").trim();
   return raw !== "" && raw === String(b || "").trim();
 };
+// same(), for one name against many that repeat.
+const sameAs = (name) => remembered((text) => same(text, name));
 // One of the artists credited: "A & B" or "A, B" plays as A, and B's own songs too.
 const credits = (credited, artist) => same(credited, artist) ||
   String(credited || "").split(/\s*(?:&|,|\band\b|\bet\b|\bx\b)\s*/i).some((name) => same(name, artist));
@@ -964,15 +1002,17 @@ async function findOnAppleMusic(target) {
 
 // The songs of the period that belong to the target, the most played first.
 function songsOf(target, songs) {
-  const mine = songs.filter((song) =>
-    target.kind === "artist" ? same(song.artist, target.name)
-      : target.kind === "album" ? same(song.album, target.name)
-        : same(song.title, target.name) && same(song.artist, target.artist));
+  const [wanted, field] = target.kind === "song" ? [target.artist, "artist"] : [target.name, target.kind];
+  const isWanted = sameAs(wanted);
+  const mine = songs.filter((song) => isWanted(song[field]) && (target.kind !== "song" || same(song.title, target.name)));
   return mine.sort((a, b) => b.plays - a.plays || b.ms - a.ms);
 }
 
 // The library's entry of a song: its year, genre and length, which this device's counts do not keep.
-const libraryEntry = (target) => (library || []).find((song) => same(song.title, target.name) && same(song.artist, target.artist));
+function libraryEntry(target) {
+  const byArtist = sameAs(target.artist);
+  return (library || []).find((song) => byArtist(song.artist) && same(song.title, target.name));
+}
 
 const clock = (ms) => (ms > 0 ? Math.floor(ms / 60000) + ":" + String(Math.floor(ms / 1000) % 60).padStart(2, "0") : "");
 

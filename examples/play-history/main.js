@@ -118,10 +118,14 @@ let entries = Ampify.storage.get("entries", []);
 const watchers = new Set();
 let current = null;  // { key, heardMs, positionMs, logged }
 
-function save(next) {
+function show(next) {
   entries = next.slice(0, MAX_ENTRIES);
-  Ampify.storage.set("entries", entries);
   watchers.forEach((watcher) => watcher());
+}
+
+function save(next) {
+  show(next);
+  Ampify.storage.set("entries", entries);
 }
 
 // What the queue's current item, which must be that song, says of the song playing: { catalogId }, { libraryId } for a file
@@ -289,6 +293,7 @@ const asked = new Set();
 async function resolve(shown) {
   const missing = shown.filter((entry) => !(entry.cover && entry.link) && !asked.has(entry.at));
   missing.forEach((entry) => asked.add(entry.at));
+  let isFound = false;
   const next = async () => {
     const entry = missing.shift();
     if (!entry) return;
@@ -298,12 +303,17 @@ async function resolve(shown) {
     if (hit) {
       const link = String(hit.link).startsWith(APPLE_MUSIC) ? hit.link : "";
       const cover = String(hit.cover).startsWith("https://") ? hit.cover : "";
-      save(entries.map((known) => (known.at === entry.at && known.title === entry.title
+      isFound = true;
+      show(entries.map((known) => (known.at === entry.at && known.title === entry.title
         ? { ...known, cover: known.cover || cover, link } : known)));
     }
     await next();
   };
-  await Promise.all([next(), next()]);
+  try {
+    await Promise.all([next(), next()]);
+  } finally {
+    if (isFound) save(entries);  // once for the page: the whole list is written each time
+  }
 }
 
 function open(entry) {

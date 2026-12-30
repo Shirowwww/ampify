@@ -1993,6 +1993,19 @@ test("listening-stats shows the cover of one's own files, which Apple's catalog 
   assert.equal(await fake.context.coverColor([{ kind: "album", name: "Mine", artist: "X" }]), null, "its colour is not read");
 });
 
+test("listening-stats adds up the library once for each reading of it", async () => {
+  const track = (title, artist, album, playCount, durationMs = 60000) => ({ title, artist, album, albumArtist: "", playCount, durationMs });
+  const fake = statsAmpify({ effects: true, tracks: [track("Two", "A", "X", 2), track("Never", "A", "X", 0), track("Three", "B", "Y", 3),
+    track("Longer two", "A feat. C", "X", 2, 90000), ...Array.from({ length: 6 }, (_, i) => track("One " + i, "B", "Z", 1))] });
+  fake.draw();
+  await settle();
+  const view = fake.context.viewOf("all");
+  assert.deepEqual([...view.songs.map((song) => song.title)], ["Three", "Longer two", "Two", "One 0", "One 1"], "the most played, then the longest heard");
+  assert.deepEqual(Object.fromEntries(view.albums.map(({ name, plays }) => [name, plays])), { X: 4, Y: 3, Z: 6 });
+  assert.deepEqual([view.plays, view.songCount], [13, 9]);
+  assert.equal(fake.context.viewOf("all").songs, view.songs, "drawn again, not added up again");
+});
+
 test("listening-stats draws the picture to share with its covers, its total and its artists", async () => {
   const { stored, year } = fullStats();
   const fake = statsAmpify({ stored, period: year, effects: true,
@@ -2440,6 +2453,30 @@ test("play-history takes the cover of the very album when the song came out more
   fake.world.effects.forEach((effect) => effect());
   await historyFlush();
   assert.equal(fake.stored.get("entries")[0].cover, "https://is1-ssl.mzstatic.com/image/thumb/8/120x120bb.jpg");
+});
+
+test("play-history writes its list once for all the covers of a page", async () => {
+  const entries = Array.from({ length: 22 }, (_, i) => ({ title: "Song " + i, artist: "A", album: "", at: 5000 - i, catalogId: String(100 + i) }));
+  let writes = 0;
+  const stored = new (class extends Map {
+    set(key, value) {
+      if (key === "entries") writes++;
+      return super.set(key, value);
+    }
+  })();
+  stored.set("entries", entries);
+  writes = 0;
+  const replies = (url) => {
+    const id = (/lookup\?id=(\d+)/.exec(url) || [])[1];
+    return { status: 200, text: id ? JSON.stringify({ results: [{ trackName: "x", trackId: Number(id), artworkUrl100: "https://is1-ssl.mzstatic.com/100x100bb.jpg",
+                                                                  trackViewUrl: "https://music.apple.com/us/album/x/1?i=" + id }] }) : "" };
+  };
+  const fake = historyAmpify({ stored, replies });
+  fake.draw();
+  fake.world.effects.forEach((effect) => effect());
+  for (let i = 0; i < 40; i++) await historyFlush();
+  assert.ok(stored.get("entries").every((entry) => entry.cover && entry.link));
+  assert.equal(writes, 1);
 });
 
 test("play-history does not ask again in the same start for a song no search finds", async () => {
