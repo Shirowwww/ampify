@@ -90,8 +90,10 @@ class InstallLine(unittest.TestCase):
         harness = os.path.join(base, "harness.ps1")
         with open(harness, "w", encoding="utf-8") as handle:
             handle.write(HARNESS)
+        # PowerShell 7 hands down its own module path, with which Windows PowerShell finds neither Get-FileHash nor its zip.
+        session = {key: value for key, value in os.environ.items() if key.upper() != "PSMODULEPATH"}
         run = subprocess.run([POWERSHELL, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", harness, base],
-                             env={**os.environ, "INSTALL_SCRIPT": SCRIPT, "NO_COLOR": "1", "AMPIFY_VERSION": ""},
+                             env={**session, "INSTALL_SCRIPT": SCRIPT, "NO_COLOR": "1", "AMPIFY_VERSION": ""},
                              capture_output=True, timeout=300)
         found = os.path.join(base, "found.json")
         if not os.path.exists(found):
