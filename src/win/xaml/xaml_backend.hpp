@@ -364,8 +364,8 @@ private:
     void MarkResourcesDirty(std::string why);
     void NoteOwnMode(const winrt::Microsoft::UI::Xaml::DependencyObject& object);
     void ReadOwnModesAgain();
-    void NoteGivenBack(const winrt::Microsoft::UI::Xaml::Media::Brush& brush);
-    void SettleGivenBack(bool dark);
+    void NoteGivenBack(const winrt::Microsoft::UI::Xaml::DependencyObject& object, const winrt::Microsoft::UI::Xaml::Media::Brush& brush);
+    void SettleGivenBack();
     // The window's caption buttons in the mode of the theme; nullopt gives them back the app's own colours.
     void SetCaptionMode(std::optional<bool> dark);
     struct CaptionColours;
@@ -463,7 +463,11 @@ private:
     std::shared_ptr<bool> m_closed = std::make_shared<bool>(false);  // set by Window.Closed, on the interface thread
     winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> m_modeRoot;  // the element whose mode was changed
     std::vector<winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement>> m_ownModes;  // given one by a theme
-    std::map<void*, winrt::Microsoft::UI::Xaml::Media::SolidColorBrush> m_givenBack;  // Apple's, by identity
+    struct GivenBack {
+        winrt::Microsoft::UI::Xaml::Media::SolidColorBrush brush{nullptr};
+        winrt::weak_ref<winrt::Microsoft::UI::Xaml::FrameworkElement> root;  // of the window it was given back in
+    };
+    std::map<void*, GivenBack> m_givenBack;  // Apple's, by identity
     winrt::Microsoft::UI::Xaml::FrameworkElement::ActualThemeChanged_revoker m_modeChanged;
     std::optional<winrt::Microsoft::UI::Xaml::ElementTheme> m_modeOriginal;    // its value before the theme
     struct CaptionColours {

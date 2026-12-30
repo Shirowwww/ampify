@@ -263,32 +263,55 @@ void XamlTreeBackend::ReadOwnModesAgain() {
 // A brush of Apple's written back on an element comes as an object, without the {ThemeResource} that led to it. When the
 // window then changes mode, one whose colour is itself a theme's is left in the other mode: after a theme was removed,
 // the subtitles of the cards were black on Apple's dark page. A change of mode on an element of its own puts it right.
-void XamlTreeBackend::NoteGivenBack(const media::Brush& brush) {
+// That mode is Apple Music's own, not the theme's: its full-screen player, always dark, draws the song's title with the
+// same brush, which turned black under a light theme. What was given back in the player alone takes the player's.
+void XamlTreeBackend::NoteGivenBack(const xaml::DependencyObject& object, const media::Brush& brush) {
     auto solid = brush.try_as<media::SolidColorBrush>();
     if (!solid) return;
-    m_givenBack.try_emplace(ComIdentity(solid), solid);
-    if (m_modeChanged) return;
     xaml::Window window = m_window.get();
-    auto root = window ? window.Content().try_as<xaml::FrameworkElement>() : nullptr;
-    if (!root) return;
+    auto main = window ? window.Content().try_as<xaml::FrameworkElement>() : nullptr;
+    if (!main) return;
+    auto element = object.try_as<xaml::UIElement>();
+    xaml::XamlRoot island = element ? element.XamlRoot() : nullptr;
+    auto root = island ? island.Content().try_as<xaml::FrameworkElement>() : nullptr;
+    if (!root) root = main;
+    auto [held, added] = m_givenBack.try_emplace(ComIdentity(solid), GivenBack{solid, winrt::make_weak(root)});
+    if (!added && root == main) held->second.root = winrt::make_weak(main);  // one shared by both windows
+    if (m_modeChanged) return;
     // Windows going from light to dark changes the mode too, with no theme on.
     std::weak_ptr<bool> alive = m_alive;
-    m_modeChanged = root.ActualThemeChanged(winrt::auto_revoke, [this, alive](xaml::FrameworkElement const& changed, auto&&) noexcept {
+    m_modeChanged = main.ActualThemeChanged(winrt::auto_revoke, [this, alive](xaml::FrameworkElement const&, auto&&) noexcept {
         try {
-            if (!alive.expired()) SettleGivenBack(changed.ActualTheme() == xaml::ElementTheme::Dark);
+            if (!alive.expired()) SettleGivenBack();
         } catch (...) {
             // Nothing may escape into Apple Music's XAML frame.
         }
     });
 }
 
-void XamlTreeBackend::SettleGivenBack(bool dark) {
-    if (m_givenBack.empty()) return;
+void XamlTreeBackend::SettleGivenBack() {
+    if (m_givenBack.empty() || WindowClosed()) return;
+    xaml::Window window = m_window.get();
+    auto main = window ? window.Content().try_as<xaml::FrameworkElement>() : nullptr;
+    if (!main) return;
+    bool appleDark = main.ActualTheme() == xaml::ElementTheme::Dark;
+    if (m_modeOriginal) {  // a theme sets the window's
+        appleDark = *m_modeOriginal == xaml::ElementTheme::Default
+                        ? xaml::Application::Current().RequestedTheme() == xaml::ApplicationTheme::Dark
+                        : *m_modeOriginal == xaml::ElementTheme::Dark;
+    }
     controls::Border holder;
-    for (const auto& [identity, brush] : m_givenBack) {
-        holder.Background(brush);
+    for (auto it = m_givenBack.begin(); it != m_givenBack.end();) {
+        xaml::FrameworkElement root = it->second.root.get();
+        if (!root) {  // its window is gone, and what it drew there
+            it = m_givenBack.erase(it);
+            continue;
+        }
+        const bool dark = root == main ? appleDark : root.ActualTheme() == xaml::ElementTheme::Dark;
+        holder.Background(it->second.brush);
         holder.RequestedTheme(dark ? xaml::ElementTheme::Light : xaml::ElementTheme::Dark);
         holder.RequestedTheme(dark ? xaml::ElementTheme::Dark : xaml::ElementTheme::Light);
+        ++it;
     }
 }
 
