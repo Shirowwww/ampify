@@ -4,6 +4,8 @@
 #include <optional>
 #include <utility>
 
+#include "../base/text_util.hpp"
+
 namespace ampify::appleweb {
 
 std::string TextOf(const Json* object, std::string_view name) {
@@ -31,11 +33,12 @@ const Json::Array& ListOf(const Json* value) {
 
 std::string Plain(std::string_view text) {
     constexpr std::string_view kGeneralPunctuation = "\xE2\x80";  // U+2000 to U+203F, three bytes each
+    const std::string folded = FoldedText(text);
     std::string plain;
-    for (std::size_t i = 0; i < text.size(); i++) {
-        const auto c = static_cast<unsigned char>(text[i]);
-        if (text.substr(i).starts_with(kGeneralPunctuation)) i += 2;
-        else if (c >= 0x80 || std::isalnum(c)) plain += static_cast<char>(std::tolower(c));
+    for (std::size_t i = 0; i < folded.size(); i++) {
+        const auto c = static_cast<unsigned char>(folded[i]);
+        if (std::string_view(folded).substr(i).starts_with(kGeneralPunctuation)) i += 2;
+        else if (c >= 0x80 || std::isalnum(c)) plain += folded[i];
     }
     return plain;
 }

@@ -1,5 +1,6 @@
 // Ampify.picture: what a description may ask for, and the files kept for it.
 
+#include <chrono>
 #include <filesystem>
 #include <fstream>
 #include <optional>
@@ -106,6 +107,17 @@ TEST_CASE(Picture_KeepsTheLastOnesOnly) {
     CHECK(std::filesystem::exists(folder.path() / "notes.txt"));
     CHECK(!ampify::IsKeptPictureName("../secret.png"));
     CHECK(!ampify::IsKeptPictureName("0123456789abcdef0123456789abcdeF.png"));
+}
+
+TEST_CASE(Picture_TheOneJustDrawnStaysWhateverTheClockSays) {
+    ampify::test::ScratchDir folder("pictures");
+    for (int i = 0; i < 12; i++) {
+        const std::string name = ampify::KeepPicture(folder.path(), "picture " + std::to_string(i));
+        std::filesystem::last_write_time(folder.path() / name,
+                                         std::filesystem::file_time_type::clock::now() + std::chrono::hours(2));
+    }
+    const std::string drawn = ampify::KeepPicture(folder.path(), "after the clock went back");
+    CHECK(ampify::ReadWholeFile(folder.path() / drawn).value_or("") == "after the clock went back");
 }
 
 TEST_CASE(Picture_IsDrawnThenCopiedAndSaved) {

@@ -4,6 +4,7 @@
 #include <cctype>
 #include <utility>
 
+#include "../base/text_util.hpp"
 #include "catalog_reading.hpp"
 
 namespace ampify::appleweb {
@@ -47,9 +48,10 @@ Json Shown(const Json& resource) {
 }  // namespace
 
 std::string FirstCredited(std::string_view artists) {
-    std::size_t cut = std::string_view::npos;
-    for (const std::string_view between : {" & ", ", ", " feat. ", " ft. ", " featuring ", " x ", " / "}) {
-        cut = std::min(cut, artists.find(between));
+    std::size_t cut = artists.find(" x ");  // as written: "Malcolm X" is one name
+    const std::string lower = ToLowerAscii(artists);
+    for (const std::string_view between : {" & ", ", ", " feat. ", " ft. ", " (feat. ", " (ft. ", " featuring ", " / "}) {
+        cut = std::min(cut, lower.find(between));
     }
     return cut == std::string_view::npos ? std::string() : std::string(artists.substr(0, cut));
 }

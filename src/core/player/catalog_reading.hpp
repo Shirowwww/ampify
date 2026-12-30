@@ -22,7 +22,8 @@ const Json* Path(const Json* object, std::initializer_list<std::string_view> nam
 // The items of a list, none for anything else.
 const Json::Array& ListOf(const Json* value);
 
-// Letters and digits only: Apple writes "Don't" with either apostrophe, and "HUMBLE." with or without its stop.
+// Letters and digits only, as FoldedText gives them: Apple writes "Don't" with either apostrophe, "HUMBLE." with or
+// without its stop, and a file of the library may say "Beyonce" or "BEYONCÉ".
 std::string Plain(std::string_view text);
 
 // A search term in an address.

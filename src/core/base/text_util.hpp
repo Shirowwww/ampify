@@ -79,6 +79,9 @@ bool IsSettingKey(std::string_view key);
 // part counts as 0, and any character that is not a digit ends a part.
 int CompareDottedVersions(std::string_view left, std::string_view right);
 
+// Lower case, Latin and Russian letters, the usual accents taken off: "reglage" finds "réglage", "BEYONCÉ" is "Beyonce".
+std::string FoldedText(std::string_view text);
+
 // ASCII lowercase copy. Enough for file names and package names, which are ASCII.
 inline std::string ToLowerAscii(std::string_view text) {
     std::string result(text);

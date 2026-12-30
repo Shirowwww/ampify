@@ -157,6 +157,51 @@ bool IsUtf8(std::string_view text) {
     return true;
 }
 
+namespace {
+
+// UTF-8 bytes.
+const std::pair<const char*, const char*> kFoldedLetters[] = {
+    {"\xC3\xA9", "e"}, {"\xC3\xA8", "e"}, {"\xC3\xAA", "e"}, {"\xC3\xAB", "e"}, {"\xC3\x89", "e"}, {"\xC3\x88", "e"},
+    {"\xC3\xA0", "a"}, {"\xC3\xA2", "a"}, {"\xC3\x80", "a"}, {"\xC3\xB4", "o"}, {"\xC3\x94", "o"}, {"\xC3\xAE", "i"},
+    {"\xC3\xAF", "i"}, {"\xC3\xB9", "u"}, {"\xC3\xBB", "u"}, {"\xC3\xBC", "u"}, {"\xC3\x99", "u"}, {"\xC3\xA7", "c"},
+    {"\xC3\x87", "c"},
+    // German, Spanish and Portuguese.
+    {"\xC3\xA4", "a"}, {"\xC3\x84", "a"}, {"\xC3\xA1", "a"}, {"\xC3\x81", "a"}, {"\xC3\xA3", "a"}, {"\xC3\x83", "a"},
+    {"\xC3\xB6", "o"}, {"\xC3\x96", "o"}, {"\xC3\xB3", "o"}, {"\xC3\x93", "o"}, {"\xC3\xB5", "o"}, {"\xC3\x95", "o"},
+    {"\xC3\x9C", "u"}, {"\xC3\xBA", "u"}, {"\xC3\x9A", "u"}, {"\xC3\xAD", "i"}, {"\xC3\x8D", "i"}, {"\xC3\xB1", "n"},
+    {"\xC3\x91", "n"}, {"\xC3\x9F", "ss"},
+    // Italian, then the capitals French writes less often, and the Russian yo, which most people type as ye.
+    {"\xC3\xAC", "i"}, {"\xC3\x8C", "i"}, {"\xC3\xB2", "o"}, {"\xC3\x92", "o"}, {"\xC3\x8A", "e"}, {"\xC3\x8B", "e"},
+    {"\xC3\x82", "a"}, {"\xC3\x8E", "i"}, {"\xC3\x8F", "i"}, {"\xC3\x9B", "u"}, {"\xD0\x81", "\xD0\xB5"},
+    {"\xD1\x91", "\xD0\xB5"},
+    // Danish, Norwegian and Swedish.
+    {"\xC3\xA5", "a"}, {"\xC3\x85", "a"}, {"\xC3\xB8", "o"}, {"\xC3\x98", "o"},
+};
+
+// The capitals of the Russian alphabet, U+0410 to U+042F, in lower case.
+void LowerCyrillic(std::string& text) {
+    for (size_t at = text.find('\xD0'); at != std::string::npos && at + 1 < text.size(); at = text.find('\xD0', at + 2)) {
+        const auto second = static_cast<unsigned char>(text[at + 1]);
+        if (second < 0x90 || second > 0xAF) continue;
+        const bool isLater = second >= 0xA0;  // its lower case starts with D1
+        if (isLater) text[at] = '\xD1';
+        text[at + 1] = static_cast<char>(isLater ? second - 0x20 : second + 0x20);
+    }
+}
+
+}  // namespace
+
+std::string FoldedText(std::string_view text) {
+    std::string folded(text);
+    for (const auto& [accented, plain] : kFoldedLetters) {
+        for (size_t at = folded.find(accented); at != std::string::npos; at = folded.find(accented, at)) {
+            folded.replace(at, std::char_traits<char>::length(accented), plain);
+        }
+    }
+    LowerCyrillic(folded);
+    return ToLowerAscii(folded);
+}
+
 std::filesystem::path Utf8ToPath(std::string_view text) {
 #ifndef _WIN32
     return std::filesystem::path(std::string(text));

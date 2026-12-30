@@ -101,6 +101,24 @@ TEST_CASE(CatalogFind_AnArtistCreditedWithAGuestIsStillTheirs) {
     CHECK(!appleweb::IsWanted({"song", "Rich Flex", "SZA"}, *song));
 }
 
+TEST_CASE(CatalogFind_CapitalsAndAccentsDoNotHideAName) {
+    const std::optional<Json> artist = Json::Parse(Entry("1", "Beyoncé"));
+    CHECK(appleweb::IsWanted({"artist", "Beyonce", ""}, *artist));
+    CHECK(appleweb::IsWanted({"artist", "BEYONCÉ", ""}, *artist));
+    CHECK(!appleweb::IsWanted({"artist", "Beyond", ""}, *artist));
+    const std::optional<Json> song = Json::Parse(Entry("2", "Группа крови", "Кино"));
+    CHECK(appleweb::IsWanted({"song", "ГРУППА КРОВИ", "КИНО"}, *song));
+}
+
+TEST_CASE(CatalogFind_AGuestIsToldHoweverItIsWritten) {
+    const std::optional<Json> song = Json::Parse(Entry("5", "Too Good", "Drake"));
+    CHECK(appleweb::IsWanted({"song", "Too Good", "Drake Feat. Rihanna"}, *song));
+    CHECK(appleweb::IsWanted({"song", "Too Good", "Drake (feat. Rihanna)"}, *song));
+    CHECK(appleweb::FirstCredited("Drake Ft. Rihanna") == "Drake");
+    CHECK(appleweb::FirstCredited("DRAKE FEATURING RIHANNA") == "DRAKE");
+    CHECK(appleweb::FirstCredited("Malcolm X Live").empty());
+}
+
 TEST_CASE(CatalogFind_SaysWhenAppleCannotBeReached) {
     appleweb::ResetCache();
     FakeSearch apple;

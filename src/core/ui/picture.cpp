@@ -143,14 +143,16 @@ std::string KeepPicture(const fs::path& folder, const std::string& png) {
 
     std::vector<std::pair<fs::file_time_type, fs::path>> kept;
     for (fs::directory_iterator it(folder, error), end; !error && it != end; it.increment(error)) {
-        if (!IsKeptPictureName(PathToUtf8(it->path().filename()))) continue;
+        const std::string other = PathToUtf8(it->path().filename());
+        // The new one always stays: once the PC's clock went back, it looks older than the others.
+        if (other == name || !IsKeptPictureName(other)) continue;
         const fs::file_time_type written = it->last_write_time(error);
         if (!error) kept.emplace_back(written, it->path());
         error.clear();
     }
-    if (kept.size() <= kKeptPictures) return name;
+    if (kept.size() < kKeptPictures) return name;
     std::sort(kept.begin(), kept.end());
-    for (std::size_t i = 0; i < kept.size() - kKeptPictures; i++) fs::remove(kept[i].second, error);
+    for (std::size_t i = 0; i <= kept.size() - kKeptPictures; i++) fs::remove(kept[i].second, error);
     return name;
 }
 
