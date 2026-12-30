@@ -28,8 +28,13 @@ std::vector<std::string> ListBackups(const KitLayout& kit);
 // from elsewhere.
 bool CopyTree(const std::filesystem::path& from, const std::filesystem::path& to, std::string& error);
 
-// Puts a snapshot back in place. Takes a snapshot of the current state first, of the same scope, so the restore can be
-// undone: returns its name.
+class KitSwap;
+
+// Adds to `swap` what the element will find at its next start in place of what it saved (SavedDataToPutBack).
+bool StageSavedData(const KitLayout& kit, std::string_view id, std::string_view json, KitSwap& swap, std::string& error);
+
+// Puts a snapshot back in place, whole or not at all. Takes a snapshot of the current state first, of the same scope,
+// so the restore can be undone: returns its name, which `error` gives too when the restore stops after it.
 std::optional<std::string> RestoreBackup(const KitLayout& kit, std::string_view name, std::string& error);
 
 }  // namespace ampify

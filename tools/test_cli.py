@@ -1783,6 +1783,41 @@ class Transfer(AmpifyTestCase):
         self.assertTrue(os.path.exists(os.path.join(self.kit, "extensions", "demo-trans", "manifest.json")))
         self.assertRegex(self.settings_text(), r"extensions\.demo-trans\.enabled\s*=\s*1")
 
+    def test_import_puts_back_file_names_of_every_alphabet(self):
+        folder = self.write_element("demo-names", "extension")
+        for name in ("Обложка.txt", "日本.txt"):
+            with open(os.path.join(folder, name), "w", encoding="utf-8") as handle:
+                handle.write(name)
+        self.assertEqual(self.ampify("dev", folder, "--max-cycles", "1").returncode, 0)
+        out = os.path.join(self.tmp, "names.zip")
+        self.assertEqual(self.ampify("export", out).returncode, 0)
+        shutil.rmtree(self.kit)
+        result = self.ampify("import", out, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        for name in ("Обложка.txt", "日本.txt"):
+            self.assertEqual(self.read("extensions", "demo-names", name), name)
+
+    def test_import_leaves_out_a_broken_element_and_puts_the_rest_back(self):
+        self.write_saved("play-history", {"entries": ["one"]})
+        for name in ("demo-whole", "demo-odd"):
+            shutil.copytree(self.write_element(name, "extension"), os.path.join(self.kit, "extensions", name))
+        odd = os.path.join(self.kit, "extensions", "demo-odd")
+        with open(os.path.join(odd, "manifest.json"), encoding="utf-8") as handle:
+            manifest = json.load(handle)
+        with open(os.path.join(odd, "manifest.json"), "w", encoding="utf-8") as handle:
+            json.dump({**manifest, "unknownField": 1}, handle)  # the kernel loads it all the same
+        os.makedirs(os.path.join(self.kit, "extensions", "notes"))
+        with open(os.path.join(self.kit, "extensions", "notes", "readme.txt"), "w", encoding="utf-8") as handle:
+            handle.write("mine")
+        out = os.path.join(self.tmp, "all.zip")
+        self.assertEqual(self.ampify("export", out).returncode, 0)
+        shutil.rmtree(self.kit)
+        result = self.ampify("import", out, "--yes")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("left out: notes (manifest.json missing from the folder)", result.stdout)
+        self.assertEqual(sorted(os.listdir(os.path.join(self.kit, "extensions"))), ["demo-odd", "demo-whole"])
+        self.assertEqual(self.waiting("play-history"), {"entries": ["one"]})
+
     def write_saved(self, name, values):
         os.makedirs(os.path.join(self.kit, "storage"), exist_ok=True)
         with open(os.path.join(self.kit, "storage", name + ".json"), "w", encoding="utf-8") as handle:

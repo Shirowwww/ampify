@@ -11,6 +11,13 @@
 #include <thread>
 #include <vector>
 
+#ifdef _WIN32
+#include <fcntl.h>
+#include <io.h>
+#include <share.h>
+#include <sys/stat.h>
+#endif
+
 #include "../../src/core/base/json.hpp"
 #include "../../src/core/extensions/manifest.hpp"
 #include "../../src/core/base/shared_file.hpp"
@@ -20,16 +27,19 @@
 #include "../../src/cli/anonymize.hpp"
 #include "../../src/cli/archive.hpp"
 #include "../../src/cli/backup.hpp"
+#include "../../src/core/kit/saved_data.hpp"
 #include "../../src/cli/catalog.hpp"
 #include "../../src/cli/catalog_stats.hpp"
 #include "../../src/cli/compile.hpp"
 #include "../../src/cli/element.hpp"
 #include "../../src/cli/kit.hpp"
+#include "../../src/cli/kit_swap.hpp"
 #include "../../src/cli/own_updates.hpp"
 #include "../../src/cli/release.hpp"
 #include "../../src/cli/sha256.hpp"
 #include "../../src/cli/watch.hpp"
 #include "../../src/cli/zip_piece.hpp"
+#include "../../src/cli/zip_reader.hpp"
 #include "../../src/cli/zip_writer.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
@@ -46,6 +56,19 @@ std::string ReadFile(const std::filesystem::path& path) {
     std::ifstream in(path, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
 }
+
+#ifdef _WIN32
+// A file another program has open while this lives: nobody else may read it, or with _SH_DENYWR only read it.
+struct HeldFile {
+    int file = -1;
+    explicit HeldFile(const std::filesystem::path& path, int sharing = _SH_DENYRW) {
+        _wsopen_s(&file, path.c_str(), _O_RDONLY, sharing, _S_IREAD);
+    }
+    ~HeldFile() {
+        if (file >= 0) _close(file);
+    }
+};
+#endif
 
 // A manifest that is valid for an extension called "demo" when the folder is named so.
 const char* const kValidExtension = R"({
@@ -683,6 +706,46 @@ TEST_CASE(WriteTextFile_CreatesFoldersAndReplacesAtomically) {
     CHECK(ampify::test::NoTemporaryIn(file.parent_path()));
 }
 
+// Regression: tar.exe left out a name outside the PC's code page and failed, so a backup with one never came back.
+TEST_CASE(StoredZip_ReadsBackNamesOfEveryAlphabet) {
+    ampify::test::ScratchDir root("stored-zip");
+    const std::filesystem::path archive = root / "all.zip";
+    const std::string big(300000, 'x');
+    std::string error;
+    CHECK(ampify::cli::WriteZip(archive, {{"a/\xD0\x9E\xD0\xB1\xD0\xBB.txt", {}, "one"},
+                                          {"a/\xE6\x97\xA5\xE6\x9C\xAC.txt", {}, big}, {"b.txt", {}, ""}}, error));
+
+    const auto entries = ampify::cli::ReadStoredZip(archive);
+    CHECK(entries && entries->size() == 3);
+    if (!entries) return;
+    CHECK(ampify::cli::UnpackStoredZip(archive, *entries, root / "out", error));
+
+    CHECK(ReadFile(root / "out" / "a" / ampify::Utf8ToPath("\xD0\x9E\xD0\xB1\xD0\xBB.txt")) == "one");
+    CHECK(ReadFile(root / "out" / "a" / ampify::Utf8ToPath("\xE6\x97\xA5\xE6\x9C\xAC.txt")) == big);
+    CHECK(std::filesystem::exists(root / "out" / "b.txt"));
+}
+
+TEST_CASE(StoredZip_RefusesDamagedBytesAndLeavesOtherZipsToTar) {
+    ampify::test::ScratchDir root("stored-zip-bad");
+    const std::filesystem::path archive = root / "all.zip";
+    std::string error;
+    CHECK(ampify::cli::WriteZip(archive, {{"a.txt", {}, "content"}}, error));
+    const std::string good = ReadFile(archive);
+    std::string bad = good;
+    bad[bad.find("content")] = 'C';
+    WriteFile(archive, bad);
+    const auto entries = ampify::cli::ReadStoredZip(archive);
+    CHECK(entries && !ampify::cli::UnpackStoredZip(archive, *entries, root / "out", error));
+
+    WriteFile(archive, good.substr(0, good.size() - 1));
+    CHECK(!ampify::cli::ReadStoredZip(archive));
+    std::string packed = good;
+    packed[packed.find("PK\x01\x02") + 10] = 8;  // deflated
+    WriteFile(archive, packed);
+    CHECK(!ampify::cli::ReadStoredZip(archive));
+    CHECK(!ampify::cli::ReadStoredZip(root / "missing.zip"));
+}
+
 TEST_CASE(Backup_CreateListAndRestore) {
     ampify::test::ScratchDir root("backup-cycle");
     ampify::KitLayout kit(root);
@@ -727,6 +790,144 @@ TEST_CASE(Backup_WaitsForSettingsBeingReplaced) {
     save.join();
     CHECK(name.has_value());
     if (name) CHECK(ReadFile(kit.Backups() / *name / "settings.txt") == "theme.active = night\n");
+}
+
+#ifdef _WIN32
+// Regression: a play history an antivirus held at that moment was left out, and the backup said it was done.
+TEST_CASE(Backup_FailsWhenWhatAnElementSavedCannotBeRead) {
+    ampify::test::ScratchDir root("backup-held-history");
+    ampify::KitLayout kit(root);
+    WriteFile(root / "storage" / "play-history.json", R"({"entries":[1]})");
+    std::string error;
+    {
+        const HeldFile held(root / "storage" / "play-history.json");
+        CHECK(!ampify::CreateBackup(kit, error, ampify::BackupScope::Everything));
+        CHECK(error.find("play-history.json") != std::string::npos);
+    }
+    CHECK(ampify::ListBackups(kit).empty());  // what was copied before it stopped is gone
+    CHECK(std::filesystem::is_empty(kit.Backups()));
+    CHECK(ampify::CreateBackup(kit, error, ampify::BackupScope::Everything).has_value());
+}
+#endif
+
+#ifdef _WIN32
+// Regression: a restore stopped by a file in use had already deleted the settings and part of the elements.
+TEST_CASE(Backup_ARestoreStoppedByAFileInUseChangesNothing) {
+    ampify::test::ScratchDir root("restore-held");
+    ampify::KitLayout kit(root);
+    WriteFile(kit.Settings(), "theme.active = night\n");
+    WriteFile(kit.Element("extension", "demo") / "main.js", "old");
+    WriteFile(kit.Element("theme", "night") / "user.css", "old");
+    std::string error;
+    const std::optional<std::string> name = ampify::CreateBackup(kit, error);
+    REQUIRE(name.has_value());
+    WriteFile(kit.Settings(), "theme.active = day\n");
+    WriteFile(kit.Element("extension", "demo") / "main.js", "new");
+    WriteFile(kit.Element("extension", "added") / "main.js", "new");
+    WriteFile(kit.Element("theme", "night") / "user.css", "new");
+    {
+        const HeldFile held(kit.Element("theme", "night") / "user.css", _SH_DENYWR);
+        CHECK(!ampify::RestoreBackup(kit, *name, error));
+        CHECK(error.find("Nothing was changed.") != std::string::npos);
+    }
+    CHECK(ReadFile(kit.Settings()) == "theme.active = day\n");
+    CHECK(ReadFile(kit.Element("extension", "demo") / "main.js") == "new");
+    CHECK(ReadFile(kit.Element("extension", "added") / "main.js") == "new");
+}
+
+TEST_CASE(KitSwap_PutsEverythingBackWhenOnePlaceIsInUse) {
+    ampify::test::ScratchDir root("swap-held");
+    WriteFile(root / "from" / "main.js", "new");
+    WriteFile(root / "kit" / "a" / "main.js", "old a");
+    WriteFile(root / "kit" / "b" / "main.js", "old b");
+    WriteFile(root / "kit" / "gone" / "main.js", "old gone");
+    std::string error;
+    bool last = false;
+    {
+        const HeldFile held(root / "kit" / "b" / "main.js");
+        ampify::KitSwap swap;
+        CHECK(swap.Put(root / "from", root / "kit" / "a", error));
+        CHECK(swap.PutText("new", root / "kit" / "note.txt", error));
+        swap.Remove(root / "kit" / "gone");
+        CHECK(swap.Put(root / "from", root / "kit" / "b", error));
+        CHECK(!swap.Commit([&](std::string&) { return last = true; }, error));
+        CHECK(swap.WhatIsLeft("2026") == ". Nothing was changed.");  // no Undo to offer
+    }
+    CHECK(!last);
+    CHECK(ReadFile(root / "kit" / "a" / "main.js") == "old a");
+    CHECK(ReadFile(root / "kit" / "b" / "main.js") == "old b");
+    CHECK(ReadFile(root / "kit" / "gone" / "main.js") == "old gone");
+    CHECK(std::distance(std::filesystem::directory_iterator(root / "kit"), {}) == 3);
+}
+#endif
+
+TEST_CASE(KitSwap_PutsEverythingBackWhenTheLastStepFails) {
+    ampify::test::ScratchDir root("swap-last");
+    WriteFile(root / "kit" / "a.txt", "old");
+    std::string error;
+    ampify::KitSwap failing;
+    CHECK(failing.PutText("new", root / "kit" / "a.txt", error));
+    CHECK(!failing.Commit([](std::string& why) { why = "disk full"; return false; }, error));
+    CHECK(error == "disk full");
+    CHECK(ReadFile(root / "kit" / "a.txt") == "old");
+
+    ampify::KitSwap working;
+    CHECK(working.PutText("new", root / "kit" / "a.txt", error));
+    CHECK(working.Commit([](std::string&) { return true; }, error));
+    CHECK(ReadFile(root / "kit" / "a.txt") == "new");
+    CHECK(std::distance(std::filesystem::directory_iterator(root / "kit"), {}) == 1);
+}
+
+// Regression: after the import of someone's file on a new PC, Undo left their play history and their sidebar.
+TEST_CASE(Backup_OfEverythingTakesBackWhatWasNotThere) {
+    ampify::test::ScratchDir root("restore-nothing-saved");
+    ampify::KitLayout kit(root);
+    std::string error;
+    const std::optional<std::string> name = ampify::CreateBackup(kit, error, ampify::BackupScope::Everything);
+    const std::optional<std::string> settingsOnly = ampify::CreateBackup(kit, error);
+    REQUIRE(name && settingsOnly);
+    WriteFile(root / "sidebar.json", "{}");
+    WriteFile(root / "storage" / "restored" / "play-history.json", R"({"entries":[1],"token":"mine"})");
+
+    CHECK(ampify::RestoreBackup(kit, *settingsOnly, error).has_value());
+    CHECK(std::filesystem::exists(root / "sidebar.json"));
+    CHECK(ampify::ReadSavedData(root, "play-history", error)->text == R"({"entries":[1],"token":"mine"})");
+
+    CHECK(ampify::RestoreBackup(kit, *name, error).has_value());
+    CHECK(!std::filesystem::exists(root / "sidebar.json"));
+    CHECK(ampify::ReadSavedData(root, "play-history", error)->text == R"({"token":"mine"})");
+}
+
+// Regression: a backup made before an update put the old Marketplace back under the new Ampify.
+TEST_CASE(Backup_LeavesTheElementsThatShipWithAmpifyAsInstalled) {
+    ampify::test::ScratchDir root("restore-bundled");
+    ampify::KitLayout kit(root);
+    const std::filesystem::path marketplace = kit.Element("app", "marketplace") / "main.js";
+    WriteFile(marketplace, "old");
+    std::string error;
+    const std::optional<std::string> with = ampify::CreateBackup(kit, error);
+    std::filesystem::remove_all(root / "apps");
+    const std::optional<std::string> without = ampify::CreateBackup(kit, error);
+    REQUIRE(with && without);
+
+    CHECK(ampify::RestoreBackup(kit, *with, error).has_value());
+    CHECK(ReadFile(marketplace) == "old");  // none here: the backup's is better than nothing
+    WriteFile(marketplace, "new");
+    CHECK(ampify::RestoreBackup(kit, *with, error).has_value());
+    CHECK(ReadFile(marketplace) == "new");
+    CHECK(ampify::RestoreBackup(kit, *without, error).has_value());
+    CHECK(ReadFile(marketplace) == "new");
+}
+
+TEST_CASE(Backup_KeepsDamagedSavedDataAsItIs) {
+    ampify::test::ScratchDir root("backup-damaged-history");
+    ampify::KitLayout kit(root);
+    WriteFile(root / "storage" / "play-history.json", R"({"entries":[1)");
+    std::string error;
+    const std::optional<std::string> name = ampify::CreateBackup(kit, error, ampify::BackupScope::Everything);
+    CHECK(name && ReadFile(kit.Backups() / *name / "storage" / "play-history.json") == R"({"entries":[1)");
+    CHECK(name && ampify::RestoreBackup(kit, *name, error).has_value());
+    CHECK(ReadFile(root / "storage" / "play-history.json") == R"({"entries":[1)");
 }
 
 TEST_CASE(Backup_RestoreRefusesUnsafeOrUnknownNames) {

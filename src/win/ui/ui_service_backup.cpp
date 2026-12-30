@@ -141,10 +141,10 @@ void SaveTo(UiService::Shared& shared, const std::filesystem::path& file) {
 void RestoreFrom(UiService::Shared& shared, const std::filesystem::path& file) {
     RunBackupCommand(shared, {"import", PathToUtf8(file)}, "backup.restoring",
                      [name = PathToUtf8(file.filename())](UiService::Shared& live, int code, const std::string& output) {
-                         live.backup.line = i18n::Text(code == 0 ? "backup.restored" : "backup.restoreFailed", {{"name", name}});
-                         if (code != 0) return;
                          live.backup.undoName = BackupNameIn(output);
-                         BuildPageAgain(live);
+                         const char* stopped = live.backup.undoName.empty() ? "backup.restoreFailed" : "backup.restoreStopped";
+                         live.backup.line = i18n::Text(code == 0 ? "backup.restored" : stopped, {{"name", name}});
+                         if (code == 0) BuildPageAgain(live);
                      });
 }
 

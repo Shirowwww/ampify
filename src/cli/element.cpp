@@ -43,7 +43,7 @@ std::vector<std::string> CheckElementFolder(const Manifest& manifest, const std:
     return errors;
 }
 
-FolderValidation ValidateElementFolder(const std::filesystem::path& folder) {
+FolderValidation ValidateElementFolder(const std::filesystem::path& folder, ManifestMode mode) {
     FolderValidation result;
     std::optional<std::string> text = ReadWholeFile(folder / "manifest.json");
     if (!text) {
@@ -53,7 +53,7 @@ FolderValidation ValidateElementFolder(const std::filesystem::path& folder) {
     ManifestResult parsed = ParseManifest(*text, FolderName(folder), kKitApiMajor, [&](const std::string& file) {
         std::error_code ec;
         return std::filesystem::is_regular_file(folder / file, ec);
-    }, ManifestMode::Author);
+    }, mode);
     result.manifest = std::move(parsed.manifest);
     result.errors = std::move(parsed.errors);
     result.warnings = std::move(parsed.warnings);

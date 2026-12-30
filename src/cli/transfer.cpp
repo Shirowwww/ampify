@@ -14,7 +14,9 @@
 #include "backup.hpp"
 #include "element.hpp"
 #include "internal.hpp"
+#include "kit_swap.hpp"
 #include "platform.hpp"
+#include "zip_reader.hpp"
 #include "zip_writer.hpp"
 #include "../core/kit/kit_layout.hpp"
 #include "../core/kit/saved_data.hpp"
@@ -215,8 +217,11 @@ bool FilesToExport(Context& ctx, std::vector<ZipSource>& files, std::string& err
         if (!IsMissing(ctx.kit.Root() / name)) files.push_back({name, ctx.kit.Root() / name, {}});
     }
     for (const std::string& id : SavedDataIds(ctx.kit.Root())) {
-        const std::optional<std::string> saved = ReadSavedData(ctx.kit.Root(), id);
-        if (saved) files.push_back({std::string(kStorageFolder) + "/" + id + ".json", {}, WithoutPrivateData(*saved)});
+        const std::optional<SavedData> saved = ReadSavedData(ctx.kit.Root(), id, error);
+        if (!saved) return false;
+        if (saved->damaged) ctx.out << "Left out: what " << id << " saved is damaged.\n";
+        if (saved->text.empty() || saved->damaged) continue;
+        files.push_back({std::string(kStorageFolder) + "/" + id + ".json", {}, WithoutPrivateData(saved->text)});
     }
     for (std::string_view kind : kElementKindNames) {
         const std::string folder(FolderOfKind(kind));
@@ -239,15 +244,16 @@ struct ImportPlan {
     std::filesystem::path folder;
     std::vector<Element> elements;
     std::vector<std::string> kept;  // lines about the elements of this kit that stay as they are
+    std::vector<std::string> leftOut;  // lines about what is broken in the export: the rest is put back without it
     std::vector<std::string> problems;
     std::vector<std::string> savedBy;  // the elements whose saved data it holds
     bool settings = false;
 };
 
 // Why this kit keeps its own copy of the element: it ships with Ampify, or it is newer. Empty to take the export's.
-std::string ReasonToKeep(const Context& ctx, const ImportPlan::Element& element) {
+std::string ReasonToKeep(const std::vector<InstalledElement>& here, const ImportPlan::Element& element) {
     if (IsBundledElement(FolderOfKind(element.kind), element.id)) return "comes with Ampify";
-    for (const InstalledElement& installed : ListInstalled(ctx.kit)) {
+    for (const InstalledElement& installed : here) {
         if (installed.kind != element.kind || installed.id != element.id || !installed.Valid()) continue;
         if (CompareDottedVersions(installed.manifest->version, element.version) > 0) {
             return "newer here: " + installed.manifest->version;
@@ -256,7 +262,7 @@ std::string ReasonToKeep(const Context& ctx, const ImportPlan::Element& element)
     return {};
 }
 
-void PlanElements(const Context& ctx, std::string_view kind, ImportPlan& plan) {
+void PlanElements(const std::vector<InstalledElement>& here, std::string_view kind, ImportPlan& plan) {
     std::error_code ec;
     const std::filesystem::path folder = plan.folder / FolderOfKind(kind);
     if (!std::filesystem::is_directory(folder, ec)) return;
@@ -265,15 +271,18 @@ void PlanElements(const Context& ctx, std::string_view kind, ImportPlan& plan) {
         const std::string name = Utf8(entry.path().filename());
         if (name.empty() || name[0] == '.') continue;
 
-        const FolderValidation check = ValidateElementFolder(entry.path());
-        for (const std::string& problem : check.errors) plan.problems.push_back(name + " : " + problem);
-        if (!check.ok()) continue;
+        // As the kernel reads it: the rules for authors would leave out an element that worked.
+        const FolderValidation check = ValidateElementFolder(entry.path(), ManifestMode::Load);
+        if (!check.ok()) {
+            plan.leftOut.push_back(name + " (" + check.errors.front() + ")");
+            continue;
+        }
         if (ToString(check.manifest->kind) != kind) {
-            plan.problems.push_back(name + ": the type does not match the folder " + std::string(FolderOfKind(kind)));
+            plan.leftOut.push_back(name + " (the type does not match the folder " + std::string(FolderOfKind(kind)) + ")");
             continue;
         }
         ImportPlan::Element element{std::string(kind), check.manifest->id, check.manifest->version, entry.path()};
-        const std::string reason = ReasonToKeep(ctx, element);
+        const std::string reason = ReasonToKeep(here, element);
         if (reason.empty()) {
             plan.elements.push_back(std::move(element));
         } else {
@@ -285,16 +294,21 @@ void PlanElements(const Context& ctx, std::string_view kind, ImportPlan& plan) {
 ImportPlan PlanImport(const Context& ctx, const std::filesystem::path& folder) {
     ImportPlan plan;
     plan.folder = folder;
-    for (std::string_view kind : kElementKindNames) PlanElements(ctx, kind, plan);
+    const std::vector<InstalledElement> here = ListInstalled(ctx.kit);
+    for (std::string_view kind : kElementKindNames) PlanElements(here, kind, plan);
     std::error_code ec;
     plan.settings = std::filesystem::is_regular_file(folder / kSettingsFile, ec);
     Settings probe;
     if (plan.settings && !probe.Load(folder / kSettingsFile)) plan.problems.push_back("unreadable settings.txt");
     for (const std::string& id : SavedDataIds(folder)) {
-        if (ReadSavedData(folder, id)) {
+        std::string error;
+        const std::optional<SavedData> saved = ReadSavedData(folder, id, error);
+        if (!saved) {
+            plan.problems.push_back(error);
+        } else if (saved->damaged) {
+            plan.leftOut.push_back("what " + id + " saved (damaged)");
+        } else if (!saved->text.empty()) {
             plan.savedBy.push_back(id);
-        } else {
-            plan.problems.push_back("unreadable saved data: " + id);
         }
     }
     return plan;
@@ -306,39 +320,39 @@ void PrintPlan(Context& ctx, const ImportPlan& plan) {
         ctx.out << "  " << item.kind << " " << item.id << " " << item.version << "\n";
     }
     for (const std::string& line : plan.kept) ctx.out << "  kept as it is: " << line << "\n";
+    for (const std::string& line : plan.leftOut) ctx.out << "  left out: " << line << "\n";
     for (const std::string& id : plan.savedBy) ctx.out << "  what " << id << " saved\n";
     if (plan.settings) ctx.out << "  settings (replace settings.txt)\n";
     if (plan.elements.empty() && plan.savedBy.empty() && !plan.settings) ctx.out << "  nothing\n";
 }
 
-bool WritePlan(Context& ctx, const ImportPlan& plan, std::string& error) {
-    std::error_code ec;
+// Writes the whole plan with `swap`, or nothing.
+bool WritePlan(Context& ctx, const ImportPlan& plan, KitSwap& swap, std::string& error) {
     for (const ImportPlan::Element& item : plan.elements) {
-        std::filesystem::remove_all(ctx.kit.Element(item.kind, item.id), ec);
-        std::filesystem::create_directories(ctx.kit.Folder(item.kind), ec);
-        if (!CopyTree(item.source, ctx.kit.Element(item.kind, item.id), error)) return false;
+        if (!swap.Put(item.source, ctx.kit.Element(item.kind, item.id), error)) return false;
     }
     for (theme::LayoutKind kind : kLayouts) {
         const std::string name(theme::LayoutFileName(kind));
-        if (!CopyTree(plan.folder / name, ctx.kit.Root() / name, error)) return false;
+        if (!IsMissing(plan.folder / name) && !swap.Put(plan.folder / name, ctx.kit.Root() / name, error)) return false;
     }
     for (const std::string& id : plan.savedBy) {
-        const std::optional<std::string> saved = ReadSavedData(plan.folder, id);
-        if (saved && !PutBackSavedData(ctx.kit.Root(), id, *saved, error)) return false;
+        const std::optional<SavedData> saved = ReadSavedData(plan.folder, id, error);
+        if (!saved || !StageSavedData(ctx.kit, id, saved->text, swap, error)) return false;
     }
-    if (!plan.settings) return true;
     std::string text;
-    if (!ReadWholeFile(plan.folder / kSettingsFile, text)) {
+    if (plan.settings && !ReadWholeFile(plan.folder / kSettingsFile, text)) {
         error = "settings not imported";
         return false;
     }
-    return ReplaceSettings(ctx, text, error);
+    return swap.Commit([&](std::string& why) { return !plan.settings || ReplaceSettings(ctx, text, why); }, error);
 }
 
 // Checks the archive's list, then unpacks it in `folder`. False with the reason: not an export, or not a safe one.
 bool UnpackExport(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string& error) {
     std::vector<std::string> entries;
-    if (!platform::ListZip(archive, entries, error)) return false;
+    const std::optional<std::vector<StoredEntry>> stored = ReadStoredZip(archive);
+    for (const StoredEntry& entry : stored.value_or(std::vector<StoredEntry>())) entries.push_back(entry.name);
+    if (!stored && !platform::ListZip(archive, entries, error)) return false;
     error = CheckArchiveListing(entries);
     if (!error.empty()) return false;
     if (std::find(entries.begin(), entries.end(), std::string(kExportMarker)) == entries.end()) {
@@ -352,7 +366,7 @@ bool UnpackExport(const std::filesystem::path& archive, const std::filesystem::p
     }
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    return platform::ExtractZip(archive, folder, error);
+    return stored ? UnpackStoredZip(archive, *stored, folder, error) : platform::ExtractZip(archive, folder, error);
 }
 
 // Shows what the unpacked export holds, asks, backs up what is there, then writes it. The kit is not touched before.
@@ -380,7 +394,8 @@ int ImportFrom(Context& ctx, const std::filesystem::path& folder) {
     std::string error;
     const std::optional<std::string> snapshot = CreateBackup(ctx.kit, error, BackupScope::Everything);
     if (!snapshot) return Failure(ctx, error);
-    if (!WritePlan(ctx, plan, error)) return Failure(ctx, error + " (previous state backed up: " + *snapshot + ")");
+    KitSwap swap;
+    if (!WritePlan(ctx, plan, swap, error)) return Failure(ctx, error + swap.WhatIsLeft(*snapshot));
     ctx.out << "Import done. " << kBackedUpAs << *snapshot << ".\n";
     ReloadEverything(ctx);
     return 0;

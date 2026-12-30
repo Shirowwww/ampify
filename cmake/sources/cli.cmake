@@ -8,10 +8,12 @@ list(APPEND AMPIFY_CLI_PORTABLE_SOURCES
     src/cli/own_updates.cpp
     src/cli/kit.cpp
     src/cli/backup.cpp
+    src/cli/kit_swap.cpp
     src/cli/archive.cpp
     src/cli/watch.cpp
     src/cli/release.cpp
     src/cli/zip_writer.cpp
+    src/cli/zip_reader.cpp
     src/cli/anonymize.cpp
     src/cli/compile.cpp
     src/cli/theme_commands.cpp

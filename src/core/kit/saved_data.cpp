@@ -15,11 +15,6 @@ namespace {
 
 constexpr std::string_view kSuffix = ".json";
 
-// Where PutBackSavedData leaves its files, inside the storage folder.
-std::filesystem::path PutBackFile(const std::filesystem::path& kit, std::string_view id) {
-    return kit / kStorageFolder / "restored" / Utf8ToPath(std::string(id) + std::string(kSuffix));
-}
-
 std::optional<Json::Object> ReadObject(std::string_view text) {
     std::optional<Json> root = Json::Parse(WithoutBom(text));
     if (!root || !root->AsObject()) return std::nullopt;
@@ -42,6 +37,10 @@ std::filesystem::path SavedDataFile(const std::filesystem::path& kit, std::strin
     return kit / kStorageFolder / Utf8ToPath(std::string(id) + std::string(kSuffix));
 }
 
+std::filesystem::path PutBackFile(const std::filesystem::path& kit, std::string_view id) {
+    return kit / kStorageFolder / "restored" / Utf8ToPath(std::string(id) + std::string(kSuffix));
+}
+
 std::vector<std::string> SavedDataIds(const std::filesystem::path& kit) {
     std::vector<std::string> ids;
     CollectIds(kit / kStorageFolder, ids);
@@ -51,12 +50,19 @@ std::vector<std::string> SavedDataIds(const std::filesystem::path& kit) {
     return ids;
 }
 
-std::optional<std::string> ReadSavedData(const std::filesystem::path& kit, std::string_view id) {
+std::optional<SavedData> ReadSavedData(const std::filesystem::path& kit, std::string_view id, std::string& error) {
+    SavedData found;
     for (const std::filesystem::path& file : {PutBackFile(kit, id), SavedDataFile(kit, id)}) {
         std::optional<std::string> text = ReadWholeFile(file);
-        if (text && ReadObject(*text)) return text;
+        if (!text && !IsMissing(file)) {
+            error = "cannot read: " + PathToUtf8(file);
+            return std::nullopt;
+        }
+        if (!text || text->empty()) continue;
+        if (ReadObject(*text)) return SavedData{std::move(*text), false};
+        found = {std::move(*text), true};
     }
-    return std::nullopt;
+    return found;
 }
 
 bool IsPrivateStorageKey(std::string_view key) {
@@ -71,24 +77,21 @@ std::string WithoutPrivateData(std::string_view json) {
     return Json(std::move(*values)).Dump();
 }
 
-bool PutBackSavedData(const std::filesystem::path& kit, std::string_view id, std::string_view json, std::string& error) {
+std::optional<std::string> SavedDataToPutBack(const std::filesystem::path& kit, std::string_view id,
+                                              std::string_view json, std::string& error) {
     std::optional<Json::Object> values = ReadObject(json);
     if (!values) {
         error = "unreadable saved data: " + std::string(id);
-        return false;
+        return std::nullopt;
     }
     Json merged(std::move(*values));
-    const std::optional<std::string> current = ReadSavedData(kit, id);
-    const std::optional<Json::Object> here = current ? ReadObject(*current) : std::nullopt;
+    const std::optional<SavedData> current = ReadSavedData(kit, id, error);
+    if (!current) return std::nullopt;
+    const std::optional<Json::Object> here = ReadObject(current->text);
     for (const auto& [key, value] : here.value_or(Json::Object{})) {
         if (IsPrivateStorageKey(key) && !merged.Find(key)) merged.Set(key, value);
     }
-    const std::filesystem::path file = PutBackFile(kit, id);
-    std::error_code ec;
-    std::filesystem::create_directories(file.parent_path(), ec);
-    if (WriteFileAtomically(file, merged.Dump(), Flush::OnDisk) == WriteResult::Written) return true;
-    error = "cannot write: " + PathToUtf8(file);
-    return false;
+    return merged.Dump();
 }
 
 void TakePutBackData(const std::filesystem::path& kit, std::string_view id) {

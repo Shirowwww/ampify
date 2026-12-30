@@ -33,8 +33,8 @@ struct FolderValidation {
     bool ok() const { return manifest.has_value() && errors.empty(); }
 };
 
-// Reads <folder>/manifest.json under the authoring rules (ManifestMode::Author), then runs the folder checks.
-FolderValidation ValidateElementFolder(const std::filesystem::path& folder);
+// Reads <folder>/manifest.json under the rules of `mode`, then runs the folder checks.
+FolderValidation ValidateElementFolder(const std::filesystem::path& folder, ManifestMode mode = ManifestMode::Author);
 
 // The last name of a folder path, so "folder/" and "folder" both give "folder".
 std::string FolderName(const std::filesystem::path& folder);
