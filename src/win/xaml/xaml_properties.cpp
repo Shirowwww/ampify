@@ -38,6 +38,7 @@
 #include "../../core/theme/colour_keys.hpp"
 #include "../../core/theme/properties.hpp"
 #include "../../core/base/text_util.hpp"
+#include "../../core/ui/apple_names.hpp"
 #include "../../core/ui_render/render_tree.hpp"
 #include "../player/apple_properties.hpp"
 #include "../artwork/artwork_cap.hpp"
@@ -173,6 +174,38 @@ bool XamlTreeBackend::WriteCheckedForeground(theme::NodeId id, const xaml::Depen
     return true;
 }
 
+bool InDialog(xaml::DependencyObject node) {
+    constexpr int kTemplateDepth = 10;
+    for (int level = 0; node && level < kTemplateDepth; ++level) {
+        if (node.try_as<controls::ContentDialog>()) return true;
+        node = media::VisualTreeHelper::GetParent(node);
+    }
+    return false;
+}
+
+// The painted parts of a ContentDialog read the theme's colours in its template. The brush kept from before a rule is the
+// one of the scheme it was taken in: given back in the other, an open dialog had dark text on a dark box. A style reads
+// the same resource again, and follows the next change of theme.
+bool GiveDialogPartBack(const xaml::DependencyObject& object) {
+    auto element = object.try_as<xaml::FrameworkElement>();
+    if (!element) return false;
+    const bool box = element.Name() == L"BackgroundElement" && element.try_as<controls::Border>();
+    const bool buttons = element.Name() == L"CommandSpace" && element.try_as<controls::Grid>();
+    bool body = false;
+    if (!box && !buttons && element.Name().empty() && element.try_as<controls::Grid>()) {
+        auto presenter = media::VisualTreeHelper::GetParent(element).try_as<controls::ScrollContentPresenter>();
+        auto scroller = presenter ? presenter.ScrollOwner().try_as<controls::ScrollViewer>() : nullptr;
+        body = scroller && scroller.Name() == apple_ui::wide::kDialogScroller;
+    }
+    if ((!box && !buttons && !body) || !InDialog(object)) return false;
+    const std::wstring xaml = std::wstring(LR"(<Style xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" TargetType=")") +
+                              (box ? L"Border" : L"Grid") + LR"("><Setter Property="Background" Value="{ThemeResource )" +
+                              (body ? L"ContentDialogTopOverlay" : L"ContentDialogBackground") + LR"(}"/></Style>)";
+    element.Style(xaml::Markup::XamlReader::Load(xaml).as<xaml::Style>());
+    element.ClearValue(box ? controls::Border::BackgroundProperty() : controls::Panel::BackgroundProperty());
+    return true;
+}
+
 // Background, Foreground, BorderBrush and the selection brushes: a colour, a gradient, an image or acrylic.
 std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::DependencyObject& object, std::string_view property, const theme::Value& value) {
     if (property == "Background" || property == "Foreground" || property == "BorderBrush" || IsSelectionBrush(property)) {
@@ -186,6 +219,11 @@ std::optional<bool> XamlTreeBackend::WriteBrush(theme::NodeId id, const xaml::De
         media::Brush apple{nullptr};
         const bool followed = property == "Background" && value.kind == theme::ValueKind::Opaque && m_ownColours.Drop(id, apple);
         if (property == "Background") m_ownColours.Pause(id);
+        if (property == "Background" && value.kind == theme::ValueKind::Opaque && GiveDialogPartBack(object)) {
+            Forget(id, property);
+            UpdateStates(id, object, property, nullptr);
+            return true;
+        }
         std::optional<media::Brush> target;
         bool made = false;  // an object made from the value, remembered so that it reads back as the value
         if (value.kind == theme::ValueKind::Color) {

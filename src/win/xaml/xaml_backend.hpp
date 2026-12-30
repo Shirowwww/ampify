@@ -314,6 +314,7 @@ private:
     void ApplyPass();
     bool LearnPopups(const winrt::Microsoft::UI::Xaml::XamlRoot& root);
     void WatchPopups(const winrt::Microsoft::UI::Xaml::UIElement& content);
+    void WatchMode(const winrt::Microsoft::UI::Xaml::FrameworkElement& main);
     void CheckPopups() noexcept;
     std::vector<bool> MediaAnswers();
     void OnSizeChanged() noexcept;

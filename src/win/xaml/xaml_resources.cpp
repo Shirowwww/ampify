@@ -277,12 +277,19 @@ void XamlTreeBackend::NoteGivenBack(const xaml::DependencyObject& object, const 
     if (!root) root = main;
     auto [held, added] = m_givenBack.try_emplace(ComIdentity(solid), GivenBack{solid, winrt::make_weak(root)});
     if (!added && root == main) held->second.root = winrt::make_weak(main);  // one shared by both windows
-    if (m_modeChanged) return;
-    // Windows going from light to dark changes the mode too, with no theme on.
+    WatchMode(main);
+}
+
+// Windows going from light to dark changes the mode too, with no theme on: the brushes given back follow, and the
+// snippets' light-dark() colours at once (up to ten seconds later, the page was light under white text).
+void XamlTreeBackend::WatchMode(const xaml::FrameworkElement& main) {
+    if (m_modeChanged || !main) return;
     std::weak_ptr<bool> alive = m_alive;
     m_modeChanged = main.ActualThemeChanged(winrt::auto_revoke, [this, alive](xaml::FrameworkElement const&, auto&&) noexcept {
         try {
-            if (!alive.expired()) SettleGivenBack();
+            if (alive.expired()) return;
+            SettleGivenBack();
+            if (!m_modeOriginal) SchedulePass(1);  // a theme's own change of mode is a pass already
         } catch (...) {
             // Nothing may escape into Apple Music's XAML frame.
         }

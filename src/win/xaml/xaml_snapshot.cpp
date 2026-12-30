@@ -98,6 +98,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     // torn down meanwhile can throw: the walk of the window still runs.
     try {
         if (m_pass) WatchPopups(content);
+        if (m_pass) WatchMode(content.try_as<xaml::FrameworkElement>());
         if (LearnPopups(content.XamlRoot())) SchedulePass(1);
     } catch (...) {
     }
