@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "video_frames.hpp"
+#include "video_rewind.hpp"
 #include "../../core/ui/video_start.hpp"
 #include "../system/win_common.hpp"
 #include "../xaml/xaml_chrome.hpp"
@@ -247,6 +248,7 @@ playback::MediaPlayer MakePlayer() {
     player.IsMuted(true);
     player.IsLoopingEnabled(true);
     player.AutoPlay(true);
+    RewindBeforeEnd(player);
     return player;
 }
 

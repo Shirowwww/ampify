@@ -8,6 +8,7 @@
 #include <winrt/Microsoft.UI.Xaml.Controls.h>
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
+#include "../artwork/video_rewind.hpp"
 #include "../xaml/tree_search.hpp"
 #include "../xaml/xaml_chrome.hpp"
 
@@ -60,13 +61,24 @@ void BlendVideos(const std::vector<xaml::FrameworkElement>& presenters) noexcept
     }
 }
 
-void KeepVideosBlended(Journal&) noexcept {
+void RewindVideos(const std::vector<xaml::FrameworkElement>& presenters) noexcept {
+    try {
+        for (const xaml::FrameworkElement& presenter : presenters) {
+            RewindBeforeEnd(presenter.as<xaml::Controls::MediaPlayerPresenter>().MediaPlayer());
+        }
+    } catch (...) {
+    }
+}
+
+void KeepVideos(Journal&) noexcept {
     try {
         static std::chrono::steady_clock::time_point ownWalk;
         const auto now = std::chrono::steady_clock::now();
         if (now - LastWalk() <= kOldWalk || now - ownWalk <= kNextWalk) return;
         ownWalk = now;
-        Blend(FindPresenters());
+        const std::vector<xaml::FrameworkElement> presenters = FindPresenters();
+        RewindVideos(presenters);
+        Blend(presenters);
     } catch (...) {
     }
 }

@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Apple Music no longer fills the graphics card's memory when it stays open on the home page. Each time a moving artwork
+  started over, Windows kept a little video memory, up to several gigabytes in an hour, and the app could stop answering.
+  It happened without Ampify too.
+
 ## 2.0.0 (2026-12-30)
 
 See what a theme, a colour or a layout does before you choose it, in the settings and in the Marketplace, and look at your

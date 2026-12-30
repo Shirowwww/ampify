@@ -71,7 +71,7 @@ struct XamlTreeBackend::Walk {
     std::vector<int> playingBars;  // the visible Grid#NowPlayingIndicator of list rows (MarkPlayingRows)
     std::vector<int> litDots;      // the lit dots under Apple's mode buttons (MarkCheckedByDot)
     std::vector<xaml::FrameworkElement> dancing;  // Apple's bars beside a song, on every row (SetPlayingBars)
-    std::vector<xaml::FrameworkElement> videos;   // what draws Apple's moving artworks (BlendVideos)
+    std::vector<xaml::FrameworkElement> videos;   // what draws Apple's moving artworks (blended_video.hpp)
     int lcdDepth = -1;
     xaml::FrameworkElement lcdArtwork{nullptr};  // the play bar's HoverGrid#ThumbnailHoverGrid (KeepArtworkPassthrough)
     xaml::FrameworkElement paneRoot{nullptr};    // the sidebar's Grid#PaneRoot, for the same
@@ -108,6 +108,7 @@ std::vector<theme::NodeInfo> XamlTreeBackend::Snapshot() {
     // :idle. A first song changes the play bar, and that change asks for a pass, so the times come back with it.
     m_idle = CurrentNowPlaying().trackKey.empty();
     WalkTree(walk);
+    RewindVideos(walk.videos);
     if (m_role == WindowRole::Main) {
         KeepArtworkCaps();  // its map belongs to the main window's thread
         KeepArtworkPassthrough(walk.lcdArtwork, walk.paneRoot, walk.paneButtons);
@@ -168,6 +169,7 @@ const theme::TreePart* XamlTreeBackend::SnapshotRows() {
         read.push_back(ReadRows(walk, panel->second, rows, before));
         panels.erase(panel);
     }
+    RewindVideos(walk.videos);
     if (m_role == WindowRole::Main) {
         AddPlayingBars(walk.dancing);
         BlendVideos(walk.videos);

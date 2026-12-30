@@ -45,7 +45,7 @@ constexpr AppleTweak kTweaks[] = {
     {nullptr, KeepDropHighlight},
     {nullptr, KeepMixGlow},
     {nullptr, KeepPlayingBars},
-    {nullptr, KeepVideosBlended},
+    {nullptr, KeepVideos},
     {nullptr, KeepScrollStop},
     {[](const uirender::AppleTweaks& t, Journal&) { SetSidebarPill(t.sidebarSelectionCrosses); }, KeepSidebarPill},
     {[](const uirender::AppleTweaks& t, Journal&) { SetTextMarquee(t.textMarquee); }, KeepTextMarquee},
