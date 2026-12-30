@@ -1893,6 +1893,10 @@ async function updateEach(items) {
           updated.length ? t("done.updatedAll", { list: namesWithVersions(updated) }) : ""].filter(Boolean).join(" · ");
 }
 
+const THEME_EVERY_MS = 2000;
+// settings.txt may say "none" for no theme, as the kernel reads it.
+const themeOf = (state) => (state && state.theme && state.theme !== "none" ? state.theme : "");
+
 // The state of the kit and the actions on it, for one page: what it shows, its status line and whether it waits on
 // ampify. The list reads the state when it mounts; the detail page (onItemPage) shows the list's reading.
 function useMarket(onItemPage) {
@@ -2011,8 +2015,19 @@ function useMarket(onItemPage) {
     if (!lastState || (!onItemPage && waiting === 0)) refresh(!note);
   }, []);
 
-  // settings.txt may say "none" for no theme, as the kernel reads it.
-  const activeTheme = state && state.theme && state.theme !== "none" ? state.theme : "";
+  // The theme can change under the page: from the settings, a schedule or the command line.
+  useEffect(() => {
+    let seen = Ampify.activeTheme();
+    const timer = setInterval(() => {
+      const now = Ampify.activeTheme();
+      if (now === seen) return;
+      seen = now;
+      if (waiting === 0 && lastState && (now || "") !== themeOf(lastState)) refresh(false);
+    }, THEME_EVERY_MS);
+    return () => clearInterval(timer);
+  }, []);
+
+  const activeTheme = themeOf(state);
   return { state, message, busy, act, reread, activeTheme, trial: shown.trial, clearMessage: () => setMessage("") };
 }
 

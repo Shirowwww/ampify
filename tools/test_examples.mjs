@@ -2996,7 +2996,7 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
   // answer: what `market --json` prints instead of the state. held: the commands wait there, each one a function that
   // lets it end.
   const world = { state: { catalogOk: true, catalog, installed, theme, scheme: "", new: fresh }, commands: [], reads: [],
-                  marketError: "", route: "/marketplace", routes: [], readings: 0, answer, held };
+                  marketError: "", route: "/marketplace", routes: [], readings: 0, answer, held, kernelTheme: theme, everyFew: new Map() };
   const pages = {};
   const history = [];
   const show = (path) => {
@@ -3017,6 +3017,7 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
   const h = react.React.h;
   const ampify = {
     React: react.React,
+    activeTheme: () => world.kernelTheme || null,
     components: {
       Card: (props) => h("card", props, props.children),
       Button: (props) => h("button", props),
@@ -3087,7 +3088,9 @@ function fakeMarketplace({ catalog = [], installed = [], theme = "", failures = 
     due.forEach((fn) => fn());
   };
   const context = { Ampify: ampify, setTimeout: (fn) => (timeouts.set(nextTimeout, fn), nextTimeout++),
-                    clearTimeout: (id) => timeouts.delete(id) };
+                    clearTimeout: (id) => timeouts.delete(id),
+                    setInterval: (fn) => (world.everyFew.set(nextTimeout, fn), nextTimeout++),
+                    clearInterval: (id) => world.everyFew.delete(id) };
   runIn(readFileSync(join(examples, "..", "apps", "marketplace", "main.js"), "utf-8"), context);
   pages["/marketplace"] = context.render;
   // The kernel mounts every page of an app when it starts, the one on screen or not.
@@ -3767,6 +3770,23 @@ test("with statistics, Discover mixes what is popular, new and just updated", as
   assert.deepEqual(cardNames(page), ["Popular", "Gamma", "Beta", "Alpha", "Copy-link"]);
   assert.ok(textsOf(cardOf(page, "Beta")).includes("Updated"));
   for (const name of ["Alpha", "Gamma", "Popular"]) assert.ok(!textsOf(cardOf(page, name)).includes("Updated"), name);
+});
+
+test("the Marketplace reads again when the theme changes elsewhere, and only then", async () => {
+  const { world, page } = fakeMarketplace({ theme: "amber", installed: ["amber", "glass"].map((id) => marketCopy(id, "theme")) });
+  await settle();
+  const tick = async () => { [...world.everyFew.values()].forEach((fn) => fn()); await settle(); };
+  const read = world.readings;
+  await tick();
+  assert.equal(world.readings, read, "the same theme");
+  Object.assign(world.state, { theme: "glass" });
+  world.kernelTheme = "glass";
+  await tick();
+  await tick();
+  assert.equal(world.readings, read + 1);
+  buttonIn(page.tree, "Themes").onClick();
+  await settle();
+  assert.ok(textsOf(page.tree).some((text) => text.includes("Theme in use: Glass")), textsOf(page.tree).join(" | "));
 });
 
 test("a card of Discover keeps its place when its page was opened", async () => {
