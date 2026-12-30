@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 2.0.0 (2026-12-30)
 
 See what a theme, a colour or a layout does before you choose it, in the settings and in the Marketplace, and look at your
 listening in a new way.
@@ -54,6 +54,8 @@ listening in a new way.
 - Fluent in light, with the moving background of Artwork colours: the pages stay light when you come from a dark theme.
   They turned grey until the window was resized.
 - For theme makers: a see-through window on Windows' material gives its solid color as `--window-base`.
+- With snippets and no theme, the page follows Windows' light or dark mode at once. It could stay light under white text
+  for ten seconds.
 - Going from no theme to Cupertino gives its accent to the buttons already on screen, which stayed blue until the page was
   opened again.
 - Declutter hides Share on albums, playlists and artists too. `.share-button` names it on those pages.
@@ -92,7 +94,7 @@ listening in a new way.
 - Everything Ampify draws moves more smoothly: pages, cards and pictures come in with a short fade, a button of the
   playback bar grows as it turns on, and a panel goes from one song's colour to the next. Nothing moves with Windows'
   animation effects off.
-- Ampify's dialogs are light under a light theme, even when Windows is dark.
+- Ampify's dialogs are light under a light theme, even when Windows is dark, and follow a change of theme while open.
 - The small grey texts of Ampify's settings and pages are easier to read.
 - Going from one Ampify page to another in the sidebar no longer piles their names up at the top.
 - With the playback bar at the bottom, the buttons on the right take no more room than the song on the left. The last ones

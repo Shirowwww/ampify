@@ -9,7 +9,7 @@
 # In a console that shows colours, the steps appear in Ampify's colours with a live progress bar; through a pipe, in a
 # file or with NO_COLOR set, the output stays plain text.
 #
-# To install a given version instead of the latest: $env:AMPIFY_VERSION = '1.9.8' before the line above.
+# To install a given version instead of the latest: $env:AMPIFY_VERSION = '2.0.0' before the line above.
 
 $script:Esc = [char]27
 $script:Styled = (-not [Console]::IsOutputRedirected) -and (-not $env:NO_COLOR) -and $Host.UI.SupportsVirtualTerminal

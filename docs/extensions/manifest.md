@@ -64,7 +64,7 @@ subfolder, `../` or leading dot). Subfolders may hold files that `main` imports.
 
 ## Settings
 
-Extensions, themes and snippets can declare up to 24 settings (16 before Ampify 1.9.9). They show in Ampify's settings and on the element's page
+Extensions, themes and snippets can declare up to 24 settings (16 before Ampify 2.0.0). They show in Ampify's settings and on the element's page
 in the Marketplace, with a search over labels and descriptions.
 
 ```json

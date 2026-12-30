@@ -9,7 +9,7 @@ Installez Ampify, ouvrez Apple Music comme d'habitude et choisissez un thème da
 détaillée est en anglais.
 
 Il vous faut Windows 10 ou 11 (x64) et Apple Music installé depuis le Microsoft Store, connecté à votre compte. Ampify
-ne demande jamais votre identifiant Apple et ne modifie jamais les fichiers d'Apple Music.
+ne demande jamais votre identifiant Apple et ne modifie jamais les programmes d'Apple Music.
 
 ## Installer
 

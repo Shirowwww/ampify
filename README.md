@@ -97,14 +97,15 @@ There is more, most of it in the Marketplace inside Apple Music:
 - **Fixes for Apple Music:** songs stuck at 0:00, sound that cuts out in Lossless, blurry lyrics, a library that will
   not open after a crash.
 
-The other tabs of **Settings > Ampify** reorder the sidebar, choose Dolby Atmos or stereo for each audio output, and more.
+In **Settings > Ampify**, put the sidebar and the playback bar's buttons in your own order, choose Dolby Atmos or stereo
+for each audio output, and more.
 
 Ampify speaks English, French, German, Spanish, Portuguese, Russian, Japanese, Simplified Chinese, Italian and Korean.
 
 ## Good to know
 
-**Does it modify Apple Music?** Not its files. Ampify loads next to the app when it starts, so uninstalling it gives you
-the original back. To drop only the theme, click **Use Apple Music's look** in the Marketplace.
+**Does it modify Apple Music?** Not its programs. Ampify loads next to the app when it starts, so uninstalling it gives
+you the original back. To drop only the theme, click **Use Apple Music's look** in the Marketplace.
 
 **What happens when Apple updates the app?** Ampify keeps working when the new version's player still matches what it
 knows. When it does not, or after two failed starts, Ampify turns itself off and Apple Music opens as usual until an

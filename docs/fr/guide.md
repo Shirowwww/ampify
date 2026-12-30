@@ -86,7 +86,7 @@ synchronisée et les mises à jour d'Apple. Cider, lui, lit Apple Music avec son
 
 ## Ampify est-il sûr ?
 
-Ampify ne modifie jamais les fichiers d'Apple Music et ne touche jamais à sa protection contre la copie. Chaque élément
+Ampify ne modifie jamais les programmes d'Apple Music et ne touche jamais à sa protection contre la copie. Chaque élément
 du Marketplace a son code sur GitHub, est relu et affiche les permissions qu'il demande.
 
 Les programmes ne sont pas encore signés, Windows peut donc vous avertir : Ampify charge une bibliothèque dans Apple

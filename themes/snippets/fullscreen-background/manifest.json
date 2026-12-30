@@ -81,7 +81,7 @@
     }
   },
   "kitApi": "1.0",
-  "minAmpify": "1.9.9",
+  "minAmpify": "2.0.0",
   "preview": "preview.jpg",
   "tags": ["fullscreen", "oled"],
   "settings": [

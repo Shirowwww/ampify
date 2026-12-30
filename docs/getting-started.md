@@ -8,7 +8,7 @@ description: Install Ampify on Windows, pick a theme for Apple Music, add extens
 Install Ampify, open Apple Music as usual, and pick a theme in the Marketplace.
 
 You need Windows 10 or 11 (x64), and Apple Music from the Microsoft Store, signed in. Ampify never asks for your
-Apple ID and never changes Apple Music's own files.
+Apple ID and never changes Apple Music's programs.
 
 ## Install
 

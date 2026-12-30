@@ -109,7 +109,7 @@ Once after an update, the kernel shows the release's highlights, then its `CHANG
 **All changes**, with those of the releases the person skipped. No section, no panel. The highlights, eight at most, are in `facts/whats_new.json`:
 
 ```bash
-python tools/whats_new.py new 1.9.9   # starts the file, with drafts from the top of CHANGELOG.md
+python tools/whats_new.py new 2.1.0   # starts the file, with drafts from the top of CHANGELOG.md
 python tools/whats_new.py try         # shows it in the installed Ampify: Settings > Ampify > See what's new
 python tools/whats_new.py check       # every language filled, texts that fit, known pictures
 ```

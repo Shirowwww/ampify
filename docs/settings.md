@@ -120,7 +120,8 @@ With `"reorder": true`, list every entry: the list gives the order.
 
 ## Where your files live
 
-Everything is in `%USERPROFILE%\Ampify`. Ampify never writes into Apple Music's own files.
+Everything is in `%USERPROFILE%\Ampify`. Ampify never changes Apple Music's programs. It only renames its
+licence file once it is past 10 MB ([why](troubleshooting.md#the-first-song-goes-silent-for-a-few-seconds)), and a setting turns that off.
 
 | What | Where |
 |---|---|

@@ -1,6 +1,6 @@
 """The highlights of a release (facts/whats_new.json), shown once after an update.
 
-    python tools/whats_new.py new 1.9.9     start the file of a release: English drafts from the top of CHANGELOG.md
+    python tools/whats_new.py new 2.1.0     start the file of a release: English drafts from the top of CHANGELOG.md
     python tools/whats_new.py check         every language filled, texts that fit, known pictures
     python tools/whats_new.py try           show it in the installed Ampify: Settings > Ampify > See what's new
     python tools/whats_new.py try --off     back to the highlights built into Ampify
