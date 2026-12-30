@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstddef>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -60,20 +61,28 @@ inline std::string JoinOrder(const std::vector<std::string>& keys) {
 // The new order of `current` (the indices of its items, in the order they should show): the items `wanted` names
 // take the places such items hold now, in the wanted order; the others keep their place. An entry added later (an
 // app installed after the order was chosen) so stays where Apple or Ampify puts it, and a named entry that went is
-// skipped. Two items with the same key keep their order between them.
+// skipped. Items with the same key (two playlists of one name) keep their order between them: the first takes the first
+// place `wanted` gives that key, the second the next one, any more the last.
 inline std::vector<std::size_t> UserOrder(const std::vector<std::string>& current,
                                           const std::vector<std::string>& wanted) {
     std::vector<std::size_t> order(current.size());
     std::vector<std::size_t> slots;   // the places of the named items, left to right
     std::vector<std::size_t> named;   // those items, by their rank in `wanted`
     std::vector<std::size_t> ranks;
+    std::map<std::string_view, std::size_t> last;  // the rank the last item of a key took
     for (std::size_t index = 0; index < current.size(); index++) {
         order[index] = index;
-        auto found = std::find(wanted.begin(), wanted.end(), current[index]);
-        if (found == wanted.end()) continue;
+        const auto seen = last.find(current[index]);
+        const std::size_t from = seen == last.end() ? 0 : seen->second + 1;
+        const auto found = std::find(wanted.begin() + static_cast<std::ptrdiff_t>(from), wanted.end(), current[index]);
+        if (found != wanted.end()) {
+            last[current[index]] = static_cast<std::size_t>(found - wanted.begin());
+        } else if (seen == last.end()) {
+            continue;
+        }
         slots.push_back(index);
         named.push_back(index);
-        ranks.push_back(static_cast<std::size_t>(found - wanted.begin()));
+        ranks.push_back(last[current[index]]);
     }
     std::vector<std::size_t> byRank(named.size());
     for (std::size_t i = 0; i < byRank.size(); i++) byRank[i] = i;

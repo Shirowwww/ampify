@@ -1,5 +1,6 @@
 #include "script_extension.hpp"
 
+#include <algorithm>
 #include <fstream>
 #include <sstream>
 #include <string_view>
@@ -19,6 +20,14 @@ namespace {
 
 constexpr size_t kMaxTimerDispatchesPerPump = 256;
 
+// Room for the tracks of a library of 100,000 songs, the most Apple Music keeps, and what an element makes of them.
+constexpr size_t kLibraryMemoryBytes = size_t{256} << 20;
+
+js::Limits LimitsFor(const Manifest& manifest, js::Limits limits) {
+    if (manifest.HasPermission("library.read")) limits.memoryBytes = std::max(limits.memoryBytes, kLibraryMemoryBytes);
+    return limits;
+}
+
 }  // namespace
 
 ScriptExtension::ScriptExtension(Manifest manifest, std::filesystem::path folder, Host& host, Journal& journal,
@@ -28,7 +37,7 @@ ScriptExtension::ScriptExtension(Manifest manifest, std::filesystem::path folder
       m_host(host),
       m_journal(journal),
       m_clock(clock ? std::move(clock) : [] { return std::chrono::steady_clock::now(); }),
-      m_limits(limits) {}
+      m_limits(LimitsFor(m_manifest, limits)) {}
 
 ScriptExtension::~ScriptExtension() {
     Teardown();

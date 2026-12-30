@@ -311,6 +311,31 @@ TEST_CASE(MusicDb_DecryptsLikeAppleMusic) {
 }
 #endif
 
+// A script that keeps the tracks with a copy of each, as Listening stats does, needs far more than 32 MB of heap here.
+TEST_CASE(LibraryModule_ReadsAVeryLargeLibrary) {
+    constexpr uint32_t kSongs = 100000;
+    std::vector<std::string> tracks;
+    for (uint32_t i = 0; i < kSongs; i++) {
+        const std::u16string number = u" number " + std::u16string(1, static_cast<char16_t>(u'A' + i % 26));
+        tracks.push_back(Track(i + 1, {TextBoma(0x2, u"A song title" + number), TextBoma(0x4, u"An artist" + number),
+                                       TextBoma(0x3, u"An album title" + number), NumbersBoma(kAdded, 200000),
+                                       TextBoma(0x1B, u"An artist" + number)}, 2024, 7, 1 + i / 10, 1));
+    }
+    ampify::test::ServiceFixture<> f;
+    ampify::test::ScratchDir dir("library-large");
+    f.host.libraryFile = dir / "Library.musicdb";
+    std::ofstream(f.host.libraryFile, std::ios::binary)
+        << Envelope(ZlibStored(Section(1, TrackList(tracks, kSongs))), 0);
+    auto element = f.Make("library-large", R"(
+        Ampify.library.tracks().then((tracks) => {
+            const kept = tracks.map((track) => ({ ...track }));
+            Ampify.log("read " + kept.length + ", last " + kept[kept.length - 1].persistentId);
+        }, (error) => Ampify.log("failed " + error));
+    )", "\"library.read\"");
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("read 100000, last 00000000000186A0"); }));
+}
+
 TEST_CASE(LibraryModule_ListsTracksWithThePermission) {
     ampify::test::ServiceFixture<> f;
     ampify::test::ScratchDir dir("library");

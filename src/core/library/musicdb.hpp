@@ -39,8 +39,9 @@ struct MusicDbResult {
 };
 
 // Bounds. A library of 2 000 tracks is a 1.5 MB file that decodes to 6 MB.
-inline constexpr size_t kMaxMusicDbFileBytes = 64u << 20;
-inline constexpr size_t kMaxMusicDbPlainBytes = 256u << 20;
+// Room for 100,000 songs, the most Apple Music keeps: a song takes about 800 bytes of the file and 3 KB once inflated.
+inline constexpr size_t kMaxMusicDbFileBytes = 160u << 20;
+inline constexpr size_t kMaxMusicDbPlainBytes = 512u << 20;
 inline constexpr size_t kMaxLibraryTracks = 200000;
 inline constexpr size_t kMaxLibraryTextBytes = 4096;  // a longer title, artist or album is cut
 

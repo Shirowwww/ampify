@@ -111,6 +111,8 @@ struct Open {
     bool waiting = false;  // the library file was still being read
     bool readingColors = false;  // the panel waits for its album's colours before it opens
     xaml::FrameworkElement panel{nullptr};
+    double width = 0;
+    bool widening = false;  // it is about to be made again, for another number of covers in a row
     double height = 0;
     comp::CompositionPropertySet place{nullptr};  // "Base": the panel's top at a scroll of 0
 };
@@ -184,7 +186,12 @@ std::shared_ptr<const std::vector<LibraryTrack>> LibraryTracks(bool& waiting) {
     library.loading = waiting = true;
     auto queue = winrt::Microsoft::UI::Dispatching::DispatcherQueue::GetForCurrentThread();
     std::thread([file, stamp, queue] {
-        MusicDbResult result = ReadMusicDb(file);
+        MusicDbResult result;
+        try {
+            result = ReadMusicDb(file);
+        } catch (const std::exception& failure) {  // out of memory: left to the thread, it would end Apple Music
+            result.error = failure.what();
+        }
         Library& shared = TheLibrary();
         {
             std::lock_guard done(shared.lock);
@@ -303,12 +310,18 @@ void Animate(State& state, Open& open, bool animate) {
     visual.StartAnimation(L"Opacity", fade);
 }
 
-void BuildPanel(State& state, bool animate) {
-    Open& open = state.open;
+// As wide as the covers of a full row; 0 while the grid is not laid out.
+double PanelWidth(const State& state) {
+    if (state.wrap.ActualWidth() <= 0) return 0;
     double itemWidth = 0, itemHeight = 0;
     const int columns = Columns(state, itemWidth, itemHeight);
-    if (columns == 0) return;
-    const double width = columns * itemWidth - 2 * kTileMargin;
+    return columns == 0 ? 0 : columns * itemWidth - 2 * kTileMargin;
+}
+
+void BuildPanel(State& state, bool animate) {
+    Open& open = state.open;
+    const double width = PanelWidth(state);
+    if (width <= 0) return;
     auto grid = state.grid.get();
     if (!grid) return;
     FillModel(open);
@@ -340,6 +353,7 @@ void BuildPanel(State& state, bool animate) {
     };
     xaml::FrameworkElement panel = MakeAlbumPanel(open.model, actions, grid.Foreground(), width);
     panel.Measure({static_cast<float>(width), std::numeric_limits<float>::infinity()});
+    open.width = width;
     open.height = panel.DesiredSize().Height;
     state.overlay.Children().Clear();
     state.overlay.Children().Append(panel);
@@ -406,6 +420,19 @@ void FollowRow(const controls::GridView& grid, Open& open) {
     open.rowHeight = slot.Height;
 }
 
+// The window was resized and a row holds fewer covers, or more: at its first width, the panel was cut at the right. Made
+// again once this layout is over, which WinUI allows a limited number of steps.
+void FitPanel(const controls::GridView& grid, Open& open) {
+    open.widening = true;
+    TryEnqueueUi(grid.DispatcherQueue(), [] {
+        State& state = TheState();
+        if (!state.attached || !state.open.panel) return;
+        state.open.widening = false;
+        BuildPanel(state, false);
+        Reflow();
+    });
+}
+
 // Called after each layout pass: whatever sits lower than the open album's row (tiles, and the headers of a grouped
 // grid such as Recently Added) moves down by the panel's height, the scroll range grows by as much, and the panel
 // stands under the row whatever the window's width. Places come from the layout, not from indexes: a grouped grid
@@ -417,6 +444,8 @@ void Reflow() {
     Open& open = state.open;
     if (open.index >= 0 && !SameItem(grid, open)) return Collapse();  // Apple sorted or changed the grid
     if (open.index >= 0) FollowRow(grid, open);
+    const double width = open.panel ? PanelWidth(state) : 0;
+    if (width > 0 && !open.widening && std::fabs(width - open.width) > 0.5) FitPanel(grid, open);
     const bool shown = open.index >= 0 && open.panel && open.rowHeight > 0;
     const double gap = shown ? open.height + 2 * kGap : 0;
     for (const xaml::UIElement& child : state.wrap.Children()) {

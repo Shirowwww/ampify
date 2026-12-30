@@ -67,6 +67,14 @@ TEST_CASE(UserOrder_TwoEntriesWithTheSameKeyKeepTheirOrder) {
     CHECK((UserOrder({"A", "B", "A"}, {"B", "A"}) == Order{1, 0, 2}));
 }
 
+// Two playlists may share a name: each one keeps the place it was given, not the first one's.
+TEST_CASE(UserOrder_AnOrderThatNamesAKeyTwiceGivesEachItsPlace) {
+    const Keys names{"Mix", "Rock", "Jazz", "Mix"};
+    CHECK((UserOrder(names, names) == Order{0, 1, 2, 3}));
+    CHECK((UserOrder({"A", "B", "A"}, {"A", "A", "B"}) == Order{0, 2, 1}));
+    CHECK((UserOrder({"A", "B", "A", "A"}, {"A", "B", "A"}) == Order{0, 1, 2, 3}));  // one more since: after its last
+}
+
 // apple.sidebarWidth (core/ui/sidebar_width.hpp): the width a drag of the sidebar's edge gives, and the one a stored
 // value asks for.
 TEST_CASE(SidebarWidth_ADragMovesTheEdgeWithinTheBounds) {

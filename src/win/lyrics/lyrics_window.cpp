@@ -53,6 +53,7 @@ struct Window {
     winrt::weak_ref<xaml::UIElement> host;             // what holds that scroller beside Apple's copy (ShowSharp)
     winrt::weak_ref<xaml::UIElement> footer;           // the credits after the last line
     std::vector<xaml::VisualStateGroup> groups;  // each line's group with Apple's "Current" state, by index
+    xaml::UIElement first{nullptr};  // the first line watched: another song may have as many lines
     std::vector<xaml::VisualStateGroup::CurrentStateChanged_revoker> watches;
     std::optional<double> appleTop;   // Apple's own top margin on the lines, put back when Ampify lets go
     std::optional<double> ownTop;     // the one Ampify wrote there (LyricsTopRoom)
@@ -105,6 +106,7 @@ void WatchLines(Window& state, const controls::Panel& lines) {
     state.watches.clear();
     state.groups.clear();
     state.row = 0;
+    state.first = lines.Children().Size() > 0 ? lines.Children().GetAt(0) : nullptr;
     for (const xaml::UIElement& line : lines.Children()) {
         xaml::VisualStateGroup group = CurrentGroupOf(line);
         state.groups.push_back(group);
@@ -257,7 +259,8 @@ void Apply(Window& state) {
     const bool all = before == kAllLines && after == kAllLines;
     if (all && !state.touched) return;
     auto children = lines.Children();
-    if (children.Size() != state.groups.size()) WatchLines(state, lines);
+    const bool sameLines = children.Size() == state.groups.size() && (children.Size() == 0 || children.GetAt(0) == state.first);
+    if (!sameLines) WatchLines(state, lines);
     SungLines sung;  // a duet can sing two lines at once: the first and the last of them
     for (std::size_t index = 0; index < state.groups.size(); index++) {
         if (!IsCurrent(state.groups[index])) continue;
@@ -307,6 +310,7 @@ void FollowLyricsWindow(const xaml::UIElement& root) noexcept {
             auto footer = FindNamed(scroller, apple_ui::wide::kLyricsFooter, kSearchLimit);
             state.footer = footer ? winrt::make_weak(footer.as<xaml::UIElement>()) : winrt::weak_ref<xaml::UIElement>{};
             state.groups.clear();
+            state.first = nullptr;
             state.watches.clear();
             state.appleTop.reset();
             state.ownTop.reset();
@@ -340,6 +344,7 @@ void ReleaseLyricsWindow() noexcept {
         state.scrolled.reset();
         state.watches.clear();
         state.groups.clear();
+        state.first = nullptr;
         state.appleTop.reset();
         state.ownTop.reset();
         state.lines = nullptr;

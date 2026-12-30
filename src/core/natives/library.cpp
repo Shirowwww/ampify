@@ -1,11 +1,17 @@
 // Natives of the module library (src/core/prelude/library.cpp). Permission: library.read. The library file is read
 // off the JavaScript thread (src/core/library/musicdb.*), and its answer is kept for every element of the process
-// until the file's date or size changes, since Apple Music rewrites it after each play.
+// until the file's date or size changes, since Apple Music rewrites it after each play. The tracks go to JavaScript in
+// parts: 100,000 of them are 40 MB of text, too much to hold and to parse at once.
 
 #include "library.hpp"
 
+#include <algorithm>
 #include <mutex>
+#include <span>
+#include <string>
 #include <system_error>
+#include <utility>
+#include <vector>
 
 #include "../api/bridge.hpp"
 #include "../api/module.hpp"
@@ -18,12 +24,16 @@ namespace ampify::natives {
 
 namespace {
 
+constexpr size_t kTracksPerPart = 2000;
+
 struct LibraryCache {
-    std::mutex mutex;
+    std::mutex readMutex;  // held while the file is read, so two elements do not read it twice
+    std::mutex mutex;      // held while the fields below are used: the JavaScript thread never waits for a read
     std::filesystem::path file;
     std::filesystem::file_time_type modified;
     uintmax_t size = 0;
-    std::string json;  // empty until a read succeeds
+    std::vector<std::string> parts;  // JSON arrays of kTracksPerPart tracks
+    uint32_t reading = 0;            // grows with each read of the file; 0 until one succeeds
 };
 
 LibraryCache& Cache() {
@@ -31,7 +41,7 @@ LibraryCache& Cache() {
     return cache;
 }
 
-std::string TracksJson(const std::vector<LibraryTrack>& tracks) {
+std::string TracksJson(std::span<const LibraryTrack> tracks) {
     Json::Array list;
     list.reserve(tracks.size());
     for (const LibraryTrack& t : tracks) {
@@ -55,24 +65,43 @@ std::string TracksJson(const std::vector<LibraryTrack>& tracks) {
     return Json(std::move(list)).Dump();
 }
 
-// Worker thread: status 200 and the tracks as JSON, or 0 and why.
+std::vector<std::string> PartsOf(std::span<const LibraryTrack> tracks) {
+    std::vector<std::string> parts;
+    for (size_t at = 0; at < tracks.size(); at += kTracksPerPart) {
+        parts.push_back(TracksJson(tracks.subspan(at, std::min(kTracksPerPart, tracks.size() - at))));
+    }
+    return parts;
+}
+
+HttpResponse ReadingAnswer(const LibraryCache& cache) {
+    return {200, Json(Json::Object{{"reading", Json(static_cast<double>(cache.reading))},
+                                   {"parts", Json(static_cast<double>(cache.parts.size()))}}).Dump()};
+}
+
+// Worker thread: status 200 and {"reading","parts"}, or 0 and why.
 HttpResponse ReadTracks(const std::filesystem::path& file) {
     std::error_code ec;
     std::filesystem::file_time_type modified = std::filesystem::last_write_time(file, ec);
     uintmax_t size = ec ? 0 : std::filesystem::file_size(file, ec);
     if (ec) return {0, "no Apple Music library was found"};
     LibraryCache& cache = Cache();
-    std::lock_guard<std::mutex> lock(cache.mutex);  // held while reading, so two elements do not read it twice
-    if (!cache.json.empty() && cache.file == file && cache.modified == modified && cache.size == size) {
-        return {200, cache.json};
+    std::lock_guard<std::mutex> readLock(cache.readMutex);
+    {
+        std::lock_guard<std::mutex> lock(cache.mutex);
+        if (cache.reading && cache.file == file && cache.modified == modified && cache.size == size) {
+            return ReadingAnswer(cache);
+        }
     }
     MusicDbResult result = ReadMusicDb(file);
     if (!result.error.empty()) return {0, result.error};
+    std::vector<std::string> parts = PartsOf(result.tracks);
+    std::lock_guard<std::mutex> lock(cache.mutex);
     cache.file = file;
     cache.modified = modified;
     cache.size = size;
-    cache.json = TracksJson(result.tracks);
-    return {200, cache.json};
+    cache.parts = std::move(parts);
+    cache.reading++;
+    return ReadingAnswer(cache);
 }
 
 struct LibraryNatives : ScriptBridge {
@@ -89,6 +118,21 @@ struct LibraryNatives : ScriptBridge {
             return ReadTracks(file);
         });
         return RequestStarted(ctx, id);
+    }
+
+    // native.libraryPart(reading, index): the tracks of that part as JSON text, or undefined once the library was read
+    // again since `reading`.
+    AMPIFY_NATIVE(Part) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "library.read", &failure)) return failure;
+        const double reading = Number(ctx, argc, argv, 0);
+        const double index = Number(ctx, argc, argv, 1);
+        LibraryCache& cache = Cache();
+        std::lock_guard<std::mutex> lock(cache.mutex);
+        if (reading != cache.reading || !(index >= 0 && index < static_cast<double>(cache.parts.size()))) return JS_UNDEFINED;
+        const std::string& part = cache.parts[static_cast<size_t>(index)];
+        return JS_NewStringLen(ctx, part.data(), part.size());
     }
 
     // native.libraryArtwork(persistentId): starts looking for the song's picture and returns the request's id. The
@@ -111,6 +155,7 @@ struct LibraryNatives : ScriptBridge {
 
 void DefineLibrary(api::NativeScope& scope) {
     scope.Function("libraryTracks", LibraryNatives::Tracks, 0);
+    scope.Function("libraryPart", LibraryNatives::Part, 2);
     scope.Function("libraryArtwork", LibraryNatives::Artwork, 1);
 }
 
