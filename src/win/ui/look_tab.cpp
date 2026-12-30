@@ -143,6 +143,11 @@ void LookTab::BuildAside() {
     controls::Grid::SetColumn(m_undoButton, 1);
     line.Children().Append(m_undoButton);
     m_under.Children().Append(line);
+    if (SystemUsesHighContrast()) {
+        controls::TextBlock why = MakeText(Wide(i18n::Text("look.contrast")).c_str(), "caption", false, &m_shared.probe);
+        why.TextWrapping(xaml::TextWrapping::Wrap);
+        m_under.Children().Append(why);
+    }
     m_problem = MakeText(L"", "caption", true, &m_shared.probe);
     m_problem.TextWrapping(xaml::TextWrapping::Wrap);
     m_problem.Visibility(xaml::Visibility::Collapsed);

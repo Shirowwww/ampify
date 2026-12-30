@@ -96,7 +96,9 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
         usesArtwork = usesArtwork || NamesArtwork(css);
     };
     if (!wanted.active.empty()) readCss(themeFolder);
-    for (const std::string& id : EnabledSnippets(settings, ListSnippetFolders(snippetRoot))) {
+    const std::vector<std::string> snippets =
+        m_highContrast ? std::vector<std::string>{} : EnabledSnippets(settings, ListSnippetFolders(snippetRoot));
+    for (const std::string& id : snippets) {
         inputs.snippets.push_back({id, ReadSnippetValues(settings, id)});
         readCss(snippetRoot / Utf8ToPath(id));
     }
@@ -175,6 +177,10 @@ bool ThemeWorker::KeepsLoaded(const LoadInputs& inputs) const {
 
 SessionRequest ThemeWorker::Tick(const Settings& settings, int minute) {
     ThemeSettings wanted = ReadThemeSettings(settings);
+    if (m_highContrast) {
+        wanted.active.clear();
+        wanted.accent.clear();
+    }
     LoadInputs inputs = ReadInputs(settings, wanted, minute);
     m_filesHeld = inputs.heldFiles > 0;
     if (!KeepsLoaded(inputs) && (!m_loaded || inputs != *m_loaded)) {

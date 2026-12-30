@@ -343,6 +343,13 @@ bool SystemUsesDarkMode() {
     return status == ERROR_SUCCESS && light == 0;
 }
 
+bool SystemUsesHighContrast() {
+    HIGHCONTRASTW contrast{};
+    contrast.cbSize = sizeof(contrast);
+    return SystemParametersInfoW(SPI_GETHIGHCONTRAST, sizeof(contrast), &contrast, 0) &&
+           (contrast.dwFlags & HCF_HIGHCONTRASTON) != 0;
+}
+
 int LocalMinute() {
     SYSTEMTIME now{};
     GetLocalTime(&now);

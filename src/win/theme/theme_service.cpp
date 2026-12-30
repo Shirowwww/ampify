@@ -334,10 +334,11 @@ void ThemeService::Run(HINSTANCE module) {
     std::map<std::string, std::string> lastArtwork;
     int artworkReports = 0;
     // The settings, the theme and the snippets are read again only when something in the kit moved, Windows' mode
-    // changed, a minute passed (theme.schedule) or the artwork's colours changed: not every three seconds.
+    // or contrast changed, a minute passed (theme.schedule) or the artwork's colours changed: not every three seconds.
     KitWatch kitFiles(m_kit, {"themes", "snippets"});
     bool kitMoved = true;
     std::optional<bool> lastDark;
+    bool lastContrast = false;
     int lastMinute = -1;
     theme::SessionRequest request;
 
@@ -349,6 +350,7 @@ void ThemeService::Run(HINSTANCE module) {
         }
         kitMoved = kitFiles.Moved() || kitMoved;
         const bool dark = SystemUsesDarkMode();
+        const bool contrast = SystemUsesHighContrast();
         const int minute = LocalMinute();
         bool artworkMoved = false;
         {
@@ -364,13 +366,19 @@ void ThemeService::Run(HINSTANCE module) {
                 }
             }
         }
-        if (kitMoved || artworkMoved || dark != lastDark || minute != lastMinute) {
+        if (kitMoved || artworkMoved || dark != lastDark || contrast != lastContrast || minute != lastMinute) {
             Settings settings;
             settings.Load(m_kit / kSettingsFile);
             worker.SetSystemDark(dark);
+            worker.SetHighContrast(contrast);
+            if (contrast != lastContrast) {
+                m_journal.Write(contrast ? "Themes: a Windows contrast theme is on, themes and snippets wait"
+                                         : "Themes: the Windows contrast theme is off, themes and snippets are back");
+            }
             request = worker.Tick(settings, minute);
             kitMoved = worker.FilesHeld();
             lastDark = dark;
+            lastContrast = contrast;
             lastMinute = minute;
         }
         OfferMiniPlayerTheme(request, m_journal);  // Apple's mini player, on its own thread, gets the same

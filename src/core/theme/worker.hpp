@@ -23,6 +23,7 @@ namespace ampify::theme {
 //   SetSystemDark(dark)       the Windows mode, read before each pass, for theme.scheme = auto: the value
 //                             AppsUseLightTheme of HKCU\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize
 //                             (0 means dark)
+//   SetHighContrast(on)       a Windows contrast theme, read before each pass too
 //   Tick(settings, minute)    the settings just read, and the local time in minutes from midnight (GetLocalTime),
 //                             for theme.schedule
 //
@@ -68,6 +69,10 @@ public:
 
     void SetSystemDark(bool dark) { m_systemDark = dark; }
 
+    // A Windows contrast theme is on: its colours are the ones asked for, and a theme or a snippet painted over them
+    // could not be read. Both wait, the settings untouched; the layout the user chose stays.
+    void SetHighContrast(bool on) { m_highContrast = on; }
+
     // The colours of the artwork playing (art-1...). A theme or snippet whose user.css names --art- is loaded again
     // when they change; the others are not.
     void SetArtwork(std::map<std::string, std::string> variables) { m_artwork = std::move(variables); }
@@ -88,6 +93,7 @@ private:
 
     std::filesystem::path m_kit;
     bool m_systemDark = false;
+    bool m_highContrast = false;
     std::map<std::string, std::string> m_artwork;
     std::optional<LoadInputs> m_loaded;
     bool m_filesHeld = false;

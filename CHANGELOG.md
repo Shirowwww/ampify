@@ -160,6 +160,8 @@ listening in a new way.
 
 ### Fixes
 
+- With a Windows contrast theme on, Ampify's themes and snippets step aside, so Apple Music stays readable. They come
+  back when you turn it off.
 - The names under the albums and playlists stay readable after you go back to Apple Music's own look. They turned black on the
   dark page.
 - Apple Music no longer closes when a live radio plays on an AirPlay device.

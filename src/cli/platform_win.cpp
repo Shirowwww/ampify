@@ -302,6 +302,10 @@ bool SystemUsesDarkMode() {
     return win::SystemUsesDarkMode();
 }
 
+bool SystemUsesHighContrast() {
+    return win::SystemUsesHighContrast();
+}
+
 int LocalMinute() {
     return win::LocalMinute();
 }

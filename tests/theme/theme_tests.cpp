@@ -6274,6 +6274,33 @@ TEST_CASE(Accent_WithoutAThemeAppliesTheAccentAlone) {
     std::filesystem::remove_all(kit);
 }
 
+TEST_CASE(Worker_StepsAsideUnderAWindowsContrastTheme) {
+    ampify::test::ScratchDir kit("worker-contrast");
+    WriteFile(kit / "themes" / "midnight" / "colors.ini", "[Dark]\nA = 000000\n");
+    WriteFile(kit / "themes" / "midnight" / "user.css", "Page { background: $A; }\n");
+    WriteFile(kit / "snippets" / "calm" / "user.css", "Page { opacity: 0.5; }\n");
+    WriteFile(kit / "sidebar.json", "{\"items\":[{\"name\":\"Radio\",\"hidden\":true}]}");
+    ampify::Settings settings;
+    settings.Set("theme.active", "midnight");
+    settings.Set("theme.accent", "#FA2D48");
+    settings.Set("snippets.calm.enabled", "1");
+
+    th::ThemeWorker worker(kit);
+    th::SessionRequest before = worker.Tick(settings, 600);
+    CHECK(before.theme && before.snippets.size() == 1);
+
+    worker.SetHighContrast(true);
+    th::SessionRequest contrast = worker.Tick(settings, 600);
+    CHECK(contrast.generation == before.generation + 1);
+    CHECK(!contrast.theme && contrast.themeId.empty());  // the accent waits too
+    CHECK(contrast.snippets.empty());
+    CHECK(contrast.layout && contrast.layout->assignments.size() == 1);  // the order of the sidebar is no colour
+
+    worker.SetHighContrast(false);
+    th::SessionRequest back = worker.Tick(settings, 600);
+    CHECK(back.theme && back.themeId == "midnight" && back.snippets.size() == 1);
+}
+
 TEST_CASE(Worker_ReloadsOnlyWhenSomethingChanges) {
     ampify::test::ScratchDir kit("worker");
     WriteFile(kit / "themes" / "midnight" / "colors.ini", "[Light]\nA = FFFFFF\n\n[Dark]\nA = 000000\n");

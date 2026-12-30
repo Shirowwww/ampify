@@ -525,6 +525,28 @@ void DiscoverWindows(UiService::Shared& shared) {
     for (const auto& context : toRefresh) QueueRefresh(shared.weak_from_this(), context);
 }
 
+void RefreshMainWindows(UiService::Shared& shared) {
+    std::vector<std::shared_ptr<WindowContext>> windows;
+    {
+        std::lock_guard<std::mutex> lock(shared.mutex);
+        windows = shared.windows;
+    }
+    for (const auto& context : windows) {
+        if (context->role == WindowRole::Main) QueueRefresh(shared.weak_from_this(), context);
+    }
+}
+
+// The Look tab says why no theme shows under a Windows contrast theme: built again as one comes or goes.
+void FollowContrast(UiService::Shared& shared, bool& shown) {
+    const bool contrast = SystemUsesHighContrast();
+    if (std::exchange(shown, contrast) == contrast) return;
+    {
+        std::lock_guard<std::mutex> lock(shared.mutex);
+        shared.cardStale = true;
+    }
+    RefreshMainWindows(shared);
+}
+
 // Reads the Apple Music part of the Ampify page again when settings.txt changed: the notification rule applies at
 // once, the player mode at the next opening of the full-screen player.
 void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::file_time_type>& stamp) {
@@ -546,7 +568,6 @@ void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::f
     const bool entryMoved = shared.entryInHeader.exchange(inHeader) != inHeader;
 
     std::string active = uirender::ActiveThemeId(shared.kit);
-    std::vector<std::shared_ptr<WindowContext>> windows;
     {
         std::lock_guard<std::mutex> lock(shared.mutex);
         bool themeChanged = active != shared.cardTheme;
@@ -556,11 +577,8 @@ void ReadAppleTweaks(UiService::Shared& shared, std::optional<std::filesystem::f
             shared.cardTheme = active;
             shared.cardStale = true;
         }
-        windows = shared.windows;
     }
-    for (const auto& context : windows) {
-        if (context->role == WindowRole::Main) QueueRefresh(shared.weak_from_this(), context);
-    }
+    RefreshMainWindows(shared);
 }
 
 // The accent text colour as the window holds it now. Ampify's lit buttons take the brush the key held when they were
@@ -652,6 +670,7 @@ void UiService::Run() {
     auto nextTweaks = nextDiscovery;
     uirender::ReadingBudget budget(nextDiscovery);
     std::optional<std::filesystem::file_time_type> tweaksStamp;
+    bool contrast = SystemUsesHighContrast();
     while (m_shared->running) {
         MSG message{};
         while (PeekMessageW(&message, nullptr, 0, 0, PM_REMOVE)) {
@@ -666,6 +685,7 @@ void UiService::Run() {
             }
             if (now >= nextTweaks) {
                 ReadAppleTweaks(*m_shared, tweaksStamp);
+                FollowContrast(*m_shared, contrast);
                 // Nobody sees the lit buttons: the interface thread is not woken for them, the next second seen redraws.
                 if (InterfacePresence().Seen()) QueueAccentCheck(m_shared);
                 nextTweaks = now + kTweaksPoll;

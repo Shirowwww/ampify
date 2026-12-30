@@ -181,6 +181,9 @@ int CmdDoctor(Context& ctx) {
     } else {
         ok("active.txt up to date");
     }
+    if (platform::SystemUsesHighContrast()) {
+        info("a Windows contrast theme is on: themes and snippets come back when it is turned off");
+    }
 
     ampify::SafeMode safeMode(ctx.kit.SafeModeState());
     if (safeMode.IsActive()) {

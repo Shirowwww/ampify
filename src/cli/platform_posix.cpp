@@ -180,6 +180,8 @@ std::string UserLocale() {
 
 bool SystemUsesDarkMode() { return false; }
 
+bool SystemUsesHighContrast() { return false; }
+
 int LocalMinute() { return 0; }
 
 void ShowNotice(const std::string&, const std::string&) {}

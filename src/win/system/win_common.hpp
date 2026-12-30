@@ -117,6 +117,9 @@ std::string UserLocaleName();
 // The kernel picks the scheme with it and the command line tells the Marketplace the same one.
 bool SystemUsesDarkMode();
 
+// One of Windows' contrast themes is on (Settings > Accessibility > Contrast themes).
+bool SystemUsesHighContrast();
+
 // Local time in minutes from midnight, for theme.schedule.
 int LocalMinute();
 

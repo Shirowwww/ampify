@@ -19,6 +19,10 @@ Apple Music opens with its own look, and a notification said that Ampify is off.
 No notification? Run `ampify apply`, then restart Apple Music. If a theme or an extension makes Apple Music close,
 turn off the last one you added.
 
+**Only the theme is missing?** Look at **Settings > Accessibility > Contrast themes** in Windows. While a contrast theme
+is on, Ampify leaves its colors to Windows so that everything stays readable. Your theme and snippets come back when you
+turn it off.
+
 ## Windows or an antivirus blocks Ampify
 
 Ampify is not code-signed yet, and it loads a library into Apple Music. Some malware does that too, so a scanner can

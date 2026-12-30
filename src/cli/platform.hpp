@@ -125,6 +125,9 @@ std::string UserLocale();
 bool SystemUsesDarkMode();
 int LocalMinute();
 
+// A Windows contrast theme is on: the kernel then puts no theme or snippet on. Never where there is no such thing.
+bool SystemUsesHighContrast();
+
 // A notification of a few seconds near the clock (a balloon of a notification area icon that goes away after it).
 // Nothing on systems without one.
 void ShowNotice(const std::string& title, const std::string& text);
