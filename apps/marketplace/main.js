@@ -2020,9 +2020,9 @@ function useMarket(onItemPage) {
     let seen = Ampify.activeTheme();
     const timer = setInterval(() => {
       const now = Ampify.activeTheme();
-      if (now === seen) return;
+      if (now === seen || waiting > 0) return;  // looked at again once the action is over
       seen = now;
-      if (waiting === 0 && lastState && (now || "") !== themeOf(lastState)) refresh(false);
+      if (lastState && (now || "") !== themeOf(lastState)) refresh(false);
     }, THEME_EVERY_MS);
     return () => clearInterval(timer);
   }, []);

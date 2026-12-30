@@ -3842,6 +3842,29 @@ const updatable = (failures = {}) => fakeMarketplace({ failures,
   installed: [marketCopy("alpha", "extension", [], { enabled: true }), marketCopy("beta", "snippet"),
               marketCopy("gamma", "extension"), marketCopy("delta", "extension")] });
 
+test("the Marketplace shows a theme that changed elsewhere while an action was ending", async () => {
+  const { world, page } = updatable();
+  await settle();
+  buttonIn(page.tree, "Installed").onClick();
+  world.held = [];
+  buttonIn(cardOf(page, "Alpha"), "Update").onClick();
+  await settle();
+  const held = world.held;
+  held.shift().end();
+  await settle();
+  assert.equal(held.length, 1, "the state is being read, with the theme from before");
+  const tick = async () => { [...world.everyFew.values()].forEach((fn) => fn()); await settle(); };
+  Object.assign(world.state, { theme: "glass" });
+  world.kernelTheme = "glass";
+  await tick();
+  world.held = null;
+  held.shift().end();
+  await settle();
+  const read = world.readings;
+  await tick();
+  assert.equal(world.readings, read + 1);
+});
+
 test("Update all updates one after the other and leaves out what asks for a new permission", async () => {
   const { world, page } = updatable();
   await settle();
