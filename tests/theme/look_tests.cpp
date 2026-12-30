@@ -244,6 +244,11 @@ TEST_CASE(LookChanges_AChangeMadeElsewhereIsLeftAlone) {
     file.Set(std::string(ampify::kPlaybarKey), "top");
     changes.Follow(file);
     CHECK(changes.Waiting().empty());
+
+    // The next choice is one of its own: it was dropped with the old ones.
+    changes.Choose(file, {{ampify::kPlaybarKey, "bottom"}});
+    changes.Follow(file);
+    CHECK((changes.Take() == th::SettingsChange{{ampify::kPlaybarKey, "bottom"}}));
 }
 
 TEST_CASE(Look_APaintedColourIsReadOutOfAnyValue) {

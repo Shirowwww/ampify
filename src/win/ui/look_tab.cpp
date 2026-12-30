@@ -56,10 +56,14 @@ struct Written {
     std::string error;
 };
 
-// Writes what was chosen and waits, if anything does.
-Written WriteWaiting(UiService::Shared& shared) {
+void FollowDisk(UiService::Shared& shared) {
     Settings disk;
     if (disk.Load(shared.kit / kSettingsFile)) shared.lookChanges.Follow(disk);
+}
+
+// Writes what was chosen and waits, if anything does.
+Written WriteWaiting(UiService::Shared& shared) {
+    FollowDisk(shared);
     const theme::SettingsChange change = shared.lookChanges.Take();
     if (change.empty()) return {};
     Written written;
@@ -397,6 +401,7 @@ void LookTab::Rest() {
 }
 
 void LookTab::Choose(const theme::SettingsChange& change, const std::string& name) {
+    FollowDisk(m_shared);  // before the choice: at its writing, a setting changed elsewhere since the last one would drop it
     const Settings now = Now();
     if (!theme::Changes(now, change)) return;
     m_shared.lookChanges.Choose(now, change);
@@ -413,8 +418,7 @@ void LookTab::ShowTaken() {
 }
 
 void LookTab::Undo() {
-    Settings disk;
-    if (disk.Load(m_shared.kit / kSettingsFile)) m_shared.lookChanges.Follow(disk);
+    FollowDisk(m_shared);
     if (m_shared.lookChanges.CanUndo()) m_shared.lookChanges.Undo();
     ShowTaken();
 }
