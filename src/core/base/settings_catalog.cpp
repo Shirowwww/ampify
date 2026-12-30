@@ -108,8 +108,8 @@ const std::vector<KitSetting>& Fixed() {
         Choice(kFreezeLogKey, "tweaks.watchdog", "tweaks.watchdogHelp", {{"on", "ui.on"}, {"off", "ui.off"}}),
         Choice(kOrphanAgentKey, "tweaks.orphan", "tweaks.orphanHelp",
                     {{"on", "tweaks.orphan.on"}, {"off", "ui.off"}}),
-        Choice(kLicenceFileKey, "tweaks.licence", "tweaks.licenceHelp",
-                    {{"on", "tweaks.licence.on"}, {"off", "ui.off"}}),
+        Since(Choice(kLicenceFileKey, "tweaks.licence", "tweaks.licenceHelp",
+                    {{"on", "tweaks.licence.on"}, {"off", "ui.off"}}), "2.0.0"),
         Choice(kSongRoomKey, "tweaks.songRoom", "tweaks.songRoomHelp",
                     {{"theme", "tweaks.songRoom.theme"},
                      {"wider", "tweaks.songRoom.wider"},
@@ -250,7 +250,12 @@ std::string ActiveThemeId(const Settings& settings) {
 
 bool IsSecretSetting(std::string_view key) {
     const KitSetting* row = FindKitSetting(key);
-    return row && row->secret;
+    if (row && row->secret) return true;
+    if (!key.starts_with("extensions.")) return false;
+    std::string name = ToLowerAscii(key.substr(key.rfind('.') + 1));
+    std::erase_if(name, [](char c) { return c == '_' || c == '-'; });
+    constexpr std::string_view kEndings[] = {"apikey", "secret", "sessionkey", "session", "token", "password"};
+    return std::any_of(std::begin(kEndings), std::end(kEndings), [&](std::string_view end) { return name.ends_with(end); });
 }
 
 bool FillDerivedSettings(Settings& settings, std::string_view key) {

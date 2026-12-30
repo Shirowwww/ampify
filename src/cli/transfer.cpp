@@ -74,7 +74,7 @@ void ForEachLine(std::string_view text, Visit visit) {
     }
 }
 
-// settings.txt without its secret keys (remote.token): they stay on this computer, out of exports and profiles.
+// settings.txt without its secret keys (IsSecretSetting): they stay on this computer, out of exports and profiles.
 std::string WithoutSecrets(std::string_view text) {
     std::string kept;
     ForEachLine(text, [&kept](std::string_view line) {
@@ -89,11 +89,10 @@ std::string WithSecretsOf(std::string text, const Settings& current) {
     std::set<std::string> present;
     ForEachLine(text, [&present](std::string_view line) { present.insert(KeyOfLine(line)); });
     std::string lineEnd = text.find("\r\n") != std::string::npos ? "\r\n" : "\n";
-    for (const KitSetting& row : FixedKitSettings()) {
-        std::optional<std::string> value = current.Get(std::string(row.key));
-        if (!row.secret || !value || present.count(std::string(row.key))) continue;
+    for (const auto& [key, value] : current.Values()) {
+        if (!IsSecretSetting(key) || present.count(key)) continue;
         if (!text.empty() && text.back() != '\n') text += lineEnd;
-        text += std::string(row.key) + " = " + *value + lineEnd;
+        text += key + " = " + value + lineEnd;
     }
     return text;
 }

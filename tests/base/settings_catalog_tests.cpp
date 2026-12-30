@@ -154,6 +154,16 @@ TEST_CASE(SettingsCatalog_TurningTheRemoteOnCreatesItsSecretTokenOnce) {
     CHECK(ampify::IsSecretSetting("remote.token") && !ampify::IsSecretSetting("remote.port"));
 }
 
+TEST_CASE(SettingsCatalog_WhatAnExtensionSignsInWithIsSecret) {
+    for (const char* key : {"apiKey", "apiSecret", "sessionKey", "session_key", "token", "webToken"}) {
+        CHECK(ampify::IsSecretSetting(std::string("extensions.scrobbler.") + key));
+    }
+    for (const char* key : {"extensions.keyboard-skip.nextKey", "extensions.scrobbler.enabled", "extensions.token-list.columns",
+                            "snippets.album-colors.reach", "theme.active"}) {
+        CHECK(!ampify::IsSecretSetting(key));
+    }
+}
+
 TEST_CASE(SettingsCatalog_TogglesFallBackToTheDefaultTheirRowShows) {
     Settings settings;
     for (const KitSetting& row : ampify::FixedKitSettings()) {

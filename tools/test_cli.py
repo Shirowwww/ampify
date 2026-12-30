@@ -1731,16 +1731,17 @@ class Transfer(AmpifyTestCase):
         self.assertEqual(self.ampify("profile", "delete", "work").returncode, 0)
         self.assertIn("No profile", self.ampify("profile", "list").stdout)
 
-    def test_the_remote_token_stays_out_of_profiles_and_exports(self):
+    def test_tokens_and_keys_stay_out_of_profiles_and_exports(self):
         token = "t0k3n" * 8
-        self.write_settings("remote.enabled = 1", "remote.token = " + token)
+        self.write_settings("remote.enabled = 1", "remote.token = " + token, "extensions.scrobbler.apiSecret = " + token)
         self.assertEqual(self.ampify("profile", "save", "home").returncode, 0)
         with open(os.path.join(self.kit, "profiles", "home", "settings.txt"), encoding="utf-8") as handle:
             profile = handle.read()
         self.assertIn("remote.enabled", profile)
-        self.assertNotIn("remote.token", profile)
+        self.assertNotIn(token, profile)
         self.assertEqual(self.ampify("profile", "use", "home").returncode, 0)
         self.assertIn("remote.token = " + token, self.settings_text())
+        self.assertIn("extensions.scrobbler.apiSecret = " + token, self.settings_text())
 
         out = self.export_one("demo-secret")
         with zipfile.ZipFile(out) as bundle:
@@ -1749,6 +1750,7 @@ class Transfer(AmpifyTestCase):
         self.assertNotIn(token, exported)
         self.assertEqual(self.ampify("import", out, "--yes").returncode, 0)
         self.assertIn("remote.token = " + token, self.settings_text())
+        self.assertIn("extensions.scrobbler.apiSecret = " + token, self.settings_text())
 
     def test_profile_name_and_missing_profile_are_refused(self):
         self.assertEqual(self.ampify("profile", "save", "Pas Bon").returncode, 1)
