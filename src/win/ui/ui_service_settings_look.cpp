@@ -288,7 +288,7 @@ bool FillVariants(UiService::Shared& shared, const std::shared_ptr<LookTab>& tab
 void FillIdeas(UiService::Shared& shared, const std::shared_ptr<LookTab>& tab, const controls::Panel& host) {
     host.Children().Clear();
     std::vector<Option> options;
-    for (const theme::LookIdea& idea : theme::LookIdeas(shared.kit, tab->Now(), SystemUsesDarkMode(), kIdeas)) {
+    for (const theme::LookIdea& idea : theme::LookIdeas(*tab->Reading(), tab->Now(), kIdeas)) {
         const std::string name = i18n::Text(idea.textKey);
         std::shared_ptr<LookScene> scene = TileScene();
         options.push_back(MakeTile(idea.textKey, name, name, SceneTile(scene), false));
@@ -329,6 +329,7 @@ std::string FillThemeSettings(UiService::Shared& shared, const std::shared_ptr<S
 
 void FillLook(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, const LookHosts& hosts) {
     if (!nav || !nav->look || hosts.themeRow >= nav->rows.size() || hosts.snippetRow >= nav->rows.size()) return;
+    const std::shared_ptr<theme::LookReader> reading = nav->look->Reading();
     const std::string name = FillThemeSettings(shared, nav, hosts);
     const bool several = FillVariants(shared, nav->look, hosts.variants);
     nav->rows[hosts.variantRow].text = several ? settings_panel::SettingText{i18n::Text("look.variant"), ""} : settings_panel::SettingText{};
@@ -345,7 +346,6 @@ void FillLook(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav
         nav->rows[hosts.snippetRow].folds.back().divider = divider;
     }
     ShowSettingsState(shared, *nav, false);
-    RefreshReach(shared);  // the tab's own rings and pictures too
 }
 
 // The drawings of the layout: a window in a few strokes, in the colours of the page's own texts.
@@ -393,7 +393,8 @@ std::wstring GapDrawing(double gap) {
 struct DrawnValue {
     const char* value;
     const char* labelKey;  // short, under the drawing; the choice's own text is its name
-    std::function<std::wstring(const theme::Look&)> drawing;
+    std::wstring drawing;
+    std::wstring (*ofTheme)(const theme::Look&) = nullptr;  // instead: what the theme in use does
 };
 
 // A choice of the layout as a row of drawings. The one that leaves it to the theme draws what the theme in use does.
@@ -418,13 +419,17 @@ void AddDrawnRow(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
         controls::Border host;
         options.push_back(MakeTile(choice.key + "_" + value.value, name, i18n::Text(value.labelKey), host, true));
         options.back().change = {{choice.key, value.value}};
-        auto drawn = std::make_shared<std::wstring>();
-        options.back().draw = [host, drawn, drawing = value.drawing](const theme::Look& look) {
-            std::wstring inside = drawing(look);
-            if (inside == *drawn) return;
-            host.Child(Drawing(inside));
-            *drawn = std::move(inside);
-        };
+        if (!value.ofTheme) {
+            host.Child(Drawing(value.drawing));
+        } else {
+            auto drawn = std::make_shared<std::wstring>();
+            options.back().draw = [host, drawn, drawing = value.ofTheme](const theme::Look& look) {
+                std::wstring inside = drawing(look);
+                if (inside == *drawn) return;
+                host.Child(Drawing(inside));
+                *drawn = std::move(inside);
+            };
+        }
         text.description += " " + name;
     }
     xaml::FrameworkElement tiles = TileGrid(options, static_cast<int>(options.size()), least);
@@ -451,29 +456,25 @@ void AddDrawnRow(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
 void AddLayoutRows(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav, const controls::StackPanel& rows) {
     using theme::BarPlace;
     using theme::Look;
-    const auto bar = [](BarPlace place) { return [place](const Look&) { return BarDrawing(place); }; };
-    const auto corner = [](double radius) { return [radius](const Look&) { return CornerDrawing(radius); }; };
-    const auto gap = [](double pixels) { return [pixels](const Look&) { return GapDrawing(pixels); }; };
-    const auto sidebar = [](bool folded) { return [folded](const Look&) { return SidebarDrawing(folded); }; };
     AddDrawnRow(shared, nav, rows, uirender::PlaybarChoice(shared.kit),
-                {{"theme", "look.asTheme", [](const Look& look) { return BarDrawing(look.place); }},
-                 {"top", "look.top", bar(BarPlace::Top)},
-                 {"bottom", "look.bottom", bar(BarPlace::Bottom)},
-                 {"centred", "look.centred", bar(BarPlace::Centred)}}, 84);
+                {{"theme", "look.asTheme", {}, [](const Look& look) { return BarDrawing(look.place); }},
+                 {"top", "look.top", BarDrawing(BarPlace::Top)},
+                 {"bottom", "look.bottom", BarDrawing(BarPlace::Bottom)},
+                 {"centred", "look.centred", BarDrawing(BarPlace::Centred)}}, 84);
     AddDrawnRow(shared, nav, rows, uirender::SidebarChoice(shared.kit),
-                {{"open", "look.open", sidebar(false)}, {"hover", "look.folded", sidebar(true)}}, 84);
+                {{"open", "look.open", SidebarDrawing(false)}, {"hover", "look.folded", SidebarDrawing(true)}}, 84);
     AddDrawnRow(shared, nav, rows, uirender::PanelCornersChoice(shared.kit),
-                {{"theme", "look.asTheme", [](const Look& look) { return CornerDrawing(look.corner); }},
-                 {"square", "tweaks.panelCorners.square", corner(0)},
-                 {"slight", "tweaks.panelCorners.slight", corner(8)},
-                 {"round", "tweaks.panelCorners.round", corner(16)},
-                 {"rounder", "tweaks.panelCorners.rounder", corner(24)}}, 76);
+                {{"theme", "look.asTheme", {}, [](const Look& look) { return CornerDrawing(look.corner); }},
+                 {"square", "tweaks.panelCorners.square", CornerDrawing(0)},
+                 {"slight", "tweaks.panelCorners.slight", CornerDrawing(8)},
+                 {"round", "tweaks.panelCorners.round", CornerDrawing(16)},
+                 {"rounder", "tweaks.panelCorners.rounder", CornerDrawing(24)}}, 76);
     AddDrawnRow(shared, nav, rows, uirender::PanelGapChoice(shared.kit),
-                {{"theme", "look.asTheme", [](const Look& look) { return GapDrawing(look.gap); }},
-                 {"none", "tweaks.panelGap.none", gap(0)},
-                 {"small", "tweaks.panelGap.small", gap(6)},
-                 {"medium", "tweaks.panelGap.medium", gap(12)},
-                 {"large", "tweaks.panelGap.large", gap(20)}}, 76);
+                {{"theme", "look.asTheme", {}, [](const Look& look) { return GapDrawing(look.gap); }},
+                 {"none", "tweaks.panelGap.none", GapDrawing(0)},
+                 {"small", "tweaks.panelGap.small", GapDrawing(6)},
+                 {"medium", "tweaks.panelGap.medium", GapDrawing(12)},
+                 {"large", "tweaks.panelGap.large", GapDrawing(20)}}, 76);
     AddTweakRow(shared, *nav, rows, uirender::SongRoomChoice(shared.kit));
     AddTweakRow(shared, *nav, rows, uirender::SidebarSelectionChoice(shared.kit));
 }
@@ -659,7 +660,12 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     auto hosts = std::make_shared<LookHosts>();
     UiService::Shared* owner = &shared;
     std::weak_ptr<SettingsNav> weak = nav;
-    auto look = std::make_shared<LookTab>(shared, [owner, weak, hosts] { FillLook(*owner, weak.lock(), *hosts); });
+    auto look = std::make_shared<LookTab>(shared, [owner, weak, hosts] {
+        const std::shared_ptr<SettingsNav> live = weak.lock();
+        const auto reading = live && live->look ? live->look->Reading() : nullptr;
+        FillLook(*owner, live, *hosts);
+        RefreshReach(*owner);  // the tab's own rings and pictures too
+    });
     nav->look = look;
     pane.Children().Append(look->Lay(groups));
     nav->panes.back().groups = groups;

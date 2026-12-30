@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "../core/base/text_util.hpp"
+#include "zip_reader.hpp"
 
 namespace ampify::platform {
 
@@ -60,6 +61,10 @@ std::filesystem::path TemporaryFile(const std::string& stem) {
 }
 
 bool ListZip(const std::filesystem::path& archive, std::vector<std::string>& entries, std::string& error) {
+    if (const std::optional<std::vector<cli::StoredEntry>> stored = cli::ReadStoredZip(archive)) {
+        for (const cli::StoredEntry& entry : *stored) entries.push_back(entry.name);
+        return true;
+    }
     std::filesystem::path listing = TemporaryFile("ampify-list");
     std::vector<std::string> command(std::begin(kZipLister), std::end(kZipLister));
 #ifdef _WIN32
@@ -82,6 +87,9 @@ bool ListZip(const std::filesystem::path& archive, std::vector<std::string>& ent
 }
 
 bool ExtractZip(const std::filesystem::path& archive, const std::filesystem::path& destination, std::string& error) {
+    if (const std::optional<std::vector<cli::StoredEntry>> stored = cli::ReadStoredZip(archive)) {
+        return cli::UnpackStoredZip(archive, *stored, destination, error);
+    }
     std::vector<std::string> command;
     for (const char* part : kZipExtractor) command.emplace_back(part);
 #ifdef _WIN32

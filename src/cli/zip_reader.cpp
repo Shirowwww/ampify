@@ -5,6 +5,7 @@
 #include <system_error>
 
 #include "../core/base/text_util.hpp"
+#include "archive.hpp"
 #include "zip_writer.hpp"
 
 namespace ampify::cli {
@@ -15,6 +16,8 @@ constexpr std::uint32_t kLocalSignature = 0x04034B50;
 constexpr std::uint32_t kCentralSignature = 0x02014B50;
 constexpr std::uint32_t kEndSignature = 0x06054B50;
 constexpr std::uint32_t kUtf8Names = 0x0800;
+constexpr std::uint32_t kFileType = 0170000;  // of a Unix mode
+constexpr std::uint32_t kRegularFile = 0100000;
 constexpr std::size_t kLocalSize = 30;
 constexpr std::size_t kCentralSize = 46;
 constexpr std::size_t kEndSize = 22;
@@ -40,7 +43,8 @@ std::optional<StoredEntry> NextEntry(std::string_view directory, std::size_t& at
     const std::string_view head = directory.substr(at, kCentralSize);
     const std::uint32_t nameSize = Get(head, 28, 2);
     const bool stored = Get(head, 8, 2) == kUtf8Names && Get(head, 10, 2) == 0 && Get(head, 20, 4) == Get(head, 24, 4);
-    const bool plain = Get(head, 30, 2) == 0 && Get(head, 32, 2) == 0;  // no extra field, no comment
+    const bool regular = (Get(head, 38, 4) >> 16 & kFileType) == kRegularFile;  // not a link
+    const bool plain = regular && Get(head, 30, 2) == 0 && Get(head, 32, 2) == 0;  // no extra field, no comment
     if (!stored || !plain || directory.size() - at - kCentralSize < nameSize) return std::nullopt;
     StoredEntry entry{std::string(directory.substr(at + kCentralSize, nameSize)), Get(head, 16, 4), Get(head, 24, 4), Get(head, 42, 4)};
     at += kCentralSize + nameSize;
@@ -92,6 +96,11 @@ bool UnpackStoredZip(const std::filesystem::path& archive, const std::vector<Sto
     std::error_code ec;
     const std::filesystem::path root = std::filesystem::absolute(folder, ec);
     for (const StoredEntry& entry : entries) {
+        std::string reason;
+        if (!IsSafeArchiveEntry(entry.name, reason)) {
+            error = "archive refused: " + reason;
+            return false;
+        }
         const std::filesystem::path target = (root / Utf8ToPath(entry.name)).make_preferred();
         // "nul", or a name that ends in a dot or a space.
         if (std::filesystem::absolute(target, ec) != target || std::filesystem::exists(target, ec)) {

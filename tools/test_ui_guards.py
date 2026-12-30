@@ -165,6 +165,16 @@ class AChoiceOutlivesItsPage(unittest.TestCase):
         self.assertLess(made.index("WriteWaiting(shared)"), made.index("BuildAside()"))
 
 
+class AHeldKeyWritesOnce(unittest.TestCase):
+    def test_an_arrow_of_the_order_board_is_told_once_let_go(self):
+        # Each repeat of a held arrow wrote settings.txt, some thirty times a second.
+        text = dict((os.path.basename(path), text) for path, text in sources())["order_board.cpp"]
+        self.assertNotIn("m_moved(", body_at(text, text.index("{", text.index("bool OrderBoard::Key(")) + 1))
+        self.assertIn("m_moved(", body_at(text, text.index("{", text.index("void OrderBoard::Settle(")) + 1))
+        for event in ("UIElement::KeyUpEvent()", "button.LostFocus("):
+            self.assertIn("board.Settle();", text[text.index(event):][:400])
+
+
 class AnAppPageStaysOverApples(unittest.TestCase):
     def test_the_sidebar_is_cleared_before_its_clicks_are_watched(self):
         # Clearing it lets out the ItemInvoked of a click on the page already open, which closed the page just opened.

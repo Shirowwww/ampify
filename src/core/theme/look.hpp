@@ -6,6 +6,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "../base/settings.hpp"
@@ -59,6 +60,22 @@ inline constexpr std::array<Argb, 3> kSceneCover = {Argb{255, 0xF2, 0xA6, 0x5A},
 
 Look ReadLook(const std::filesystem::path& kit, const Settings& settings, bool systemDark, int minute = 0);
 
+// ReadLook for one refresh of the page, which asks for some twenty looks and for the same few again and again: each is
+// read from the theme once (4 to 5 ms). Never kept for the next refresh, which would miss a file edited meanwhile.
+class LookReader {
+public:
+    LookReader(std::filesystem::path kit, bool systemDark, int minute = 0)
+        : m_kit(std::move(kit)), m_systemDark(systemDark), m_minute(minute) {}
+
+    Look Read(const Settings& settings);
+
+private:
+    std::filesystem::path m_kit;
+    bool m_systemDark;
+    int m_minute;
+    std::map<std::vector<std::string>, Look> m_looks;  // by the settings a look is read from
+};
+
 // The colour a value of a theme paints over `under`: a plain colour, the tint of acrylic(...) or liquid-glass(...) at
 // its opacity, the first stop of a gradient. Nothing for `transparent`, an image or the artwork.
 std::optional<Argb> PaintedColour(std::string_view value, Argb under);
@@ -91,7 +108,6 @@ struct LookIdea {
     SettingsChange change;
 };
 // At most `most` ideas that would change what the window looks like now, the most telling first.
-std::vector<LookIdea> LookIdeas(const std::filesystem::path& kit, const Settings& settings, bool systemDark,
-                                std::size_t most);
+std::vector<LookIdea> LookIdeas(LookReader& reader, const Settings& settings, std::size_t most);
 
 }  // namespace ampify::theme

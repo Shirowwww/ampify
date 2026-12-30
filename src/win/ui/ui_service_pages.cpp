@@ -154,6 +154,14 @@ void WatchPopupClose(UiService::Shared& shared, const std::shared_ptr<WindowCont
     });
 }
 
+// A ContentDialog is open over this window's content, Apple Music's own (signing in) or one of ours.
+bool ShowsDialog(const xaml::XamlRoot& root) {
+    for (const auto& popup : media::VisualTreeHelper::GetOpenPopupsForXamlRoot(root)) {
+        if (popup.Child().try_as<controls::ContentDialog>()) return true;
+    }
+    return false;
+}
+
 void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>& context,
                 const xaml::DependencyObject& content, const Surface& surface) {
     MountedSurface& mounted = context->surfaces[surface.key];
@@ -183,6 +191,7 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
     if (context->role == WindowRole::Main) {
         if (xaml::UIElement player = ShownPlayerContent()) xamlRoot = player.XamlRoot();
     }
+    if (ShowsDialog(xamlRoot)) return;  // made for nothing, it would be refused: tried again on the next refresh
 
     uirender::PatchStats stats;
     controls::ContentDialog dialog{nullptr};

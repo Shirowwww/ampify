@@ -47,6 +47,8 @@ public:
     // settings.txt with what was clicked and is still to be written.
     Settings Now() const;
     theme::Look LookWith(const theme::SettingsChange& change) const;
+    // What LookWith reads the themes with, shared by all who hold it: held for one refresh, never longer (LookReader).
+    std::shared_ptr<theme::LookReader> Reading() const;
 
 private:
     void BuildAside();
@@ -68,6 +70,7 @@ private:
     UiService::Shared& m_shared;
     std::function<void()> m_themeChanged;
     std::map<std::string, Question> m_questions;
+    mutable std::weak_ptr<theme::LookReader> m_reader;
     std::shared_ptr<LookScene> m_scene;
     controls::Grid m_aside{nullptr};
     controls::StackPanel m_under{nullptr};  // what stands under the scene, beside it in a narrow page

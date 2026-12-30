@@ -8,6 +8,7 @@
 #include <array>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -83,6 +84,7 @@ private:
     void ScrollList();
     void Drop(bool keep);
     bool Key(const std::shared_ptr<Piece>& piece, winrt::Windows::System::VirtualKey key);
+    void Settle();
 
     std::function<void(Part)> m_moved;
     std::function<std::size_t()> m_folded;
@@ -90,6 +92,7 @@ private:
     std::size_t m_inMenu = 0;  // the buttons the real bar had in its menu at the last Lay
     std::array<Pieces, kParts> m_parts;
     Drag m_drag;
+    std::optional<Part> m_keyed;  // moved by an arrow still down: told once it is let go
     winrt::Microsoft::UI::Dispatching::DispatcherQueueTimer m_scrolling{nullptr};
 
     winrt::Microsoft::UI::Xaml::Controls::Grid m_root{nullptr};

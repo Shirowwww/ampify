@@ -312,6 +312,14 @@ void OrderBoard::MakePiece(const std::shared_ptr<Piece>& piece) {
                                  });
                              })),
                              true);
+    piece->button.AddHandler(xaml::UIElement::KeyUpEvent(),
+                             winrt::box_value(xaml::Input::KeyEventHandler([with](IInspectable const&, xaml::Input::KeyRoutedEventArgs const&) noexcept {
+                                 with([](OrderBoard& board, const std::shared_ptr<Piece>&) { board.Settle(); });
+                             })),
+                             true);
+    piece->button.LostFocus([with](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {  // the key comes up elsewhere
+        with([](OrderBoard& board, const std::shared_ptr<Piece>&) { board.Settle(); });
+    });
 }
 
 // A row shows one icon and the name; a button of the bar its icons alone, the name in a tooltip.
@@ -567,8 +575,14 @@ bool OrderBoard::Key(const std::shared_ptr<Piece>& piece, VirtualKey key) {
     Say(piece->part);
     Lay(true);
     piece->button.StartBringIntoView();
-    if (m_moved) m_moved(piece->part);
+    m_keyed = piece->part;
     return true;
+}
+
+// An arrow held down repeats some thirty times a second: the order is written once, where the tile stops.
+void OrderBoard::Settle() {
+    const std::optional<Part> part = std::exchange(m_keyed, std::nullopt);
+    if (part && m_moved) m_moved(*part);
 }
 
 }  // namespace ampify::win

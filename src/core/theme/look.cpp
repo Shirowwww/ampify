@@ -156,6 +156,49 @@ Argb Middle(Argb from, Argb to, double part) {
     return {Middle(from.a, to.a, part), Middle(from.r, to.r, part), Middle(from.g, to.g, part), Middle(from.b, to.b, part)};
 }
 
+// All that a look takes from the theme's files.
+Look LookFromFiles(const std::filesystem::path& kit, const Settings& settings, bool systemDark, int minute) {
+    const ThemeSettings wanted = ReadThemeSettings(settings);
+    LoadOptions options;
+    options.playbar = ChoiceOf(settings, kPlaybarKey);
+    options.panelGap = ChoiceOf(settings, kPanelGapKey);
+    options.panelCorners = ChoiceOf(settings, kPanelCornersKey);
+    options.artwork = SceneArtwork();
+    const bool fromCover = IsArtworkAccent(wanted.accent);
+    options.accent = fromCover ? std::optional<Argb>(kSceneCover[0]) : ParseAccent(wanted.accent);
+    options.accentFromArtwork = fromCover;
+
+    Look look = AppleLook(systemDark);
+    look.place = PlaceOf(PlaybarPlace(options.playbar, std::nullopt));
+    if (!wanted.active.empty()) {
+        const std::filesystem::path folder = kit / "themes" / Utf8ToPath(wanted.active);
+        FolderFiles files(folder);
+        options.scheme = ChooseScheme(wanted.scheme, wanted.schedule, ReadSchemes(files), {systemDark, minute},
+                                      ReadDefaultScheme(files)).scheme;
+        options.settings = ReadThemeValues(settings, wanted.active);
+        if (!options.accent && ReadsArtworkAccent(files)) {
+            options.accent = kSceneCover[0];
+            options.accentFromArtwork = true;
+        }
+        const Theme theme = LoadTheme(wanted.active, GenericPathToUtf8(folder), files, options);
+        if (theme.usable) look = LookOf(theme, systemDark);
+    }
+    if (options.accent && !options.accentFromArtwork) look.accent = *options.accent;
+    if (wanted.active.empty() && options.accent) look.accent = *options.accent;
+    look.text = ReadableOn(look.text, look.page, kReadable);
+    look.muted = ReadableOn(look.muted, look.page, kReadable);
+    return look;
+}
+
+// The settings LookFromFiles reads.
+std::vector<std::string> SettingsRead(const Settings& settings) {
+    const ThemeSettings wanted = ReadThemeSettings(settings);
+    std::vector<std::string> read{wanted.active, wanted.scheme, wanted.schedule, wanted.accent, ChoiceOf(settings, kPlaybarKey),
+                                  ChoiceOf(settings, kPanelGapKey), ChoiceOf(settings, kPanelCornersKey)};
+    for (const auto& [key, value] : ReadThemeValues(settings, wanted.active)) read.insert(read.end(), {key, value});
+    return read;
+}
+
 double Middle(double from, double to, double part) { return from + (to - from) * part; }
 
 SceneBox Middle(const SceneBox& from, const SceneBox& to, double part) {
@@ -215,36 +258,17 @@ std::optional<Argb> PaintedColour(std::string_view value, Argb under) {
 }
 
 Look ReadLook(const std::filesystem::path& kit, const Settings& settings, bool systemDark, int minute) {
-    const ThemeSettings wanted = ReadThemeSettings(settings);
-    LoadOptions options;
-    options.playbar = ChoiceOf(settings, kPlaybarKey);
-    options.panelGap = ChoiceOf(settings, kPanelGapKey);
-    options.panelCorners = ChoiceOf(settings, kPanelCornersKey);
-    options.artwork = SceneArtwork();
-    const bool fromCover = IsArtworkAccent(wanted.accent);
-    options.accent = fromCover ? std::optional<Argb>(kSceneCover[0]) : ParseAccent(wanted.accent);
-    options.accentFromArtwork = fromCover;
+    return LookReader(kit, systemDark, minute).Read(settings);
+}
 
-    Look look = AppleLook(systemDark);
-    look.place = PlaceOf(PlaybarPlace(options.playbar, std::nullopt));
-    if (!wanted.active.empty()) {
-        const std::filesystem::path folder = kit / "themes" / Utf8ToPath(wanted.active);
-        FolderFiles files(folder);
-        options.scheme = ChooseScheme(wanted.scheme, wanted.schedule, ReadSchemes(files), {systemDark, minute},
-                                      ReadDefaultScheme(files)).scheme;
-        options.settings = ReadThemeValues(settings, wanted.active);
-        if (!options.accent && ReadsArtworkAccent(files)) {
-            options.accent = kSceneCover[0];
-            options.accentFromArtwork = true;
-        }
-        const Theme theme = LoadTheme(wanted.active, GenericPathToUtf8(folder), files, options);
-        if (theme.usable) look = LookOf(theme, systemDark);
+Look LookReader::Read(const Settings& settings) {
+    std::vector<std::string> read = SettingsRead(settings);
+    auto known = m_looks.find(read);
+    if (known == m_looks.end()) {
+        known = m_looks.emplace(std::move(read), LookFromFiles(m_kit, settings, m_systemDark, m_minute)).first;
     }
-    if (options.accent && !options.accentFromArtwork) look.accent = *options.accent;
-    if (wanted.active.empty() && options.accent) look.accent = *options.accent;
+    Look look = known->second;
     look.foldedSidebar = ChoiceOf(settings, kSidebarKey) == "hover";
-    look.text = ReadableOn(look.text, look.page, kReadable);
-    look.muted = ReadableOn(look.muted, look.page, kReadable);
     return look;
 }
 
@@ -289,8 +313,7 @@ SceneBoxes Between(const SceneBoxes& from, const SceneBoxes& to, double part) {
     return {Middle(from.sidebar, to.sidebar, part), Middle(from.page, to.page, part), Middle(from.bar, to.bar, part)};
 }
 
-std::vector<LookIdea> LookIdeas(const std::filesystem::path& kit, const Settings& settings, bool systemDark,
-                                std::size_t most) {
+std::vector<LookIdea> LookIdeas(LookReader& reader, const Settings& settings, std::size_t most) {
     const LookIdea candidates[] = {
         {"idea.barTop", {{kPlaybarKey, "top"}}},
         {"idea.barBottom", {{kPlaybarKey, "bottom"}}},
@@ -300,13 +323,13 @@ std::vector<LookIdea> LookIdeas(const std::filesystem::path& kit, const Settings
         {"idea.folded", {{kSidebarKey, "hover"}}},
         {"idea.violet", {{kThemeAccentKey, "BF5AF2"}}},
     };
-    const Look now = ReadLook(kit, settings, systemDark);
+    const Look now = reader.Read(settings);
     std::vector<LookIdea> ideas;
     for (const LookIdea& idea : candidates) {
         if (ideas.size() >= most) break;
         Settings changed = settings;
         Apply(changed, idea.change);
-        const Look look = ReadLook(kit, changed, systemDark);
+        const Look look = reader.Read(changed);
         // A bar at the bottom already, whichever way its buttons stand, needs no "at the bottom".
         const bool sameBar = idea.change.contains(kPlaybarKey) && (look.place == BarPlace::Top) == (now.place == BarPlace::Top);
         if (look != now && !sameBar) ideas.push_back(idea);

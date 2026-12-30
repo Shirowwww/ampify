@@ -1,5 +1,6 @@
 #include <cmath>
 #include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <sstream>
 #include <string>
@@ -33,6 +34,11 @@ Settings With(const th::SettingsChange& change) {
     Settings settings;
     th::Apply(settings, change);
     return settings;
+}
+
+std::vector<th::LookIdea> Ideas(const fs::path& kit, const Settings& settings) {
+    th::LookReader reader(kit, true);
+    return th::LookIdeas(reader, settings, 3);
 }
 
 std::string Hex(th::Argb color) { return th::ToXamlColor(color); }
@@ -107,6 +113,26 @@ TEST_CASE(Look_ALightSchemeDrawsLightPanelsAndADarkOneDarkPanels) {
         }
     }
     CHECK(light >= 5);  // Cosy, Cupertino, Fluent, Glass and Palettes have one
+}
+
+// One refresh reads a theme once per look; the next one sees what was edited meanwhile.
+TEST_CASE(Look_AReaderReadsEachLookOnceAndANewOneSeesTheEditedFile) {
+    ScratchDir kit("look-reader");
+    const fs::path folder = kit / fs::path("themes") / "mine";
+    fs::create_directories(folder);
+    std::ofstream(folder / "colors.ini") << "[Base]\nmain = 102030\n";
+    const Settings settings = With(th::ThemeChange({}, "mine"));
+    th::LookReader reader(kit, true);
+    CHECK(Hex(reader.Read(settings).window) == "#FF102030");
+    std::ofstream(folder / "colors.ini") << "[Base]\nmain = 405060\n";
+    CHECK(Hex(reader.Read(settings).window) == "#FF102030");
+    CHECK(Hex(th::LookReader(kit, true).Read(settings).window) == "#FF405060");
+    // Another choice is another look, the folded sidebar included.
+    Settings changed = settings;
+    th::Apply(changed, {{ampify::kPanelGapKey, "large"}, {ampify::kSidebarKey, "hover"}});
+    CHECK(reader.Read(changed).gap == 20);
+    CHECK(reader.Read(changed).foldedSidebar);
+    CHECK(!reader.Read(settings).foldedSidebar);
 }
 
 TEST_CASE(Look_TheUsersOwnChoicesWinOverTheThemes) {
@@ -256,7 +282,7 @@ TEST_CASE(Look_TheIdeasAllChangeWhatIsOnScreen) {
     for (const char* id : {"", "cupertino", "fluent", "palettes", "greenroom"}) {
         const Settings settings = With(th::ThemeChange({}, id));
         const th::Look now = th::ReadLook(kit, settings, true);
-        const std::vector<th::LookIdea> ideas = th::LookIdeas(kit, settings, true, 3);
+        const std::vector<th::LookIdea> ideas = Ideas(kit, settings);
         CHECK(ideas.size() == 3);
         for (const th::LookIdea& idea : ideas) {
             Settings changed = settings;
@@ -266,7 +292,7 @@ TEST_CASE(Look_TheIdeasAllChangeWhatIsOnScreen) {
     }
     // The bar at the bottom already: not proposed again.
     const Settings bottom = With({{ampify::kThemeActiveKey, "cupertino"}, {ampify::kPlaybarKey, "bottom"}});
-    CHECK(th::LookIdeas(kit, bottom, true, 3).front().textKey == "idea.barTop");
+    CHECK(Ideas(kit, bottom).front().textKey == "idea.barTop");
 }
 
 namespace {

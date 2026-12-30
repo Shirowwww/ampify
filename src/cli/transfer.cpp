@@ -16,7 +16,6 @@
 #include "internal.hpp"
 #include "kit_swap.hpp"
 #include "platform.hpp"
-#include "zip_reader.hpp"
 #include "zip_writer.hpp"
 #include "../core/kit/kit_layout.hpp"
 #include "../core/kit/saved_data.hpp"
@@ -350,9 +349,7 @@ bool WritePlan(Context& ctx, const ImportPlan& plan, KitSwap& swap, std::string&
 // Checks the archive's list, then unpacks it in `folder`. False with the reason: not an export, or not a safe one.
 bool UnpackExport(const std::filesystem::path& archive, const std::filesystem::path& folder, std::string& error) {
     std::vector<std::string> entries;
-    const std::optional<std::vector<StoredEntry>> stored = ReadStoredZip(archive);
-    for (const StoredEntry& entry : stored.value_or(std::vector<StoredEntry>())) entries.push_back(entry.name);
-    if (!stored && !platform::ListZip(archive, entries, error)) return false;
+    if (!platform::ListZip(archive, entries, error)) return false;
     error = CheckArchiveListing(entries);
     if (!error.empty()) return false;
     if (std::find(entries.begin(), entries.end(), std::string(kExportMarker)) == entries.end()) {
@@ -366,7 +363,7 @@ bool UnpackExport(const std::filesystem::path& archive, const std::filesystem::p
     }
     std::error_code ec;
     std::filesystem::create_directories(folder, ec);
-    return stored ? UnpackStoredZip(archive, *stored, folder, error) : platform::ExtractZip(archive, folder, error);
+    return platform::ExtractZip(archive, folder, error);
 }
 
 // Shows what the unpacked export holds, asks, backs up what is there, then writes it. The kit is not touched before.

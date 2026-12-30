@@ -53,7 +53,8 @@ bool EndProcesses(const std::string& imageName);
 // A name for a temporary file that does not exist yet. The caller creates and removes it.
 std::filesystem::path TemporaryFile(const std::string& stem);
 
-// Entries of a .zip archive, as the archive stores them.
+// Entries of a .zip archive, as the archive stores them. Ampify's own archives (the catalog's, an export) are read here,
+// by ExtractZip too; any other zip is given to tar or unzip.
 bool ListZip(const std::filesystem::path& archive, std::vector<std::string>& entries, std::string& error);
 
 // Unpacks a .zip into `destination`, which must exist and be empty. Existing files are never overwritten.

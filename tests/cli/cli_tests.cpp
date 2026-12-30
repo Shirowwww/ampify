@@ -743,7 +743,23 @@ TEST_CASE(StoredZip_RefusesDamagedBytesAndLeavesOtherZipsToTar) {
     packed[packed.find("PK\x01\x02") + 10] = 8;  // deflated
     WriteFile(archive, packed);
     CHECK(!ampify::cli::ReadStoredZip(archive));
+    packed = good;
+    packed[packed.find("PK\x01\x02") + 41] = '\xA1';  // a symbolic link
+    WriteFile(archive, packed);
+    CHECK(!ampify::cli::ReadStoredZip(archive));
     CHECK(!ampify::cli::ReadStoredZip(root / "missing.zip"));
+
+    WriteFile(archive, good);
+    std::vector<std::string> names = {"../out.txt", "C:/out.txt", "out/a.txt"};
+#ifdef _WIN32
+    names.insert(names.end(), {"nul", "dot."});  // Windows would write them elsewhere
+#endif
+    for (const std::string& name : names) {
+        const std::vector<ampify::cli::StoredEntry> crafted = {{name, entries ? (*entries)[0].crc : 0, 7, 0}};
+        WriteFile(root / "names" / "out" / "a.txt", "mine");
+        CHECK(!ampify::cli::UnpackStoredZip(archive, crafted, root / "names", error));
+    }
+    CHECK(!std::filesystem::exists(root / "out.txt"));
 }
 
 TEST_CASE(Backup_CreateListAndRestore) {

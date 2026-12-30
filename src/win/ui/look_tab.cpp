@@ -309,7 +309,13 @@ Settings LookTab::Now() const {
 theme::Look LookTab::LookWith(const theme::SettingsChange& change) const {
     Settings settings = Now();
     theme::Apply(settings, change);
-    return theme::ReadLook(m_shared.kit, settings, SystemUsesDarkMode(), LocalMinute());
+    return Reading()->Read(settings);
+}
+
+std::shared_ptr<theme::LookReader> LookTab::Reading() const {
+    std::shared_ptr<theme::LookReader> reader = m_reader.lock();
+    if (!reader) m_reader = reader = std::make_shared<theme::LookReader>(m_shared.kit, SystemUsesDarkMode(), LocalMinute());
+    return reader;
 }
 
 void LookTab::Ask(const std::string& id, Question question) {
@@ -376,8 +382,10 @@ void LookTab::Preview(const theme::SettingsChange& change, const std::string& na
     if (caption.empty()) {
         const std::string active = ActiveThemeId(Now());
         caption = i18n::Text("look.none");
-        for (const uirender::ModEntry& theme : uirender::ListThemes(m_shared.kit)) {
-            if (theme.id == active) caption = theme.NameIn(i18n::Language());
+        if (auto themes = m_questions.find("theme"); !active.empty() && themes != m_questions.end()) {
+            const auto& tiles = themes->second.options;
+            const auto tile = std::ranges::find(tiles, std::optional(active), &Option::theme);
+            if (tile != tiles.end()) caption = tile->name;
         }
     }
     m_caption.Text(Wide(caption));
@@ -446,6 +454,7 @@ void LookTab::MarkChoices(const Settings& now) {
 }
 
 void LookTab::Refresh() {
+    const std::shared_ptr<theme::LookReader> reading = Reading();
     MarkChoices(Now());
     Preview({}, {});
     for (auto& [id, question] : m_questions) {
