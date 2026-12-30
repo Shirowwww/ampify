@@ -22,7 +22,6 @@ constexpr double kSceneWidth = 340;
 constexpr double kColumnGap = 28;
 constexpr double kWideFrom = 860;  // the page's width from which the scene stands beside the choices
 constexpr double kTopRoom = 12;    // between the top of the view and the scene that follows it
-constexpr std::size_t kMostUndo = 30;
 constexpr auto kRingFade = std::chrono::milliseconds(200);
 // Another theme or accent makes the window read its theme resources again, which holds the interface thread for up to
 // half a second: written at the click, the ring and the scene waited behind it and jumped. They move first.
@@ -52,12 +51,47 @@ controls::ScrollViewer ScrollerOf(const xaml::DependencyObject& element) {
     return nullptr;
 }
 
+struct Written {
+    bool otherTheme = false;
+    std::string error;
+};
+
+// Writes what was chosen and waits, if anything does.
+Written WriteWaiting(UiService::Shared& shared) {
+    Settings disk;
+    if (disk.Load(shared.kit / kSettingsFile)) shared.lookChanges.Follow(disk);
+    const theme::SettingsChange change = shared.lookChanges.Take();
+    if (change.empty()) return {};
+    Written written;
+    std::string before;
+    std::string after;
+    auto put = [&](Settings& settings) {
+        before = ActiveThemeId(settings);
+        theme::Apply(settings, change);
+        after = ActiveThemeId(settings);
+        std::lock_guard<std::mutex> lock(shared.mutex);
+        shared.cardTheme = after;  // the page shows it already: it is not built again
+    };
+    if (Settings::UpdateFile(shared.kit / kSettingsFile, put, written.error)) {
+        shared.lookChanges.Wrote(change);
+        written.otherTheme = after != before;
+        return written;
+    }
+    shared.journal.Write("Settings: the choice of the Look tab was not written: " + written.error);
+    shared.lookChanges.Failed();
+    std::lock_guard<std::mutex> lock(shared.mutex);
+    shared.cardTheme = before;
+    return written;
+}
+
 }  // namespace
 
 LookTab::LookTab(UiService::Shared& shared, std::function<void()> themeChanged)
     : m_shared(shared), m_themeChanged(std::move(themeChanged)), m_scene(std::make_shared<LookScene>(kSceneWidth)),
       m_write(Once(kWriteAfter)), m_rest(Once(kRestAfter)) {
+    const Written written = WriteWaiting(shared);  // chosen in the page this one replaces, before that page reads it
     BuildAside();
+    if (!written.error.empty()) SayNotSaved(written.error);
 }
 
 void LookTab::BuildAside() {
@@ -105,6 +139,11 @@ void LookTab::BuildAside() {
     controls::Grid::SetColumn(m_undoButton, 1);
     line.Children().Append(m_undoButton);
     m_under.Children().Append(line);
+    m_problem = MakeText(L"", "caption", true, &m_shared.probe);
+    m_problem.TextWrapping(xaml::TextWrapping::Wrap);
+    m_problem.Visibility(xaml::Visibility::Collapsed);
+    automation::AutomationProperties::SetLiveSetting(m_problem, automation::Peers::AutomationLiveSetting::Polite);
+    m_under.Children().Append(m_problem);
     m_under.Children().Append(ViewBar());
     m_aside.Children().Append(m_under);
     Name(m_aside, "AMPIFY_LookScene", i18n::Text("look.scene"));
@@ -263,7 +302,7 @@ void LookTab::Place() {
 Settings LookTab::Now() const {
     Settings settings;
     settings.Load(m_shared.kit / kSettingsFile);
-    theme::Apply(settings, m_pending);
+    theme::Apply(settings, m_shared.lookChanges.Waiting());
     return settings;
 }
 
@@ -352,49 +391,43 @@ void LookTab::Rest() {
 void LookTab::Choose(const theme::SettingsChange& change, const std::string& name) {
     const Settings now = Now();
     if (!theme::Changes(now, change)) return;
-    m_undo.push_back(theme::Reverse(now, change));
-    if (m_undo.size() > kMostUndo) m_undo.erase(m_undo.begin());
-    Take(change);
+    m_shared.lookChanges.Choose(now, change);
+    ShowTaken();
     if (!name.empty()) m_shared.journal.Write("Settings: \"" + name + "\" chosen in the Look tab");
 }
 
-void LookTab::Take(const theme::SettingsChange& change) {
-    for (const auto& [key, value] : change) m_pending[key] = value;
+void LookTab::ShowTaken() {
     m_write.Stop();
+    m_problem.Visibility(xaml::Visibility::Collapsed);
     MarkChoices(Now());
     Preview({}, {});
     m_write.Start();
 }
 
 void LookTab::Undo() {
-    if (m_undo.empty()) return;
-    const theme::SettingsChange back = m_undo.back();
-    m_undo.pop_back();
-    Take(back);
+    Settings disk;
+    if (disk.Load(m_shared.kit / kSettingsFile)) m_shared.lookChanges.Follow(disk);
+    if (m_shared.lookChanges.CanUndo()) m_shared.lookChanges.Undo();
+    ShowTaken();
 }
 
 void LookTab::Write() {
-    const theme::SettingsChange change = std::exchange(m_pending, {});
-    if (change.empty()) return;
-    std::string error;
-    std::string before;
-    std::string after;
-    auto put = [&](Settings& settings) {
-        before = ActiveThemeId(settings);
-        theme::Apply(settings, change);
-        after = ActiveThemeId(settings);
-        std::lock_guard<std::mutex> lock(m_shared.mutex);
-        m_shared.cardTheme = after;  // the page shows it already: it is not built again
-    };
-    if (!Settings::UpdateFile(m_shared.kit / kSettingsFile, put, error)) {
-        m_shared.journal.Write("Settings: the choice of the Look tab was not written: " + error);
-        std::lock_guard<std::mutex> lock(m_shared.mutex);
-        m_shared.cardTheme = before;
-    } else if (after != before && m_themeChanged) {
+    if (m_shared.lookChanges.Waiting().empty()) return;
+    const Written written = WriteWaiting(m_shared);
+    if (written.otherTheme && m_themeChanged) {
         m_themeChanged();  // refreshes the tab too
         return;
     }
     RefreshReach(m_shared);
+    if (!written.error.empty()) SayNotSaved(written.error);
+}
+
+void LookTab::SayNotSaved(const std::string& error) {
+    m_problem.Text(Wide(i18n::Text("settings.notSaved", {{"error", error}})));
+    m_problem.Visibility(xaml::Visibility::Visible);
+    if (auto peer = automation::Peers::FrameworkElementAutomationPeer::FromElement(m_problem)) {
+        peer.RaiseAutomationEvent(automation::Peers::AutomationEvents::LiveRegionChanged);
+    }
 }
 
 void LookTab::MarkChoices(const Settings& now) {
@@ -407,7 +440,7 @@ void LookTab::MarkChoices(const Settings& now) {
                 option.button, index == chosen ? Wide(i18n::Text("accent.chosen")) : winrt::hstring{});
         }
     }
-    const bool undo = !m_undo.empty();
+    const bool undo = m_shared.lookChanges.CanUndo();
     m_undoButton.IsEnabled(undo);
     motion::FadeTo(m_undoButton, undo ? 1.0 : 0.0, kRingFade);
 }

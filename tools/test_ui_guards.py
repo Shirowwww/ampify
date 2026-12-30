@@ -155,6 +155,16 @@ class AResetIsTheLastWord(unittest.TestCase):
         self.assertRegex(text, r"try_as<controls::Slider>\(\)\) automation::AutomationProperties::SetName\(part, ")
 
 
+class AChoiceOutlivesItsPage(unittest.TestCase):
+    def test_the_look_tab_keeps_what_waits_and_undo_out_of_the_page(self):
+        # A theme that turns the window light or dark has the page built again: the next click and Undo went with it.
+        texts = dict((os.path.basename(path), text) for path, text in sources())
+        self.assertNotRegex(texts["look_tab.hpp"], r"SettingsChange>? m_|LookChanges m_")
+        self.assertIn("theme::LookChanges lookChanges;", texts["ui_service_detail.hpp"])
+        made = body_at(texts["look_tab.cpp"], texts["look_tab.cpp"].index("{", texts["look_tab.cpp"].index("m_rest(Once(")) + 1)
+        self.assertLess(made.index("WriteWaiting(shared)"), made.index("BuildAside()"))
+
+
 class AnAppPageStaysOverApples(unittest.TestCase):
     def test_the_sidebar_is_cleared_before_its_clicks_are_watched(self):
         # Clearing it lets out the ItemInvoked of a click on the page already open, which closed the page just opened.

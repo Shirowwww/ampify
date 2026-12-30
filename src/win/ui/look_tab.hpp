@@ -56,9 +56,10 @@ private:
     theme::SettingsChange Meant(const theme::SettingsChange& change, const std::optional<std::string>& theme) const;
     void Preview(const theme::SettingsChange& change, const std::string& name);
     void Rest();
-    void Take(const theme::SettingsChange& change);
+    void ShowTaken();
     void Write();
     void Undo();
+    void SayNotSaved(const std::string& error);
     void MarkChoices(const Settings& now);
     void Arrange(double width);
     void Follow();
@@ -71,14 +72,13 @@ private:
     controls::Grid m_aside{nullptr};
     controls::StackPanel m_under{nullptr};  // what stands under the scene, beside it in a narrow page
     controls::TextBlock m_caption{nullptr};
+    controls::TextBlock m_problem{nullptr};  // why the last choice was not written
     controls::Button m_undoButton{nullptr};
     controls::Grid m_grid{nullptr};
     xaml::FrameworkElement m_groups{nullptr};
     bool m_wide = false;
     controls::ScrollViewer m_scroller{nullptr};
     winrt::Microsoft::UI::Composition::CompositionPropertySet m_place{nullptr};
-    theme::SettingsChange m_pending;
-    std::vector<theme::SettingsChange> m_undo;
     dispatching::DispatcherQueueTimer m_write{nullptr};
     dispatching::DispatcherQueueTimer m_rest{nullptr};
 };

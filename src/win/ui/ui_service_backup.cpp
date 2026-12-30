@@ -97,6 +97,7 @@ void ShowBackup(UiService::Shared& shared) {
 
 // The settings on this page may all have changed: it is built again, on the same tab.
 void BuildPageAgain(UiService::Shared& shared) {
+    shared.lookChanges = {};  // Undo would bring back values from before
     std::vector<std::shared_ptr<WindowContext>> windows;
     {
         std::lock_guard<std::mutex> lock(shared.mutex);

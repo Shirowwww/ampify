@@ -305,6 +305,7 @@ struct LookHosts {
     std::size_t variantRow = 0;
     controls::StackPanel theme{nullptr};
     std::size_t themeRow = 0;
+    xaml::FrameworkElement ideasGroup{nullptr};
     controls::TextBlock ideasTitle{nullptr};
     controls::StackPanel ideas{nullptr};
     controls::StackPanel snippets{nullptr};
@@ -331,7 +332,9 @@ void FillLook(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& nav
     const std::string name = FillThemeSettings(shared, nav, hosts);
     const bool several = FillVariants(shared, nav->look, hosts.variants);
     nav->rows[hosts.variantRow].text = several ? settings_panel::SettingText{i18n::Text("look.variant"), ""} : settings_panel::SettingText{};
-    hosts.ideasTitle.Text(Wide(i18n::Text("look.ideas", {{"theme", name}})));
+    const winrt::hstring ideasTitle = Wide(i18n::Text("look.ideas", {{"theme", name}}));
+    hosts.ideasTitle.Text(ideasTitle);
+    automation::AutomationProperties::SetName(hosts.ideasGroup, ideasTitle);
     FillIdeas(shared, nav->look, hosts.ideas);
     hosts.snippets.Children().Clear();
     nav->rows[hosts.snippetRow].folds.clear();
@@ -672,7 +675,8 @@ void AddLookPane(UiService::Shared& shared, const std::shared_ptr<SettingsNav>& 
     hosts->themeRow = AddSettingsRow(*nav, theme, hosts->theme, {});
 
     controls::StackPanel ideas = AddSettingsGroup(shared, *nav, "Ideas", "look.ideas", "");
-    hosts->ideasTitle = nav->groups.back().whole.as<controls::StackPanel>().Children().GetAt(0).as<controls::TextBlock>();
+    hosts->ideasGroup = nav->groups.back().whole;
+    hosts->ideasTitle = hosts->ideasGroup.as<controls::StackPanel>().Children().GetAt(0).as<controls::TextBlock>();
     hosts->ideas = controls::StackPanel();
     AddSettingsRow(*nav, ideas, hosts->ideas, {i18n::Text("look.ideas", {{"theme", ""}}), ""});
 

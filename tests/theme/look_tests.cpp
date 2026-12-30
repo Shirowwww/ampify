@@ -7,6 +7,7 @@
 #include "../../src/core/base/settings_catalog.hpp"
 #include "../../src/core/theme/first_looks.hpp"
 #include "../../src/core/theme/look.hpp"
+#include "../../src/core/theme/look_changes.hpp"
 #include "../../src/core/theme/theme.hpp"
 #include "../../src/core/theme/files.hpp"
 #include "../support.hpp"
@@ -155,6 +156,68 @@ TEST_CASE(Look_AChangeIsWrittenThenGivenBack) {
     CHECK(settings.GetString(ampify::kThemeSchemeKey, "") == "Linen");
     settings.Set(ampify::kThemeSchemeKey, "auto");
     CHECK(!th::ThemeChange(settings, "glass").contains(ampify::kThemeSchemeKey));  // "auto" holds for any theme
+}
+
+TEST_CASE(LookChanges_TwoQuickChoicesAreWrittenTogetherAndUndoneOneByOne) {
+    Settings file = With({{ampify::kPlaybarKey, "top"}});
+    th::LookChanges changes;
+    auto now = [&] {
+        Settings settings = file;
+        th::Apply(settings, changes.Waiting());
+        return settings;
+    };
+    changes.Choose(now(), {{ampify::kPlaybarKey, "bottom"}});
+    changes.Choose(now(), {{ampify::kPlaybarKey, "centred"}, {ampify::kThemeAccentKey, "BF5AF2"}});
+    th::Apply(file, changes.Take());
+    CHECK(changes.Waiting().empty());
+    CHECK(file.GetString(ampify::kPlaybarKey, "") == "centred");
+    changes.Undo();
+    CHECK(now().GetString(ampify::kPlaybarKey, "") == "bottom");
+    CHECK(!now().Get(ampify::kThemeAccentKey));
+    changes.Undo();
+    CHECK(now().GetString(ampify::kPlaybarKey, "") == "top");
+    CHECK(!changes.CanUndo());
+}
+
+// Undo stayed lit for a choice that settings.txt never took, and an Undo that failed was lost.
+TEST_CASE(LookChanges_AFailedWriteLeavesUndoAsItWas) {
+    Settings file;
+    th::LookChanges changes;
+    changes.Choose(file, {{ampify::kPlaybarKey, "bottom"}});
+    changes.Take();
+    changes.Failed();
+    CHECK(!changes.CanUndo());
+    changes.Choose(file, {{ampify::kPlaybarKey, "bottom"}});
+    th::Apply(file, changes.Take());
+    changes.Undo();
+    changes.Take();
+    changes.Failed();
+    CHECK(changes.CanUndo());
+    changes.Undo();
+    CHECK((changes.Waiting() == th::SettingsChange{{ampify::kPlaybarKey, std::nullopt}}));
+}
+
+// Undo, or a choice whose page closed before it was written, went over a theme taken in the Marketplace since.
+TEST_CASE(LookChanges_AChangeMadeElsewhereIsLeftAlone) {
+    Settings file = With({{ampify::kPlaybarKey, "top"}});
+    th::LookChanges changes;
+    changes.Choose(file, {{ampify::kPlaybarKey, "bottom"}});
+    changes.Follow(file);
+    CHECK(!changes.Waiting().empty());
+    const th::SettingsChange taken = changes.Take();
+    th::Apply(file, taken);
+    changes.Wrote(taken);
+    file.Set(std::string(ampify::kThemeAccentKey), "BF5AF2");  // not one of the settings chosen here
+    changes.Follow(file);
+    CHECK(changes.CanUndo());
+    file.Set(std::string(ampify::kPlaybarKey), "centred");
+    changes.Follow(file);
+    CHECK(!changes.CanUndo());
+
+    changes.Choose(file, {{ampify::kPlaybarKey, "bottom"}});
+    file.Set(std::string(ampify::kPlaybarKey), "top");
+    changes.Follow(file);
+    CHECK(changes.Waiting().empty());
 }
 
 TEST_CASE(Look_APaintedColourIsReadOutOfAnyValue) {

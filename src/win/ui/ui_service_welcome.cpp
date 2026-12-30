@@ -70,15 +70,16 @@ void SetBusy(Welcome& state, bool busy, const std::string& line) {
     state.line.Text(Wide(line));
 }
 
-// The theme is on this PC: settings.txt makes it the active one, and the theme service puts it on.
-bool PutOn(UiService::Shared& shared, const theme::FirstLook& first) {
+// The theme is on this PC: settings.txt makes it the active one, and the theme service puts it on. What went wrong, if
+// something did.
+std::string PutOn(UiService::Shared& shared, const theme::FirstLook& first) {
     std::string error;
     const bool written = Settings::UpdateFile(shared.kit / kSettingsFile, [&](Settings& settings) {
         theme::Apply(settings, theme::FirstLookChange(settings, first, SystemUsesDarkMode()));
     }, error);
     shared.journal.Write(written ? "Welcome: " + std::string(first.theme) + " chosen"
                                  : "Welcome: settings.txt not written, " + error);
-    return written;
+    return written ? std::string() : i18n::Text("settings.notSaved", {{"error", error}});
 }
 
 // Fetches the theme chosen and puts it on, then closes the panel. Apple Music's own look needs neither.
@@ -98,10 +99,11 @@ void Take(UiService::Shared& shared, const State& state, const controls::Content
             if (!live) return;
             if (code != 0) live->journal.Write("Welcome: " + name + " not installed: " + text);
             // Closed while it came: what was asked for is put on all the same.
-            const bool done = code == 0 && PutOn(*live, *first);
+            const std::string problem = code == 0 ? PutOn(*live, *first) : i18n::Text("welcome.failed", {{"name", name}});
+            const bool done = problem.empty();
             if (auto panel = shown.get(); done && panel) panel.Hide();
             if (auto state = weak.lock(); state && !done && state->line) {
-                SetBusy(*state, false, i18n::Text("welcome.failed", {{"name", name}}));
+                SetBusy(*state, false, problem);
             }
         });
     });

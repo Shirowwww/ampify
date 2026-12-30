@@ -54,6 +54,7 @@
 #include "../../core/api/dispatch_names.hpp"
 #include "../../core/ui/caption_clearance.hpp"
 #include "../../core/extensions/element_settings.hpp"
+#include "../../core/theme/look_changes.hpp"
 #include "../../core/base/i18n.hpp"
 #include "../../core/ui/page_history.hpp"
 #include "../../core/ui/panel_radius.hpp"
@@ -619,6 +620,7 @@ struct UiService::Shared : std::enable_shared_from_this<UiService::Shared> {
     std::shared_ptr<ui_service_detail::SettingsNav> settingsNav;  // the page's tabs and search
     std::size_t settingsTab = 0;      // the tab shown, kept when the page is built again
     std::string settingsQuery;        // what the search holds, kept the same way
+    theme::LookChanges lookChanges;   // of the Look tab, kept the same way
     ui_service_detail::BackupWords backup;
     ui_service_detail::BackupRow backupRow;  // the page's, null fields before it is built
     std::set<std::string> openFolds;  // the folds left open (SettingsFold::key)

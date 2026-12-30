@@ -15,7 +15,6 @@ namespace ampify::settings_panel {
 
 namespace {
 
-
 // The accented letters a reader often types without the accent, so that "reglage" finds "réglage". UTF-8 bytes.
 const std::pair<const char*, const char*> kFoldedLetters[] = {
     {"\xC3\xA9", "e"}, {"\xC3\xA8", "e"}, {"\xC3\xAA", "e"}, {"\xC3\xAB", "e"}, {"\xC3\x89", "e"}, {"\xC3\x88", "e"},
@@ -27,9 +26,24 @@ const std::pair<const char*, const char*> kFoldedLetters[] = {
     {"\xC3\xB6", "o"}, {"\xC3\x96", "o"}, {"\xC3\xB3", "o"}, {"\xC3\x93", "o"}, {"\xC3\xB5", "o"}, {"\xC3\x95", "o"},
     {"\xC3\x9C", "u"}, {"\xC3\xBA", "u"}, {"\xC3\x9A", "u"}, {"\xC3\xAD", "i"}, {"\xC3\x8D", "i"}, {"\xC3\xB1", "n"},
     {"\xC3\x91", "n"}, {"\xC3\x9F", "ss"},
+    // Italian, then the capitals French writes less often, and the Russian yo, which most people type as ye.
+    {"\xC3\xAC", "i"}, {"\xC3\x8C", "i"}, {"\xC3\xB2", "o"}, {"\xC3\x92", "o"}, {"\xC3\x8A", "e"}, {"\xC3\x8B", "e"},
+    {"\xC3\x82", "a"}, {"\xC3\x8E", "i"}, {"\xC3\x8F", "i"}, {"\xC3\x9B", "u"}, {"\xD0\x81", "\xD0\xB5"},
+    {"\xD1\x91", "\xD0\xB5"},
 };
 
-// Lower case, ASCII letters only, with the accents of kFoldedLetters taken off.
+// The capitals of the Russian alphabet, U+0410 to U+042F, in lower case.
+void LowerCyrillic(std::string& text) {
+    for (size_t at = text.find('\xD0'); at != std::string::npos && at + 1 < text.size(); at = text.find('\xD0', at + 2)) {
+        const auto second = static_cast<unsigned char>(text[at + 1]);
+        if (second < 0x90 || second > 0xAF) continue;
+        const bool isLater = second >= 0xA0;  // its lower case starts with D1
+        if (isLater) text[at] = '\xD1';
+        text[at + 1] = static_cast<char>(isLater ? second - 0x20 : second + 0x20);
+    }
+}
+
+// Lower case, Latin and Russian letters, with the accents of kFoldedLetters taken off.
 std::string Plain(std::string_view text) {
     std::string folded(text);
     for (const auto& [accented, plain] : kFoldedLetters) {
@@ -37,6 +51,7 @@ std::string Plain(std::string_view text) {
             folded.replace(at, std::char_traits<char>::length(accented), plain);
         }
     }
+    LowerCyrillic(folded);
     return ToLowerAscii(folded);
 }
 

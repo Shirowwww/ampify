@@ -114,6 +114,16 @@ TEST_CASE(SettingsPanel_SearchIgnoresTheAccentsOfFrench) {
     CHECK(MatchingSettings(texts, "fond").empty());
 }
 
+TEST_CASE(SettingsPanel_SearchIgnoresTheCapitalsOfRussianAndTheAccentsOfItalian) {
+    std::vector<ampify::settings_panel::SettingText> texts = {
+        {"Боковая панель", "Ширина и Порядок"}, {"Тёмная тема", "Ёлка"}, {"Più luminosità", "Così"}};
+    using ampify::settings_panel::MatchingSettings;
+    CHECK(MatchingSettings(texts, "боковая") == std::vector<size_t>({0}));
+    CHECK(MatchingSettings(texts, "ПОРЯДОК ширина") == std::vector<size_t>({0}));
+    CHECK(MatchingSettings(texts, "темная елка") == std::vector<size_t>({1}));
+    CHECK(MatchingSettings(texts, "cosi piu") == std::vector<size_t>({2}));
+}
+
 TEST_CASE(SettingsPanel_SearchIgnoresTheAccentsOfGermanSpanishAndPortuguese) {
     using ampify::settings_panel::MatchingSettings;
     std::vector<ampify::settings_panel::SettingText> texts = {
