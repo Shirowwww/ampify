@@ -27,7 +27,7 @@ class SmtcWatch;
 
 class SmtcSession {
 public:
-    SmtcSession();
+    explicit SmtcSession(unsigned long long searchEveryMs = 2000);
     ~SmtcSession();
     SmtcSession(const SmtcSession&) = delete;
     SmtcSession& operator=(const SmtcSession&) = delete;
@@ -39,9 +39,8 @@ public:
     bool Found() const { return static_cast<bool>(m_session); }
     const std::string& AppId() const { return m_appId; }
 
-    // Advances the pending operations, looks every 2 s for a session that came, went or was replaced, and reads the
-    // state.
-    // nullopt while there is no Apple Music session.
+    // Advances the pending operations, looks every `searchEveryMs` for a session that came, went or was replaced, and
+    // reads the state. nullopt while there is no Apple Music session.
     std::optional<SmtcReading> Read();
 
     // TryPlayAsync, TryPauseAsync, TrySkipNextAsync, TrySkipPreviousAsync, TryChangePlaybackPositionAsync. True when
@@ -51,6 +50,7 @@ public:
 private:
     void FindSession();
 
+    const unsigned long long m_searchEveryMs;
     bool m_started = false;
     rt::Ref m_request;  // IAsyncOperation<GlobalSystemMediaTransportControlsSessionManager>
     rt::Ref m_manager;

@@ -12,6 +12,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/audio/atmos_tests.cpp
     tests/kit/apple_music_tests.cpp
     tests/kit/policy_tests.cpp
+    tests/cli/cli_server.cpp
     tests/cli/cli_tests.cpp
     tests/base/json_tests.cpp
     tests/extensions/manifest_tests.cpp

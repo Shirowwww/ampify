@@ -1003,4 +1003,22 @@ int Execute(const Options& options, std::istream& in, std::ostream& out, std::os
     return code;
 }
 
+int Run(const std::vector<std::string>& arguments, std::istream& in, std::ostream& out, std::ostream& err) {
+    std::string error;
+    const std::optional<Options> options = ParseOptions(arguments, error);
+    if (!options) {
+        err << Tr("prefix") << error << "\n" << Tr("helpHint") << "\n";
+        return 2;
+    }
+    // What no command foresees, such as a TEMP folder that is gone, is said: uncaught, it would end ampify without a word.
+    try {
+        return Execute(*options, in, out, err);
+    } catch (const std::filesystem::filesystem_error& failure) {
+        err << Tr("prefix") << "cannot use " << PathToUtf8(failure.path1()) << " (code " << failure.code().value() << ")\n";
+    } catch (const std::exception& failure) {
+        err << Tr("prefix") << failure.what() << "\n";
+    }
+    return 1;
+}
+
 }  // namespace ampify::cli

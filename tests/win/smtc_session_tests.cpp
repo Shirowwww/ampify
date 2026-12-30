@@ -197,13 +197,13 @@ TEST_CASE(SmtcSession_ReadsTheStateOnlyWhenWindowsAnnouncesAChange) {
 TEST_CASE(SmtcSession_FollowsTheSessionThatComesBackAfterOneThatWent) {
     FakeWindows windows;
     std::string failure;
-    ampify::win::SmtcSession smtc;
+    ampify::win::SmtcSession smtc(20);
     CHECK(smtc.Start(failure));
     CHECK(smtc.Read() && smtc.Found());
     auto readUntil = [&](auto done) {
-        for (int i = 0; i < 100; ++i) {
+        for (int i = 0; i < 500; ++i) {
             if (done(smtc.Read())) return true;
-            std::this_thread::sleep_for(std::chrono::milliseconds(50));
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
         }
         return false;
     };

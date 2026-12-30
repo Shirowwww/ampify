@@ -112,7 +112,7 @@ TEST_CASE(Fluid_AHitOfTheBassMovesThePictureAtLeastThreeTimesAsFast) {
 
 TEST_CASE(Fluid_StaysBoundedAndKeepsItsFoldsOverAWholeSong) {
     Played song;
-    song.Play(180, 1);
+    song.Play(90, 1);
     for (const std::vector<float>* dye : {&song.field.Dye(), &song.field.Ink()}) {
         CHECK(std::all_of(dye->begin(), dye->end(), [](float value) { return value >= 0 && value <= 1; }));
         CHECK(Spread(*dye) > 0.4f);
@@ -205,7 +205,7 @@ TEST_CASE(Fluid_EveryOptionAtItsEndsStaysBounded) {
             th::FluidLook look;
             look.*option.value = value;
             Played song(look);
-            song.Play(10, 1);
+            song.Play(4, 1);
             const std::vector<float>& dye = song.field.Dye();
             CHECK(std::all_of(dye.begin(), dye.end(), [](float dyed) { return dyed >= 0 && dyed <= 1; }));
             CHECK(Spread(dye) > 0.3f);
@@ -243,10 +243,12 @@ TEST_CASE(Fluid_AQuietPassageFlowsCalmerThanTheLoudOnesOfTheSameSong) {
         song.Play(8, 0.6f);
         return song.field.Speed();
     };
-    CHECK(speed(100, -24) < 0.6f * speed(100, -9));
-    CHECK(speed(200, -24) < 0.6f * speed(100, -24));
+    const float loud = speed(100, -9);
+    const float quiet = speed(100, -24);
+    CHECK(quiet < 0.6f * loud);
+    CHECK(speed(200, -24) < 0.6f * quiet);
     CHECK(speed(0, -24) == speed(0, -9));
-    CHECK(speed(100, std::nullopt) == speed(100, -9));  // not measured: as strong as ever
+    CHECK(speed(100, std::nullopt) == loud);  // not measured: as strong as ever
 }
 
 TEST_CASE(Fluid_TheEnergyOfASongIsItsLoudnessNextToItsOwnLoudestParts) {

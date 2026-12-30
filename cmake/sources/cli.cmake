@@ -21,8 +21,8 @@ list(APPEND AMPIFY_CLI_PORTABLE_SOURCES
     src/cli/replay_wireframe.cpp
     src/cli/dump_scrub.cpp)
 
+# All of ampify but its main(): the tests run the commands without starting the program.
 list(APPEND AMPIFY_CLI_SOURCES
-    src/cli/ampify.cpp
     src/cli/commands.cpp
     src/cli/marketplace.cpp
     src/cli/activation.cpp

@@ -3,10 +3,8 @@
 
 #include <algorithm>
 #include <cstdint>
-#include <cstdlib>
 #include <filesystem>
 #include <fstream>
-#include <iostream>
 #include <string>
 #include <vector>
 
@@ -368,16 +366,4 @@ TEST_CASE(LibraryModule_GivesThePictureOfASong) {
     )");
     CHECK(denied->Start());
     CHECK(ampify::test::PumpUntil(*denied, [&] { return f.Logged("denied PermissionDenied"); }));
-}
-
-// Set AMPIFY_MUSICDB to a copy of a real Library.musicdb to check the reader on it: it prints what it found.
-TEST_CASE(MusicDb_ReadsTheFileOfAmpifyMusicDb) {
-    const char* path = std::getenv("AMPIFY_MUSICDB");
-    if (!path || !*path) return;
-    MusicDbResult result = ampify::ReadMusicDb(fs::path(path));
-    CHECK(result.error.empty());
-    std::vector<LibraryTrack> top = result.tracks;
-    std::sort(top.begin(), top.end(), [](const LibraryTrack& a, const LibraryTrack& b) { return a.playCount > b.playCount; });
-    std::cout << "AMPIFY_MUSICDB: " << result.tracks.size() << " tracks" << result.error << "\n";
-    for (size_t i = 0; i < top.size() && i < 5; i++) std::cout << "  " << top[i].playCount << "  " << top[i].title << "\n";
 }

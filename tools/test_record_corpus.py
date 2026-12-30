@@ -4,6 +4,7 @@ dump already recorded. Recording itself needs Apple Music with Ampify, and is no
     AMPIFY_BIN=build-msvc/release/ampify.exe python -m unittest test_record_corpus   (in tools/)
 """
 
+import concurrent.futures
 import json
 import os
 import shutil
@@ -24,12 +25,32 @@ def run(*args, env=None):
                           text=True, encoding="utf-8", errors="replace", timeout=120, env=env)
 
 
+def setUpModule():
+    # PowerShell takes a second to start: the runs of every test start together.
+    global runs, corpus
+    corpus = tempfile.mkdtemp(prefix="ampify-corpus-")
+    unittest.addModuleCleanup(shutil.rmtree, corpus, ignore_errors=True)
+    if PWSH is None:
+        return
+    # USERPROFILE may be unset (Linux): the default kit folder must not stop the script before it starts.
+    env = {key: value for key, value in os.environ.items() if key.upper() != "USERPROFILE"}
+    pool = concurrent.futures.ThreadPoolExecutor(6)
+    unittest.addModuleCleanup(pool.shutdown)
+    runs = {
+        "every page": pool.submit(run, "-ListPages", env=env),
+        "two pages": pool.submit(run, "-ListPages", "-Pages", "queue,home", "-States", "idle"),
+        "unknown page": pool.submit(run, "-ListPages", "-Pages", "home,lobby"),
+        "unknown state": pool.submit(run, "-ListPages", "-States", "paused"),
+        "scrub": pool.submit(run, "-ScrubOnly", FIXTURE, "-Pages", "queue", "-States", "playing", "-Corpus", corpus,
+                             "-Ampify", AMPIFY, "-Kit", os.path.join(corpus, "no-kit")),
+        "no dump": pool.submit(run, "-ScrubOnly", os.path.join(corpus, "none.json"), "-Corpus", corpus, "-Ampify", AMPIFY),
+    }
+
+
 @unittest.skipUnless(PWSH, "PowerShell 7 (pwsh) is needed")
 class RecordCorpusArguments(unittest.TestCase):
     def test_lists_every_page_and_state_even_with_no_windows_profile_variable(self):
-        # Linux CI: USERPROFILE is unset, and the default kit folder must not stop the script before it starts.
-        env = {key: value for key, value in os.environ.items() if key.upper() != "USERPROFILE"}
-        result = run("-ListPages", env=env)
+        result = runs["every page"].result()
         self.assertEqual(result.returncode, 0, result.stderr)
         for page in ("home", "new", "radio", "albums", "album", "artist", "playlists", "songs", "search", "settings",
                      "lyrics", "queue", "marketplace", "dialog"):
@@ -38,41 +59,34 @@ class RecordCorpusArguments(unittest.TestCase):
         self.assertIn("playing", result.stdout)
 
     def test_keeps_the_pages_asked_for_in_their_order(self):
-        result = run("-ListPages", "-Pages", "queue,home", "-States", "idle")
+        result = runs["two pages"].result()
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertLess(result.stdout.index("  queue"), result.stdout.index("  home"))
         self.assertNotRegex(result.stdout, r"\n  playing +")
 
     def test_refuses_an_unknown_page_or_state(self):
-        page = run("-ListPages", "-Pages", "home,lobby")
+        page = runs["unknown page"].result()
         self.assertNotEqual(page.returncode, 0)
         self.assertIn("unknown page 'lobby'", page.stderr + page.stdout)
-        state = run("-ListPages", "-States", "paused")
+        state = runs["unknown state"].result()
         self.assertNotEqual(state.returncode, 0)
         self.assertIn("unknown state 'paused'", state.stderr + state.stdout)
 
 
 @unittest.skipUnless(PWSH and os.path.exists(AMPIFY), "pwsh and a built ampify.exe (AMPIFY_BIN) are needed")
 class RecordCorpusScrub(unittest.TestCase):
-    def setUp(self):
-        self.corpus = tempfile.mkdtemp(prefix="ampify-corpus-")
-
-    def tearDown(self):
-        shutil.rmtree(self.corpus, ignore_errors=True)
-
     def test_scrubs_an_existing_dump_into_the_corpus_under_its_state_and_page(self):
-        result = run("-ScrubOnly", FIXTURE, "-Pages", "queue", "-States", "playing", "-Corpus", self.corpus,
-                     "-Ampify", AMPIFY, "-Kit", os.path.join(self.corpus, "no-kit"))
+        result = runs["scrub"].result()
         self.assertEqual(result.returncode, 0, result.stderr)
-        target = os.path.join(self.corpus, "playing", "queue.json")
+        target = os.path.join(corpus, "playing", "queue.json")
         with open(target, encoding="utf-8") as handle:
             dump = json.load(handle)
         self.assertTrue(dump["scrubbed"])
         self.assertEqual(len(dump["nodes"]), 118)
-        self.assertFalse(os.path.exists(os.path.join(self.corpus, "no-kit")))  # settings.txt never read or written
+        self.assertFalse(os.path.exists(os.path.join(corpus, "no-kit")))  # settings.txt never read or written
 
     def test_refuses_a_missing_dump(self):
-        result = run("-ScrubOnly", os.path.join(self.corpus, "none.json"), "-Corpus", self.corpus, "-Ampify", AMPIFY)
+        result = runs["no dump"].result()
         self.assertNotEqual(result.returncode, 0)
         self.assertIn("no dump at", result.stderr + result.stdout)
 

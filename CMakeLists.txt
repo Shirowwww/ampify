@@ -219,18 +219,22 @@ add_library(ampify_cli_portable STATIC ${AMPIFY_CLI_PORTABLE_SOURCES})
 target_link_libraries(ampify_cli_portable PUBLIC ampify_theme ampify_core)
 target_compile_options(ampify_cli_portable PRIVATE ${AMPIFY_WARNINGS})
 
-add_executable(ampify ${AMPIFY_CLI_SOURCES})
-target_link_libraries(ampify PRIVATE ampify_cli_portable ampify_theme ampify_core)
+add_library(ampify_cli STATIC ${AMPIFY_CLI_SOURCES})
+target_link_libraries(ampify_cli PUBLIC ampify_cli_portable ampify_theme ampify_core)
+target_compile_options(ampify_cli PRIVATE ${AMPIFY_WARNINGS})
+if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
+    target_link_libraries(ampify_cli PUBLIC shell32 wevtapi ampify_win)  # wevtapi: the crashes in `ampify report`
+endif()
+
+add_executable(ampify src/cli/ampify.cpp)
+target_link_libraries(ampify PRIVATE ampify_cli)
 target_compile_options(ampify PRIVATE ${AMPIFY_WARNINGS})
 ampify_version_resource(ampify cli "Ampify command line")
-if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_link_libraries(ampify PRIVATE shell32 wevtapi ampify_win)  # wevtapi: the crashes in `ampify report`
-endif()
 
 if(AMPIFY_BUILD_TESTS)
     enable_testing()
     add_executable(ampify_tests ${AMPIFY_TESTS_SOURCES})
-    target_link_libraries(ampify_tests PRIVATE ampify_core atmos_leveler ampify_theme ampify_cli_portable)
+    target_link_libraries(ampify_tests PRIVATE ampify_cli atmos_leveler)
     target_compile_options(ampify_tests PRIVATE ${AMPIFY_WARNINGS})
     if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
         target_sources(ampify_tests PRIVATE ${AMPIFY_TESTS_WIN_SOURCES})

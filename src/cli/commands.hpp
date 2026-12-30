@@ -46,4 +46,7 @@ bool IsChainLine(const std::vector<std::string>& positional);
 // Runs the command. Returns the exit code: 0 for success, 1 for a failure, 2 for a wrong usage.
 int Execute(const Options& options, std::istream& in, std::ostream& out, std::ostream& err);
 
+// All that `ampify` does with the arguments after its name, up to its exit code.
+int Run(const std::vector<std::string>& arguments, std::istream& in, std::ostream& out, std::ostream& err);
+
 }  // namespace ampify::cli

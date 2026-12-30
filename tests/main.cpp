@@ -16,6 +16,7 @@
 #include <unistd.h>
 #endif
 
+#include "cli/cli_server.hpp"
 #include "test.hpp"
 
 namespace {
@@ -106,6 +107,7 @@ std::vector<const ampify::test::Case*> Selected(const Options& options) {
 }  // namespace
 
 int main(int count, char** arguments) {
+    if (count == 2 && std::string_view(arguments[1]) == "--serve-cli") return ampify::test::ServeCli();
     const std::optional<Options> options = ParseOptions(count, arguments);
     if (!options) {
         std::cerr << "usage: ampify_tests [--shard=<i>/<n>] [--slowest=<n>] [part of a case name...]\n";

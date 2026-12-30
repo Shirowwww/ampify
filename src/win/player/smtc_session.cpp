@@ -58,7 +58,6 @@ constexpr int kReferenceOpenRead = 6;
 constexpr int kContentType = 6;
 constexpr size_t kMaxThumbnailBytes = 4 * 1024 * 1024;  // what Ampify.player.artwork() hands a script
 
-constexpr unsigned long long kSearchEveryMs = 2000;
 constexpr unsigned long long kPropertiesEveryMs = 1000;
 constexpr DWORD kCommandTimeoutMs = 3000;
 
@@ -229,7 +228,7 @@ private:
     std::optional<int64_t> m_playback, m_timeline;
 };
 
-SmtcSession::SmtcSession() = default;
+SmtcSession::SmtcSession(unsigned long long searchEveryMs) : m_searchEveryMs(searchEveryMs) {}
 SmtcSession::~SmtcSession() = default;
 
 bool SmtcSession::Start(std::string& failure) {
@@ -282,7 +281,7 @@ std::optional<SmtcReading> SmtcSession::Read() {
         m_request.Reset();
     }
     unsigned long long now = GetTickCount64();
-    if (now - m_searchedAt >= kSearchEveryMs) FindSession();
+    if (now - m_searchedAt >= m_searchEveryMs) FindSession();
     if (!m_session) return std::nullopt;
 
     SmtcReading reading = m_watch->Get();

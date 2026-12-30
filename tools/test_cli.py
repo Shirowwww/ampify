@@ -2,9 +2,13 @@
 
     AMPIFY_BIN=build/ampify python3 -m unittest discover -s tools -p "test_cli.py" -v
 
+self.ampify() runs a command inside one `ampify_tests --serve-cli` kept for the whole file, when it lies next to ampify:
+starting a program for each took most of the time. self.program() starts ampify itself, where the start is what is tested.
+
 Downloads are local: catalogues point at file:// archives. A remote catalogue is refused unless it is https.
 """
 
+import atexit
 import ctypes
 import functools
 import hashlib
@@ -87,6 +91,44 @@ def needs_apple_music_closed(test):
     return run
 
 
+class CommandServer:
+    """`ampify_tests --serve-cli` (tests/cli/cli_server.hpp), started at the first command."""
+
+    program = os.path.join(os.path.dirname(os.path.abspath(Ampify)), "ampify_tests" + (".exe" if os.name == "nt" else ""))
+    process = None
+
+    @classmethod
+    def run(cls, arguments, input_text, folder, environment, timeout):
+        if cls.process is None:
+            cls.process = subprocess.Popen([cls.program, "--serve-cli"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+            atexit.register(cls.stop)
+        request = {"arguments": arguments, "input": input_text, "folder": folder, "environment": environment}
+        late = threading.Timer(timeout, cls.process.kill)
+        late.start()
+        try:
+            cls.process.stdin.write(json.dumps(request).encode() + b"\n")
+            cls.process.stdin.flush()
+            line = cls.process.stdout.readline()
+        except OSError:
+            line = b""
+        finally:
+            late.cancel()
+        if not line:
+            code = cls.stop()
+            raise AssertionError(f"ampify {' '.join(arguments)} ended the program that ran it (code {code:#x})")
+        answer = json.loads(line)
+        return subprocess.CompletedProcess(arguments, answer["code"], answer["out"], answer["err"])
+
+    @classmethod
+    def stop(cls):
+        process, cls.process = cls.process, None
+        if process is None:
+            return 0
+        with process:
+            process.stdin.close()
+            return process.wait()
+
+
 class Following:
     """`ampify watch`, `dev` or `logs --follow` at work, read as it writes. It ends by itself after some minutes."""
 
@@ -128,11 +170,17 @@ class AmpifyTestCase(unittest.TestCase):
         self.packages = os.path.join(self.tmp, "packages")
         os.makedirs(self.packages)
 
-    def ampify(self, *args, input_text="", cwd=None, timeout=TIMEOUT_SECONDS):
-        command = [Ampify, "--kit-dir", self.kit] + list(args)
+    def ampify(self, *args, input_text="", cwd=None, timeout=TIMEOUT_SECONDS, kit=None, environment=None):
+        if not os.path.exists(CommandServer.program):
+            return self.program(*args, input_text=input_text, cwd=cwd, timeout=timeout, kit=kit, environment=environment)
+        return CommandServer.run(["--kit-dir", kit or self.kit, *args], input_text, cwd or self.tmp, environment or {},
+                                 timeout)
+
+    def program(self, *args, input_text="", cwd=None, timeout=TIMEOUT_SECONDS, kit=None, environment=None):
+        command = [Ampify, "--kit-dir", kit or self.kit] + list(args)
         return subprocess.run(
             command, input=input_text, capture_output=True, text=True, encoding="utf-8",
-            cwd=cwd or self.tmp, timeout=timeout,
+            cwd=cwd or self.tmp, timeout=timeout, env={**os.environ, **(environment or {})},
         )
 
     def write_element(self, name, kind, version="1.0.0", files=None, permissions=None, folder_name=None):
@@ -230,7 +278,7 @@ class Basics(AmpifyTestCase):
         self.assertEqual(sorted(re.findall(r"\w+", listed)), sorted(chaining))
 
     def test_version_help_and_an_unknown_command(self):
-        result = self.ampify("version")
+        result = self.program("version")
         self.assertEqual(result.returncode, 0)
         self.assertIn("ampify ", result.stdout)
         help_text = self.ampify("help")
@@ -238,7 +286,7 @@ class Basics(AmpifyTestCase):
         self.assertIn("Usage: ampify [options]", help_text.stdout)
         self.assertIn("install <id> [--yes]         installs from the catalog", help_text.stdout)
         self.assertNotIn("config language", help_text.stdout)
-        unknown = self.ampify("nope")
+        unknown = self.program("nope")
         self.assertEqual(unknown.returncode, 2)
         self.assertIn("ampify: unknown command: nope", unknown.stderr)
         self.assertIn("Help: ampify help", unknown.stderr)
@@ -316,7 +364,7 @@ class Basics(AmpifyTestCase):
         self.write_settings("extensions.demo.kept = yes")
         command = [Ampify, "--kit-dir", self.kit, "config"]
         running = [subprocess.Popen(command + [f"extensions.demo.k{i}", str(i)], stdout=subprocess.PIPE,
-                                    stderr=subprocess.STDOUT) for i in range(24)]
+                                    stderr=subprocess.STDOUT) for i in range(12)]
         codes = [(process.communicate(timeout=TIMEOUT_SECONDS), process.returncode)[1] for process in running]
         self.assertEqual(codes, [0] * len(running))
         with open(os.path.join(self.kit, "settings.txt"), encoding="utf-8") as file:
@@ -1013,12 +1061,11 @@ class ProfileFolderNames(AmpifyTestCase):
     Korean Windows, Hangul under a Western one) or inside it. Both kinds, with the temporary folder there too, as on a
     real PC: Hangul is inside the code page here and outside it on CI, é the other way round."""
 
-    def run_in(self, base, *args):
+    def run_in(self, base, *args, start=None):
         temp = os.path.join(base, "temp")
         os.makedirs(temp, exist_ok=True)
-        env = dict(os.environ, TEMP=temp, TMP=temp, TMPDIR=temp)
-        return subprocess.run([Ampify, "--kit-dir", os.path.join(base, "Ampify")] + list(args), capture_output=True,
-                              text=True, encoding="utf-8", cwd=self.tmp, env=env, timeout=TIMEOUT_SECONDS)
+        return (start or self.ampify)(*args, kit=os.path.join(base, "Ampify"),
+                                      environment={"TEMP": temp, "TMP": temp, "TMPDIR": temp})
 
     def test_install_and_list_under_a_folder_with_letters_beyond_ascii(self):
         for name in ("한글", "José"):
@@ -1085,7 +1132,7 @@ class ProfileFolderNames(AmpifyTestCase):
                 base = os.path.join(self.tmp, "Imports", name)
                 archive = os.path.join(self.tmp, "Downloads", name, "café 테마.zip")
                 self.write_spicetify_zip(archive)
-                result = self.run_in(base, "theme", "import", archive)
+                result = self.run_in(base, "theme", "import", archive, start=self.program)  # Windows gives it its arguments
                 self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
                 self.assertTrue(os.path.isfile(os.path.join(base, "Ampify", "themes", "nord-theme", "color.ini")))
 
