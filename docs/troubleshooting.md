@@ -68,6 +68,9 @@ alone if you have songs downloaded for offline use, if your Music folder is not 
 offline. The setting is in **Settings > Ampify > Advanced** (`apple.licenceFile`), and `logs\attach.log` says what was
 done.
 
+Ampify looks for downloaded songs in the Music folder of Windows only. If you moved Apple Music's media folder somewhere
+else and you download songs, turn this setting off, so that the file is never renamed.
+
 To do it yourself, close Apple Music, open this folder in File Explorer, and add `.old` to the name of the file that ends
 in `.msprhw.hds`:
 
