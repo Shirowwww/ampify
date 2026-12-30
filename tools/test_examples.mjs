@@ -2541,7 +2541,8 @@ test("play-history does not ask again in the same start for a song no search fin
   assert.equal(fake.stored.get("entries")[0].cover, undefined);
 });
 
-test("play-history shows a page of 22 lines under their day, under 300 nodes, and clears only on a second click", () => {
+test("play-history shows a page of 22 lines under their day, under 300 nodes, and clears only on a second click", (t) => {
+  t.mock.timers.enable({ apis: ["Date"], now: new Date(2026, 11, 30, 12) });  // late at night, today fills the first page
   const now = Date.now();
   const entries = Array.from({ length: 1000 }, (_, i) => ({ title: "Song " + i, artist: "Artist", album: "Album", at: now - i * 3600000 }));
   const fake = historyAmpify({ stored: new Map([["entries", entries]]) });
