@@ -245,6 +245,8 @@ bool DisableAutoStart(std::string& error) {
         error = "the background launcher did not stop";
         return false;
     }
+    // One that was following an update of Apple Music as it was asked to stop may have put the setting back.
+    if (win::BackgroundRunning()) win::UnregisterBackground();
     return true;
 }
 

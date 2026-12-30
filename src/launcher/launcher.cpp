@@ -802,9 +802,11 @@ void UpdateAfterSession(ampify::Journal& journal, DWORD processId) {
     const bool ended = stop && process &&
                        ampify::win::WaitForSessionEnd(process, stop, static_cast<DWORD>(AutoUpdater::kAfterSessionMs));
     if (process) CloseHandle(process);
+    const bool closed = ended && !ampify::win::ProcessWatch(ampify::kAppleMusicImageW).Running();
+    // With the event still there: `ampify restore` and the uninstaller wait for it to be gone, then undo the setting.
+    if (closed) FollowAppleMusicUpdate(journal);
     if (stop) CloseHandle(stop);  // before ampify runs: an update waits for it to be gone
-    if (!ended || ampify::win::ProcessWatch(ampify::kAppleMusicImageW).Running()) return;
-    FollowAppleMusicUpdate(journal);
+    if (!closed) return;
     AutoUpdater updater;
     updater.StartOnce(journal);
 }
