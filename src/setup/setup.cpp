@@ -772,8 +772,11 @@ UninstallRun RunUninstall(const fs::path& target, Steps<UninstallStep>& steps, b
     steps.Begin(UninstallStep::Stop);
     log.Write(ampify::win::UnregisterBackground() ? "Background launcher removed from sign-in"
                                                   : "Could not remove the background launcher from sign-in");
+    const bool stopped = ampify::win::StopBackground();
+    // One that was following an update of Apple Music as it was asked to stop may have put the setting back.
+    if (stopped && ampify::win::BackgroundRunning()) ampify::win::UnregisterBackground();
     // Still registered with Windows, the launcher must stay: Apple Music does not start without it.
-    if (!ampify::win::StopBackground() || ampify::win::BackgroundRunning()) {
+    if (!stopped || ampify::win::BackgroundRunning()) {
         log.Write("The background launcher did not stop, or Windows still starts it with Apple Music");
         steps.End(UninstallStep::Stop, false);
         run.outcome = {kExitRefused, Tr("setup.stopFailed")};
