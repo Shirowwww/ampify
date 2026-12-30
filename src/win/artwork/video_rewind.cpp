@@ -88,7 +88,7 @@ void Look() noexcept {
                 if (player) next = std::min(next, LookAt(*entry, player));
                 else gone.push_back(entry);
             } catch (...) {
-                gone.push_back(entry);  // closed
+                // Closed, or not ready for a moment: followed until it is gone.
             }
         }
         std::lock_guard lock(all.mutex);
