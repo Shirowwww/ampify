@@ -1506,6 +1506,19 @@ test("scrobbler leaves out a waiting play that Last.fm refuses for good, and sen
   assert.deepEqual(storage.get("pending"), []);
 });
 
+test("scrobbler loses no play counted while another is sent and the list is full", async () => {
+  const { manifest, source } = load("scrobbler");
+  const play = (index) => ({ artist: "Artist", track: "Old " + index, album: "Album", timestamp: 1_699_000_000 + index, duration: 180 });
+  const storage = new Map([["pending", Array.from({ length: 200 }, (_, index) => play(index))]]);
+  const fake = serviceAmpify(manifest, { config: { apiKey: "k", apiSecret: "s", sessionKey: "x" }, storage });
+  runIn(source, fake.context);  // the first one leaves
+  fake.emit("trackchange", playing(song("1", "New", "Artist"), 600_000));
+  fake.tick(240_000);
+  for (let i = 0; i < 1200 && storage.get("pending").length > 0; i++) await settle();
+  const sent = fake.world.posts.map((post) => new URLSearchParams(post.body)).filter((body) => body.get("method") === "track.scrobble");
+  assert.deepEqual(sent.map((body) => body.get("track")), [...Array.from({ length: 200 }, (_, index) => "Old " + index), "New"]);
+});
+
 test("scrobbler does not count the hours the PC slept, nor lose a play when its clock is set back", async () => {
   const { manifest, source } = load("scrobbler");
   const start = () => {
@@ -2006,6 +2019,33 @@ test("listening-stats adds up the library once for each reading of it", async ()
   assert.equal(fake.context.viewOf("all").songs, view.songs, "drawn again, not added up again");
 });
 
+test("listening-stats keeps in the old year the counts without a date when it updates in January", () => {
+  inParisAt("2027-01-02T12:00:00Z", (clock) => {
+    const song = (more) => ({ title: "Old", artist: "A", album: "One", plays: 4, ms: 240000, ...more });
+    const years = (stored) => {
+      statsAmpify({ stored, clock });
+      return Object.keys(stored.get("all").songs.a.years);
+    };
+    const dated = song({ first: Date.parse("2026-11-20T12:00:00Z"), last: Date.parse("2027-01-01T12:00:00Z") });
+    assert.deepEqual(years(new Map([["all", { songs: { a: song(), b: dated } }]])), ["2026"], "as the oldest listen known");
+    assert.deepEqual(years(new Map([["all", { songs: { a: song() } }], ["days", { "2026-12-20": { songs: { a: song() } } }]])), ["2026"], "or as the oldest day kept");
+    assert.deepEqual(years(new Map([["all", { songs: { a: song() } }]])), ["2027"], "nothing tells: now");
+  });
+});
+
+test("listening-stats comes back from a song to the artist it was opened from", () => {
+  const year = String(new Date().getFullYear());
+  const song = { title: "Halo", artist: "Beyoncé", album: "I Am", plays: 2, ms: 120_000, years: { [year]: [2, 120_000] } };
+  const fake = statsAmpify({ stored: new Map([["all", { songs: { "t-1": song } }], ["totals", {}]]), period: year });
+  fake.draw();
+  fake.context.openDetail({ kind: "artist", name: "Beyoncé" });
+  const artistPage = fake.world.opened.at(-1);
+  fake.context.openDetail({ kind: "song", name: "Halo", artist: "Beyoncé" });
+  assert.notEqual(fake.world.opened.at(-1), artistPage, "the arrow goes back one path at a time");
+  assert.ok(historyTexts(fake.drawn(artistPage)).includes("Artist"));
+  assert.ok(historyTexts(fake.drawn(fake.world.opened.at(-1))).includes("Song"));
+});
+
 test("listening-stats draws the picture to share with its covers, its total and its artists", async () => {
   const { stored, year } = fullStats();
   const fake = statsAmpify({ stored, period: year, effects: true,
@@ -2080,6 +2120,14 @@ test("listening-stats opens the page of the very song, never another one of the 
   assert.deepEqual(plainCopy(await context.findOnAppleMusic({ kind: "artist", name: "Ninho" })),
     { cover: "https://is1-ssl.mzstatic.com/n/600x600bb.jpg", song: "", album: "", artist: "https://music.apple.com/fr/artist/ninho/1" });
   assert.equal(await context.findOnAppleMusic({ kind: "artist", name: "Nobody" }), null);
+
+  // The iTunes search never gives some albums, however famous: the catalog the list takes its covers from has them.
+  world.find = ({ kind, name }) => ({ artwork: `https://is1-ssl.mzstatic.com/${kind}/600x600bb.jpg`, url: `https://music.apple.com/fr/${kind}/${name}/1${kind === "song" ? "?i=2" : ""}` });
+  assert.deepEqual(plainCopy(await context.findOnAppleMusic({ kind: "album", name: "Currents", artist: "Tame" })),
+    { cover: "https://is1-ssl.mzstatic.com/album/600x600bb.jpg", song: "", album: "https://music.apple.com/fr/album/Currents/1", artist: "https://music.apple.com/fr/artist/Tame/1" });
+  assert.equal((await context.findOnAppleMusic({ kind: "song", name: "Halo", artist: "Tame" })).album, "https://music.apple.com/fr/song/Halo/1");
+  world.reply = () => { throw new Error("no network"); };
+  assert.ok((await context.findOnAppleMusic({ kind: "album", name: "Currents", artist: "Tame" })).cover, "nor when the search does not answer");
   const songs = [{ title: "Perfect", artist: "Ed Sheeran", album: "÷" }, { title: "Shape", artist: "Ed Sheeran", album: "+" }];
   assert.equal(context.songsOf({ kind: "album", name: "÷" }, songs).length, 1,
     "an album named with a sign only keeps its songs, and only its own");
@@ -3425,6 +3473,7 @@ const depthOf = (node) => (typeof node === "object" ? 1 + Math.max(0, ...node.ch
 function assertDrawable(page) {
   assert.ok(depthOf(page.tree) <= 8, `${depthOf(page.tree)} levels, the kernel draws 8 at most`);
   assert.ok(allNodes(page.tree).length <= 400, `${allNodes(page.tree).length} elements, the kernel draws 400 at most`);
+  for (const text of textsOf(page.tree)) assert.ok([...text].length <= 500, `a text of ${[...text].length} characters, the kernel draws 500 at most`);
 }
 // The switch of an element that is installed, on its card.
 const flip = (page, name, on) => allNodes(cardOf(page, name)).find((node) => node.type === "toggle").onChange(on);
@@ -3803,6 +3852,20 @@ test("Update all goes on after a failure and says which one failed", async () =>
   await settle();
   assert.deepEqual(world.commands, ["update alpha --yes", "update beta --yes"]);
   assert.ok(textsOf(page.tree).includes("Not updated: Beta (ampify: no network) · Updated: Alpha 1.1.0"));
+});
+
+test("the page stays drawable when Update all has many elements, or many failures, to name", async () => {
+  const names = Array.from({ length: 30 }, (_, i) => "an-element-with-a-long-name-" + i);
+  for (const failures of [{}, Object.fromEntries(names.map((name) => ["update " + name + " --yes", "no network"]))]) {
+    const { page } = fakeMarketplace({ failures, catalog: names.map((name) => marketEntry(name, "extension", [], "1.1.0")),
+                                       installed: names.map((name) => marketCopy(name, "extension")) });
+    await settle();
+    buttonIn(page.tree, "Installed").onClick();
+    buttonIn(page.tree, "Update all").onClick();
+    for (let i = 0; i < names.length; i++) await settle();
+    assert.ok(textsOf(page.tree).some((text) => /^(Updated|Not updated): /.test(text)));
+    assertDrawable(page);
+  }
 });
 
 test("the Installed tab says what was updated by itself, day by day", async () => {
@@ -4752,6 +4815,20 @@ test("skip-list's import stops at 500 entries and keeps the ones it has", () => 
   assert.equal(entries[499].name, "New 1");
 });
 
+test("skip-list's import reads each name a few times only, so that a full list fits in one click", (context) => {
+  const fake = featureAmpify("skip-list");
+  openAppMenu(fake);
+  const list = Array.from({ length: 500 }, (_, i) => ({ name: "Song " + i, artist: "Artist " + (i % 60) }));
+  // The extension runs in a context of its own, with its own String: reached through one of its functions.
+  const itsString = buttonIn(fake.react.page.tree, "Import").onClick.constructor("return String.prototype")();
+  const normalize = context.mock.method(itsString, "normalize");
+
+  assert.ok(pasteAndMerge(fake, JSON.stringify(list)).includes("Added 500, skipped 0."));
+
+  assert.ok(normalize.mock.callCount() > 0, "counted");
+  assert.ok(normalize.mock.callCount() < 500 * 10, `${normalize.mock.callCount()} readings`);
+});
+
 test("skip-list's panel stays under the interface's 300 nodes with a full list, in every view", () => {
   const full = Array.from({ length: 500 }, (_, i) => ({ name: "Entry " + i, artist: "Artist", kind: "song", id: String(i + 1) }));
   const fake = featureAmpify("skip-list", { storage: new Map([["entries", full]]) });
@@ -4784,6 +4861,17 @@ test("bookmarks keeps the cover of what it shows, of that very item only", async
   await flush();
   assert.deepEqual(fake.world.finds.map(({ name }) => name), ["Halo", "Twin", "Currents"], "a playlist has none by its name");
   assert.deepEqual(fake.storage.get("bookmarks").map(({ cover }) => cover), ["https://x.mzstatic.com/Currents.jpg", undefined, undefined, "https://x.mzstatic.com/Halo.jpg"]);
+});
+
+test("bookmarks looks again for a cover it asked for without a network", async () => {
+  const fake = bookmarked([{ title: "Currents", kind: "album", id: "77", added: 1 }]);
+  fake.world.found = () => { throw new Error("no network"); };
+  openAppMenu(fake);
+  await flush();
+  assert.equal(fake.storage.get("bookmarks")[0].cover, undefined);
+  fake.world.found = () => ({ id: "77", artwork: "https://x.mzstatic.com/c.jpg" });
+  await fake.context.findCovers(fake.storage.get("bookmarks"));  // the list opened again
+  assert.equal(fake.storage.get("bookmarks")[0].cover, "https://x.mzstatic.com/c.jpg");
 });
 
 test("bookmarks opens a moment of one's own file only once a song is loaded", () => {
@@ -4845,6 +4933,22 @@ test("bookmarks' button saves the playing song with its position and catalog id 
     { title: "Halo", artist: "Beyoncé", positionMs: 83_000, catalogId: "555" },
     { title: "Halo", artist: "Beyoncé", positionMs: 90_000 },
   ]);
+});
+
+test("a long name is cut between two characters, not in the middle of an emoji", () => {
+  const long = "a".repeat(199) + "\u{1F3B5}\u{1F3B5}";
+  const kept = "a".repeat(199) + "\u{1F3B5}";
+  const marks = featureAmpify("bookmarks");
+  marks.world.menus[0].onClick({ title: long });
+  assert.equal(marks.storage.get("bookmarks")[0].title, kept);
+  const skips = featureAmpify("skip-list");
+  skips.world.menus[0].onClick({ title: long, item: { kind: "album", id: "7" } });
+  assert.equal(skips.storage.get("entries")[0].name, kept);
+  const history = historyAmpify();
+  history.world.state = { playing: true, positionMs: 0, track: { id: "t-1", queueItemId: 1, title: long, artist: long, album: long } };
+  history.tick(4);
+  const [{ title, artist, album }] = history.stored.get("entries");
+  assert.deepEqual([title, artist, album], [kept, kept, kept]);
 });
 
 test("bookmarks keeps 200 at most and cuts long titles", () => {
@@ -5124,6 +5228,26 @@ test("new-releases shows in large the recent release of the artist you play the 
   assert.deepEqual(week.titles, ["This week", "Earlier"]);
   const full = page(Array.from({ length: 80 }, (_, id) => ({ ...release(id, "Small", 1 + id / 4), cover: "https://x.mzstatic.com/300x300bb.jpg" })));
   assert.ok(allNodes(full.tree).length <= 300, "the interface takes 300 nodes at most: " + allNodes(full.tree).length);
+});
+
+test("new-releases stays drawable with the longest names, old and new", async () => {
+  const long = "An Endless Name ".repeat(30);
+  const release = (id, daysAgo) => ({ id, name: id + long, artist: long, date: new Date(Date.now() - daysAgo * 86400_000).toISOString(), kind: "album", cover: "", url: "" });
+  const storage = new Map([["artists", { a: { name: "A", plays: 5, last: 1 } }], ["ids", { a: { id: 11, at: Date.now() } }], ["releases", [release(1, 1), release(2, 20), release(3, -9)]]]);
+  const fake = featureAmpify("new-releases", { storage });
+  fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [{ wrapperType: "collection", collectionType: "Album", collectionId: 4,
+    collectionName: 4 + long, artistName: long, trackCount: 12, releaseDate: new Date(Date.now() - 86400_000).toISOString() }] }) });
+  const check = () => {
+    for (const node of allNodes(fake.react.page.tree)) {
+      for (const value of Object.values(node)) if (typeof value === "string") assert.ok([...value].length <= 500, "a text of " + [...value].length);
+    }
+  };
+  fake.react.mount(fake.context.render);
+  check();
+  await fake.context.refresh();
+  await flush();
+  assert.equal(fake.storage.get("releases").length, 4);
+  check();
 });
 
 test("new-releases marks what came out since the last visit, and shelves what is announced", () => {
@@ -6515,7 +6639,7 @@ test("listening-stats shows a title, an artist and an album of over 500 characte
   assert.equal(clicks.length, 3, "one tile and one line in each of the two lists");
   for (const { props } of clicks) {
     props.onClick();
-    check(fake.drawn("/listening-stats/item"));
+    check(fake.drawn(fake.world.opened.at(-1)));
   }
 });
 

@@ -106,6 +106,7 @@ const HOUR_MS = 3600000;
 const REFRESH_EVERY_MS = DAY_MS;
 const STALE_ON_OPEN_MS = 12 * HOUR_MS;
 const RETRY_UNKNOWN_MS = 7 * DAY_MS;  // an artist the catalog did not find is searched again after a week
+const MAX_NAME = 200;  // the interface refuses a text over 500 characters, and a tooltip holds a name and its artist
 const MAX_SOON = 6;
 const MAX_SHOWN = 43;  // the interface holds 300 nodes at most, and a release takes six
 const COVER_SIZE = "300x300bb";
@@ -119,7 +120,8 @@ const CREDIT_SEPARATOR = /\s+(?:&|x|feat\.?|ft\.?)\s+|\s*,\s*/i;
 // made; visits = { last, before }, when the page was last open and the time before.
 let artists = Ampify.storage.get("artists", {});
 let ids = Ampify.storage.get("ids", {});
-let releases = Ampify.storage.get("releases", []);
+const cut = (text) => Array.from(String(text || "")).slice(0, MAX_NAME).join("");
+let releases = Ampify.storage.get("releases", []).map((release) => ({ ...release, name: cut(release.name), artist: cut(release.artist) }));
 let checkedAt = Ampify.storage.get("checkedAt", 0);
 let visits = Ampify.storage.get("visits", { last: 0, before: 0 });
 let prefs = { days: DEFAULT_DAYS, singles: true, ...Ampify.storage.get("prefs", {}) };
@@ -210,8 +212,8 @@ function releaseOf(album) {
   if (!album.collectionId || Number.isNaN(when)) return null;
   return {
     id: album.collectionId,
-    name: String(album.collectionName || "").replace(/ - (single|ep)$/i, ""),
-    artist: String(album.artistName || ""),
+    name: cut(String(album.collectionName || "").replace(/ - (single|ep)$/i, "")),
+    artist: cut(album.artistName),
     date: album.releaseDate,
     kind: kindOf(album),
     cover: cover.startsWith("https://") ? cover : "",

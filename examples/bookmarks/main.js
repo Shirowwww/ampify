@@ -82,7 +82,8 @@ const CATALOG_ID = /^\d{1,19}$/;
 
 // Lower case, without accents or punctuation, to tell whether two names are the same song.
 const plain = (text) => String(text || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
-const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
+// By characters: a cut in the middle of an emoji leaves half of it, which the storage and the interface refuse.
+const cut = (text) => Array.from(String(text || "").trim()).slice(0, MAX_NAME).join("");
 
 // Storage: bookmarks = [{ title, added, kind?, id?, cover? }] for an item, [{ title, artist, positionMs, added, catalogId?,
 // libraryId?, cover? }] for a moment, oldest first. libraryId: a file of the user's own, which Apple's catalog does not have.
@@ -156,18 +157,24 @@ function wantedOf(bookmark) {
   return bookmark.id && ["song", "album", "artist"].includes(bookmark.kind) ? { kind: bookmark.kind, name: bookmark.title } : null;
 }
 
-// The covers the bookmarks shown lack, kept with them. An item came with its id: only that very one counts, not another
-// album of the same name.
+// An item came with its id: only that very one counts, not another album of the same name.
+async function coverOf(bookmark, wanted) {
+  const own = bookmark.libraryId ? await Ampify.library.artwork(bookmark.libraryId) : "";
+  if (own) return own;
+  const found = await Ampify.music.find(wanted, { size: COVER_SIZE });
+  return found && (isMoment(bookmark) || String(found.id) === bookmark.id) ? found.artwork : "";
+}
+
+// The covers the bookmarks shown lack, kept with them.
 async function findCovers(shown) {
   for (const bookmark of shown) {
     const wanted = wantedOf(bookmark);
     if (bookmark.cover || !wanted || asked.has(bookmark.added)) continue;
     asked.add(bookmark.added);
-    let cover = bookmark.libraryId ? await Ampify.library.artwork(bookmark.libraryId) : "";
-    if (!cover) {
-      const found = await Ampify.music.find(wanted, { size: COVER_SIZE });
-      if (found && (isMoment(bookmark) || String(found.id) === bookmark.id)) cover = found.artwork;
-    }
+    const cover = await coverOf(bookmark, wanted).catch((error) => {
+      asked.delete(bookmark.added);  // no network: the list asks again the next time it opens
+      throw error;
+    });
     if (cover) save(bookmarks.map((known) => (known.added === bookmark.added && known.title === bookmark.title ? { ...known, cover } : known)));
   }
 }

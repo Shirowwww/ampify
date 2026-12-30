@@ -266,12 +266,11 @@ function readOlderCounts() {
   totals = Object.fromEntries(Object.entries(days).map(([name, bucket]) => [name, sumOf(Object.values(bucket.songs), "ms")]));
   const songs = Object.entries(all.songs);
   if (songs.length === 0) return;
-  let first = Date.now();
-  all = { ...all, songs: Object.fromEntries(songs.map(([key, song]) => {
-    const heard = song.first || song.last || Date.now();
-    first = Math.min(first, heard);
-    return [key, { ...song, years: { [yearOf(heard)]: [song.plays, song.ms] } }];
-  })) };
+  // A song counted before 1.1 has no date: it goes with the oldest listen known, not with the day of the update.
+  const known = songs.map(([, song]) => song.first || song.last).concat(Object.keys(days).map((name) => new Date(name + "T12:00").getTime()));
+  const first = Math.min(Date.now(), ...known.filter((time) => time > 0));
+  all = { ...all, songs: Object.fromEntries(songs.map(([key, song]) =>
+    [key, { ...song, years: { [yearOf(song.first || song.last || first)]: [song.plays, song.ms] } }])) };
   years = { [yearOf(first)]: all.hours || noHours() };
   save();
 }
@@ -935,16 +934,19 @@ function openShare(view) {
 
 // --- The page of one artist, song or album ---------------------------------------------------------------------------
 
-const DETAIL_PAGE = "/listening-stats/item";
+// A song has a page of its own: the arrow goes back one path at a time, here to the artist or album it was opened from.
+const ITEM_PAGE = "/listening-stats/item";
+const SONG_PAGE = "/listening-stats/song";
 const ITUNES = "https://itunes.apple.com/";
 const APPLE_MUSIC = "https://music.apple.com/";
 const COVER_SIDE = 200;
-let detail = null;    // { kind, name, artist } of the page shown
+const details = {};  // by page, the { kind, name, artist } it shows
 let lastPeriod = "all";  // the list's period, kept when the arrow brings it back
 
 function openDetail(target) {
-  detail = target;
-  Ampify.ui.navigate(DETAIL_PAGE);
+  const page = target.kind === "song" ? SONG_PAGE : ITEM_PAGE;
+  details[page] = target;
+  Ampify.ui.navigate(page);
 }
 
 // The store of the interface's language: the US one found other artists, and no song, for a French rapper.
@@ -987,17 +989,28 @@ function matchOf(target, hits) {
   return hits.find((hit) => same(name(hit), target.name) && (!target.artist || credits(hit.artistName, target.artist)));
 }
 
+const inCatalog = async (target) => pictureOf(target) ||
+  Ampify.music.find({ kind: target.kind, name: target.name, artist: target.artist || "" }, { size: PICTURE_SIZE });
+
+// The same as findOnAppleMusic, from the catalog alone: it knows an artist's picture, and albums the iTunes search never
+// gives, however famous ("Currents", "Trilogy"). The list's own picture is known already.
+async function findInCatalog(target) {
+  const found = await inCatalog(target);
+  if (!found) return null;
+  const url = appleLink(found.url);
+  if (target.kind === "artist") return { cover: found.artwork, song: "", album: "", artist: url };
+  const artist = url && target.artist ? await inCatalog({ kind: "artist", name: target.artist }).catch(() => null) : null;
+  return { cover: found.artwork, song: target.kind === "song" ? url : "", album: url.split("?")[0], artist: appleLink(artist && artist.url) };
+}
+
 // Its artwork and its Apple Music pages (the song's, its album's and its artist's), null when nothing matches or the
-// network fails. An artist comes from Apple's catalog, which has their picture; the iTunes search has none.
+// network fails.
 async function findOnAppleMusic(target) {
-  if (target.kind === "artist") {
-    const found = pictureOf(target) || await Ampify.music.find({ kind: "artist", name: target.name }, { size: PICTURE_SIZE });
-    return found && { cover: found.artwork, song: "", album: "", artist: appleLink(found.url) };
-  }
+  if (target.kind === "artist") return findInCatalog(target);
   const words = [target.name, target.artist].filter(Boolean).join(" ");
-  const hit = matchOf(target, await search(words, target.kind));
+  const hit = matchOf(target, await search(words, target.kind).catch(() => []));
   return hit ? { cover: largeCover(hit), song: appleLink(hit.trackViewUrl), album: appleLink(hit.collectionViewUrl),
-                 artist: appleLink(hit.artistViewUrl || hit.artistLinkUrl) } : null;
+                 artist: appleLink(hit.artistViewUrl || hit.artistLinkUrl) } : findInCatalog(target);
 }
 
 // The songs of the period that belong to the target, the most played first.
@@ -1034,6 +1047,7 @@ function Header({ target, found, entry, mine }) {
        entry && entry.genre, clock(entry && entry.durationMs)]
     : [target.artist];
   const line = short(details.filter(Boolean).join(" · "));
+  const isMissing = found === null || (found && !found.song && !found.album && !found.artist);  // or a file of one's own
   const look = { width: COVER_SIDE, height: COVER_SIDE, cornerRadius: target.kind === "artist" ? COVER_SIDE / 2 : 10 };
   return h("row", { gap: 24 },
     found && found.cover ? h("image", { src: found.cover, label: short(target.name), fit: "cover", ...look }) : h("stack", { background: FAINT, ...look }),
@@ -1047,14 +1061,14 @@ function Header({ target, found, entry, mine }) {
         target.kind !== "artist" ? h(Action, { label: t("openAlbum"), url: found && found.album, primary: target.kind === "album" }) : null,
         h(Action, { label: t("openArtist"), url: found && found.artist, primary: target.kind === "artist" }),
         h("stack", { grow: true })),  // the buttons stay together on the left
-      found === null ? h(Text, { variant: "caption" }, t("notFound")) : null));
+      isMissing ? h(Text, { variant: "caption" }, t("notFound")) : null));
 }
 
 const Figure = ({ value, label }) => h("stack", { gap: 0 },
   h(Text, { size: 28, weight: 700, wrap: false }, value), h(Text, { variant: "caption" }, label));
 
-function DetailPage() {
-  const target = detail;
+function DetailPage({ page }) {
+  const target = details[page];
   const [found, setFound] = useState(undefined);  // undefined while it is searched
   const [, setStamp] = useState(0);
   useEffect(() => {
@@ -1084,7 +1098,7 @@ function DetailPage() {
           key: short(song.title + song.artist), rank: index + 1, order: index, target: songTarget(song), name: song.title,
           note: target.kind === "album" ? "" : song.album, detail: playCount(song.plays) })))));
 }
-Ampify.ReactDOM.render(h(DetailPage), { page: DETAIL_PAGE });
+for (const page of [ITEM_PAGE, SONG_PAGE]) Ampify.ReactDOM.render(h(DetailPage, { page }), { page });
 
 function Period({ view }) {
   const { period } = view;

@@ -200,6 +200,19 @@ TEST_CASE(ApiExtras_StorageQuotaCountsTheWholeObjectToTheByte) {
     CHECK(f.host.storage["quota"] == R"({"a":1,"k":"short"})");
 }
 
+// Regression: a title cut at 200 characters in the middle of an emoji stopped the play history from saving at all.
+TEST_CASE(ApiExtras_StorageKeepsATextCutInTheMiddleOfAnEmoji) {
+    Fixture f;
+    auto element = f.Make("cut", R"("storage")", R"(
+        const note = String.fromCodePoint(0x1F3B5);
+        Ampify.storage.set("k", ["a" + note.slice(0, 1), note.slice(1) + "b", note, "\\ud83d", "\\\\ud83d" + note[0]]);
+        const [start, end, whole, typed, both] = Ampify.storage.get("k", []);
+        Ampify.log("kept " + [start === "a\ufffd", end === "\ufffdb", whole === note, typed === "\\ud83d",
+                              both === "\\\\ud83d\ufffd"].join(" "));)");
+    CHECK(element->Start());
+    CHECK(f.Logged("[cut] kept true true true true true"));
+}
+
 TEST_CASE(ApiExtras_StorageClearEmptiesTheElementsValues) {
     Fixture f;
     auto element = f.Make("store", R"("storage")", R"(

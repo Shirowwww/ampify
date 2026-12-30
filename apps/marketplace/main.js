@@ -1293,10 +1293,12 @@ function TopPicture({ item, large, open }) {
 
 // The status line keeps its height, written or not, and never grows past two lines: a line that came and went would
 // move what is under the pointer, and a second click at the same place would miss. While something is being tried, it
-// says so, with what ends it.
+// says so, with what ends it. Only the first piece of a long text (many updates, their errors) is drawn: the kernel
+// refuses the whole page over one text too long, and two lines show no more.
 function StatusLine({ text, trial, busy, act }) {
+  const line = text || (trial ? t("trial.on", { name: triedNames(trial) }) : " ");
   return h("row", { height: STATUS_HEIGHT, gap: 8 },
-    h(Text, { variant: "caption", maxLines: 2, grow: true }, text || (trial ? t("trial.on", { name: triedNames(trial) }) : " ")),
+    h(Text, { variant: "caption", maxLines: 2, grow: true }, textPieces(line)[0]),
     trial ? h(TrialActions, { busy, act }) : null);
 }
 
@@ -2016,7 +2018,7 @@ function useMarket(onItemPage) {
 
 function MarketItem() {
   const { state, message, busy, act, activeTheme, trial: tried } = useMarket(true);
-  if (!state) return h(Text, null, message);
+  if (!state) return h(LongText, { text: message });
   const item = itemsOf(state).find((candidate) => candidate.key === view.item);
   if (!item) return h(Empty, { title: t("empty.title"), text: t("detail.gone") });
   return h(Details, { item, activeTheme, scheme: state.schemeInUse || state.scheme, busy, act, message, trial: tried });
@@ -2041,7 +2043,7 @@ function Marketplace() {
 
   // Still being read, or the first reading failed: Refresh asks again.
   if (!state) {
-    return h("stack", { gap: 12 }, h(Text, null, message),
+    return h("stack", { gap: 12 }, h(LongText, { text: message }),
       h("row", null, h(Button, { label: t("action.refresh"), disabled: busy || message === t("status.reading"),
                                  onClick: reread }), h("stack", { grow: true })));
   }

@@ -110,7 +110,8 @@ const TOKEN_KEPT_MS = 7 * 86400000;  // the token lasts a few months: read again
 const RETRY_MS = 600000;
 const CATALOG_ID = /^\d{1,19}$/;
 
-const cut = (text) => String(text || "").trim().slice(0, MAX_NAME);
+// By characters: a cut in the middle of an emoji leaves half of it, which the storage and the interface refuse.
+const cut = (text) => Array.from(String(text || "").trim()).slice(0, MAX_NAME).join("");
 
 // Storage: entries = [{ title, artist, album, at, catalogId?, libraryId?, cover?, link? }], newest first. libraryId: a file
 // of the user's own, which Apple's catalog does not have; its cover is a file of Apple Music's library.
