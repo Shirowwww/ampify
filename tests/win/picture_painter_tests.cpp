@@ -112,3 +112,18 @@ TEST_CASE(PicturePainter_SetsATextToTheRight) {
     if (!drawn.image) return;
     CHECK(drawn.Lit(0, 150) == 0 && drawn.Lit(150, 200) > 50);
 }
+
+TEST_CASE(PicturePainter_DrawsAnEmojiInItsColours) {
+    const Drawn drawn(R"({"width":60,"height":60,"background":"#000000","items":[)"
+                      R"({"text":"\u2764\uFE0F","y":5,"width":60,"size":32}]})");
+    CHECK(drawn.image.has_value());
+    if (!drawn.image) return;
+    int red = 0;
+    for (std::uint32_t y = 0; y < drawn.image->height; y++) {
+        for (std::uint32_t x = 0; x < drawn.image->width; x++) {
+            const Pixel at = drawn.At(x, y);
+            red += at.r > at.g + 80 ? 1 : 0;
+        }
+    }
+    CHECK(red > 50);  // the text is white
+}

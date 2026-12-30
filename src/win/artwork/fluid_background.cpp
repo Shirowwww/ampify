@@ -145,13 +145,21 @@ void FluidBackgrounds::Tick() {
     m_timer.Interval(wait);
 }
 
-// True once the device is made. A PC without one is not asked again until every element is gone.
+// True once the device is made. A PC that never had one is not asked again until every element is gone. One that had is asked
+// until it comes back: a driver being installed can refuse the first try.
 bool FluidBackgrounds::Ready() {
+    if (m_request && m_request->done && !m_request->device && m_hadDevice) {
+        m_request = nullptr;
+        m_retry = FluidScene::Clock::now() + kRetry;
+        return false;
+    }
     if (!m_request) {
         m_request = std::make_shared<DeviceRequest>();
         RequestDevice(m_request);
     }
-    return m_request->done && m_request->device;
+    const bool ready = m_request->done && m_request->device;
+    m_hadDevice = m_hadDevice || ready;
+    return ready;
 }
 
 }  // namespace ampify::win

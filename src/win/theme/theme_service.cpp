@@ -369,7 +369,7 @@ void ThemeService::Run(HINSTANCE module) {
             settings.Load(m_kit / kSettingsFile);
             worker.SetSystemDark(dark);
             request = worker.Tick(settings, minute);
-            kitMoved = false;
+            kitMoved = worker.FilesHeld();
             lastDark = dark;
             lastMinute = minute;
         }

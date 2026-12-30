@@ -10,6 +10,7 @@
 #include "snippets.hpp"
 #include "theme_settings.hpp"
 #include "../base/settings_catalog.hpp"
+#include "../base/shared_file.hpp"
 #include "../base/text_util.hpp"
 
 namespace ampify::theme {
@@ -33,10 +34,9 @@ std::shared_ptr<const Theme> LoadLayout(const std::optional<std::string>& sideba
     return layout;
 }
 
-// True when the user.css of this folder uses the artwork's colours: var(--art-1) and the others, or those of the page
-// on screen, var(--page-art-1)...
-bool NamesArtwork(const std::filesystem::path& folder) {
-    std::optional<std::string> css = FolderFiles(folder).Read("user.css");
+// True when this user.css uses the artwork's colours: var(--art-1) and the others, or those of the page on screen,
+// var(--page-art-1)...
+bool NamesArtwork(const std::optional<std::string>& css) {
     return css && (css->find("--art-") != std::string::npos || css->find("--page-art-") != std::string::npos);
 }
 
@@ -89,10 +89,16 @@ LoadInputs ThemeWorker::ReadInputs(const Settings& settings, const ThemeSettings
     inputs.panelGap = ChoiceOf(settings, kPanelGapKey);
     inputs.panelCorners = ChoiceOf(settings, kPanelCornersKey);
     const std::filesystem::path snippetRoot = m_kit / "snippets";
-    bool usesArtwork = !wanted.active.empty() && NamesArtwork(themeFolder);
+    bool usesArtwork = false;
+    const auto readCss = [&](const std::filesystem::path& folder) {
+        const std::optional<std::string> css = ReadWholeFile(folder / "user.css");
+        if (!css && !IsMissing(folder / "user.css")) inputs.heldFiles++;
+        usesArtwork = usesArtwork || NamesArtwork(css);
+    };
+    if (!wanted.active.empty()) readCss(themeFolder);
     for (const std::string& id : EnabledSnippets(settings, ListSnippetFolders(snippetRoot))) {
         inputs.snippets.push_back({id, ReadSnippetValues(settings, id)});
-        usesArtwork = usesArtwork || NamesArtwork(snippetRoot / Utf8ToPath(id));
+        readCss(snippetRoot / Utf8ToPath(id));
     }
     if (usesArtwork) inputs.artwork = m_artwork;
     inputs.sidebar = ReadWholeFile(m_kit / LayoutFileName(LayoutKind::Sidebar));
@@ -157,10 +163,21 @@ SessionRequest ThemeWorker::Load(const LoadInputs& inputs) const {
     return request;
 }
 
+// What is on screen stays while another program holds a user.css it came from: read then, it would lose its rules.
+bool ThemeWorker::KeepsLoaded(const LoadInputs& inputs) const {
+    if (!m_loaded || inputs.heldFiles <= m_loaded->heldFiles) return false;
+    LoadInputs readable = inputs;
+    readable.heldFiles = m_loaded->heldFiles;
+    readable.artwork = m_loaded->artwork;  // named in that file, perhaps
+    readable.signatures = m_loaded->signatures;
+    return readable == *m_loaded;
+}
+
 SessionRequest ThemeWorker::Tick(const Settings& settings, int minute) {
     ThemeSettings wanted = ReadThemeSettings(settings);
     LoadInputs inputs = ReadInputs(settings, wanted, minute);
-    if (!m_loaded || inputs != *m_loaded) {
+    m_filesHeld = inputs.heldFiles > 0;
+    if (!KeepsLoaded(inputs) && (!m_loaded || inputs != *m_loaded)) {
         LoadInputs withoutArtwork = inputs;
         withoutArtwork.artwork = m_loaded ? m_loaded->artwork : withoutArtwork.artwork;
         const bool artworkOnly = m_loaded && withoutArtwork == *m_loaded;

@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstdio>
 #include <filesystem>
 #include <fstream>
 #include <map>
@@ -11,6 +12,9 @@
 #include <string>
 #include <string_view>
 #include <vector>
+#ifdef _WIN32
+#include <share.h>
+#endif
 
 #include "../../src/core/extensions/element_ref.hpp"
 #include "../../src/core/extensions/element_settings.hpp"
@@ -1287,6 +1291,12 @@ TEST_CASE(Properties_ContentCanBeAFluidWithItsOwnLook) {
     CHECK(set.colours == std::vector<std::uint32_t>({0x102040, 0xF0A060}));
     CHECK(th::ReadFluidLook(th::WriteFluidLook(set)) == set);
 
+    // Pasted whole into a setting, as Full-screen background puts it after its own options.
+    CHECK(look("fluid(light 60 fluid(bloom speed 60))") == look("fluid(light 60 bloom speed 60)"));
+    CHECK(look("fluid(light 60 fluid(30);)") == look("fluid(light 60 blur 30)"));
+    CHECK(look("fluid(light 60 bloom speed 60;)") == look("fluid(light 60 bloom speed 60)"));
+
+    CHECK(refused("fluid(light 60 30)", "does not know \"30\""));
     CHECK(refused("fluid(101)", "blur goes from 0 to 100"));
     CHECK(refused("fluid(speed)", "speed goes from 0 to 300"));
     CHECK(refused("fluid(speed fast)", "not \"fast\""));
@@ -6134,6 +6144,36 @@ TEST_CASE(Worker_ReloadsAfterAnImportAndAfterAReset) {
     CHECK(afterReset.theme && OwnRules(*afterReset.theme) == 0);
     std::filesystem::remove_all(kit);
 }
+
+#ifdef _WIN32
+TEST_CASE(Worker_LoadsAgainAThemeAnotherProgramHeld) {
+    ampify::test::ScratchDir kit("worker-held");
+    const std::filesystem::path css = kit / "themes" / "test" / "user.css";
+    WriteFile(css, "#Radio { visibility: collapsed; }\n");
+    ampify::Settings settings;
+    settings.Set("theme.active", "test");
+    th::ThemeWorker worker(kit);
+
+    std::FILE* held = _wfsopen(css.c_str(), L"rb", _SH_DENYRW);
+    CHECK(held != nullptr);
+    th::SessionRequest without = worker.Tick(settings, 600);
+    CHECK(!without.theme || OwnRules(*without.theme) == 0);
+    CHECK(worker.Tick(settings, 600).generation == without.generation);
+    if (held) std::fclose(held);
+
+    th::SessionRequest after = worker.Tick(settings, 600);
+    CHECK(after.theme && OwnRules(*after.theme) == 1);
+    CHECK(worker.Tick(settings, 600).generation == after.generation);
+
+    // Held again once it is on screen: it stays there, and nothing is loaded again for it.
+    held = _wfsopen(css.c_str(), L"rb", _SH_DENYRW);
+    CHECK(worker.Tick(settings, 600).generation == after.generation);
+    CHECK(worker.FilesHeld());
+    if (held) std::fclose(held);
+    CHECK(worker.Tick(settings, 600).generation == after.generation);
+    CHECK(!worker.FilesHeld());
+}
+#endif
 
 TEST_CASE(Worker_StartsOnTheSchemeTheManifestNames) {
     ampify::test::ScratchDir kit("worker-default");

@@ -280,12 +280,19 @@ std::string ReadFluidColours(const std::vector<std::string_view>& words, std::si
 }
 
 // `fluid`, or `fluid(style name value ...)` with spaces or commas between them: a style, a quality, the options of
-// kFluidOptions, and `colors` before those that replace the artwork's. A number alone is the blur.
+// kFluidOptions, and `colors` before those that replace the artwork's. A number alone is the blur. A whole fluid(...)
+// among them counts as what it holds, with or without its semicolon: people paste it so into a snippet's setting.
 Conversion ConvertFluid(std::string_view text, const ValueContext& context) {
     FluidLook look;
     if (text.back() != ')') return Ok(ValueKind::Image, WriteFluidLook(look));
     std::string inside(text.substr(6, text.size() - 7));
-    std::replace(inside.begin(), inside.end(), ',', ' ');
+    std::replace_if(inside.begin(), inside.end(), [](char c) { return c == ',' || c == ';'; }, ' ');
+    std::size_t blurAt = 0;  // the word where a number alone may stand
+    if (const std::size_t nested = ToLowerAscii(inside).find("fluid("); nested != std::string::npos) {
+        blurAt = SplitWords(std::string_view(inside).substr(0, nested)).size();
+        inside.replace(nested, 6, " ");
+        if (const std::size_t end = inside.rfind(')'); end != std::string::npos) inside[end] = ' ';
+    }
     const std::vector<std::string_view> words = SplitWords(inside);
     for (std::size_t i = 0; i < words.size(); i++) {
         const std::string word = ToLowerAscii(words[i]);
@@ -294,7 +301,7 @@ Conversion ConvertFluid(std::string_view text, const ValueContext& context) {
             look.style = static_cast<FluidStyle>(style - kFluidStyles.begin());
             continue;
         }
-        const bool blur = i == 0 && ParseNumber(word);
+        const bool blur = i == blurAt && ParseNumber(word);
         const std::string value = blur ? word : i + 1 < words.size() ? ToLowerAscii(words[i + 1]) : std::string();
         if (word == "quality") {
             const auto quality = among(kFluidQualities, value);

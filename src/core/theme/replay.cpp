@@ -316,6 +316,9 @@ std::optional<Value> RecordedValue(std::string_view property, std::string_view t
     if (IsNumberProperty(property)) return Value{ValueKind::Number, copy};
     if (IsVisibilityProperty(property)) return Value{ValueKind::Visibility, copy};
     if (!KeywordsOf(property).empty()) return Value{ValueKind::Keyword, copy};
+    if (property == "Animation") return Value{ValueKind::Animation, copy};
+    if (property == "Transition") return Value{ValueKind::Transition, copy};
+    if (property == "Blur") return Value{ValueKind::Blur, copy};
     return Value{ValueKind::Text, copy};  // FontFamily, States
 }
 

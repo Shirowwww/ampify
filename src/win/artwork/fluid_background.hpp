@@ -42,6 +42,7 @@ private:
     std::vector<std::unique_ptr<FluidScene>> m_scenes;
     std::shared_ptr<DeviceRequest> m_request;
     FluidScene::Clock::time_point m_retry{};  // after a lost device
+    bool m_hadDevice = false;
     // Once this is destroyed, maybe off the interface thread, a tick already queued does nothing.
     std::shared_ptr<int> m_alive = std::make_shared<int>(0);
     SeenTimer m_timer;

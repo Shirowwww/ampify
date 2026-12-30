@@ -104,6 +104,10 @@ TEST_CASE(Replay_RefusesWhatTheLiveBackendWouldAndRecordsEveryWrite) {
     CHECK(!changes[4].accepted && changes[4].reason.find("has no property FontSize") != std::string::npos);
     CHECK(changes[5].accepted && changes[5].pass == 1);
 
+    // An animation the dump recorded as none is given back as none, once a snippet that set one is off.
+    const std::optional<th::Value> none = th::RecordedValue("Animation", "");
+    CHECK(none && tree->Write(bar, "Animation", *none));
+
     // A move into an element that is not a panel is refused; into a panel, it goes last.
     int time = IndexNamed(*tree, "CurrentTime");
     int lcd = IndexNamed(*tree, "LCD");

@@ -26,7 +26,7 @@ constexpr Look Row(bool dark, const std::array<std::uint32_t, 8>& colours, Sizes
 constexpr FirstLook kLooks[] = {
     {"glass", "Glass", true,
      Row(true, {0x0B0D12, 0x282147, 0x282147, 0x282147, 0x393255, 0xF2F6FF, 0xA8B6D6, 0x4FD1FF}, {12, 20, 42, 1}, BarPlace::Bottom),
-     Row(false, {0x0B0D12, 0x282147, 0x282147, 0x282147, 0xFFFFFF, 0x93959C, 0x878FA1, 0x0078C8}, {12, 20, 42, 1}, BarPlace::Bottom)},
+     Row(false, {0xE9F0FB, 0xF2F7FE, 0xF2F7FE, 0xF2F7FE, 0xFFFFFF, 0x0E1424, 0x46536E, 0x0078C8}, {12, 20, 42, 1}, BarPlace::Bottom)},
     {"cupertino", "Cupertino", true,
      Row(true, {0x1E1E1E, 0x1E1E1E, 0x282829, 0x27272A, 0x2C2C2E, 0xF5F5F7, 0x98989D, 0xFA2D48}, {10, 16, 34, 0.694444}, BarPlace::Bottom),
      Row(false, {0xFFFFFF, 0xFFFFFF, 0xFBFBFC, 0xF5F5F6, 0xF5F5F7, 0x1D1D1F, 0x6E6E73, 0xFA2D48}, {10, 16, 34, 0.694444}, BarPlace::Bottom)},

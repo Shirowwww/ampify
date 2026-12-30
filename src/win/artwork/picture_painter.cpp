@@ -249,7 +249,8 @@ private:
         ComPtr<ID2D1SolidColorBrush> brush;
         m_target->CreateSolidColorBrush(Color(item.color), D2D1_BRUSH_PROPERTIES{1, IdentityMatrix()}, &brush);
         if (!layout || !brush) return;
-        m_target->DrawTextLayout({static_cast<float>(item.x), static_cast<float>(item.y)}, layout.Get(), brush.Get());
+        m_target->DrawTextLayout({static_cast<float>(item.x), static_cast<float>(item.y)}, layout.Get(), brush.Get(),
+                                 D2D1_DRAW_TEXT_OPTIONS_ENABLE_COLOR_FONT);  // else an emoji is a plain outline
     }
 
     static constexpr float kMostLineHeight = 2;  // of the size: more than any script of Segoe UI and its fallbacks takes

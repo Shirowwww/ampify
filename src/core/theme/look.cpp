@@ -101,6 +101,9 @@ BarPlace PlaceOf(std::string_view name) {
     return lower == "bottom" ? BarPlace::Bottom : lower == "centred" ? BarPlace::Centred : BarPlace::Top;
 }
 
+// A window's colour of the other mode is one the theme only shows in that mode.
+bool SameMode(Argb color, bool dark) { return (RelativeLuminance(color) < kDarkBelowLuminance) == dark; }
+
 Look LookOf(const Theme& theme, bool systemDark) {
     Look look = AppleLook(theme.dark.value_or(systemDark));
     const Argb black = look.dark ? Argb{255, 0, 0, 0} : Argb{255, 255, 255, 255};
@@ -110,11 +113,16 @@ Look LookOf(const Theme& theme, bool systemDark) {
     // A window filled with the cover is its middle colour, darkened as the themes that do it veil it.
     if (behind.starts_with("artwork")) {
         look.window = Blend(kSceneCover[1], flat, 0.35);
-    } else if (std::optional<Argb> color = PaintedColour(behind, flat)) {
+    } else if (std::optional<Argb> color = PaintedColour(behind, flat); color && SameMode(*color, look.dark)) {
         look.window = *color;
     }
+    // A variable has one value for every scheme: a theme of both modes names its light glass apart (--light-pane).
+    const bool light = !look.dark;
     const std::string pane = VariableOf(theme, {"panel-background"});
-    const std::string glass = VariableOf(theme, {"pane-glass", "glass"});
+    const std::string glass = light ? VariableOf(theme, {"light-pane", "light-glass", "pane-glass", "glass"})
+                                    : VariableOf(theme, {"pane-glass", "glass"});
+    const std::string barGlass = light ? VariableOf(theme, {"light-bar", "light-glass", "bar-glass", "capsule-glass", "glass"})
+                                       : VariableOf(theme, {"bar-glass", "capsule-glass", "glass"});
     look.page = PaletteOf(theme, {"main", "ApplicationPageBackgroundThemeBrush"}, look.window, look.window);
     if (std::optional<Argb> color = PaintedColour(pane.empty() ? glass : pane, look.window)) {
         look.page = *color;
@@ -124,9 +132,7 @@ Look LookOf(const Theme& theme, bool systemDark) {
     look.sidebar = PaletteOf(theme, {"sidebar"}, look.window, look.page);
     if (std::optional<Argb> color = PaintedColour(glass, look.window)) look.sidebar = *color;
     look.bar = PaletteOf(theme, {"player"}, look.window, look.sidebar);
-    if (std::optional<Argb> color = PaintedColour(VariableOf(theme, {"bar-glass", "capsule-glass", "glass"}), look.window)) {
-        look.bar = *color;
-    }
+    if (std::optional<Argb> color = PaintedColour(barGlass, look.window)) look.bar = *color;
     look.card = PaletteOf(theme, {"card", "CardBackgroundFillColorDefaultBrush"}, look.page, look.card);
     look.text = PaletteOf(theme, {"TextFillColorPrimaryBrush", "text"}, look.page, look.text);
     look.muted = PaletteOf(theme, {"TextFillColorSecondaryBrush", "subtext"}, look.page, look.muted);

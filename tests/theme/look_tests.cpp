@@ -87,6 +87,27 @@ TEST_CASE(Look_EveryThemeOfTheRepositoryDrawsReadableTextsAndDistinctPlaces) {
     CHECK(seen > 8);
 }
 
+// Glass was drawn with its dark panes in the light mode, in the panel of the first start too.
+TEST_CASE(Look_ALightSchemeDrawsLightPanelsAndADarkOneDarkPanels) {
+    ScratchDir kit("look-modes");
+    CopyThemes(kit);
+    int light = 0;
+    for (const fs::directory_entry& entry : fs::directory_iterator(kit / fs::path("themes"))) {
+        const std::string id = entry.path().filename().string();
+        th::FolderFiles files(entry.path());
+        for (const std::string& scheme : th::ReadSchemes(files)) {
+            const th::Look look = th::ReadLook(kit, With(th::ThemeChange({}, id, scheme)), true);
+            for (th::Argb surface : {look.window, look.page, look.sidebar, look.bar}) {
+                const bool dark = th::RelativeLuminance(surface) < th::kDarkBelowLuminance;
+                if (dark != look.dark) std::cerr << id << ' ' << scheme << ": " << Hex(surface) << '\n';
+                CHECK(dark == look.dark);
+            }
+            light += look.dark ? 0 : 1;
+        }
+    }
+    CHECK(light >= 5);  // Cosy, Cupertino, Fluent, Glass and Palettes have one
+}
+
 TEST_CASE(Look_TheUsersOwnChoicesWinOverTheThemes) {
     ScratchDir kit("look-choices");
     CopyThemes(kit);

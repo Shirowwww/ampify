@@ -57,6 +57,7 @@ struct LoadInputs {
     std::optional<std::string> home;
     std::optional<std::set<std::string>> allowedKeys;  // resource-keys.txt
     std::vector<std::string> signatures;  // with theme.live_reload, one FolderSignature per folder read
+    int heldFiles = 0;  // user.css files another program keeps from being read: loaded again once they are let go
 
     bool operator==(const LoadInputs&) const = default;
 };
@@ -77,7 +78,11 @@ public:
     // theme.live_reload any file of the theme or of an enabled snippet.
     SessionRequest Tick(const Settings& settings, int minute);
 
+    // True when the last pass could not read a user.css: worth another one soon, as nothing else tells it was let go.
+    bool FilesHeld() const { return m_filesHeld; }
+
 private:
+    bool KeepsLoaded(const LoadInputs& inputs) const;
     LoadInputs ReadInputs(const Settings& settings, const ThemeSettings& wanted, int minute);
     SessionRequest Load(const LoadInputs& inputs) const;
 
@@ -85,6 +90,7 @@ private:
     bool m_systemDark = false;
     std::map<std::string, std::string> m_artwork;
     std::optional<LoadInputs> m_loaded;
+    bool m_filesHeld = false;
     SessionRequest m_request;
     SchemeChoice m_scheme;
 };
