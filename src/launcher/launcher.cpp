@@ -778,10 +778,11 @@ int RunAttach(ampify::Journal& journal, const std::filesystem::path& kit, DWORD 
 }
 
 // Windows' setting names one version of Apple Music: after an update of it, which waits for Apple Music to close, the
-// next start would come without Ampify until the next sign-in.
+// next start would come without Ampify until the next sign-in, or for good where the sign-in entry was removed.
+// `ampify restore` and the uninstaller stop this launcher before (StopBackground), so it never undoes them.
 void FollowAppleMusicUpdate(ampify::Journal& journal) {
     const std::wstring fullName = ampify::win::AppleMusicFullName();
-    if (fullName.empty() || !ampify::win::BackgroundRegistered() || ampify::win::BackgroundRunning()) return;
+    if (fullName.empty() || ampify::win::BackgroundRunning()) return;
     const HRESULT hr = ampify::win::EnableAttach(fullName, ampify::win::ExecutablePath());
     journal.Write(SUCCEEDED(hr) ? "Windows starts the launcher with " + ToNarrow(fullName) + " from now on"
                                 : "Windows refused to start the launcher with Apple Music (" + HResultText(hr) + ")");
