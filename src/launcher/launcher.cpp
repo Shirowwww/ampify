@@ -792,6 +792,12 @@ void FollowAppleMusicUpdate(ampify::Journal& journal) {
 // sleep, or comes too early where Apple Music opens with Windows: the launcher of this session does it at its end.
 void UpdateAfterSession(ampify::Journal& journal, DWORD processId) {
     HANDLE stop = CreateEventW(nullptr, TRUE, FALSE, ampify::win::kSessionStopEvent);
+    // Turned off while Apple Music was starting: StopBackground found no event to signal yet, and Windows' setting, which
+    // started this launcher, is gone.
+    if (!ampify::win::AttachRegistered(ampify::win::AppleMusicFullName(), ampify::kLauncherFile)) {
+        if (stop) CloseHandle(stop);
+        return;
+    }
     HANDLE process = OpenProcess(SYNCHRONIZE, FALSE, processId);
     const bool ended = stop && process &&
                        ampify::win::WaitForSessionEnd(process, stop, static_cast<DWORD>(AutoUpdater::kAfterSessionMs));
