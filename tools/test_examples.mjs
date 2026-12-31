@@ -1140,6 +1140,22 @@ test("discord-presence makes a WebP the first host can take, and keeps its link 
   assert.ok(days > 3 && days < 4, `${days} days`);  // a file of nearly 2 MB is deleted after 4 days
 });
 
+test("discord-presence keeps the heavy WebP for another host when the lighter one fails", async () => {
+  const { manifest, source } = load("discord-presence");
+  const fake = serviceAmpify(manifest, { storage: new Map(), webp: true, config: { "animated-covers": true } });
+  const heavy = "A".repeat(Math.round(2.4 * 1024 * 1024 * 4 / 3));
+  fake.world.getAnswer = motionHost;
+  fake.world.webpAnswer = ({ side }) => {
+    if (side < 200) throw new Error("http.webpFromVideo: network");
+    return { type: "image/webp", base64: heavy };
+  };
+  fake.world.formAnswer = { status: 200, text: JSON.stringify({ files: [{ url: "https://pomf2.lain.la/f/heavy.webp" }] }) };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 12; i++) await settle();
+  assert.equal(fake.world.activities.at(-1).largeImage, "https://pomf2.lain.la/f/heavy.webp");
+});
+
 test("discord-presence makes again the covers of versions that counted on their links for 60 days", async () => {
   const { manifest, source } = load("discord-presence");
   const fake = serviceAmpify(manifest, { storage: new Map(), webp: true, config: { "animated-covers": true } });

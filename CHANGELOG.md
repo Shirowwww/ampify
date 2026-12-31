@@ -5,7 +5,7 @@
 - Apple Music no longer keeps a little more of the graphics card's memory each time its window is minimized or covered,
   then shown again. Some moving artworks, a little shorter than they say, also still filled it slowly. It happened
   without Ampify too.
-- Discord presence 1.2.7 shows the animated covers that were missing on some albums, such as folklore and Short n' Sweet
+- Discord presence 1.2.8 shows the animated covers that were missing on some albums, such as folklore and Short n' Sweet
   (#47): the free host now takes 2 MB at most, so a heavy one is made lighter. It also keeps them two weeks at most, so
   they are sent again before it deletes them.
 - `ampify report` says how much graphics memory Apple Music holds.
