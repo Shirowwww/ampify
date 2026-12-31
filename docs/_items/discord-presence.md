@@ -5,10 +5,10 @@ title: "Discord presence"
 element: "extension"
 tab: "extension"
 shelf: "sharing"
-version: "1.2.7"
+version: "1.2.8"
 author: "Shirowwww"
 description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; your own covers (files, or changed by you) go to a free host that deletes them later (can be turned off)."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.2.7.jpg"
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.2.8.jpg"
 tags: ["discord", "status"]
 permissions: ["player.read", "storage", "ipc.discord", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com", "network:itunes.apple.com", "network:api.deezer.com", "network:envs.sh", "network:pomf.lain.la", "network:pomf2.lain.la", "network:x0.at", "network:litterbox.catbox.moe"]
 min_ampify: "1.3.0"
