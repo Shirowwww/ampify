@@ -5,10 +5,10 @@ title: "Discord presence"
 element: "extension"
 tab: "extension"
 shelf: "sharing"
-version: "1.2.6"
+version: "1.2.7"
 author: "Shirowwww"
-description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; your own covers (files, or changed by you) go to a free host that deletes them after a few months (can be turned off)."
-preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.2.6.jpg"
+description: "Your Discord status shows what you listen to: cover, artist, album, progress bar, links and buttons. Turn it on with Discord open. Covers and links come from Apple Music's catalog; your own covers (files, or changed by you) go to a free host that deletes them later (can be turned off)."
+preview: "https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/discord-presence-1.2.7.jpg"
 tags: ["discord", "status"]
 permissions: ["player.read", "storage", "ipc.discord", "network:music.apple.com", "network:amp-api.music.apple.com", "network:mvod.itunes.apple.com", "network:itunes.apple.com", "network:api.deezer.com", "network:envs.sh", "network:pomf.lain.la", "network:pomf2.lain.la", "network:x0.at", "network:litterbox.catbox.moe"]
 min_ampify: "1.3.0"
@@ -33,8 +33,8 @@ cover, title and artist.
   have one, most albums and singles do not): the others keep their still cover.
   When the host is down, the image goes to the next one; if none works, the album keeps its still cover.
 - **Put your own covers online**: a file of your own, or a song of the catalog whose cover you changed in Apple Music,
-  shows the cover you see in the player. It is sent to a free host that deletes it later (envs.sh, 70 days; Ampify sends
-  it again after 60). Off, Discord shows the catalog's cover, or Ampify's logo for a song the catalog does not have.
+  shows the cover you see in the player. It is sent to a free host that deletes it later (envs.sh, 14 days at most; Ampify
+  sends it again just before). Off, Discord shows the catalog's cover, or Ampify's logo for a song the catalog does not have.
   Ampify tells your cover from the catalog's by its colours: one that looks very much like it is not noticed.
 - **Show the album when the cover is hovered**: the album's name as the cover's tooltip, and as a third line.
 - **Small Apple Music logo on the cover's corner** (off at first): it covers a bit of the picture. The pause badge takes
