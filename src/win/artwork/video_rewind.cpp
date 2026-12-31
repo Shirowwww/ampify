@@ -27,7 +27,13 @@ constexpr milliseconds kSeekTime{500};  // the position may still be the old one
 
 struct Followed {
     winrt::weak_ref<playback::MediaPlayer> player;
-    Clock::time_point rewound{};  // read and written by Look alone, one at a time
+    // Read and written by Look alone, one at a time.
+    Clock::time_point rewound{};
+    Clock::time_point seen{};  // when it was at `position`; empty: not playing then, or just sent back
+    milliseconds position{};
+    milliseconds duration{};  // the one `end` was learned for
+    milliseconds end{};
+    bool released = false;  // since it was paused
 };
 
 struct Players {
@@ -42,19 +48,49 @@ Players& All() {
     return *players;
 }
 
+// Each start after a pause keeps about 3 MB of video memory too, and Apple pauses every card of a page each time its
+// window is hidden. Turning the frame server on and off gives all of it back; the picture on screen does not change.
+void ReleaseWhilePaused(Followed& entry, const playback::MediaPlayer& player) {
+    if (entry.released || player.IsVideoFrameServerEnabled()) return;
+    player.IsVideoFrameServerEnabled(true);
+    player.IsVideoFrameServerEnabled(false);
+    entry.released = true;
+}
+
+// Where the video ends, from the duration it announces and from what was seen of it.
+milliseconds EndOf(Followed& entry, milliseconds duration, milliseconds position, Clock::time_point now) {
+    if (entry.duration != duration) {
+        entry.duration = duration;
+        entry.end = duration;
+    } else if (entry.seen != Clock::time_point{}) {
+        const auto elapsed = std::chrono::duration_cast<milliseconds>(now - entry.seen);
+        entry.end = std::min(entry.end, ui::RealEnd(duration, entry.position, elapsed, position));
+    }
+    entry.seen = now;
+    entry.position = position;
+    return entry.end;
+}
+
 // Goes back to the start when it is time. Returns when to look again.
 milliseconds LookAt(Followed& entry, const playback::MediaPlayer& player) {
     const Clock::time_point now = Clock::now();
     if (now - entry.rewound < kSeekTime) return kSeekTime;
     const playback::MediaPlaybackSession session = player.PlaybackSession();
-    if (!player.IsLoopingEnabled() || session.PlaybackState() != playback::MediaPlaybackState::Playing) {
+    const playback::MediaPlaybackState state = session.PlaybackState();
+    const bool loops = player.IsLoopingEnabled();  // a music video does not, and is left alone
+    if (!loops || state != playback::MediaPlaybackState::Playing) {
+        entry.seen = {};
+        if (loops && state == playback::MediaPlaybackState::Paused) ReleaseWhilePaused(entry, player);
         return ui::kLatestCheck;
     }
-    const ui::RewindCheck check = ui::CheckRewind(std::chrono::duration_cast<milliseconds>(session.NaturalDuration()),
-                                                  std::chrono::duration_cast<milliseconds>(session.Position()));
+    entry.released = false;
+    const milliseconds position = std::chrono::duration_cast<milliseconds>(session.Position());
+    const milliseconds duration = std::chrono::duration_cast<milliseconds>(session.NaturalDuration());
+    const ui::RewindCheck check = ui::CheckRewind(EndOf(entry, duration, position, now), position);
     if (check.rewind) {
         session.Position(winrt::Windows::Foundation::TimeSpan::zero());
         entry.rewound = now;
+        entry.seen = {};
     }
     return check.next;
 }

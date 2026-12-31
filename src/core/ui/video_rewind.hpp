@@ -12,6 +12,7 @@ inline constexpr std::chrono::milliseconds kRewindBefore{100};   // before the e
 inline constexpr std::chrono::milliseconds kShortestLoop{1000};  // a shorter one would lose too much of itself
 inline constexpr std::chrono::milliseconds kSoonestCheck{10};
 inline constexpr std::chrono::milliseconds kLatestCheck{1000};
+inline constexpr std::chrono::milliseconds kLongestTail{1000};   // more than any stream seen (0.3 s)
 
 struct RewindCheck {
     bool rewind = false;
@@ -25,6 +26,17 @@ constexpr RewindCheck CheckRewind(std::chrono::milliseconds duration, std::chron
     const std::chrono::milliseconds left = duration - position - kRewindBefore;
     if (left <= std::chrono::milliseconds::zero()) return {true, kLatestCheck};
     return {false, std::clamp(left, kSoonestCheck, kLatestCheck)};
+}
+
+// Some streams end a little before the duration they announce, and start again by themselves before our rewind. A video
+// seen at `before`, then at `position` after `elapsed` of play: where it really ended, or `duration` when it did not
+// start again meanwhile.
+constexpr std::chrono::milliseconds RealEnd(std::chrono::milliseconds duration, std::chrono::milliseconds before,
+                                            std::chrono::milliseconds elapsed,
+                                            std::chrono::milliseconds position) noexcept {
+    if (position >= before) return duration;
+    const std::chrono::milliseconds end = before + elapsed - position;
+    return end < duration && duration - end <= kLongestTail ? end : duration;
 }
 
 }  // namespace ampify::ui
