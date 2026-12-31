@@ -223,7 +223,8 @@ add_library(ampify_cli STATIC ${AMPIFY_CLI_SOURCES})
 target_link_libraries(ampify_cli PUBLIC ampify_cli_portable ampify_theme ampify_core)
 target_compile_options(ampify_cli PRIVATE ${AMPIFY_WARNINGS})
 if(CMAKE_SYSTEM_NAME STREQUAL "Windows")
-    target_link_libraries(ampify_cli PUBLIC shell32 wevtapi ampify_win)  # wevtapi: the crashes in `ampify report`
+    # For `ampify report`. wevtapi: the crashes. pdh: Apple Music's graphics memory.
+    target_link_libraries(ampify_cli PUBLIC shell32 wevtapi pdh ampify_win)
 endif()
 
 add_executable(ampify src/cli/ampify.cpp)

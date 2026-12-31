@@ -8,6 +8,7 @@
 - Discord presence 1.2.7 shows the animated covers that were missing on some albums, such as folklore and Short n' Sweet
   (#47): the free host now takes 2 MB at most, so a heavy one is made lighter. It also keeps them two weeks at most, so
   they are sent again before it deletes them.
+- `ampify report` says how much graphics memory Apple Music holds.
 
 ## 2.0.1 (2026-12-30)
 

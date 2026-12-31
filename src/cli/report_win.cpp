@@ -1,9 +1,13 @@
 #include "report_win.hpp"
 
 #include <windows.h>
+#include <pdh.h>
+#include <pdhmsg.h>
 #include <winevt.h>
 
+#include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdio>
 #include <iterator>
 #include <map>
@@ -13,6 +17,7 @@
 
 #include "../core/base/text_util.hpp"
 #include "../win/system/win_common.hpp"
+#include "apple_facts.hpp"
 
 namespace ampify::cli {
 
@@ -113,7 +118,45 @@ bool NamesAppleMusicOrAmpify(const std::string& message) {
     return false;
 }
 
+// The sum of a counter over the instances of the process, in MB; -1 when Windows gives none. One instance per card,
+// named pid_<process>_luid_<card>_phys_0.
+long long GraphicsMegabytes(PDH_HQUERY query, PDH_HCOUNTER counter, DWORD process) {
+    if (PdhCollectQueryData(query) != ERROR_SUCCESS) return -1;
+    DWORD bytes = 0;
+    DWORD count = 0;
+    if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_LARGE, &bytes, &count, nullptr) != PDH_MORE_DATA) return -1;
+    std::vector<std::byte> buffer(bytes);
+    auto* items = reinterpret_cast<PDH_FMT_COUNTERVALUE_ITEM_W*>(buffer.data());
+    if (PdhGetFormattedCounterArrayW(counter, PDH_FMT_LARGE, &bytes, &count, items) != ERROR_SUCCESS) return -1;
+    const std::wstring prefix = L"pid_" + std::to_wstring(process) + L"_";
+    long long total = -1;
+    for (DWORD index = 0; index < count; index++) {
+        if (std::wstring_view(items[index].szName).starts_with(prefix)) total = std::max(total, 0LL) + items[index].FmtValue.largeValue;
+    }
+    return total < 0 ? -1 : total / (1024 * 1024);
+}
+
 }  // namespace
+
+std::string VideoMemoryText() {
+    const std::vector<DWORD> processes = win::ProcessIdsNamed(win::FromUtf8(kAppleMusicImage).c_str());
+    PDH_HQUERY query = nullptr;
+    if (processes.empty() || PdhOpenQueryW(nullptr, 0, &query) != ERROR_SUCCESS) return {};
+    PDH_HCOUNTER own = nullptr;
+    PDH_HCOUNTER shared = nullptr;
+    std::string text;
+    if (PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Dedicated Usage", 0, &own) == ERROR_SUCCESS &&
+        PdhAddEnglishCounterW(query, L"\\GPU Process Memory(*)\\Shared Usage", 0, &shared) == ERROR_SUCCESS) {
+        const long long ownMegabytes = GraphicsMegabytes(query, own, processes.front());
+        const long long sharedMegabytes = GraphicsMegabytes(query, shared, processes.front());
+        if (ownMegabytes >= 0 && sharedMegabytes >= 0) {
+            text = "Graphics memory of Apple Music: " + std::to_string(ownMegabytes) + " MB dedicated, " +
+                   std::to_string(sharedMegabytes) + " MB shared\n";
+        }
+    }
+    PdhCloseQuery(query);
+    return text;
+}
 
 std::string WindowsText() {
     std::string name = RegistryText(L"ProductName");

@@ -60,6 +60,9 @@ std::string SystemText(const Context& ctx) {
         const std::string process(name);
         text += process + ": " + (platform::IsProcessRunning(process) ? "running" : "not running") + "\n";
     }
+#ifdef _WIN32
+    text += VideoMemoryText();
+#endif
     platform::AutoStart autoStart = platform::AutoStartState();
     if (autoStart.supported) {
         text += std::string("Start with Apple Music: ") + (autoStart.registered ? "on" : "off") +
