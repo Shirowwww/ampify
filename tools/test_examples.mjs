@@ -455,7 +455,7 @@ test("discord-presence asks the catalog once per track, even after a restart", a
   assert.equal(second.world.activities.at(-1).largeImage, "https://is1-ssl.mzstatic.com/image/thumb/a/600x600bb.jpg");
 });
 
-test("discord-presence shows a file of your own with its cover, shared for two months, and search buttons", async () => {
+test("discord-presence shows a file of your own with its cover, shared for two weeks, and search buttons", async () => {
   const { manifest, source } = load("discord-presence");
   const fake = serviceAmpify(manifest, { config: { "button-2": "YouTube Music" } });
   fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
@@ -476,7 +476,7 @@ test("discord-presence shows a file of your own with its cover, shared for two m
   assert.equal(fake.world.forms.length, 1);
   assert.equal(fake.world.forms[0].url, "https://envs.sh/");
   assert.deepEqual(fake.world.forms[0].fields, {
-    file: { filename: "cover.jpg", type: "image/jpeg", base64: "/9j/AA==" }, secret: "", expires: "1680",
+    file: { filename: "cover.jpg", type: "image/jpeg", base64: "/9j/AA==" }, secret: "",
   });
   const shown = fake.world.activities.at(-1);
   assert.equal(shown.largeImage, "https://envs.sh/abc123def456ghi7.jpg");
@@ -738,7 +738,7 @@ test("discord-presence shows the album's motion artwork as a GIF made on this PC
     options: { side: 200, fps: 15, seconds: 20 },
   }]);
   assert.deepEqual(fake.world.forms[0].fields, {
-    file: { filename: "cover.gif", type: "image/gif", base64: "R0lGODlh" }, secret: "", expires: "1680",
+    file: { filename: "cover.gif", type: "image/gif", base64: "R0lGODlh" }, secret: "",
   });
   assert.equal(fake.world.activities.at(-1).largeImage, "https://envs.sh/gif0123456789abcd.gif");
 
@@ -752,8 +752,8 @@ test("discord-presence shows the album's motion artwork as a GIF made on this PC
 const GIF = "https://envs.sh/gif0123456789abcd.gif";
 const STILL = "https://is1-ssl.mzstatic.com/u/600x600bb.jpg";
 const animatedStorage = (now) => new Map([
-  ["lookups.4", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
-  ["animations.1", { [MOTION]: { cover: GIF, keptUntil: now + 24 * 3600 * 1000 } }],
+  ["lookups.5", { "1": { cover: STILL, song: "", artist: "", album: "", songId: "1699712651", motion: MOTION } }],
+  ["animations.3", { [MOTION]: { cover: GIF, keptUntil: now + 24 * 3600 * 1000 } }],
 ]);
 
 test("discord-presence sends an animated cover again, to the next host, when its host is down", async () => {
@@ -1023,7 +1023,7 @@ const mine = (cover) => ({ mine: { cover, keptUntil: Number.MAX_SAFE_INTEGER }, 
 
 test("discord-presence sends your own file's cover again when its link no longer answers", async () => {
   const { manifest, source } = load("discord-presence");
-  const storage = new Map([["lookups.4", { "1": mine("https://envs.sh/old.jpg") }]]);
+  const storage = new Map([["lookups.5", { "1": mine("https://envs.sh/old.jpg") }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.getAnswer = () => ({ status: 200, text: JSON.stringify({ results: [] }) });
   fake.world.artwork = { type: "image/jpeg", base64: "/9j/AA==" };
@@ -1045,7 +1045,7 @@ test("discord-presence sends your own file's cover again when its link no longer
 test("discord-presence shows a kept cover whose link could not be asked for, and asks again ten minutes later", async () => {
   const { manifest, source } = load("discord-presence");
   const kept = "https://envs.sh/kept.jpg";
-  const storage = new Map([["lookups.4", { "1": mine(kept) }]]);
+  const storage = new Map([["lookups.5", { "1": mine(kept) }]]);
   const fake = serviceAmpify(manifest, { storage });
   fake.world.hostAnswer = () => { throw new Error("too many requests at once"); };
   runIn(source, fake.context);
@@ -1096,7 +1096,7 @@ test("discord-presence downloads a video that is too big once, and asks again th
   fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
   for (let i = 0; i < 10; i++) await settle();
   assert.equal(fake.world.webps.length, 1);
-  assert.ok(storage.get("animations.2")[MOTION].keptUntil > fake.world.now + 23 * 3600 * 1000);
+  assert.ok(storage.get("animations.4")[MOTION].keptUntil > fake.world.now + 23 * 3600 * 1000);
 });
 
 test("discord-presence makes the motion artwork a WebP where Ampify can, lighter when it is too big", async () => {
@@ -1118,14 +1118,49 @@ test("discord-presence makes the motion artwork a WebP where Ampify can, lighter
   assert.equal(fake.world.gifs.length, 0);
   assert.deepEqual(fake.world.forms[0].fields.file, { filename: "cover.webp", type: "image/webp", base64: "UklGRg==" });
   assert.equal(fake.world.activities.at(-1).largeImage, "https://envs.sh/webp0123456789abc.webp");
-  assert.ok(!storage.has("animations.1"));
-  assert.equal(storage.get("animations.2")[MOTION].cover, "https://envs.sh/webp0123456789abc.webp");
+  assert.ok(!storage.has("animations.3"));
+  assert.equal(storage.get("animations.4")[MOTION].cover, "https://envs.sh/webp0123456789abc.webp");
+});
+
+test("discord-presence makes a WebP the first host can take, and keeps its link for as long as the host does", async () => {
+  const { manifest, source } = load("discord-presence");
+  const storage = new Map();
+  const fake = serviceAmpify(manifest, { storage, webp: true, config: { "animated-covers": true } });
+  const megabytes = (count) => "A".repeat(Math.round(count * 1024 * 1024 * 4 / 3));
+  fake.world.getAnswer = motionHost;
+  fake.world.webpAnswer = ({ quality }) => ({ type: "image/webp", base64: megabytes(quality > 65 ? 2.4 : 1.9) });
+  fake.world.formAnswer = { status: 200, text: "https://envs.sh/webp0123456789abc.webp\n" };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 12; i++) await settle();
+  assert.deepEqual(fake.world.webps.map((image) => image.options.quality), [85, 80, 65]);
+  assert.deepEqual(fake.world.forms.map((form) => new URL(form.url).host), ["envs.sh"]);
+  assert.equal(fake.world.activities.at(-1).largeImage, "https://envs.sh/webp0123456789abc.webp");
+  const days = (storage.get("animations.4")[MOTION].keptUntil - fake.world.now) / (24 * 3600 * 1000);
+  assert.ok(days > 3 && days < 4, `${days} days`);  // a file of nearly 2 MB is deleted after 4 days
+});
+
+test("discord-presence makes again the covers of versions that counted on their links for 60 days", async () => {
+  const { manifest, source } = load("discord-presence");
+  const fake = serviceAmpify(manifest, { storage: new Map(), webp: true, config: { "animated-covers": true } });
+  const { storage } = fake;
+  const [[, found]] = animatedStorage(fake.world.now);
+  storage.set("lookups.4", found);
+  storage.set("animations.2", { [MOTION]: { cover: "https://envs.sh/dead.webp", keptUntil: fake.world.now + 57 * 24 * 3600 * 1000 } });
+  fake.world.getAnswer = motionHost;
+  fake.world.webpAnswer = () => ({ type: "image/webp", base64: "UklGRg==" });
+  fake.world.formAnswer = { status: 200, text: "https://envs.sh/webp0123456789abc.webp\n" };
+  runIn(source, fake.context);
+  fake.emit("trackchange", playing(song("1", "FE!N", "Travis Scott", "UTOPIA"), 200_000));
+  for (let i = 0; i < 12; i++) await settle();
+  assert.equal(fake.world.activities.at(-1).largeImage, "https://envs.sh/webp0123456789abc.webp");
+  assert.ok(!storage.has("lookups.4") && !storage.has("animations.2"));
 });
 
 test("discord-presence asks again for a track found before animated covers were on, and shows its album's", async () => {
   const { manifest, source } = load("discord-presence");
   // Found by an Ampify of before (or by the iTunes search): no motion artwork field, kept with no end.
-  const storage = new Map([["lookups.4", { "1": {
+  const storage = new Map([["lookups.5", { "1": {
     cover: "https://is1-ssl.mzstatic.com/u/600x600bb.jpg", song: "https://music.apple.com/us/album/fe-n/1699712635?i=1699712651",
     artist: "", album: "https://music.apple.com/us/album/fe-n/1699712635", songId: "1699712651",
   } }]]);
@@ -1159,7 +1194,7 @@ test("discord-presence asks the iTunes search's finds again the next day, for th
   runIn(source, fake.context);
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
   for (let i = 0; i < 4; i++) await settle();
-  const kept = storage.get("lookups.4")["1"];
+  const kept = storage.get("lookups.5")["1"];
   assert.equal(kept.songId, 42);
   assert.equal(kept.keptUntil, fake.world.now + 24 * 3600 * 1000);  // the fake clock stands still
   fake.emit("trackchange", playing(song("1", "Title", "Artist"), 200_000));
