@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 2.0.2 (2027-01-01)
+
+Gives graphics memory back when you minimize Apple Music, and brings missing animated covers to Discord.
 
 - Apple Music no longer keeps a little more of the graphics card's memory each time its window is minimized or covered,
   then shown again. Some moving artworks, a little shorter than they say, also still filled it slowly. It happened
