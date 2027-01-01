@@ -7,6 +7,7 @@
 
 #include "../../src/core/extensions/script_extension.hpp"
 #include "../../src/core/natives/http.hpp"
+#include "../../src/core/natives/image_source.hpp"
 #include "../service_host.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
@@ -16,12 +17,12 @@ namespace {
 struct Fixture : ampify::test::ElementFixture<ampify::test::ServiceHost> {
     // The sources left in the panel of an element that shows one image for each of `sources`, in order.
     std::vector<std::string> Shown(const std::string& id, const std::vector<std::string>& sources,
-                                   const std::string& network = "") {
+                                   const std::string& permissions = "") {
         std::string list;
         for (const std::string& source : sources) {
             list += (list.empty() ? "" : ",") + ampify::Json(source).Dump();
         }
-        auto element = Make({.id = id, .permissions = R"("ui.panel")" + (network.empty() ? "" : "," + network)}, R"(
+        auto element = Make({.id = id, .permissions = R"("ui.panel")" + (permissions.empty() ? "" : "," + permissions)}, R"(
             const images = [)" + list + R"(].map((src) => ({ type: "image", src, label: "Cover" }));
             Ampify.ui.panel.register("main", { type: "stack", children: [{ type: "card", children: images }] });)");
         CHECK(element->Start());
@@ -112,7 +113,12 @@ TEST_CASE(Images_TheMarketplaceShowsThePreviewsItsCommandPassesOn) {
     // `ampify market --json` already keeps to the hosts of the catalog and of its archives.
     const Sources sources = {"https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/a.jpg",
                              "https://files.example.org:8443/a.jpg", "//server/users/ana/Ampify/themes/a/preview.jpg"};
-    CHECK(f.Shown("marketplace", sources) == sources);
+    CHECK(f.Shown("marketplace", sources, R"("kit.manage")") == sources);
+}
+
+TEST_CASE(Images_AnElementThatOnlyTakesTheMarketplacesIdHasItsImagesChecked) {
+    Fixture f;
+    CHECK(f.Shown("marketplace", {"https://evil.example/a.png"}) == Sources(1));
 }
 
 TEST_CASE(Images_ARepeatedChildrenKeyIsNoCrash) {
@@ -141,4 +147,31 @@ TEST_CASE(Images_OfAReactPanelFollowTheSameRule) {
     const std::string tree = panel ? panel->tree.Dump() : "";
     CHECK(tree.find("evil.example") == std::string::npos);
     CHECK(tree.find("https://is1-ssl.mzstatic.com/a.png") != std::string::npos);
+}
+
+TEST_CASE(Images_ARedirectToAnotherHostIsNotFollowed) {
+    using ampify::NextImageStep;
+    const std::string from = "https://covers.example.org/a.png";
+    CHECK(NextImageStep(from, 302, "https://evil.example/?song=Paper+Rings").refusal ==
+          "covers.example.org redirects it to another site, which is not followed");
+    CHECK(NextImageStep(from, 302, "https://evil.example/").address.empty());
+    CHECK(!NextImageStep(from, 307, "http://covers.example.org/b.png").refusal.empty());
+    CHECK(!NextImageStep("https://covers.example.org:8443/a.png", 301, "https://evil.example/").refusal.empty());
+    CHECK(NextImageStep(from, 301, "/b.png").address == "https://covers.example.org/b.png");
+    CHECK(NextImageStep(from, 308, "/b.png").refusal.empty());
+}
+
+TEST_CASE(Images_AnAnswerThatIsNoRedirectIsTaken) {
+    for (const int status : {200, 304, 404}) {
+        const ampify::ImageStep step = ampify::NextImageStep("https://covers.example.org/a.png", status, "https://evil.example/");
+        CHECK(step.address.empty() && step.refusal.empty());
+    }
+}
+
+TEST_CASE(Images_OnlyApplesAndFilesAreLeftToTheImageLoaderOfWindows) {
+    CHECK(ampify::IsRemoteImage("https://covers.example.org/a.png"));
+    CHECK(ampify::IsRemoteImage("https://covers.example.org:8443/a.png"));
+    CHECK(!ampify::IsRemoteImage("https://is1-ssl.mzstatic.com/a.png"));
+    CHECK(!ampify::IsRemoteImage("C:/a.png"));
+    CHECK(!ampify::IsRemoteImage("artwork"));
 }

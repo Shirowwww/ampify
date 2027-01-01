@@ -7,8 +7,8 @@
 
 namespace ampify::win {
 
-XamlRenderer::XamlRenderer(std::string elementId, UiEventSink sink)
-    : m_elementId(std::move(elementId)), m_sink(std::move(sink)), m_updating(std::make_shared<int>(0)) {}
+XamlRenderer::XamlRenderer(std::string elementId, UiEventSink sink, RemoteImages images)
+    : m_elementId(std::move(elementId)), m_sink(std::move(sink)), m_images(std::move(images)), m_updating(std::make_shared<int>(0)) {}
 
 XamlRenderer::~XamlRenderer() = default;
 

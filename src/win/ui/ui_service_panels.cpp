@@ -657,7 +657,7 @@ std::string SurfaceLabel(const Surface& surface) {
 
 // Renders a surface into its slot; returns the stats for the log.
 uirender::PatchStats RenderInto(UiService::Shared& shared, MountedSurface& mounted, const Surface& surface) {
-    if (!mounted.renderer) mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
+    if (!mounted.renderer) mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink, RemoteImages(shared.journal, shared.kit));
     uirender::PatchStats stats;
     bool replaced = false;
     xaml::FrameworkElement root =
@@ -762,7 +762,7 @@ namespace {
 void FollowPanelRadius(UiService::Shared& shared, const WindowContext& context, MountedSurface& mounted,
                        const Surface& surface) {
     std::optional<double> radius = PublishedPanelRadius();
-    if (!mounted.renderer) mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
+    if (!mounted.renderer) mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink, RemoteImages(shared.journal, shared.kit));
     mounted.renderer->SetCornerLimit(radius ? *radius : std::numeric_limits<double>::infinity());
     if (context.panelDocked || !mounted.panelFrame) return;
     auto frame = mounted.panelFrame.try_as<controls::Border>();

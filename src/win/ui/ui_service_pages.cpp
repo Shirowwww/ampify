@@ -203,7 +203,7 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
         mounted.renderer = nullptr;
         dialog = MakeWelcomeDialog(shared, uirender::DialogName(surface.elementId, surface.nodeId), xamlRoot);
     } else {
-        mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink);
+        mounted.renderer = std::make_unique<XamlRenderer>(surface.elementId, shared.sink, RemoteImages(shared.journal, shared.kit));
         bool replaced = false;
         xaml::FrameworkElement root = mounted.renderer->Render(uirender::BuildRenderTree(surface.tree, surface.nodeId),
                                                                shared.probe, stats, replaced);

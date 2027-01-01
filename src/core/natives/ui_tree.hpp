@@ -31,8 +31,9 @@ struct UiTreeBridge : ScriptBridge {
         }
         ScriptExtension* ext = Owner(ctx);
         for (const std::string& name : UnknownAttributes(*tree)) NoteOnce(ext, "unknown attribute, ignored: " + name);
-        // The Marketplace shows the previews `ampify market --json` passes on, already kept to the catalog's hosts.
-        if (IsFirstParty(ext->id())) return tree;
+        // The Marketplace, known as kit.run knows it, shows the previews `ampify market --json` passes on: they are
+        // already kept to the catalog's hosts.
+        if (IsFirstParty(ext->id()) && ext->manifest().HasPermission("kit.manage")) return tree;
         const std::vector<std::string> hosts = ext->manifest().NetworkHosts();
         return WithoutRefusedImages(*std::move(tree), [&](const std::string& source) {
             if (IsOwnPicture(ext, source)) return false;

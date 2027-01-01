@@ -4,6 +4,7 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include "ui_image_load.hpp"
 #include "ui_motion.hpp"
 #include "ui_renderer.hpp"
 #include "ui_renderer_playing.hpp"
@@ -402,6 +403,7 @@ struct XamlRenderer::Mounted {
     std::string transition;
     std::string source;            // image address
     std::shared_ptr<xaml::UIElement> loading;  // the image's frame, for the picture that loads: held here alone
+    WantedPicture remote;          // the picture of another site, until the image shows another: held here alone
     bool colored = false;          // a text whose color the renderer set
     bool centered = false;         // the scale centre follows the size
     double baseOpacity = 1;        // a dimmed secondary text: the opacity attribute scales it

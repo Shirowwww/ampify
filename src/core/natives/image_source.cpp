@@ -75,6 +75,14 @@ std::string ImageRefusal(Host& host, const std::string& source, const std::vecto
     return "an https address or a file of this PC is expected";
 }
 
+bool IsRemoteImage(const std::string& source) { return source.starts_with("https://") && !IsArtworkAddress(source); }
+
+ImageStep NextImageStep(const std::string& address, int status, const std::string& location) {
+    if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return {};
+    if (std::string next = SameHostRedirect(address, location); !next.empty()) return {std::move(next), {}};
+    return {{}, HttpsHost(address) + " redirects it to another site, which is not followed"};
+}
+
 Json WithoutRefusedImages(Json tree, const std::function<bool(const std::string& source)>& refuses) {
     std::set<std::string> sources;
     CollectSources(tree, sources);

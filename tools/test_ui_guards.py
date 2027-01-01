@@ -47,6 +47,23 @@ def line_of(text, position):
     return text.count("\n", 0, position) + 1
 
 
+class ImagesOfOtherSitesAreDownloadedByAmpify(unittest.TestCase):
+    def test_the_renderer_hands_no_other_site_to_the_loader_of_windows(self):
+        # BitmapImage follows a redirect to any site: an element could send out what it knows through a host it declares.
+        with open(os.path.join(WIN, "ui", "ui_renderer_attributes.cpp"), encoding="utf-8") as handle:
+            text = handle.read()
+        loads = re.findall(r".*BitmapImage\(ImageUri\(.*", text)
+        self.assertEqual(len(loads), 1)
+        self.assertIn("remote ? media::Imaging::BitmapImage() :", loads[0])
+        with open(os.path.join(WIN, "ui", "ui_image_load.cpp"), encoding="utf-8") as handle:
+            self.assertIn("filter.AllowAutoRedirect(false);", handle.read())
+
+    def test_no_picture_is_given_from_memory(self):
+        # Windows decodes a picture again when its element changes size, and has nothing left to read then: the previews
+        # of the Marketplace were gone at the page's second layout.
+        self.assertEqual(offences(re.compile(r"(?:\.|->)SetSource(?:Async)?\(")), [])
+
+
 class TheServiceStartsWithoutXaml(unittest.TestCase):
     def test_what_it_keeps_makes_no_control(self):
         # UiService::Shared is built on the kernel's thread, before Apple Music's interface: a member of a XAML type

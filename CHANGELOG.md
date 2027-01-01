@@ -8,8 +8,9 @@
   show their date.
 - `ampify report` says where Apple Music was each time it froze, to find freezes that come from Apple or from Windows.
 - An extension only shows pictures from Apple, from your PC and from the sites it declares. Any other address is left
-  empty: loading it could send out what the extension knows. Nothing in the Marketplace changes. If you write an
-  extension that shows pictures of another site, add `network:<host>` to its permissions.
+  empty, also when a declared site redirects to it: loading it could send out what the extension knows. Nothing in the
+  Marketplace changes. If you write an extension that shows pictures of another site, add `network:<host>` to its
+  permissions.
 
 ## 2.0.2 (2027-01-01)
 

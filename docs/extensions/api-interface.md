@@ -179,7 +179,8 @@ an `icon`, 500 before 2.0). Use
 
 - `image.src` is an https address, a file path, `"artwork"` (the song's cover, followed) or `"artwork:<id>"` (a queue
   entry's). Apple's covers (`mzstatic.com`) need no permission. Any other site needs `network:<host>` in the manifest:
-  without it the image stays empty and the log names the host (since 2.0.3). `http://` and network shares are refused.
+  without it the image stays empty and the log names the host (since 2.0.3). A redirect is followed on the same host
+  only, and the file is 8 MB at most. `http://` and network shares are refused.
 - A `lyrics` node updates itself. Put it in a `stack` with a fixed `height` and let it `grow`.
 - A `card`, `image`, `icon` or `text` with `onClick` also works with Tab, then Enter or Space.
 - A `grid` with `minColumn: 200` shows as many columns as fit, `columns` at most, each at least 200 pixels wide. With

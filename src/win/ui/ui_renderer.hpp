@@ -58,6 +58,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 #include "../../core/ui_render/render_tree.hpp"
+#include "ui_image_load.hpp"
 
 namespace ampify::win {
 
@@ -161,7 +162,7 @@ bool MakeAccentButton(const winrt::Microsoft::UI::Xaml::Controls::Button& button
 // One surface (panel, page or popup) of one element. It holds its controls: destroy it on the interface thread.
 class XamlRenderer {
 public:
-    XamlRenderer(std::string elementId, UiEventSink sink);
+    XamlRenderer(std::string elementId, UiEventSink sink, RemoteImages images);
     ~XamlRenderer();
 
     XamlRenderer(const XamlRenderer&) = delete;
@@ -200,6 +201,7 @@ private:
 
     std::string m_elementId;
     UiEventSink m_sink;
+    RemoteImages m_images;
     std::shared_ptr<int> m_updating;  // > 0 while the renderer sets values itself: the change events are ignored
     std::unique_ptr<uirender::RenderNode> m_tree;
     std::unique_ptr<Mounted> m_root;

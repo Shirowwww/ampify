@@ -4,6 +4,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_renderer_detail.hpp"
+#include "../../core/natives/image_source.hpp"
 
 namespace ampify::win {
 
@@ -480,6 +481,7 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         DropFollow(frame, *mounted.artwork);
         mounted.artwork.reset();
     }
+    if (source != mounted.source) mounted.remote.reset();
     std::optional<ampify::AppleArtwork> apple = ampify::ParseAppleArtworkSource(source);
     if (source != mounted.source && mounted.brush && mounted.sizer && apple && !apple->queueItem) {
         mounted.source = source;
@@ -495,7 +497,9 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         mounted.sizer.ClearValue(controls::Image::SourceProperty());
         media::Imaging::BitmapImage bitmap{nullptr};
         try {
-            if (!source.empty()) bitmap = media::Imaging::BitmapImage(ImageUri(source));
+            const bool remote = ampify::IsRemoteImage(source);
+            if (!source.empty()) bitmap = remote ? media::Imaging::BitmapImage() : media::Imaging::BitmapImage(ImageUri(source));
+            if (remote) mounted.remote = std::make_shared<RemotePicture>(bitmap);
             if (bitmap) {
                 if (!mounted.loading) mounted.loading = std::make_shared<xaml::UIElement>(frame);
                 bitmap.ImageOpened([shown = std::weak_ptr(mounted.loading)](IInspectable const&, xaml::RoutedEventArgs const&) noexcept {
@@ -507,6 +511,7 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         }
         mounted.brush.ImageSource(bitmap);
         mounted.sizer.Source(bitmap);
+        if (bitmap && mounted.remote) m_images.Load(source, mounted.remote, m_elementId);
     }
     std::string fit = node.Text("fit");
     media::Stretch stretch = StretchOf(fit);
