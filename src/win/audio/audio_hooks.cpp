@@ -28,6 +28,7 @@
 #include <vector>
 
 #include "../../core/audio/audio_engine.hpp"
+#include "../../core/audio/front_pair.hpp"
 #include "../../core/audio/gain_ramp.hpp"
 #include "../../core/audio/object_pass.hpp"
 #include "../../core/audio/sample_path.hpp"
@@ -110,10 +111,15 @@ std::mutex g_streamLock;  // g_clientFormats and the metered render client
 std::map<void*, StreamFormat> g_clientFormats;
 std::atomic<void*> g_meteredRender{nullptr};
 std::atomic<IAudioClient*> g_meteredClient{nullptr};  // the client g_meteredRender came from
-std::atomic<int> g_meteredChannels{0};
+std::atomic<int> g_meteredChannels{0};  // 2, or the output's (front_pair.hpp); 0 once its song is found to be in surround
 std::atomic<UINT32> g_meteredCapacity{0};  // the frames Windows' buffer of that stream holds
 // The block Apple's player writes on this thread went to the speed's staging buffer (GetBuffer), not to Windows'.
 thread_local audio::StreamSpeed* t_speedBlock = nullptr;
+// A stream wider than stereo: where its player writes while the speed is Ampify's, as wide as the stream, and its front
+// pair on its way through Ampify's steps.
+thread_local int t_speedChannels = 2;
+thread_local std::vector<float> t_wideStaging;
+thread_local std::vector<float> t_frontPair;
 // The block of a followed stream between its GetBuffer and its ReleaseBuffer, which Windows wants on one thread. Kept
 // with its stream, never shared: at a song change, two streams on two threads could swap theirs, and a block of the old
 // one, already freed, was read and written.
@@ -139,6 +145,7 @@ struct TailStream {
     std::atomic<void*> render{nullptr};
     std::atomic<IAudioClient*> client{nullptr};
     std::atomic<int> rate{0};
+    std::atomic<int> channels{2};
     std::atomic<std::uint64_t> number{0};
     std::atomic<bool> mute{false};  // the deck cannot take it: silent, whatever the second player writes there
 };
@@ -347,8 +354,8 @@ bool IsFloat32(const WAVEFORMATEX* format) {
     return reinterpret_cast<const WAVEFORMATEXTENSIBLE*>(format)->SubFormat == kSubtypeFloat;
 }
 
-// One line per distinct stream format, so a stream the hooks cannot follow (exclusive mode, 24-bit samples, more
-// than two channels) shows in the log instead of failing silently. Called under g_streamLock.
+// One line per distinct stream format, so a stream the hooks cannot follow (exclusive mode, 24-bit samples, one
+// channel) shows in the log instead of failing silently. Called under g_streamLock.
 void JournalStreamFormat(AUDCLNT_SHAREMODE mode, const WAVEFORMATEX* format, DWORD flags, bool ok, bool eligible) {
     if (!format) return;
     static std::string last;
@@ -367,7 +374,8 @@ void JournalStreamFormat(AUDCLNT_SHAREMODE mode, const WAVEFORMATEX* format, DWO
 // stream in another format never inherits a stale one.
 void RememberClientFormat(IAudioClient* client, AUDCLNT_SHAREMODE mode, const WAVEFORMATEX* format, DWORD flags,
                           bool ok) {
-    bool eligible = ok && !(flags & AUDCLNT_STREAMFLAGS_LOOPBACK) && IsFloat32(format) && format->nChannels == 2;
+    bool eligible = ok && !(flags & AUDCLNT_STREAMFLAGS_LOOPBACK) && IsFloat32(format) && format->nChannels >= 2 &&
+                    format->nChannels <= audio::kMostChannels;
     std::lock_guard<std::mutex> guard(g_streamLock);
     JournalStreamFormat(mode, format, flags, ok, eligible);
     if (!eligible) {
@@ -402,14 +410,13 @@ void ClaimTailStream(IAudioClient* client, void* render, const StreamFormat* for
         Note("AutoMix: one stream too many for the second player");
         return;
     }
-    const bool usable = format && format->sampleRate == g_meteredRate.load() && format->channels == 2 &&
-                        g_meteredRender.load() != nullptr;
+    const bool usable = format && format->sampleRate == g_meteredRate.load() && g_meteredRender.load() != nullptr;
     if (usable) {
         g_tailRamp.SetSampleRate(format->sampleRate);
     } else {
         g_tailMissed = true;
         Note("AutoMix: the second player's new stream (" +
-             (format ? std::to_string(format->sampleRate) + " Hz" : std::string("not stereo float")) +
+             (format ? std::to_string(format->sampleRate) + " Hz" : std::string("not float")) +
              ") cannot go through the deck, kept silent");
     }
     if (usable) {
@@ -421,6 +428,7 @@ void ClaimTailStream(IAudioClient* client, void* render, const StreamFormat* for
     TailStream& tail = g_tailStreams[slot];
     tail.mute = !usable;
     tail.rate = usable ? format->sampleRate : 0;
+    tail.channels = usable ? format->channels : 2;
     tail.client = client;
     tail.number = ++g_streamCount;
     tail.render = render;
@@ -496,10 +504,13 @@ HRESULT STDMETHODCALLTYPE GetBuffer_Hook(IAudioRenderClient* self, UINT32 frames
     t_speedBlock = nullptr;
     t_block = {};
     if (data && self == g_meteredRender.load(std::memory_order_relaxed)) {
-        audio::StreamSpeed* speed = detail::StreamSpeedNow();
+        const int channels = g_meteredChannels.load(std::memory_order_relaxed);
+        audio::StreamSpeed* speed = channels >= 2 ? detail::StreamSpeedNow() : nullptr;
         if (speed && frames <= speed->Capacity()) {
             t_speedBlock = speed;
-            *data = reinterpret_cast<BYTE*>(speed->Staging());
+            t_speedChannels = channels;
+            if (channels > 2) t_wideStaging.resize(static_cast<size_t>(speed->Capacity()) * channels);
+            *data = reinterpret_cast<BYTE*>(channels > 2 ? t_wideStaging.data() : speed->Staging());
             return S_OK;
         }
     }
@@ -540,12 +551,41 @@ void ProcessStream(IAudioRenderClient* self, float* samples, UINT32 count, std::
     detail::RecordOutput(samples, count, rate);
 }
 
+// What Ampify does is made for stereo: once this block of Apple's stream shows a song in surround, the stream is left as it
+// is to its end.
+bool LeavesSurround(IAudioRenderClient* self, const float* wide, UINT32 count, int channels) {
+    if (!audio::HasMoreThanFrontPair(wide, count, channels)) return false;
+    std::lock_guard<std::mutex> guard(g_streamLock);
+    if (self == g_meteredRender.load()) {
+        g_meteredChannels = 0;
+        Note("audio stream: the song is in surround (" + std::to_string(channels) + " channels), left as it is");
+    }
+    return true;
+}
+
+// ProcessStream for a stream of `channels`.
+void ProcessWideStream(IAudioRenderClient* self, float* samples, UINT32 count, int channels) {
+    if (channels == 2) return ProcessStream(self, samples, count);
+    if (LeavesSurround(self, samples, count, channels)) return;
+    t_frontPair.resize(static_cast<size_t>(count) * 2);
+    audio::TakeFrontPair(samples, count, channels, t_frontPair.data());
+    ProcessStream(self, t_frontPair.data(), count);
+    audio::PutFrontPair(t_frontPair.data(), count, channels, samples);
+}
+
 // One block of the second player's stream: its sound goes to the deck, and what the deck gives back (the old song as
 // it must be heard, or nothing) leaves in its place, with the gain and the equalizer Apple's stream gets.
 DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, const StreamBlock& block, UINT32 frames,
                         DWORD flags) {
     if (tail.mute.load(std::memory_order_relaxed)) return flags | AUDCLNT_BUFFERFLAGS_SILENT;
-    auto* samples = reinterpret_cast<float*>(frames <= block.frames ? block.data : nullptr);
+    auto* const written = reinterpret_cast<float*>(frames <= block.frames ? block.data : nullptr);
+    const int channels = tail.channels.load(std::memory_order_relaxed);
+    float* samples = written;
+    if (written && channels > 2) {
+        t_frontPair.resize(static_cast<size_t>(frames) * 2);
+        audio::TakeFrontPair(written, frames, channels, t_frontPair.data());
+        samples = t_frontPair.data();
+    }
     const int rate = tail.rate.load(std::memory_order_relaxed);
     const bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
     bool heard = detail::AutoMixTail(samples, frames, rate, silent, tail.number.load(std::memory_order_relaxed),
@@ -558,6 +598,7 @@ DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, const Stream
     }
     const bool unity = g_tailRamp.Curve(frames, g_tailGain, g_tailCurve);
     audio::ApplyCurve(samples, frames, 2, g_tailCurve, unity, g_samplePath.SecondStreamStage(rate), self);
+    if (samples != written) audio::PutFrontPair(samples, frames, channels, written);
     return flags & ~static_cast<DWORD>(AUDCLNT_BUFFERFLAGS_SILENT);
 }
 
@@ -566,7 +607,13 @@ DWORD ProcessTailStream(IAudioRenderClient* self, TailStream& tail, const Stream
 HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT32 frames, DWORD flags) {
     std::lock_guard lock(detail::StreamSpeedLock());
     frames = std::min(frames, speed.Capacity());
-    if (flags & AUDCLNT_BUFFERFLAGS_SILENT) std::fill_n(speed.Staging(), static_cast<size_t>(frames) * 2, 0.0f);
+    const int channels = t_speedChannels;
+    if (flags & AUDCLNT_BUFFERFLAGS_SILENT) {
+        std::fill_n(speed.Staging(), static_cast<size_t>(frames) * 2, 0.0f);
+    } else if (channels > 2) {
+        LeavesSurround(self, t_wideStaging.data(), frames, channels);  // from the next block on
+        audio::TakeFrontPair(t_wideStaging.data(), frames, channels, speed.Staging());
+    }
     const UINT32 capacity = g_meteredCapacity.load(std::memory_order_relaxed);
     UINT32 padding = capacity;
     IAudioClient* client = g_meteredClient.load(std::memory_order_relaxed);
@@ -586,7 +633,9 @@ HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT
         Note("Player: Apple's stream played at " + Fixed(rate, 2) + "x by Ampify, the pitch " +
              (follows ? "following the speed" : "kept"));
     }
-    auto* samples = reinterpret_cast<float*>(data);
+    auto* const written = reinterpret_cast<float*>(data);
+    if (channels > 2) t_frontPair.resize(static_cast<size_t>(room) * 2);
+    float* const samples = channels > 2 ? t_frontPair.data() : written;
     const float* in = speed.Staging();
     const auto sound = std::find_if(in, in + static_cast<size_t>(frames) * 2, [](float s) { return s != 0; });
     const double empty = frames ? static_cast<double>((sound - in) / 2) / frames * room : 0;
@@ -594,6 +643,7 @@ HRESULT ReleaseAtSpeed(IAudioRenderClient* self, audio::StreamSpeed& speed, UINT
     detail::StreamSpeedPlayed(frames, speed.Held(rate), rate * (padding + room) / speed.SampleRate());
     if (speed.Straight()) detail::EndStreamGlide();
     ProcessStream(self, samples, room, std::llround(empty));
+    if (channels > 2) audio::PutFrontPair(samples, room, channels, written);
     t_windowsAsks = true;  // GetCurrentPadding_Hook would wait for the lock held here
     const HRESULT hr = g_releaseBufferOriginal(self, room, 0);
     t_windowsAsks = false;
@@ -614,16 +664,17 @@ HRESULT STDMETHODCALLTYPE ReleaseBuffer_Hook(IAudioRenderClient* self, UINT32 fr
         BYTE* data = block.data;
         UINT32 count = std::min(frames, block.frames);
         bool silent = (flags & AUDCLNT_BUFFERFLAGS_SILENT) != 0;
-        if (silent && data && count == frames && g_meteredChannels.load() == 2 &&
+        const int channels = g_meteredChannels.load();
+        if (silent && data && count == frames && channels >= 2 &&
             (detail::AutoMixOpen() || detail::SingHoldsSound())) {
             // Apple's player says nothing: during a mix its silence is counted like any other block, so that the
             // deck keeps knowing where this stream is; in Sing's studio mode, what it holds back plays on in it.
-            std::fill_n(reinterpret_cast<float*>(data), static_cast<size_t>(count) * 2, 0.0f);
+            std::fill_n(reinterpret_cast<float*>(data), static_cast<size_t>(count) * channels, 0.0f);
             flags &= ~static_cast<DWORD>(AUDCLNT_BUFFERFLAGS_SILENT);
             silent = false;
         }
-        if (data && !silent && count > 0 && g_meteredChannels.load() == 2) {
-            ProcessStream(self, reinterpret_cast<float*>(data), count);
+        if (data && !silent && count > 0 && channels >= 2) {
+            ProcessWideStream(self, reinterpret_cast<float*>(data), count, channels);
         }
     } else if (TailStream* tail = TailStreamOf(self)) {
         if (frames) flags = ProcessTailStream(self, *tail, block, frames, flags);
@@ -1133,7 +1184,7 @@ void FadeAppleOut(double from, double to) {
 }
 
 int MainStreamRate() {
-    return g_meteredRender.load() != nullptr && g_meteredChannels.load() == 2 ? g_meteredRate.load() : 0;
+    return g_meteredRender.load() != nullptr && g_meteredChannels.load() >= 2 ? g_meteredRate.load() : 0;
 }
 
 bool ReopenSongUnderWay() {

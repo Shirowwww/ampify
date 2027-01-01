@@ -9,6 +9,7 @@
   without sound, so your Spotify history follows. It needs Spotify Premium and stays off until you have read what it means
   for your account.
 - Extensions can create playlists and change those they made, look songs up in Apple's catalog, and read a file you pick.
+- Sing, the playback speed, the equalizer and AutoMix work on a 5.1 or 7.1 output too, for songs in stereo.
 - Cards without a title no longer leave an empty space at their top.
 - Every update opens the illustrated screen of its changes. The small ones, 2.0.2 included, still showed the older panel. It
   also comes back at the next start when Apple Music closed before showing it.

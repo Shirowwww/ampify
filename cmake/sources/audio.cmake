@@ -12,6 +12,7 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/audio/bass_hits.cpp
     src/core/audio/beat_grid.cpp
     src/core/audio/beat_pulse.cpp
+    src/core/audio/front_pair.cpp
     src/core/audio/gain_ramp.cpp
     src/core/audio/k_weighting.cpp
     src/core/audio/live_loudness.cpp
@@ -33,4 +34,5 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/audio/audio_tests.cpp
     tests/audio/audio_module_tests.cpp
     tests/audio/beat_grid_tests.cpp
+    tests/audio/front_pair_tests.cpp
     tests/audio/stream_speed_tests.cpp)
