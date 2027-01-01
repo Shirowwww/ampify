@@ -8,6 +8,7 @@
 
 #include "../../core/player/presence.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
+#include "../system/thread_stack.hpp"
 #include "../xaml/ui_thread.hpp"
 
 namespace ampify::win {
@@ -33,8 +34,32 @@ int64_t NowMs() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
+// Read on the interface thread, once.
+struct WatchedThread {
+    std::mutex lock;
+    std::shared_ptr<ThreadStack> stack;
+};
+
+void WriteStack(WatchedThread& thread, int64_t waitingMs, Journal& journal) {
+    std::shared_ptr<ThreadStack> stack;
+    {
+        std::lock_guard<std::mutex> guard(thread.lock);
+        stack = thread.stack;
+    }
+    if (!stack) return;
+    const std::vector<StackPlace> places = stack->Read();
+    if (!places.empty()) journal.Write(StackLine(waitingMs, places));
+}
+
 void Watch(Journal& journal) {
     while (!UiThreadAttached()) std::this_thread::sleep_for(kMonitorStep);
+    auto thread = std::make_shared<WatchedThread>();
+    PostToUiThread([thread] {
+        std::shared_ptr<ThreadStack> stack = ThreadStack::OfThisThread();
+        std::lock_guard<std::mutex> guard(thread->lock);
+        thread->stack = std::move(stack);
+    });
+    StackMoments moments;
 
     auto monitor = std::make_shared<UiStallMonitor>(NowMs());
     auto gate = std::make_shared<BeatGate>();
@@ -56,6 +81,7 @@ void Watch(Journal& journal) {
                 return;
             }
         }
+        if (const int64_t waiting = monitor->WaitingMs(NowMs()); moments.Due(waiting)) WriteStack(*thread, waiting, journal);
         for (const std::string& line : monitor->Check(NowMs(), CurrentActivity())) journal.Write(line);
         std::this_thread::sleep_for(InterfacePresence().Seen() ? kMonitorStep : kUnseenMonitorStep);
     }

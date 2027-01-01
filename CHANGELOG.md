@@ -6,6 +6,7 @@
   also comes back at the next start when Apple Music closed before showing it.
 - The list of all changes is easier to read: each one says what it is, with its details under it. Releases you skipped
   show their date.
+- `ampify report` says where Apple Music was each time it froze, to find freezes that come from Apple or from Windows.
 
 ## 2.0.2 (2027-01-01)
 

@@ -168,6 +168,41 @@ TEST_CASE(UiWatchdog_ActivityScopeNamesWorkAndRestoresTheOuterOne) {
     CHECK(std::string(CurrentActivity() ? CurrentActivity() : "") == "");
 }
 
+TEST_CASE(UiWatchdog_AStackIsReadAsAStallIsNoticedThenTwiceWhileItLasts) {
+    ampify::StackMoments moments;
+    std::vector<int64_t> taken;
+
+    for (int64_t waiting : {0, 100, 299, 320, 420, 900, 1020, 1100, 2400, 2600, 9000, 0, 310}) {
+        if (moments.Due(waiting)) taken.push_back(waiting);
+    }
+
+    CHECK(taken == std::vector<int64_t>({320, 1020, 2600, 310}));
+}
+
+TEST_CASE(UiWatchdog_ARunFullOfStallsStopsReadingStacks) {
+    ampify::StackMoments moments;
+    int taken = 0;
+
+    for (int stall = 0; stall < 2 * ampify::kMostStacks; stall++) {
+        taken += moments.Due(400) ? 1 : 0;
+        moments.Due(0);
+    }
+
+    CHECK(taken == ampify::kMostStacks);
+}
+
+TEST_CASE(UiWatchdog_TheStackLineNamesAModuleOnceForTheFramesThatFollowInIt) {
+    std::string line = ampify::StackLine(312, {{"ntdll.dll", 0x1a}, {"Xaml.dll", 0xbae9}, {"Xaml.dll", 0xff}, {"ntdll.dll", 2}});
+
+    CHECK(line == "UI thread stack after 312 ms: ntdll.dll 1a < Xaml.dll bae9 ff < ntdll.dll 2");
+}
+
+TEST_CASE(UiWatchdog_TheStackLineCountsAFrameThatRepeats) {
+    std::string line = ampify::StackLine(300, {{"Xaml.dll", 1}, {"Xaml.dll", 2}, {"Xaml.dll", 2}, {"Xaml.dll", 2}, {"Other.dll", 2}});
+
+    CHECK(line == "UI thread stack after 300 ms: Xaml.dll 1 2 (3 times) < Other.dll 2");
+}
+
 TEST_CASE(UiWatchdog_BeatGateKeepsOneBeatInTheQueueAtATime) {
     BeatGate gate;
     CHECK(gate.TryTake());

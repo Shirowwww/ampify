@@ -156,12 +156,13 @@ TEST_CASE(Reliability_TheFreezeDigestKeepsOnlyTheFreezeLogsLinesAndItsWorstStall
         "[10:00:02.000] Network: proxy detection took 900 ms, on the interface thread\r\n"
         "[10:00:03.000] Network: automatic proxy detection skipped (apple.proxy = no-autodetect)\r\n"
         "[10:00:04.000] Memory: AppleMusic.exe uses 610 MB\r\n"
+        "[10:00:04.500] UI thread stack after 312 ms: ntdll.dll 1a < Apple.dll 2b\r\n"
         "[10:00:05.000] UI thread stalled 1800 ms, while: no Ampify work\r\n"
         "[10:01:00.000] UI watchdog, last minute: 290 beats, worst delay 1800 ms, 2 stall(s)";
     ampify::FreezeDigest digest = ampify::DigestFreezeLog(log);
     CHECK(digest.stalls == 2);
     CHECK(digest.worstStallMs == 1800);
-    CHECK(digest.lines.size() == 5);
+    CHECK(digest.lines.size() == 6);
     CHECK(digest.lines.front() == "[10:00:01.000] UI thread stalled 420 ms, while: theme tick");
     CHECK(digest.lines.back().find("last minute") != std::string::npos);
 }

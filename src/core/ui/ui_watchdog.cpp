@@ -1,5 +1,8 @@
 #include "ui_watchdog.hpp"
 
+#include <array>
+#include <charconv>
+
 namespace ampify {
 
 namespace {
@@ -79,6 +82,34 @@ std::vector<std::string> UiStallMonitor::Check(int64_t nowMs, const char* activi
 
 std::string StallLine(int64_t ms, const std::string& activity) {
     return "UI thread stalled " + std::to_string(ms) + " ms, while: " + (activity.empty() ? "no Ampify work" : activity);
+}
+
+bool StackMoments::Due(int64_t waitingMs) {
+    constexpr std::array<int64_t, 3> kAfter{kStallMs, 1000, 2500};
+    if (waitingMs < kStallMs) {
+        m_inStall = 0;
+        return false;
+    }
+    if (m_taken == kMostStacks || m_inStall == static_cast<int>(kAfter.size()) || waitingMs < kAfter[m_inStall]) return false;
+    m_inStall++;
+    m_taken++;
+    return true;
+}
+
+std::string StackLine(int64_t waitingMs, const std::vector<StackPlace>& places) {
+    std::string line = kStackLineStart + std::to_string(waitingMs) + " ms:";
+    for (std::size_t at = 0; at < places.size();) {
+        const StackPlace& place = places[at];
+        if (at == 0 || places[at - 1].module != place.module) line += (at == 0 ? " " : " < ") + place.module;
+        std::array<char, 17> digits{};
+        const auto end = std::to_chars(digits.data(), digits.data() + digits.size(), place.offset, 16).ptr;
+        line += " " + std::string(digits.data(), end);
+        std::size_t times = 1;
+        while (at + times < places.size() && places[at + times] == place) times++;
+        if (times > 1) line += " (" + std::to_string(times) + " times)";
+        at += times;
+    }
+    return line;
 }
 
 }  // namespace ampify

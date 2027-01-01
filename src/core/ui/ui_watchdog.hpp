@@ -3,7 +3,8 @@
 // Freeze watch of the interface thread: the logic, without Windows. The heartbeat and the monitor thread are in
 // src/win/ui/ui_watchdog.*. A beat is queued to the interface thread about every 200 ms, one at a time; each is stamped
 // when queued, and the delay until it runs is the time the thread was blocked. A beat that waits 300 ms or more is a
-// stall, logged once it runs, with what the interface was doing when the wait was noticed (ActivityScope).
+// stall, logged once it runs, with what the interface was doing when the wait was noticed (ActivityScope). Most of them
+// are Apple Music's or Windows' own work: the thread's stack, read meanwhile, says whose.
 
 #include <atomic>
 #include <cstdint>
@@ -76,5 +77,30 @@ private:
 };
 
 std::string StallLine(int64_t ms, const std::string& activity);
+
+// When to read the interface thread's stack: as a stall is noticed, then twice more while it lasts. A few stalls tell
+// enough, so a run stops at kMostStacks.
+inline constexpr int kMostStacks = 60;
+class StackMoments {
+public:
+    // Monitor thread, at each check: `waitingMs` is UiStallMonitor::WaitingMs, 0 once the interface answers.
+    bool Due(int64_t waitingMs);
+
+private:
+    int m_taken = 0;
+    int m_inStall = 0;
+};
+
+// One frame of a stack: a place in a module, which a symbol file turns into a function.
+struct StackPlace {
+    std::string module;
+    uint64_t offset = 0;
+    bool operator==(const StackPlace&) const = default;
+};
+
+// The log's line, innermost frame first, a module named once for the frames that follow each other in it and a frame
+// that repeats itself (a layout pass goes down the tree that way) written once.
+inline constexpr char kStackLineStart[] = "UI thread stack after ";
+std::string StackLine(int64_t waitingMs, const std::vector<StackPlace>& places);
 
 }  // namespace ampify

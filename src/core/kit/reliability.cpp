@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "../base/text_util.hpp"
+#include "../ui/ui_watchdog.hpp"
 
 namespace ampify {
 
@@ -145,6 +146,7 @@ std::string_view MessageOf(std::string_view line) {
 bool IsFreezeLogLine(std::string_view line) {
     std::string_view message = MessageOf(line);
     if (StartsWith(message, kStallStart) || StartsWith(message, "UI watchdog, last minute: ")) return true;
+    if (StartsWith(message, kStackLineStart)) return true;
     if (StartsWith(message, "Memory: ")) return true;
     return StartsWith(message, "Network: ") && message.find(" took ") != std::string_view::npos;
 }

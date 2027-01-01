@@ -4,7 +4,7 @@ list(APPEND AMPIFY_WIN_SOURCES src/win/system/win_common.cpp src/win/system/pack
     src/win/xaml/ui_thread.cpp src/win/system/kit_command.cpp src/win/artwork/wic_image.cpp src/win/artwork/video_loop.cpp src/win/artwork/gif_writer.cpp src/win/artwork/webp_writer.cpp src/win/system/background.cpp
     src/win/system/package_debug.cpp src/win/system/network_fix.cpp src/win/audio/audio_sharing.cpp
     src/win/audio/audio_hooks.cpp src/win/audio/player_volume.cpp src/win/audio/output_stereo.cpp src/win/audio/player_rate.cpp src/win/audio/output_record.cpp
-    src/win/ui/ui_watchdog.cpp src/win/system/reliability_watch.cpp src/win/system/kit_watch.cpp)
+    src/win/ui/ui_watchdog.cpp src/win/system/thread_stack.cpp src/win/system/reliability_watch.cpp src/win/system/kit_watch.cpp)
 
 list(APPEND AMPIFY_KERNEL_SOURCES src/kernel/kernel.cpp)
 
