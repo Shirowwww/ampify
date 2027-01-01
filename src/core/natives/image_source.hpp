@@ -23,6 +23,9 @@ Json WithoutRefusedImages(Json tree, const std::function<bool(const std::string&
 // redirects to: Ampify downloads it instead (src/win/ui/ui_image_load.*), one NextImageStep at a time.
 bool IsRemoteImage(const std::string& source);
 
+// The address of the file at `path`, whose # and % are not the address's own.
+std::string FileAddress(const std::string& path);
+
 struct ImageStep {
     std::string address;  // where to ask next, empty when the answer is the last one
     std::string refusal;  // why it may not go on, in English, empty when it may

@@ -23,7 +23,6 @@
 #include "../../core/base/text_util.hpp"
 #include "../../core/natives/image_source.hpp"
 #include "../xaml/xaml_ending.hpp"
-#include "ui_renderer_detail.hpp"
 
 namespace ampify::win {
 
@@ -49,9 +48,26 @@ const http::HttpClient& Client() {
         filter.AllowAutoRedirect(false);
         filter.AllowUI(false);  // no sign-in window for a picture
         filter.CookieUsageBehavior(http::Filters::HttpCookieUsageBehavior::NoCookies);
-        return new Held{http::HttpClient(filter)};
+        http::HttpClient client(filter);
+        client.DefaultRequestHeaders().UserAgent().TryParseAdd(L"Ampify/0.1");  // as Ampify.http; some sites refuse no name
+        return new Held{client};
     }();
     return held->client;
+}
+
+// What `content` holds, or null past kMaxImageBytes: an answer may not say how long it is.
+winrt::Windows::Foundation::IAsyncOperation<streams::IBuffer> ReadUpToLimit(http::IHttpContent content) {
+    auto cancellation = co_await winrt::get_cancellation_token();
+    cancellation.enable_propagation();
+    constexpr std::uint32_t kPiece = 64 * 1024;
+    const streams::IInputStream input = co_await content.ReadAsInputStreamAsync();
+    const streams::DataWriter whole;
+    while (whole.UnstoredBufferLength() <= kMaxImageBytes) {
+        const streams::IBuffer piece = co_await input.ReadAsync(streams::Buffer(kPiece), kPiece, streams::InputStreamOptions::Partial);
+        if (piece.Length() == 0) co_return whole.DetachBuffer();
+        whole.WriteBuffer(piece);
+    }
+    co_return nullptr;
 }
 
 // The picture's file, or null. Off the interface thread. `refusal` says why when a redirect was not followed.
@@ -73,8 +89,7 @@ winrt::Windows::Foundation::IAsyncOperation<streams::IBuffer> Fetch(std::string 
         if (!answer.IsSuccessStatusCode()) co_return nullptr;
         const auto announced = answer.Content().Headers().ContentLength();
         if (announced && announced.Value() > kMaxImageBytes) co_return nullptr;
-        streams::IBuffer file = co_await answer.Content().ReadAsBufferAsync();
-        co_return file && file.Length() <= kMaxImageBytes ? file : nullptr;
+        co_return co_await ReadUpToLimit(answer.Content());
     }
     co_return nullptr;
 }
@@ -135,7 +150,7 @@ winrt::fire_and_forget Download(std::string address, std::weak_ptr<RemotePicture
         const WantedPicture picture = wanted.lock();
         if (!picture) return Forget(path);
         picture->file = path;
-        if (!path.empty()) picture->bitmap.UriSource(ImageUri(PathToUtf8(path)));
+        if (!path.empty()) picture->bitmap.UriSource(Uri(winrt::to_hstring(FileAddress(PathToUtf8(path)))));
     });
 }
 

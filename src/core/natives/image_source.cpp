@@ -77,6 +77,16 @@ std::string ImageRefusal(Host& host, const std::string& source, const std::vecto
 
 bool IsRemoteImage(const std::string& source) { return source.starts_with("https://") && !IsArtworkAddress(source); }
 
+std::string FileAddress(const std::string& path) {
+    std::string address = "file:///";
+    for (const char c : path) {
+        if (c == '%') address += "%25";
+        else if (c == '#') address += "%23";
+        else address += c == '\\' ? '/' : c;
+    }
+    return address;
+}
+
 ImageStep NextImageStep(const std::string& address, int status, const std::string& location) {
     if (status != 301 && status != 302 && status != 303 && status != 307 && status != 308) return {};
     if (std::string next = SameHostRedirect(address, location); !next.empty()) return {std::move(next), {}};

@@ -58,6 +58,18 @@ class ImagesOfOtherSitesAreDownloadedByAmpify(unittest.TestCase):
         with open(os.path.join(WIN, "ui", "ui_image_load.cpp"), encoding="utf-8") as handle:
             self.assertIn("filter.AllowAutoRedirect(false);", handle.read())
 
+    def test_a_picture_is_asked_for_by_name_and_read_up_to_its_limit(self):
+        # Wikimedia among others refuses a request without a User-Agent, and an answer may not say how long it is.
+        with open(os.path.join(WIN, "ui", "ui_image_load.cpp"), encoding="utf-8") as handle:
+            text = handle.read()
+        self.assertIn("UserAgent().TryParseAdd(", text)
+        self.assertNotIn("ReadAsBufferAsync", text)
+
+    def test_the_marketplaces_previews_follow_their_catalog(self):
+        # A catalog of GitHub releases redirects its previews; ampify market --json already kept them to its hosts.
+        with open(os.path.join(WIN, "ui", "ui_renderer_attributes.cpp"), encoding="utf-8") as handle:
+            self.assertIn("ampify::IsRemoteImage(source) && !ampify::IsFirstParty(m_elementId)", handle.read())
+
     def test_no_picture_is_given_from_memory(self):
         # Windows decodes a picture again when its element changes size, and has nothing left to read then: the previews
         # of the Marketplace were gone at the page's second layout.

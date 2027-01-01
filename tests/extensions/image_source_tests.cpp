@@ -175,3 +175,7 @@ TEST_CASE(Images_OnlyApplesAndFilesAreLeftToTheImageLoaderOfWindows) {
     CHECK(!ampify::IsRemoteImage("C:/a.png"));
     CHECK(!ampify::IsRemoteImage("artwork"));
 }
+
+TEST_CASE(Images_TheAddressOfAFileKeepsEveryCharacterOfItsPath) {
+    CHECK(ampify::FileAddress("C:\\Users\\A#B 100%20\\Ampify\\1") == "file:///C:/Users/A%23B 100%2520/Ampify/1");
+}

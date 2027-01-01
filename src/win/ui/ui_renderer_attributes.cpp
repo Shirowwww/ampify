@@ -4,6 +4,7 @@
 #if defined(AMPIFY_WITH_XAML)
 
 #include "ui_renderer_detail.hpp"
+#include "../../core/kit/kit_layout.hpp"
 #include "../../core/natives/image_source.hpp"
 
 namespace ampify::win {
@@ -497,7 +498,8 @@ void XamlRenderer::SetImage(Mounted& mounted, const RenderNode& node) {
         mounted.sizer.ClearValue(controls::Image::SourceProperty());
         media::Imaging::BitmapImage bitmap{nullptr};
         try {
-            const bool remote = ampify::IsRemoteImage(source);
+            // The Marketplace's previews are already kept to their catalog's hosts, which may redirect (GitHub releases).
+            const bool remote = ampify::IsRemoteImage(source) && !ampify::IsFirstParty(m_elementId);
             if (!source.empty()) bitmap = remote ? media::Imaging::BitmapImage() : media::Imaging::BitmapImage(ImageUri(source));
             if (remote) mounted.remote = std::make_shared<RemotePicture>(bitmap);
             if (bitmap) {
