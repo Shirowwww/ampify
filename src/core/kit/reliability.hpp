@@ -82,6 +82,7 @@ struct FreezeDigest {
 };
 
 bool IsFreezeLogLine(std::string_view line);
+bool IsStackLogLine(std::string_view line);  // where the interface thread was during a stall
 FreezeDigest DigestFreezeLog(std::string_view logText);
 
 }  // namespace ampify

@@ -1556,6 +1556,7 @@ class Report(AmpifyTestCase):
                 '"amp-artwork-id://17820666364333712412.dbid/783EDFEC-D43D-47E2-B448-8ECCFFE09C81_1.1"\n'
                 '[08:00:02.000] Theme "glass": 750 value(s) applied\n'
                 "[08:00:03.000] UI thread stalled 640 ms, while: theme tick\n"
+                + "[08:00:04.000] UI thread stack after 312 ms: ntdll.dll 1a\n" * 8
             )
         with open(os.path.join(self.kit, "settings.txt"), "w", encoding="utf-8") as handle:
             handle.write("theme.active = glass\nextensions.scrobbler.session_key = abc123secret\n")
@@ -1584,6 +1585,9 @@ class Report(AmpifyTestCase):
         self.assertIn("AppleMusic.log: 1 stall(s), the longest 640 ms", freezes)
         self.assertIn("UI thread stalled 640 ms, while: theme tick", freezes)
         self.assertIn("freeze log: on", doctor)
+        self.assertIn("stalled 640 ms", doctor)
+        self.assertIn("UI thread stack after", freezes)
+        self.assertNotIn("UI thread stack after", doctor)
         self.assertIn("theme.active = glass", text)
         self.assertIn("session_key = <hidden>", text)
         for secret in ("Secret Song", "abc123secret", "17820666364333712412", "783EDFEC"):

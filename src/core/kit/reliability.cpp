@@ -143,10 +143,12 @@ std::string_view MessageOf(std::string_view line) {
 
 }  // namespace
 
+bool IsStackLogLine(std::string_view line) { return StartsWith(MessageOf(line), kStackLineStart); }
+
 bool IsFreezeLogLine(std::string_view line) {
     std::string_view message = MessageOf(line);
     if (StartsWith(message, kStallStart) || StartsWith(message, "UI watchdog, last minute: ")) return true;
-    if (StartsWith(message, kStackLineStart)) return true;
+    if (IsStackLogLine(line)) return true;
     if (StartsWith(message, "Memory: ")) return true;
     return StartsWith(message, "Network: ") && message.find(" took ") != std::string_view::npos;
 }

@@ -61,6 +61,11 @@ class Highlights(unittest.TestCase):
         self.assertEqual([item["text"]["en"] for item in release["highlights"]], ["A fluid background.", "Quiet."])
         self.assertIn("1.1.0 1.title: fr is missing", whats_new.check({"releases": [release]}, CODES, "1.1.0"))
 
+    def test_a_small_release_without_parts_drafts_its_first_changes(self):
+        changelog = "# Changelog\n\n## Unreleased\n\nSummary.\n\n- One\n  thing.\n- Two.\n- Three.\n- Four.\n- Five.\n\n## 1.0.0\n\n- No.\n"
+
+        self.assertEqual(whats_new.drafts(changelog), ["One thing.", "Two.", "Three.", "Four."])
+
     def test_a_new_release_goes_first_and_those_without_room_leave(self):
         def after(earlier):
             kept = whats_new.with_release(earlier, screens("1.3.0", items=3)["releases"][0])

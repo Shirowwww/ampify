@@ -22,6 +22,7 @@ import sys
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 FILE = os.path.join(ROOT, "facts", "whats_new.json")
 MOST = 8  # of one panel: kMostHighlights, src/core/kit/release_screen.hpp
+MOST_SMALL = 4  # drafts for a release without parts
 LONGEST = {"title": 48, "text": 170}  # one line and three lines of the panel
 LONGEST_CHANGE = 120  # what an item of CHANGELOG.md says first, in bold in the list of all changes: two lines
 SCENES = {"cover": [], "number": ["from", "to"], "tiles": [], "card": ["title", "detail"], "icon": ["glyph"],
@@ -47,14 +48,13 @@ def languages():
 
 
 def drafts(changelog):
-    """The first item of each part of the newest section, which is where a release's highlights usually are."""
+    """The first item of each part of the newest section, which is where a release's highlights usually are, or the first
+    items of a small release, which has no parts."""
     section = changelog.split("\n## ")[1] if "\n## " in changelog else ""
-    found = []
-    for part in section.split("\n### ")[1:]:
-        items = re.findall(r"^- (.+(?:\n  .+)*)", part, re.M)
-        if items:
-            found.append(re.sub(r"\s+", " ", items[0]).replace("`", "").replace("**", ""))
-    return found[:MOST]
+    whole, *parts = section.split("\n### ")
+    items = [re.findall(r"^- (.+(?:\n  .+)*)", part, re.M) for part in parts or [whole]]
+    found = [item for part in items for item in part[:1 if parts else MOST_SMALL]]
+    return [re.sub(r"\s+", " ", item).replace("`", "").replace("**", "") for item in found][:MOST]
 
 
 def start(version, changelog, codes):

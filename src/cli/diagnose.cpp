@@ -35,14 +35,15 @@ const std::vector<std::string> kArchiveTool = {"unzip", "-v"};
 const std::vector<std::string> kDownloadTool = {"curl", "--version"};
 #endif
 
-// The last lines of a log file, without the carriage returns that Windows leaves.
+// The last lines of a log file, without the carriage returns that Windows leaves, nor the stacks of freezes: long, and
+// only of use with Apple Music's files. `ampify report` keeps them.
 std::vector<std::string> LastLines(const std::filesystem::path& file, size_t count) {
     std::ifstream in(file, std::ios::binary);
     std::vector<std::string> lines;
     std::string line;
     while (std::getline(in, line)) {
         if (!line.empty() && line.back() == '\r') line.pop_back();
-        lines.push_back(line);
+        if (!IsStackLogLine(line)) lines.push_back(line);
     }
     size_t begin = lines.size() > count ? lines.size() - count : 0;
     return std::vector<std::string>(lines.begin() + static_cast<std::ptrdiff_t>(begin), lines.end());
@@ -73,6 +74,7 @@ void ReportFreezes(Context& ctx, const Settings& settings, const std::vector<std
         std::string text;
         if (!ReadWholeFile(journal, text)) continue;
         FreezeDigest digest = DigestFreezeLog(text);
+        std::erase_if(digest.lines, IsStackLogLine);
         if (digest.lines.empty()) continue;
         ctx.out << "            " << Utf8(journal.filename()) << ": " << digest.stalls << " stall(s)"
                 << (digest.stalls > 0 ? ", the longest " + std::to_string(digest.worstStallMs) + " ms" : "") << "\n";
