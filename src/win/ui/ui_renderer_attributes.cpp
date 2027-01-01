@@ -222,6 +222,8 @@ void XamlRenderer::Setters::Card(Mounted& mounted, const RenderNode& node, const
     if (auto subtitle = mounted.subtitle) {
         SetText(subtitle, Wide(node.Text("subtitle")));
         SetVisible(subtitle, node.Has("subtitle"));
+        // Empty, the two still took the space between them and what the card holds.
+        if (auto header = subtitle.Parent().try_as<xaml::FrameworkElement>()) SetVisible(header, node.Has("title") || node.Has("subtitle"));
     }
 }
 
