@@ -93,8 +93,10 @@ TEST_CASE(Images_AFileOfAnotherComputerIsRefused) {
     const Sources shown = f.Shown("share", {"\\\\evil.example\\share\\a.png", "//evil.example/share/a.png",
                                             "file://evil.example/share/a.png", "file:////evil.example/share/a.png",
                                             "file:///C:/../..//evil.example/a.png", "C:/%2e%2E/%2e./\\evil.example\\a.png",
-                                            "\\\\?\\UNC\\evil.example\\a.png", "C:a.png"});
-    CHECK(shown == Sources(8));
+                                            "\\\\?\\UNC\\evil.example\\a.png", "C:a.png",
+                                            "C:/..%2f..%2F/evil.example/a.png", "file:///C:/..%5c..%5C/evil.example/a.png",
+                                            "C:/.\t./.\n.//evil.example/a.png"});
+    CHECK(shown == Sources(11));
     CHECK(f.Times("[share] ui: image not shown, an https address or a file of this PC is expected") == 1);
 }
 
@@ -105,13 +107,24 @@ TEST_CASE(Images_ACoverOfALibraryKeptOnANetworkDriveShows) {
     CHECK((shown == Sources{"//nas/music/Apple Music/artwork/1.jpeg", ""}));
 }
 
-TEST_CASE(Images_TheMarketplaceShowsThePreviewsOfItsCatalogs) {
+TEST_CASE(Images_TheMarketplaceShowsThePreviewsItsCommandPassesOn) {
     Fixture f;
-    f.host.settings["catalog.url"] = "https://catalog.example.org/catalog.json";
-    const Sources shown = f.Shown("marketplace", {"https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/a.jpg",
-                                                  "https://catalog.example.org/a.jpg", "https://evil.example/a.jpg"});
-    CHECK((shown == Sources{"https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/a.jpg",
-                            "https://catalog.example.org/a.jpg", ""}));
+    // `ampify market --json` already keeps to the hosts of the catalog and of its archives.
+    const Sources sources = {"https://raw.githubusercontent.com/Shirowwww/ampify-catalog/main/packages/a.jpg",
+                             "https://files.example.org:8443/a.jpg", "//server/users/ana/Ampify/themes/a/preview.jpg"};
+    CHECK(f.Shown("marketplace", sources) == sources);
+}
+
+TEST_CASE(Images_ARepeatedChildrenKeyIsNoCrash) {
+    Fixture f;
+    auto element = f.Make({.id = "twice", .permissions = R"("ui.panel")"}, R"(
+        const answers = ['{"type":"stack","children":[],"children":5}', '{"type":"stack","children":[],"children":[7]}'];
+        for (const answer of answers) {
+            JSON.stringify = () => answer;
+            Ampify.ui.panel.register("main", { type: "stack", children: [] });
+        })");
+    CHECK(element->Start());
+    CHECK(f.host.ui.Panel("twice", "main").has_value());
 }
 
 TEST_CASE(Images_OfAReactPanelFollowTheSameRule) {

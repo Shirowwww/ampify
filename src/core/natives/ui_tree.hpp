@@ -9,12 +9,11 @@
 #include <vector>
 
 #include "../api/bridge.hpp"
-#include "../base/settings_keys.hpp"
+#include "../base/text_util.hpp"
 #include "../kit/kit_layout.hpp"
+#include "../ui/picture.hpp"
 #include "../ui/ui_model.hpp"
-#include "http.hpp"
 #include "image_source.hpp"
-#include "release_facts.hpp"
 
 namespace ampify::natives {
 
@@ -32,8 +31,11 @@ struct UiTreeBridge : ScriptBridge {
         }
         ScriptExtension* ext = Owner(ctx);
         for (const std::string& name : UnknownAttributes(*tree)) NoteOnce(ext, "unknown attribute, ignored: " + name);
-        const std::vector<std::string> hosts = ImageHosts(ext);
+        // The Marketplace shows the previews `ampify market --json` passes on, already kept to the catalog's hosts.
+        if (IsFirstParty(ext->id())) return tree;
+        const std::vector<std::string> hosts = ext->manifest().NetworkHosts();
         return WithoutRefusedImages(*std::move(tree), [&](const std::string& source) {
+            if (IsOwnPicture(ext, source)) return false;
             const std::string refusal = ImageRefusal(HostOf(ext), source, hosts);
             if (!refusal.empty()) NoteOnce(ext, "image not shown, " + refusal);
             return !refusal.empty();
@@ -52,14 +54,10 @@ private:
         JournalOf(ext).Write("[" + ext->id() + "] ui: " + note);
     }
 
-    // The hosts the element declares. The Marketplace shows the previews of the catalogs too: Ampify's, and the one the
-    // user chose.
-    static std::vector<std::string> ImageHosts(ScriptExtension* ext) {
-        std::vector<std::string> hosts = ext->manifest().NetworkHosts();
-        if (!IsFirstParty(ext->id())) return hosts;
-        hosts.push_back(HttpsHost(std::string(kDefaultCatalogUrl)));
-        hosts.push_back(HttpsHost(HostOf(ext).ReadSetting(kCatalogUrlKey).value_or("")));
-        return hosts;
+    // A picture Ampify.picture drew for the element, also when the user's profile is on a network share.
+    static bool IsOwnPicture(ScriptExtension* ext, const std::string& source) {
+        PictureHost* painter = HostOf(ext).Capability<PictureHost>();
+        return painter && Utf8ToPath(source).parent_path() == painter->PicturesFolder(ext->id());
     }
 };
 

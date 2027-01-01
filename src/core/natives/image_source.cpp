@@ -15,12 +15,16 @@ namespace ampify {
 
 namespace {
 
-// Whether `path` has a "..", also written %2e%2e: after the drive, enough of them leave it for another computer.
+// Whether `path` has a "..": after the drive, enough of them leave it for another computer. Windows reads the dots and
+// slashes written %2e, %2f and %5c too, and drops tabs and line breaks, which no file name has.
 bool ClimbsUp(std::string path) {
-    constexpr std::string_view kDot = "%2e";
+    if (std::ranges::any_of(path, [](char c) { return static_cast<unsigned char>(c) < 0x20; })) return true;
     path = ToLowerAscii(path);
-    for (size_t at = path.find(kDot); at != std::string::npos; at = path.find(kDot, at)) path.replace(at, kDot.size(), ".");
-    std::ranges::replace(path, '\\', '/');
+    for (const auto& [code, character] : {std::pair{"%2e", "."}, {"%2f", "/"}, {"%5c", "/"}, {"\\", "/"}}) {
+        for (size_t at = path.find(code); at != std::string::npos; at = path.find(code, at)) {
+            path.replace(at, std::string_view(code).size(), character);
+        }
+    }
     return (path + '/').find("/../") != std::string::npos;
 }
 
@@ -35,10 +39,12 @@ bool IsFileOfThisPc(std::string_view source) {
     return onDrive && !ClimbsUp(std::string(source));
 }
 
+// Of two `children` keys, ValidateTree checks and the renderer reads only the first: the second may hold
+// anything, and is left as it is.
 void CollectSources(const Json& node, std::set<std::string>& sources) {
     for (const auto& [key, value] : *node.AsObject()) {
         if (key == "src" && value.AsString()) sources.insert(*value.AsString());
-        if (key != "children") continue;
+        if (key != "children" || &value != node.Find("children")) continue;
         for (const Json& child : *value.AsArray()) CollectSources(child, sources);
     }
 }
@@ -46,7 +52,7 @@ void CollectSources(const Json& node, std::set<std::string>& sources) {
 Json Without(const Json& node, const std::set<std::string>& refused) {
     Json::Object kept;
     for (const auto& [key, value] : *node.AsObject()) {
-        if (key == "children") {
+        if (key == "children" && &value == node.Find("children")) {
             Json::Array children;
             for (const Json& child : *value.AsArray()) children.push_back(Without(child, refused));
             kept.emplace_back(key, Json(std::move(children)));

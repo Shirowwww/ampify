@@ -179,3 +179,17 @@ TEST_CASE(Picture_IsSavedAsAPngInTheOutputFolder) {
     CHECK(!ampify::WriteOutputPicture(root.path(), "share", "../year.png", "bytes", &error));
     CHECK(!ampify::IsValidOutputName("year.png"));
 }
+
+TEST_CASE(Picture_OfTheElementShowsFromAProfileOnANetworkShare) {
+    ampify::test::ElementFixture<PainterHost> f;
+    f.host.pictures = "//server/users/ana/Ampify/cache/share/pictures";
+    auto element = f.Make({.id = "share", .permissions = R"("ui.panel")"}, R"(
+        const image = (src) => ({ type: "image", src });
+        Ampify.ui.panel.register("main", { type: "stack", children: [
+            image("//server/users/ana/Ampify/cache/share/pictures/a.png"), image("//server/users/bob/a.png")] });)");
+    CHECK(element->Start());
+    const auto panel = f.host.ui.Panel("share", "main");
+    const std::string tree = panel ? panel->tree.Dump() : "";
+    CHECK(tree.find("pictures/a.png") != std::string::npos);
+    CHECK(tree.find("bob") == std::string::npos);
+}
