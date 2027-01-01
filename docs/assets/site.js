@@ -529,7 +529,7 @@
     window: ["artist-backdrop", "declutter", "round-corners", "sidebar-style"],
     sound: ["ab-loop", "airplay-remote", "automix", "keyboard-skip", "playback-guard", "playback-speed", "sleep-timer"],
     queue: ["explicit-filter", "queue-flow", "skip-list"],
-    sharing: ["bookmarks", "copy-link", "discord-presence", "scrobbler"],
+    sharing: ["bookmarks", "copy-link", "discord-presence", "scrobbler", "spotify-follow"],
     developer: [],
     other: [],
   };

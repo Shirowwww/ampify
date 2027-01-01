@@ -1,0 +1,59 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "spotify-follow",
+  "name": "Spotify follows",
+  "version": "1.0.0",
+  "kind": "extension",
+  "type": "module",
+  "author": "Shirowwww",
+  "description": "Has the Spotify app of this PC play the song Apple Music plays, without sound, so your Spotify history follows. Needs Spotify Premium. Off until you have read what it means for your account.",
+  "translations": {
+    "fr": {
+      "name": "Spotify suit",
+      "description": "Fait jouer à l'application Spotify de ce PC le morceau d'Apple Music, sans le son, pour que votre historique Spotify suive. Demande Spotify Premium. Éteinte tant que vous n'avez pas lu ce que cela implique pour votre compte."
+    },
+    "de": {
+      "name": "Spotify spielt mit",
+      "description": "Lässt die Spotify-App dieses PCs den Titel aus Apple Music ohne Ton mitspielen, damit dein Spotify-Verlauf mitläuft. Benötigt Spotify Premium. Aus, bis du gelesen hast, was das für dein Konto bedeutet."
+    },
+    "es": {
+      "name": "Spotify te sigue",
+      "description": "Hace que la app de Spotify de este PC reproduzca sin sonido la canción de Apple Music, para que tu historial de Spotify te siga. Necesita Spotify Premium. Desactivada hasta que leas lo que implica para tu cuenta."
+    },
+    "pt": {
+      "name": "Spotify acompanha",
+      "description": "Faz o app do Spotify deste PC tocar sem som a música do Apple Music, para o seu histórico do Spotify acompanhar. Requer Spotify Premium. Desativada até você ler o que isso significa para a sua conta."
+    },
+    "ru": {
+      "name": "Spotify следует",
+      "description": "Приложение Spotify на этом ПК без звука играет песню из Apple Music, чтобы история Spotify не отставала. Нужен Spotify Premium. Выключено, пока вы не прочтёте, чем это грозит вашему аккаунту."
+    },
+    "ja": {
+      "name": "Spotify も再生",
+      "description": "この PC の Spotify アプリが Apple Music の曲を音なしで同時に再生し、Spotify の履歴にも残します。Spotify Premium が必要です。アカウントへの影響を読むまではオフです。"
+    },
+    "zh": {
+      "name": "Spotify 跟随",
+      "description": "让这台电脑上的 Spotify 静音播放 Apple Music 正在播放的歌曲，使 Spotify 历史记录保持同步。需要 Spotify Premium。在你阅读其对账户的影响之前保持关闭。"
+    },
+    "it": {
+      "name": "Spotify segue",
+      "description": "Fa riprodurre all'app Spotify di questo PC, senza audio, il brano di Apple Music, così la cronologia di Spotify ti segue. Richiede Spotify Premium. Disattivata finché non leggi cosa comporta per il tuo account."
+    },
+    "ko": {
+      "name": "Spotify 따라 재생",
+      "description": "이 PC의 Spotify 앱이 Apple Music의 곡을 소리 없이 함께 재생해 Spotify 기록에도 남깁니다. Spotify Premium이 필요합니다. 계정에 미치는 영향을 읽기 전까지는 꺼져 있습니다."
+    }
+  },
+  "tags": ["spotify", "history"],
+  "kitApi": "1.0",
+  "minAmpify": "2.0.0",
+  "main": "main.js",
+  "permissions": [
+    "storage",
+    "player.read",
+    "spotify.control",
+    "ui.playbar",
+    "ui.popup"
+  ]
+}
