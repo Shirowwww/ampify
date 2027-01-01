@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- **Import playlists**, a new app in the Marketplace, brings a playlist from Spotify, Deezer or YouTube Music into Apple Music
+  from its link, with its name, cover and order. Private playlists and liked songs come from a file. It asks you about the
+  songs it is unsure of, and keeps the playlist up to date when the original changes. Thanks to YikNYak for the idea.
+- **Spotify follows**, a new extension in the Marketplace, has the Spotify app of your PC play the song you hear in Apple Music
+  without sound, so your Spotify history follows. It needs Spotify Premium and stays off until you have read what it means
+  for your account.
+- Extensions can create playlists and change those they made, look songs up in Apple's catalog, and read a file you pick.
+- Cards without a title no longer leave an empty space at their top.
 - Every update opens the illustrated screen of its changes. The small ones, 2.0.2 included, still showed the older panel. It
   also comes back at the next start when Apple Music closed before showing it.
 - The list of all changes is easier to read: each one says what it is, with its details under it. Releases you skipped

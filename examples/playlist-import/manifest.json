@@ -1,0 +1,82 @@
+{
+  "$schema": "../../schemas/manifest.schema.json",
+  "id": "playlist-import",
+  "name": "Import playlists",
+  "version": "1.0.0",
+  "kind": "app",
+  "type": "module",
+  "author": "Shirowwww",
+  "description": "Brings a playlist of Spotify, Deezer or YouTube Music into Apple Music from its link, with its name, cover and order, and keeps it up to date. Private playlists and liked songs come from a file.",
+  "translations": {
+    "fr": {
+      "name": "Importer des playlists",
+      "description": "Reprend une playlist Spotify, Deezer ou YouTube Music dans Apple Music à partir de son lien, avec son nom, sa pochette et son ordre, et la tient à jour. Les playlists privées et les titres likés passent par un fichier."
+    },
+    "de": {
+      "name": "Playlists importieren",
+      "description": "Holt eine Playlist von Spotify, Deezer oder YouTube Music über ihren Link zu Apple Music, mit Name, Cover und Reihenfolge, und hält sie aktuell. Private Playlists und Lieblingssongs kommen aus einer Datei."
+    },
+    "es": {
+      "name": "Importar playlists",
+      "description": "Trae a Apple Music una playlist de Spotify, Deezer o YouTube Music desde su enlace, con su nombre, portada y orden, y la mantiene al día. Las playlists privadas y las canciones que te gustan se importan desde un archivo."
+    },
+    "pt": {
+      "name": "Importar playlists",
+      "description": "Traz para o Apple Music uma playlist do Spotify, Deezer ou YouTube Music pelo link, com nome, capa e ordem, e a mantém atualizada. Playlists privadas e músicas curtidas vêm de um arquivo."
+    },
+    "ru": {
+      "name": "Импорт плейлистов",
+      "description": "Переносит плейлист Spotify, Deezer или YouTube Music в Apple Music по ссылке, с названием, обложкой и порядком, и обновляет его. Закрытые плейлисты и любимые песни берутся из файла."
+    },
+    "ja": {
+      "name": "プレイリストを読み込む",
+      "description": "Spotify、Deezer、YouTube Music のプレイリストを、リンクから名前、カバー、曲順ごと Apple Music に取り込み、最新の状態に保ちます。非公開のプレイリストやお気に入りの曲はファイルから読み込みます。"
+    },
+    "zh": {
+      "name": "导入歌单",
+      "description": "通过链接将 Spotify、Deezer 或 YouTube Music 歌单连同名称、封面和顺序带入 Apple Music，并保持更新。私密歌单和喜欢的歌曲可从文件导入。"
+    },
+    "it": {
+      "name": "Importa playlist",
+      "description": "Porta in Apple Music una playlist di Spotify, Deezer o YouTube Music dal suo link, con nome, copertina e ordine, e la tiene aggiornata. Le playlist private e i brani che ti piacciono arrivano da un file."
+    },
+    "ko": {
+      "name": "플레이리스트 가져오기",
+      "description": "Spotify, Deezer, YouTube Music 플레이리스트를 링크로 이름, 커버, 순서까지 Apple Music에 가져오고 최신 상태로 유지합니다. 비공개 플레이리스트와 좋아요 표시한 곡은 파일로 가져옵니다."
+    }
+  },
+  "tags": [
+    "playlists",
+    "import"
+  ],
+  "kitApi": "1.0",
+  "minAmpify": "2.0.0",
+  "main": "main.js",
+  "permissions": [
+    "storage",
+    "ui.page",
+    "ui.sidebar",
+    "fs.open",
+    "player.read",
+    "library.read",
+    "library.write",
+    "network:open.spotify.com",
+    "network:spclient.wg.spotify.com",
+    "network:spotify.link",
+    "network:spotify.app.link",
+    "network:api.deezer.com",
+    "network:link.deezer.com",
+    "network:deezer.page.link",
+    "network:music.youtube.com",
+    "network:itunes.apple.com",
+    "network:music.apple.com",
+    "network:i.scdn.co",
+    "network:mosaic.scdn.co",
+    "network:image-cdn-ak.spotifycdn.com",
+    "network:image-cdn-fa.spotifycdn.com",
+    "network:cdn-images.dzcdn.net",
+    "network:yt3.googleusercontent.com",
+    "network:lh3.googleusercontent.com",
+    "network:i.ytimg.com"
+  ]
+}

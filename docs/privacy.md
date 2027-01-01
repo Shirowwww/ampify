@@ -55,6 +55,13 @@ profile. To find covers and links, it searches Apple's catalog, then Deezer. Dis
 looks up some artists at Apple. Your Last.fm password is typed on Last.fm's page, never in Ampify, which keeps a
 session key on your PC. You can revoke it in your Last.fm settings.
 
+**Import playlists** reads the playlist you paste from Spotify, Deezer or YouTube Music, without your account there, then looks
+its songs up at Apple and, for some, at Deezer. A playlist you keep up to date is read again every 6 hours. A file you open is
+read on your PC.
+
+**Spotify follows** tells the Spotify app of your PC which song to play. Those plays go to your Spotify account, as if you
+had started them yourself.
+
 **New releases, Listening stats, Play history and Animated cover** ask Apple's catalog about artists, albums or songs.
 
 Extensions by other authors can have their own rules. Each one names the servers it exchanges data with, the Marketplace
