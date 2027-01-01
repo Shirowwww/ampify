@@ -1,6 +1,6 @@
 ---
 title: "API: services"
-description: Web requests, notifications, shortcuts, clipboard, colors, Discord, MIDI, local remote, AirPlay and more.
+description: Web requests, notifications, shortcuts, clipboard, colors, Discord, Spotify, MIDI, local remote, files, AirPlay and more.
 ---
 
 # API: services
@@ -43,6 +43,8 @@ Ampify.http.open(url)                        // opens a page; Apple Music links 
 - 64 KB per body (8 MB for `postForm`), 8 MB per reply (cut there), 4 requests at once. Errors give status 0.
 - `postForm` fields are texts or `{ filename, type, base64 }`.
 - `open` answers `false` within 10 seconds of your previous page.
+- Since 2.1.0, `get` and `post` take `{ binary: true }`: `text` then holds one character per byte, 0 to 255.
+- A redirect to another host gives status 0 and its address in `location`, for an element that declares that host too.
 
 `gifFromVideo` turns an MP4 (8 MB at most) into a looping GIF: `side` 200 px (480 max), `fps` 10 (25 max), `seconds` 30
 max. It needs H.264 (on Windows N, the Media Feature Pack) and rejects with the reason, also when the image is over 3 MB.
@@ -142,7 +144,37 @@ curl -H "X-Ampify-Token: <token>" http://127.0.0.1:8974/status
 | `POST /play`, `/pause`, `/next`, `/previous` | Player command; `409` if not possible now |
 | `POST /volume?db=-6` | A gain, capped by `audio.maxGainDb` |
 
-## Output files
+## Spotify
+
+Permission `spotify.control` (since 2.1.0). It asks the Spotify app of this PC, which has to be open: Ampify never starts
+it, reads no password and sends nothing by itself.
+
+```js
+await Ampify.spotify.state()           // { running, signedIn, premium, elsewhere }
+await Ampify.spotify.current()         // { uri, playing }, or null
+await Ampify.spotify.search("HUMBLE. Kendrick Lamar")
+// [{ uri, title, artists, album, durationMs, explicit }], ten at most, or null
+await Ampify.spotify.play(uri)         // also pause(), resume(), seek(ms): true once done
+await Ampify.spotify.mute(true)        // in the volume mixer of Windows; false gives the sound back
+```
+
+- `elsewhere` is `true` while another device of the account plays.
+- `null` or `false` means that Spotify did not answer.
+- `mute` waits until Spotify has a sound in the mixer: call it before `play`, without waiting for it.
+- A Spotify that an element muted is paused and heard again when the element stops and when Apple Music closes.
+- Spotify forbids plays started by a program to raise a count, and may close an account for it. Say so before you
+  start, and leave Spotify alone once the user takes it in hand.
+
+## Files
+
+Permission `fs.open` (since 2.1.0). Windows shows its **Open** window, and you get the text of the file the user picks.
+
+```js
+const file = await Ampify.fs.openText({ types: ["csv", "json"] })   // { name, text }, or null when nothing is picked
+```
+
+16 MB at most, ten types at most. UTF-8, UTF-16 and Windows' Western text are read. You never see the path, and cannot open
+the file again without asking.
 
 Permission `fs.output`. For other programs, such as an OBS text source.
 

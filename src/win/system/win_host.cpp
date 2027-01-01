@@ -36,7 +36,9 @@
 #include "../audio/audio_sharing.hpp"
 #include "../audio/automix.hpp"
 #include "clipboard.hpp"
+#include "open_file.hpp"
 #include "kit_command.hpp"
+#include "spotify_control.hpp"
 #include "picture_service.hpp"
 #include "shortcut_hold.hpp"
 #include "../../core/base/shortcut.hpp"
@@ -230,6 +232,7 @@ WinHost::WinHost(std::string process, std::filesystem::path kitDirectory, Settin
       m_player(std::make_unique<win::PlayerBridge>(m_process, m_settings, m_journal)),
       m_services(std::make_unique<win::Services>(*this, m_process, m_kit, m_journal)),
       m_kitCommands(std::make_unique<win::KitCommandRunner>(m_journal)),
+      m_spotify(std::make_unique<win::SpotifyControl>(m_journal)),
       m_pictures(std::make_unique<win::PictureService>(m_kit, [this] { return MessageWindow(); })) {}
 
 void WinHost::SetEventSink(EventSink sink) { m_services->SetEventSink(std::move(sink)); }
@@ -242,6 +245,7 @@ void* WinHost::QueryCapability(std::string_view name) {
     if (void* found = Offer<LoopHost>(name, this)) return found;
     if (void* found = Offer<KeyUnbindHost>(name, this)) return found;
     if (void* found = Offer<ClipboardHost>(name, this)) return found;
+    if (void* found = Offer<OpenFileHost>(name, this)) return found;
     if (void* found = Offer<AppInfoHost>(name, this)) return found;
     if (void* found = Offer<CacheHost>(name, this)) return found;
     if (name == PictureHost::kCapabilityName) return static_cast<PictureHost*>(m_pictures.get());
@@ -257,6 +261,7 @@ void* WinHost::QueryCapability(std::string_view name) {
     if (void* found = m_services->Query(name)) return found;
     // The Marketplace page runs ampify.exe from the interface process, where it is shown.
     if (m_process == "ui" && name == KitCommandHost::kCapabilityName) return static_cast<KitCommandHost*>(m_kitCommands.get());
+    if (m_process == "ui" && name == SpotifyHost::kCapabilityName) return static_cast<SpotifyHost*>(m_spotify.get());
     // AudioHost: in AMPLibraryAgent.exe, where the audio is rendered, the process's engine, fed by the audio hooks
     // (src/win/audio/); in the interface process, what that engine shares (audio/audio_sharing.hpp), read only.
     if (m_process == "engine" && name == AudioHost::kCapabilityName) {
@@ -458,6 +463,10 @@ void* WinHost::MessageWindow() {
 bool WinHost::CopyText(const std::string& text) { return win::CopyTextToClipboard(MessageWindow(), text); }
 
 std::optional<std::string> WinHost::PasteText() { return win::ReadClipboardText(); }
+
+std::optional<OpenFileHost::File> WinHost::OpenFile(const OpenFileHost::Options& options, std::string* error) {
+    return win::PickFile(options, error);
+}
 
 std::string WinHost::AppVersion() { return AppleMusicVersion(win::PackageFullName()); }
 
@@ -725,7 +734,10 @@ HttpResponse win::SendHttps(const wchar_t* verb, const std::string& url, const s
         HttpResponse response = SendOnce(method.c_str(), target, *sent, headers, redirect);
         if (redirect.empty()) return response;
         target = SameHostRedirect(target, redirect);
-        if (target.empty()) return {0, "network: redirected to another host, which is not followed"};
+        if (target.empty()) {
+            return {0, "network: redirected to another host, which is not followed",
+                    HttpsHost(redirect).empty() ? std::string() : redirect};
+        }
         // As browsers do: what follows a 303, or a POST answered 301 or 302, is a GET.
         const bool becomesGet = response.status == 303 || (response.status < 303 && method == L"POST");
         if (becomesGet) {

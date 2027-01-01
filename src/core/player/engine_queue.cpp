@@ -1,18 +1,20 @@
 #include "engine_queue.hpp"
 
 #include <array>
-#include <charconv>
 #include <cmath>
 #include <utility>
 
 #include "../airplay/plist.hpp"
 #include "../library/album_tracks.hpp"
+#include "engine_command.hpp"
 
 namespace ampify {
 
 namespace {
 
 using airplay::Plist;
+using engine::Path;
+using engine::TextOf;
 
 constexpr int64_t kPlaybackSubsystem = 2;
 constexpr int64_t kPlayOrQueue = 5000;
@@ -22,49 +24,12 @@ constexpr int64_t kReadQueue = 5031;
 constexpr std::array<std::pair<std::string_view, int32_t>, 5> kSectionKinds = {
     {{"history", 1}, {"current", 2}, {"manual", 3}, {"main", 4}, {"AutoPlay", 5}}};
 
-std::string ToHex(std::string_view bytes) {
-    constexpr char kDigits[] = "0123456789ABCDEF";
-    std::string text;
-    text.reserve(bytes.size() * 2);
-    for (const char character : bytes) {
-        const auto byte = static_cast<unsigned char>(character);
-        text += {kDigits[byte >> 4], kDigits[byte & 15]};
-    }
-    return text;
-}
-
-std::optional<Plist> FromHex(std::string_view text) {
-    std::string bytes(text.size() / 2, '\0');
-    for (std::size_t i = 0; i < bytes.size(); i++) {
-        unsigned char byte = 0;
-        const char* digits = text.data() + i * 2;
-        if (std::from_chars(digits, digits + 2, byte, 16).ptr != digits + 2) return std::nullopt;
-        bytes[i] = static_cast<char>(byte);
-    }
-    return airplay::DecodePlist(bytes);
-}
-
 std::string Command(int64_t command, int64_t commandId, std::optional<Plist> parameters = std::nullopt) {
-    std::vector<std::pair<std::string, Plist>> entries = {{"cid", Plist::Int(commandId)},
-                                                          {"subsystem-id", Plist::Int(kPlaybackSubsystem)},
-                                                          {"command-id", Plist::Int(command)}};
-    if (parameters) entries.emplace_back("command-params", *std::move(parameters));
-    return ToHex(airplay::EncodePlist(Plist::Dict(std::move(entries))));
-}
-
-// dictionary.a.b, null as soon as one is missing.
-const Plist* Path(const Plist* dictionary, std::initializer_list<std::string_view> names) {
-    for (std::string_view name : names) dictionary = dictionary ? dictionary->Find(name) : nullptr;
-    return dictionary;
-}
-
-std::string TextOf(const Plist* value) {
-    return value && value->type == Plist::Type::String ? value->bytes : std::string();
+    return engine::CommandText({kPlaybackSubsystem, command, std::nullopt, std::move(parameters)}, commandId);
 }
 
 bool IsDone(const Plist& answer) {
-    const Plist* error = answer.Find("err");
-    return error && error->type == Plist::Type::Integer && error->integer == 0;
+    return engine::ErrorIn(answer) == 0;
 }
 
 int32_t SectionKind(const std::string& name) {
@@ -115,12 +80,12 @@ std::string QueueSongCommand(const std::string& catalogId, QueuePosition positio
 std::string ReadQueueCommand(int64_t commandId) { return Command(kReadQueue, commandId); }
 
 bool IsCommandDone(std::string_view answer) {
-    const std::optional<Plist> read = FromHex(answer);
+    const std::optional<Plist> read = engine::ReadAnswer(answer);
     return read && IsDone(*read);
 }
 
 std::optional<std::vector<AmpQueueEntry>> QueueInAnswer(std::string_view answer) {
-    const std::optional<Plist> read = FromHex(answer);
+    const std::optional<Plist> read = engine::ReadAnswer(answer);
     const Plist* sections = read && IsDone(*read) ? Path(&*read, {"responseDict", "Sections"}) : nullptr;
     if (!sections || sections->type != Plist::Type::Array) return std::nullopt;
     std::vector<AmpQueueEntry> entries;

@@ -177,6 +177,14 @@ bool IsAllowedHeader(const std::string& name) {
     return name == "content-type" || name == "authorization" || name == "accept" || name == "origin";
 }
 
+// One character per byte, U+0000 to U+00FF: how a script reads an answer that is not a text.
+std::string OneCharacterPerByte(std::string_view bytes) {
+    std::string text;
+    text.reserve(bytes.size() * 2);
+    for (const char byte : bytes) AppendUtf8(text, static_cast<unsigned char>(byte));
+    return text;
+}
+
 struct HttpNatives : ScriptBridge {
     // The https URL of argument 0 when its host is declared in the manifest. Otherwise throws, through `failure`.
     static std::optional<std::string> CheckedUrl(JSContext* ctx, ScriptExtension* ext, int argc, JSValueConst* argv,
@@ -230,7 +238,18 @@ struct HttpNatives : ScriptBridge {
         return RequestStarted(ctx, id);
     }
 
-    // native.httpGet(url[, headersJson]): with headers, through the host's HttpPostHost service.
+    // The same, for an answer the script asked for as bytes when argument `index` is true.
+    static JSValue StartRead(JSContext* ctx, ScriptExtension* ext, int argc, JSValueConst* argv, int index,
+                             std::function<HttpResponse()> request) {
+        if (argc <= index || !JS_ToBool(ctx, argv[index])) return Start(ctx, ext, std::move(request));
+        return Start(ctx, ext, [request = std::move(request)] {
+            HttpResponse answer = request();
+            if (answer.status != 0) answer.text = OneCharacterPerByte(answer.text);
+            return answer;
+        });
+    }
+
+    // native.httpGet(url, headersJson, binary): with headers, through the host's HttpPostHost service.
     AMPIFY_NATIVE(HttpGet) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -240,16 +259,16 @@ struct HttpNatives : ScriptBridge {
         if (!headers) return failure;
         if (headers->empty()) {
             Host* host = &HostOf(ext);
-            return Start(ctx, ext, [host, target = *url] { return host->HttpGet(target); });
+            return StartRead(ctx, ext, argc, argv, 2, [host, target = *url] { return host->HttpGet(target); });
         }
         HttpPostHost* sender = HostOf(ext).Capability<HttpPostHost>();
         if (!sender) return Start(ctx, ext, [] { return HttpResponse{0, "headers are not supported by this host"}; });
-        return Start(ctx, ext, [sender, target = *url, headers = std::move(*headers)] {
+        return StartRead(ctx, ext, argc, argv, 2, [sender, target = *url, headers = std::move(*headers)] {
             return sender->HttpGetWithHeaders(target, headers);
         });
     }
 
-    // native.httpPost(url, body, headersJson): headersJson is an object of lowercase names, built by the prelude.
+    // native.httpPost(url, body, headersJson, binary): headersJson is an object of lowercase names, built by the prelude.
     AMPIFY_NATIVE(HttpPost) {
         ScriptExtension* ext = Owner(ctx);
         JSValue failure = JS_UNDEFINED;
@@ -265,7 +284,7 @@ struct HttpNatives : ScriptBridge {
         if (!poster) {
             return Start(ctx, ext, [] { return HttpResponse{0, "sending is not supported by this host"}; });
         }
-        return Start(ctx, ext, [poster, target = *url, body = std::move(body), headers = std::move(*headers)] {
+        return StartRead(ctx, ext, argc, argv, 3, [poster, target = *url, body = std::move(body), headers = std::move(*headers)] {
             return poster->HttpPost(target, body, headers);
         });
     }
@@ -388,8 +407,8 @@ struct HttpNatives : ScriptBridge {
 }  // namespace
 
 void DefineHttp(api::NativeScope& scope) {
-    scope.Function("httpGet", HttpNatives::HttpGet, 1);
-    scope.Function("httpPost", HttpNatives::HttpPost, 3);
+    scope.Function("httpGet", HttpNatives::HttpGet, 3);
+    scope.Function("httpPost", HttpNatives::HttpPost, 4);
     scope.Function("httpSend", HttpNatives::HttpSend, 4);
     scope.Function("httpPostForm", HttpNatives::HttpPostForm, 2);
     scope.Function("httpOpen", HttpNatives::HttpOpen, 1);

@@ -42,6 +42,34 @@ struct Cache {
     std::deque<std::pair<std::string, HttpResponse>> answers;  // CatalogGet's, by path, oldest first
 };
 
+// A burst may go at once, and each search of it is earned back in kPerSearch: under 200 in any four minutes.
+constexpr auto kPerSearch = std::chrono::seconds(2);
+constexpr int kSearchBurst = 60;
+constexpr auto kSearchPause = std::chrono::minutes(30);
+
+struct SearchTurns {
+    std::mutex mutex;
+    std::chrono::steady_clock::time_point resumes{};  // after a refusal
+    std::chrono::steady_clock::time_point whole{};    // when every search of the burst is earned back
+};
+
+SearchTurns& Turns() {
+    static SearchTurns* turns = new SearchTurns();  // never destroyed, as State()
+    return *turns;
+}
+
+int64_t MsUntil(std::chrono::steady_clock::time_point then) {
+    const auto left = std::chrono::ceil<std::chrono::milliseconds>(then - std::chrono::steady_clock::now());
+    return std::max<int64_t>(0, left.count());
+}
+
+bool IsSearch(const std::string& path) { return path.find("/search?") != std::string::npos; }
+
+void PauseSearches() {
+    std::lock_guard<std::mutex> lock(Turns().mutex);
+    Turns().resumes = std::chrono::steady_clock::now() + kSearchPause;
+}
+
 Cache& State() {
     static Cache* cache = new Cache();  // never destroyed: worker threads may still use it at exit
     return *cache;
@@ -230,14 +258,54 @@ HttpResponse CatalogGet(const Fetch& fetch, const std::string& path) {
     for (const auto& [kept, answer] : cache.answers) {
         if (kept == path) return answer;
     }
+    if (IsSearch(path) && SearchPauseMs() > 0) return {kTooManyRequests, {}};
     HttpResponse answer = GetAuthorized(fetch, cache, kApi + path);
+    if (answer.status == kTooManyRequests && IsSearch(path)) PauseSearches();
     if (answer.status != kHttpOk && answer.status != kHttpNotFound) return answer;
     cache.answers.emplace_back(path, answer);
     if (cache.answers.size() > kKeptAnswers) cache.answers.pop_front();
     return answer;
 }
 
+HttpResponse CatalogAsk(const Fetch& fetch, const std::string& path) {
+    Cache& cache = State();
+    std::string refused;
+    HttpResponse answer;
+    for (int attempt = 0; attempt < 2; attempt++) {
+        HttpResponse token;
+        {
+            std::lock_guard<std::mutex> lock(cache.mutex);
+            // Another request may have renewed the token since this one was refused with it.
+            token = Token(fetch, cache, !refused.empty() && cache.token == refused);
+        }
+        if (token.status != kHttpOk) return token;
+        answer = fetch.getWithHeaders(kApi + path, {{"authorization", "Bearer " + token.text}, {"origin", kPlayerHost}});
+        if (answer.status != kHttpUnauthorized && answer.status != kHttpForbidden) break;
+        refused = token.text;
+    }
+    if (answer.status == kTooManyRequests && IsSearch(path)) PauseSearches();
+    return answer;
+}
+
+int64_t SearchPauseMs() {
+    std::lock_guard<std::mutex> lock(Turns().mutex);
+    return MsUntil(Turns().resumes);
+}
+
+int64_t TakeSearchTurn() {
+    std::lock_guard<std::mutex> lock(Turns().mutex);
+    SearchTurns& turns = Turns();
+    const int64_t wait = MsUntil(std::max(turns.resumes, turns.whole - kPerSearch * (kSearchBurst - 1)));
+    if (wait == 0) turns.whole = std::max(turns.whole, std::chrono::steady_clock::now()) + kPerSearch;
+    return wait;
+}
+
 void ResetCache() {
+    {
+        std::lock_guard<std::mutex> lock(Turns().mutex);
+        Turns().resumes = {};
+        Turns().whole = {};
+    }
     Cache& cache = State();
     std::lock_guard<std::mutex> lock(cache.mutex);
     cache.token.clear();

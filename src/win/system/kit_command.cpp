@@ -24,16 +24,6 @@ struct RunResult {
     std::string err;
 };
 
-// The folder of this DLL (ampify_kernel.dll), where Ampify puts ampify.exe.
-std::filesystem::path KernelFolder() {
-    HMODULE module = nullptr;
-    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
-                       reinterpret_cast<LPCWSTR>(&KernelFolder), &module);
-    wchar_t path[MAX_PATH * 2] = {};
-    DWORD length = GetModuleFileNameW(module, path, static_cast<DWORD>(std::size(path)));
-    return std::filesystem::path(std::wstring(path, length)).parent_path();
-}
-
 RunResult RunAmpify(const std::vector<std::string>& arguments) {
     RunResult result;
     std::filesystem::path program = KernelFolder() / kCliFile;
@@ -89,6 +79,15 @@ RunResult RunAmpify(const std::vector<std::string>& arguments) {
 
 }  // namespace
 
+std::filesystem::path KernelFolder() {
+    HMODULE module = nullptr;
+    GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                       reinterpret_cast<LPCWSTR>(&KernelFolder), &module);
+    wchar_t path[MAX_PATH * 2] = {};
+    DWORD length = GetModuleFileNameW(module, path, static_cast<DWORD>(std::size(path)));
+    return std::filesystem::path(std::wstring(path, length)).parent_path();
+}
+
 void* StartCommand(const std::filesystem::path& program, std::wstring commandLine, void* input, void* output,
                    void* error) {
     std::vector<HANDLE> handles;
@@ -134,6 +133,20 @@ std::string ReadCommandOutput(void* pipe, bool& complete) {
     while (ReadFile(pipe, buffer, sizeof(buffer), &read, nullptr) && read > 0) {
         if (text.size() + read > kMaxOutputBytes) complete = false;
         if (complete) text.append(buffer, read);
+    }
+    return text;
+}
+
+std::string ReadWaitingOutput(void* pipe) {
+    std::string text;
+    DWORD waiting = 0;
+    while (text.size() < kMaxOutputBytes && PeekNamedPipe(pipe, nullptr, 0, nullptr, &waiting, nullptr) && waiting > 0) {
+        const std::size_t had = text.size();
+        text.resize(had + waiting);
+        DWORD read = 0;
+        const bool ok = ReadFile(pipe, text.data() + had, waiting, &read, nullptr) != FALSE;
+        text.resize(had + (ok ? read : 0));
+        if (!ok) break;
     }
     return text;
 }

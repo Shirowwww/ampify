@@ -86,12 +86,16 @@ namespace prelude { extern const char kFonts[]; }
 namespace natives { void DefineFonts(api::NativeScope& scope); }
 namespace prelude { extern const char kLibrary[]; }
 namespace natives { void DefineLibrary(api::NativeScope& scope); }
+namespace prelude { extern const char kPlaylists[]; }
+namespace natives { void DefinePlaylists(api::NativeScope& scope); }
 namespace prelude { extern const char kAutoMix[]; }
 namespace natives { void DefineAutoMix(api::NativeScope& scope); void StopAutoMix(ScriptExtension& extension); }
 namespace prelude { extern const char kClipboard[]; }
 namespace natives { void DefineClipboard(api::NativeScope& scope); }
 namespace prelude { extern const char kAirPlay[]; }
 namespace natives { void DefineAirPlay(api::NativeScope& scope); void StopAirPlay(ScriptExtension& extension); }
+namespace prelude { extern const char kSpotify[]; }
+namespace natives { void DefineSpotify(api::NativeScope& scope); void StopSpotify(ScriptExtension& extension); }
 namespace prelude { extern const char kArtwork[]; }
 namespace natives { void DefineArtwork(api::NativeScope& scope); void StopArtwork(ScriptExtension& extension); }
 
@@ -132,10 +136,12 @@ const ApiModule kModules[] = {
     {"fs", prelude::kFs, natives::DefineFs, nullptr, nullptr},
     {"picture", prelude::kPicture, natives::DefinePicture, nullptr, nullptr},
     {"library", prelude::kLibrary, natives::DefineLibrary, nullptr, nullptr},
+    {"playlists", prelude::kPlaylists, natives::DefinePlaylists, nullptr, nullptr},
     {"clipboard", prelude::kClipboard, natives::DefineClipboard, nullptr, nullptr},
     {"kit", prelude::kKit, natives::DefineKit, nullptr, natives::StopKit},
     {"automix", prelude::kAutoMix, natives::DefineAutoMix, nullptr, natives::StopAutoMix},
     {"airplay", prelude::kAirPlay, natives::DefineAirPlay, nullptr, natives::StopAirPlay},
+    {"spotify", prelude::kSpotify, natives::DefineSpotify, nullptr, natives::StopSpotify},
 };
 
 }  // namespace

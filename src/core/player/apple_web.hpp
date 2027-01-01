@@ -51,6 +51,17 @@ HttpResponse Analysis(const Fetch& fetch, const std::string& storefront, const s
 // after the other cost one request. Any thread; one request at a time.
 HttpResponse CatalogGet(const Fetch& fetch, const std::string& path);
 
+// The same without keeping the answer, and with others running at the same time: for the many requests of a long list.
+HttpResponse CatalogAsk(const Fetch& fetch, const std::string& path);
+
+// Apple refuses searches for a while after some 300 of them in four minutes, to everything on this PC. So sixty may
+// go at once, then one every two seconds, and none for half an hour after a refusal. Any thread.
+inline constexpr int kTooManyRequests = 429;
+// Takes the turn: 0 when the search may go now, else the milliseconds to wait before asking again.
+int64_t TakeSearchTurn();
+// The milliseconds left of the half hour after a refusal, else 0.
+int64_t SearchPauseMs();
+
 // Forgets the kept token, analyses and answers (tests).
 void ResetCache();
 

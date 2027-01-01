@@ -79,6 +79,9 @@ std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path& c
 // Apple Music does not run, or on systems without it.
 bool ReadSingLive(audio::SingRequest& request, audio::SingStatus& status);
 
+// Waits for this process to end, then stops a Spotify that Ampify.spotify left playing unheard. Nothing outside Windows.
+void GuardSpotify(unsigned long process);
+
 // The folder of the installed Apple Music package (under C:\Program Files\WindowsApps), read-only. Nothing when
 // Apple Music is not installed, and always nothing outside Windows.
 std::optional<std::filesystem::path> AppPackageFolder();

@@ -1,6 +1,7 @@
 // Library.musicdb: an "hfma" header, then a payload whose first bytes are AES-128-ECB encrypted and which, once
 // decrypted, is one zlib stream. Decoded, it is a run of "hsma" sections; the one holding "ltma" lists the tracks, one
-// "itma" record each, whose "boma" sub-records hold the texts and the statistics.
+// "itma" record each, whose "boma" sub-records hold the texts and the statistics. The one holding "lPma" lists the
+// playlists the same way, one "lpma" record each.
 
 #include "musicdb.hpp"
 
@@ -61,13 +62,24 @@ constexpr size_t kTrackDisc = 0x54;
 constexpr size_t kTrackNumber = 0xA0;
 constexpr size_t kTrackYear = 0xA8;
 constexpr size_t kTrackAlbum = 0xAC;
+// Playlist (lpma): header length at 4, total length at 8, then these. A list of Apple's own has a kind, or is the library.
+constexpr size_t kPlaylistId = 0x1e;
+constexpr size_t kPlaylistIsLibrary = 0x2c;
+constexpr size_t kPlaylistKind = 0x4f;
+constexpr size_t kPlaylistMinBytes = kPlaylistKind + 1;
+constexpr uint32_t kBomaPlaylistName = 0xC8;
+constexpr uint32_t kBomaSmartRules = 0xCA;
+constexpr uint32_t kBomaPlaylistEntry = 0xDA;
+constexpr size_t kEntryId = 28;
+constexpr size_t kEntryTrack = 36;
 // Text sub-record: encoding at 20 (1 is UTF-16LE), byte length at 24, the text from 36.
 constexpr size_t kTextStart = 36;
 constexpr uint32_t kTextUtf16 = 1;
-// Numbers sub-record: date added at 112, duration in ms at 176. Plays sub-record: last played at 28, play count at 32,
-// skip count at 36.
+// Numbers sub-record: date added at 112, duration in ms at 176, catalog id at 360. Plays sub-record: last played at 28,
+// play count at 32, skip count at 36.
 constexpr size_t kNumbersDateAdded = 112;
 constexpr size_t kNumbersDuration = 176;
+constexpr size_t kNumbersCatalogId = 360;
 constexpr size_t kPlaysLastPlayed = 28;
 constexpr size_t kPlaysCount = 32;
 constexpr size_t kPlaysSkips = 36;
@@ -140,6 +152,7 @@ void ReadBoma(std::string_view boma, uint32_t subtype, LibraryTrack& track) {
             if (boma.size() < kNumbersDuration + 4) break;
             track.dateAddedMs = MacLocalTimeToUnixMs(U32(boma, kNumbersDateAdded));
             track.durationMs = U32(boma, kNumbersDuration);
+            if (boma.size() >= kNumbersCatalogId + 8) track.catalogId = U64(boma, kNumbersCatalogId);
             break;
         case kBomaPlays:
             if (boma.size() < kPlaysSkips + 4) break;
@@ -151,74 +164,114 @@ void ReadBoma(std::string_view boma, uint32_t subtype, LibraryTrack& track) {
     }
 }
 
-// One itma record, whose size the caller checked.
-bool ReadTrack(std::string_view record, LibraryTrack& track, std::string* error) {
+// Gives each sub-record of a track or a playlist to `read`, with its subtype. False when one does not fit.
+template <class Read>
+bool EachBoma(std::string_view record, Read read) {
     size_t at = U32(record, 4);
-    uint32_t count = U32(record, 12);
-    track.persistentId = U64(record, 16);
-    if (at >= kTrackAlbum + 8) {
-        track.discNumber = U16(record, kTrackDisc);
-        track.trackNumber = U16(record, kTrackNumber);
-        track.year = U16(record, kTrackYear);
-        track.albumId = U64(record, kTrackAlbum);
-    }
+    const uint32_t count = U32(record, 12);
     for (uint32_t i = 0; i < count && at < record.size(); i++) {
-        std::string_view rest = record.substr(at);
-        if (rest.size() < kBomaMinBytes || rest.substr(0, 4) != "boma") {
-            *error = "a track record of the library is damaged";
-            return false;
-        }
-        uint32_t length = U32(rest, 8);
-        if (length < kBomaMinBytes || length > rest.size()) {
-            *error = "a track record of the library is damaged";
-            return false;
-        }
-        ReadBoma(rest.substr(0, length), U32(rest, 12), track);
+        const std::string_view rest = record.substr(at);
+        if (rest.size() < kBomaMinBytes || rest.substr(0, 4) != "boma") return false;
+        const uint32_t length = U32(rest, 8);
+        if (length < kBomaMinBytes || length > rest.size()) return false;
+        read(rest.substr(0, length), U32(rest, 12));
         at += length;
     }
     return true;
 }
 
-MusicDbResult ReadTrackList(std::string_view list) {
-    if (list.size() < 12) return Failure("the track list of the library is damaged");
+// One itma record, whose size the caller checked.
+bool ReadTrack(std::string_view record, LibraryTrack& track) {
+    track.persistentId = U64(record, 16);
+    if (U32(record, 4) >= kTrackAlbum + 8) {
+        track.discNumber = U16(record, kTrackDisc);
+        track.trackNumber = U16(record, kTrackNumber);
+        track.year = U16(record, kTrackYear);
+        track.albumId = U64(record, kTrackAlbum);
+    }
+    return EachBoma(record, [&](std::string_view boma, uint32_t subtype) { ReadBoma(boma, subtype, track); });
+}
+
+// What a list of the library calls its records, and how much of each has to be there.
+struct ListFormat {
+    const char* name;  // in a message
+    const char* tag;
+    size_t minBytes;
+    size_t maxCount;
+};
+
+// Gives each record of `list` to `read`, which says whether it could read it. Returns what is wrong, "" when nothing is.
+template <class Read>
+std::string EachRecord(std::string_view list, const ListFormat& format, Read read) {
+    const std::string name = format.name;
+    if (list.size() < 12) return "the " + name + " list of the library is damaged";
     size_t at = U32(list, 4);
-    uint32_t count = U32(list, 8);
-    if (at < 12 || at > list.size()) return Failure("the track list of the library is damaged");
-    if (count > kMaxLibraryTracks) return Failure("the library holds more tracks than Ampify reads");
-    MusicDbResult result;
-    result.tracks.reserve(count);
+    const uint32_t count = U32(list, 8);
+    if (at < 12 || at > list.size()) return "the " + name + " list of the library is damaged";
+    if (count > format.maxCount) return "the library holds more " + name + "s than Ampify reads";
     for (uint32_t i = 0; i < count; i++) {
-        std::string_view rest = list.substr(at);
-        if (rest.size() < kTrackMinBytes || rest.substr(0, 4) != "itma") return Failure("the track list is truncated");
-        uint32_t header = U32(rest, 4);
-        uint32_t length = U32(rest, 8);
-        if (header < kTrackMinBytes || length < header || length > rest.size()) {
-            return Failure("a track record of the library is damaged");
+        const std::string_view rest = list.substr(at);
+        if (rest.size() < format.minBytes || rest.substr(0, 4) != format.tag) return "the " + name + " list is truncated";
+        const uint32_t header = U32(rest, 4);
+        const uint32_t length = U32(rest, 8);
+        if (header < format.minBytes || length < header || length > rest.size() || !read(rest.substr(0, length))) {
+            return "a " + name + " record of the library is damaged";
         }
-        LibraryTrack track;
-        std::string error;
-        if (!ReadTrack(rest.substr(0, length), track, &error)) return Failure(error);
-        result.tracks.push_back(std::move(track));
         at += length;
     }
-    return result;
+    return {};
+}
+
+std::string ReadTrackList(std::string_view list, std::vector<LibraryTrack>& tracks) {
+    return EachRecord(list, {"track", "itma", kTrackMinBytes, kMaxLibraryTracks}, [&](std::string_view record) {
+        return ReadTrack(record, tracks.emplace_back());
+    });
+}
+
+std::string ReadPlaylistList(std::string_view list, std::vector<LibraryPlaylist>& playlists) {
+    return EachRecord(list, {"playlist", "lpma", kPlaylistMinBytes, kMaxLibraryPlaylists}, [&](std::string_view record) {
+        LibraryPlaylist playlist;
+        playlist.persistentId = U64(record, kPlaylistId);
+        bool users = record[kPlaylistIsLibrary] == 0 && record[kPlaylistKind] == 0;
+        const bool whole = EachBoma(record, [&](std::string_view boma, uint32_t subtype) {
+            if (subtype == kBomaPlaylistName) playlist.name = BomaText(boma);
+            if (subtype == kBomaSmartRules) users = false;
+            if (subtype == kBomaPlaylistEntry && boma.size() >= kEntryTrack + 8) {
+                playlist.entries.push_back({U64(boma, kEntryId), U64(boma, kEntryTrack)});
+            }
+        });
+        if (whole && users) playlists.push_back(std::move(playlist));
+        return whole;
+    });
 }
 
 MusicDbResult ReadSections(std::string_view plain) {
-    size_t at = 0;
-    while (plain.size() - at >= kSectionMinBytes) {
+    MusicDbResult result;
+    bool tracksFound = false;
+    for (size_t at = 0; plain.size() - at >= kSectionMinBytes;) {
         std::string_view rest = plain.substr(at);
-        if (rest.substr(0, 4) != "hsma") return Failure("the library holds an unknown section");
+        if (rest.substr(0, 4) != "hsma") {
+            if (tracksFound) break;  // what follows the tracks is not needed
+            return Failure("the library holds an unknown section");
+        }
         uint32_t header = U32(rest, 4);
         uint32_t length = U32(rest, 16);
         if (header < kSectionMinBytes || length < header || length > rest.size()) {
+            if (tracksFound) break;
             return Failure("a section of the library is damaged");
         }
-        std::string_view section = rest.substr(0, length);
-        if (section.substr(header, 4) == "ltma") return ReadTrackList(section.substr(header));
+        const std::string_view list = rest.substr(header, length - header);
+        if (list.substr(0, 4) == "ltma") {
+            tracksFound = true;
+            const std::string error = ReadTrackList(list, result.tracks);
+            if (!error.empty()) return Failure(error);
+        } else if (list.substr(0, 4) == "lPma") {
+            result.playlistsError = ReadPlaylistList(list, result.playlists);
+            if (!result.playlistsError.empty()) result.playlists.clear();
+        }
         at += length;
     }
-    return Failure("the library holds no track list");
+    return tracksFound ? result : Failure("the library holds no track list");
 }
 
 }  // namespace

@@ -14,6 +14,7 @@
 #include "../../core/ui/ui_model.hpp"
 #include "../../core/natives/service_flags.hpp"
 #include "../../core/kit/output_files.hpp"
+#include "../player/agent_commands.hpp"
 #include "airplay_service.hpp"
 #include "discord_ipc.hpp"
 #include "library_artwork.hpp"
@@ -27,6 +28,8 @@ namespace ampify::win {
 namespace {
 
 constexpr auto kRemoteAnswerTimeout = std::chrono::seconds(2);
+// Longer than for the queue: a playlist made without an answer would be one nobody may change.
+constexpr unsigned long kPlaylistAnswerLimitMs = 15000;
 constexpr int kTicksPerRemoteTry = static_cast<int>(std::chrono::seconds(5) / kServiceTick);
 
 // No default case: an action not mapped here sends no command, never another one.
@@ -69,6 +72,8 @@ void* Services::Query(std::string_view name) {
     if (name == RemoteHost::kCapabilityName) return static_cast<RemoteHost*>(this);
     if (name == OutputFilesHost::kCapabilityName) return static_cast<OutputFilesHost*>(this);
     if (name == LibraryHost::kCapabilityName) return static_cast<LibraryHost*>(this);
+    // Only the window has a connection Apple's engine answers (src/win/player/agent_commands.*).
+    if (m_process == "ui" && name == PlaylistHost::kCapabilityName) return static_cast<PlaylistHost*>(this);
     if (name == AirPlayHost::kCapabilityName) return static_cast<AirPlayHost*>(m_airplay.get());
     return nullptr;
 }
@@ -310,6 +315,12 @@ bool Services::WriteOutputText(const std::string& elementId, const std::string& 
 }
 
 std::filesystem::path Services::LibraryFile() { return AppleLibraryFile(); }
+
+std::string Services::AskEngine(const std::string& command, std::string& failure) {
+    return SendAgentCommand(command, failure, kPlaylistAnswerLimitMs);
+}
+
+std::filesystem::path Services::PlaylistOwnersFile() { return m_kit / "playlists.json"; }
 
 std::filesystem::path Services::ArtworkFile(uint64_t persistentId) {
     return LibraryArtwork(AppleLibraryFile(), persistentId);

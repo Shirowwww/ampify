@@ -95,7 +95,9 @@ const Expected kMembers[] = {
     {"uri", "object!{parse:f1=parse,build:f3=build,isSong:f1=isSong,isAlbum:f1=isAlbum,isPlaylist:f1=isPlaylist,"
             "isArtist:f1=isArtist,isStation:f1=isStation}"},  // the predicates added in kitApi 1.x
     {"color", "object!{extract:f3=extract,fromArtwork:f1=fromArtwork,playing:f0=playing}"},
-    {"music", "object!{analysis:f1=analysis,twin:f1=twin,find:f1=find,mood:f2=mood,beat:f1=beat}"},
+    // songs and search added in kitApi 1.x, compatible additions
+    {"music", "object!{analysis:f1=analysis,twin:f1=twin,find:f1=find,songs:f1=songs,search:f1=search,mood:f2=mood,"
+              "beat:f1=beat}"},
     {"artwork", "object!{play:f1=play,rest:f0=rest}"},
     {"fonts", "object!{roles:f0=roles,style:f1=style}"},
     // setLabel, setActive, setDisabled, playbar.mark, readout and onHover, panel.onClose, the removes, popup.show and
@@ -109,12 +111,16 @@ const Expected kMembers[] = {
            "page:object!{register:f2=register},title:object!{set:f1=set,get:f0=get,reset:f0=reset},"
            "setLabel:f2=setLabel,setActive:f2=setActive,setDisabled:f2=setDisabled,navigate:f1=navigate,goTo:f1=goTo}"},
     {"picture", "object!{draw:f1=draw}"},
+    {"playlists", "object!{list:f0=list,tracks:f1=tracks,create:f1=create,edit:f2=edit,add:f2=add,move:f2=move,"
+                  "open:f1=open,remove:f2=remove}"},
     // added in kitApi 1.x, preferStereo after Ampify 1.5.1
     {"automix", "object!{state:f0=state,schedule:f1=schedule,cancel:f1=cancel,preferStereo:f1=preferStereo}"},
     // added in kitApi 1.x
     {"airplay", "object!{scan:f0=scan,pair:f2=pair,connect:f1=connect,disconnect:f0=disconnect,nowPlaying:f0=nowPlaying,"
                 "play:f0=play,pause:f0=pause,playPause:f0=playPause,next:f0=next,previous:f0=previous,"
                 "setVolume:f1=setVolume,on:f2=on}"},
+    {"spotify", "object!{state:f0=state,current:f0=current,search:f1=search,play:f1=play,pause:f0=pause,resume:f0=resume,"
+                "seek:f1=seek,mute:f1=mute}"},
 };
 
 const Expected kGlobals[] = {

@@ -7,7 +7,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import vm from "node:vm";
 import { createHash } from "node:crypto";
 
@@ -6580,8 +6580,9 @@ test("animated-cover shows Apple's still cover when nothing plays", async () => 
   assert.equal(fake.world.covers.at(-1), null);
 });
 
-// What an element gives Ampify.i18n.define when it starts: every other member of Ampify is a function that does nothing.
-function textsDefined(source) {
+// What an element gives Ampify.i18n.define when it starts: every other member of Ampify is a function that does nothing. An
+// element made of modules defines its texts in one of them.
+async function textsDefined(dir, manifest) {
   const tables = {};
   const define = (messages) => {
     for (const [code, table] of Object.entries(messages)) tables[code] = { ...tables[code], ...table };
@@ -6590,7 +6591,16 @@ function textsDefined(source) {
     get: (_, name) => (name === "define" ? define : name === Symbol.toPrimitive ? () => 0 : nothing),
     apply: () => nothing,
   });
-  runIn(source, { Ampify: nothing, setInterval: () => 0, setTimeout: () => 0 });
+  const files = manifest.type === "module" ? readdirSync(dir, { recursive: true }).filter((name) => name.endsWith(".js")) : ["main.js"];
+  const defining = files.find((name) => readFileSync(join(dir, name), "utf-8").includes("i18n.define("));
+  if (manifest.type !== "module") {
+    runIn(readFileSync(join(dir, "main.js"), "utf-8"), { Ampify: nothing, setInterval: () => 0, setTimeout: () => 0 });
+  } else if (defining) {
+    globalThis.Ampify = nothing;
+    await import(pathToFileURL(join(dir, defining)));
+    delete globalThis.Ampify;
+  }
+  assert.equal("en" in tables, Boolean(defining), "the texts of the element were read");
   return tables;
 }
 
@@ -6600,12 +6610,10 @@ const shipped = ["apps", "examples", "extensions"].flatMap((group) => readdirSyn
   .filter((path) => existsSync(join(examples, "..", path, "manifest.json")) && existsSync(join(examples, "..", path, "main.js"))));
 
 for (const path of shipped) {
-  test(`${path} has its name, its description, its settings and every string in all ten languages`, () => {
+  test(`${path} has its name, its description, its settings and every string in all ten languages`, async () => {
     const dir = join(examples, "..", path);
     const manifest = JSON.parse(readFileSync(join(dir, "manifest.json"), "utf-8"));
-    const source = readFileSync(join(dir, "main.js"), "utf-8");
-    const tables = textsDefined(source);
-    assert.equal("en" in tables, source.includes("i18n.define("), "the texts of the script were read");
+    const tables = await textsDefined(dir, manifest);
     const settings = (manifest.settings ?? []).map((setting) => setting.key).sort();
     for (const code of languages) {
       const translation = manifest.translations[code];

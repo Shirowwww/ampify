@@ -50,6 +50,7 @@ bool ScriptExtension::Start() {
     auto fail = [&](const std::string& reason) {
         m_lastError = reason;
         m_journal.Write("[" + id() + "] " + reason);
+        if (m_runtime) ReleaseModules();  // main.js may have asked the host for something before it failed
         Teardown();
         return false;
     };
@@ -106,11 +107,14 @@ void ScriptExtension::Stop() {
     m_timers.clear();
 
     if (m_runtime) CallDispatch(dispatch::kStop, 0, nullptr);
-    // Each module releases what the element holds in the host: gain, shortcuts, interface.
+    ReleaseModules();
+    Teardown();
+}
+
+void ScriptExtension::ReleaseModules() {
     for (const api::ApiModule& module : api::Modules()) {
         if (module.stop) module.stop(*this);
     }
-    Teardown();
 }
 
 void ScriptExtension::Teardown() {
@@ -209,10 +213,11 @@ uint32_t ScriptExtension::SubmitHttp(std::function<HttpResponse()> request) {
         } catch (const std::exception& error) {
             response = HttpResponse{0, std::string("network: ") + error.what()};
         }
-        std::string payload = Json(Json::Object{{"id", static_cast<double>(id)},
-                                                {"status", static_cast<double>(response.status)},
-                                                {"text", response.text}})
-                                  .Dump();
+        Json::Object answer{{"id", static_cast<double>(id)},
+                            {"status", static_cast<double>(response.status)},
+                            {"text", response.text}};
+        if (!response.location.empty()) answer.emplace_back("location", response.location);
+        std::string payload = Json(std::move(answer)).Dump();
         // The generation changes at Stop, so an answer of an earlier run never reaches a restarted element.
         Post([this, generation, payload = std::move(payload)] {
             if (generation == m_http.Generation()) DispatchEvent(dispatch::kHttp, payload);

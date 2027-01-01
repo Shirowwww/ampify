@@ -13,6 +13,7 @@ namespace ampify {
 struct HttpResponse {
     int status = 0;
     std::string text;
+    std::string location = {};  // with status 0: the https address of another host the answer led to, which was not followed
 };
 
 // What the kernel offers to the extensions. The Windows kernel implements it with COM, the Win32 API and the

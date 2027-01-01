@@ -75,6 +75,7 @@ private:
     // Runs `request` on a worker thread and delivers its answer to dispatch.http on a later Pump, unless the element
     // stopped meanwhile. Returns the id of the request, 0 at the cap (kMaxHttpInFlight). `request` runs off-thread.
     uint32_t SubmitHttp(std::function<HttpResponse()> request);
+    void ReleaseModules();  // what the element holds in the host: gain, shortcuts, interface
     void Teardown();
     bool CallDispatch(const char* entry, int argc, JSValueConst* argv);
     void CountFailure(const std::string& error);

@@ -34,6 +34,18 @@ TEST_CASE(KitCommand_ReadsTheMarketplaceOfManyElementsWhole) {
     CHECK(complete);
 }
 
+TEST_CASE(KitCommand_ReadsWhatIsWaitingWhileThePipeStaysOpen) {
+    HANDLE read = nullptr, write = nullptr;
+    CHECK(CreatePipe(&read, &write, nullptr, 64 * 1024) != FALSE);
+    CHECK(ampify::win::ReadWaitingOutput(read).empty());
+    const std::string sent(20000, 'x');
+    DWORD written = 0;
+    CHECK(WriteFile(write, sent.data(), static_cast<DWORD>(sent.size()), &written, nullptr) != FALSE);
+    CHECK(ampify::win::ReadWaitingOutput(read) == sent);
+    CloseHandle(write);
+    CloseHandle(read);
+}
+
 TEST_CASE(KitCommand_InheritsNoPipeOfAnotherCommand) {
     SECURITY_ATTRIBUTES inherit{sizeof(inherit), nullptr, TRUE};
     HANDLE read = nullptr, write = nullptr;

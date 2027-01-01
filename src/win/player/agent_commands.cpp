@@ -18,8 +18,6 @@ namespace ampify::win {
 
 namespace {
 
-constexpr DWORD kAnswerTimeoutMs = 3000;
-
 using ExecCommandFn = HRESULT(STDMETHODCALLTYPE*)(void* library, HSTRING command, void** operation);
 std::atomic<ExecCommandFn> g_execCommand{nullptr};
 
@@ -103,7 +101,7 @@ bool FollowAgentConnection(std::string& failure) {
     return trouble.empty();
 }
 
-std::string SendAgentCommand(const std::string& command, std::string& failure) {
+std::string SendAgentCommand(const std::string& command, std::string& failure, unsigned long limitMs) {
     if (!FollowAgentConnection(failure)) return {};
     rt::EnsureMultithreaded();
     rt::Ref library;
@@ -124,7 +122,7 @@ std::string SendAgentCommand(const std::string& command, std::string& failure) {
         return {};
     }
     HSTRING answer = nullptr;
-    if (!rt::Wait(operation, kAnswerTimeoutMs) ||
+    if (!rt::Wait(operation, limitMs) ||
         FAILED(rt::CallSlot(operation, rt::kAsyncGetResultsSlot, &answer))) {
         failure = "Apple's engine did not answer";
         return {};

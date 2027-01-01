@@ -15,7 +15,7 @@ Ampify.onStop(() => Ampify.log("bye"));
 
 | Page | What it covers |
 |---|---|
-| [Player](api-player.md) | The song, commands, queue, lyrics, analysis, library |
+| [Player](api-player.md) | The song, commands, queue, lyrics, analysis, library, playlists |
 | [Interface](api-interface.md) | Buttons, menus, panels, pages, full screen, React |
 | [Audio](api-audio.md) | Levels, equalizer, Sing |
 | [AutoMix](api-automix.md) | Mixing one song into the next |
@@ -80,7 +80,8 @@ No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `
 | `notifications` | `Ampify.notify` | Stable |
 | `player.read` | State, events, lyrics, queue, artwork, the beat, `audio.volume`, `library.artwork` | Stable |
 | `player.control` | Playback commands, volume, queue changes | Stable |
-| `library.read` | `Ampify.library` | Preview |
+| `library.read` | `Ampify.library`, and reading and opening playlists | Preview |
+| `library.write` | Making playlists, and changing those the element made | Preview |
 | `audio.analyze` | Spectrum, levels, tempo, loudness | Preview |
 | `audio.gain` | `Ampify.audio.setGainDb` | Preview |
 | `audio.eq` | A 10-band equalizer | Preview |
@@ -97,8 +98,10 @@ No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `
 | `ipc.discord` | Discord presence (setting `discord.enabled`) | Preview |
 | `midi.input` | A MIDI controller (setting `midi.enabled`) | Preview |
 | `airplay.control` | `Ampify.airplay`: HomePods and Apple TVs | Preview |
+| `spotify.control` | `Ampify.spotify`: the Spotify app of this PC | Preview |
 | `fs.output` | Text files and pictures in `output\<id>\` | Preview |
-| `library.write`, `services.read` | Reserved: accepted, but nothing uses them | Reserved |
+| `fs.open` | The text of a file the user picks | Preview |
+| `services.read` | Reserved: accepted, but nothing uses it | Reserved |
 | `kit.manage` | Runs `ampify.exe`. Marketplace only | Internal |
 
 Discord, the tray icon and MIDI are off by default. Switching on an element that needs one turns it on, and it stays on
@@ -148,7 +151,7 @@ Ampify.storage.set(key, value)
 Ampify.storage.remove(key)
 Ampify.storage.clear()               // every value
 Ampify.cache.get(key, fallback)      // permission storage
-Ampify.cache.set(key, value)         // true once kept
+Ampify.cache.set(key, value)         // true once kept; over 1 MB it throws QuotaExceeded
 Ampify.cache.remove(key)
 ```
 
@@ -189,7 +192,7 @@ one stays for one more minor version, with a warning in the log.
 
 - Native code (DLLs).
 - Raw XAML in extensions: only themes and snippets ship XAML.
-- Playlists, library changes and Apple's internal services.
+- Changes to the library other than an element's own playlists, and Apple's internal services.
 
 ## Themes, apps and snippets
 

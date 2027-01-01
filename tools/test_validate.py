@@ -301,7 +301,7 @@ class ManifestTests(unittest.TestCase):
         self.assertIn("permissions[0]", text)
 
     def test_permissions_used_by_the_parity_paths_are_accepted(self):
-        granted = ["ipc.discord", "services.read", "library.write", "ui.window", "ui.tray", "midi.input"]
+        granted = ["ipc.discord", "services.read", "library.write", "fs.open", "spotify.control", "ui.window", "ui.tray", "midi.input"]
         code, text = run("manifest", self.install(manifest(permissions=granted)))
         self.assertEqual(code, 0, text)
 

@@ -34,6 +34,9 @@ uint64_t ParsePersistentId(std::string_view text);
 // The id Apple gives a library song, and the JSON of its content descriptor (IContentDescriptorStatics), which
 // StartOrQueuePlaybackArgs takes as its start item.
 std::string SongLibraryItemId(uint64_t database, uint64_t song);
+// The same for a playlist, and for the place `entry` of a song inside it.
+std::string PlaylistLibraryItemId(uint64_t database, uint64_t playlist);
+std::string EntryLibraryItemId(uint64_t database, uint64_t playlist, uint64_t song, uint64_t entry);
 std::string SongDescriptorJson(uint64_t database, uint64_t song);
 
 // The tracks of one album in the order of its track list: by disc (0, unsaid, counts as the first), then by number,
@@ -46,8 +49,8 @@ inline uint32_t DiscOf(const LibraryTrack& track) { return track.discNumber == 0
 // How many discs those tracks come from; 0 for none.
 size_t DiscCount(std::span<const LibraryTrack> tracks);
 
-// The one of an album's tracks Apple is playing, found by the title and album Apple shows (its player knows the
-// song by its catalog id, which the library file does not hold); nullopt when none or more than one match.
+// The one of an album's tracks Apple is playing, found by the title and album Apple shows, for one's own files have no
+// catalog id; nullopt when none or more than one match.
 std::optional<size_t> PlayingTrackIndex(std::span<const LibraryTrack> tracks, std::string_view title,
                                         std::string_view album);
 

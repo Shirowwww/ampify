@@ -192,4 +192,6 @@ std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path&) 
 
 bool ReadSingLive(audio::SingRequest&, audio::SingStatus&) { return false; }
 
+void GuardSpotify(unsigned long) {}
+
 }  // namespace ampify::platform

@@ -63,6 +63,32 @@ TEST_CASE(HttpAsync_NetworkFailureResolvesWithStatusZero) {
     CHECK(!f.Logged("threw"));
 }
 
+TEST_CASE(HttpAsync_BinaryGivesOneCharacterPerByte) {
+    ampify::test::ServiceFixture<> f;
+    const std::string bytes("\x0A\x00\xFF\xC3\x28", 5);  // not UTF-8
+    f.host.httpResponse = {200, bytes};
+    f.host.postResponse = {200, bytes};
+    auto element = f.Make("http-bytes", R"(
+        const codes = (r) => [...r.text].map((c) => c.charCodeAt(0)).join(" ");
+        const url = "https://api.example.org/x", options = { binary: true };
+        Promise.all([Ampify.http.get(url, options), Ampify.http.post(url, {}, options),
+                     Ampify.http.get(url, { ...options, headers: { accept: "a/b" } })])
+            .then((all) => Ampify.log(all.map(codes).join("|")));
+    )", kNetwork);
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("10 0 255 195 40|10 0 255 195 40|10 0 255 195 40"); }));
+}
+
+TEST_CASE(HttpAsync_SaysWhereAnotherHostIsNamed) {
+    ampify::test::ServiceFixture<> f;
+    f.host.httpResponse = {0, "redirected", "https://www.deezer.com/playlist/1"};
+    auto element = f.Make("http-short", R"(
+        Ampify.http.get("https://api.example.org/s").then((r) => Ampify.log("leads to " + r.location));
+    )", kNetwork);
+    CHECK(element->Start());
+    CHECK(ampify::test::PumpUntil(*element, [&] { return f.Logged("leads to https://www.deezer.com/playlist/1"); }));
+}
+
 TEST_CASE(HttpAsync_RequestInFlightAtStopIsDropped) {
     ampify::test::ServiceFixture<> f;
     f.host.HoldHttp();

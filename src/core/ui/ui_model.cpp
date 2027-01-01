@@ -643,6 +643,17 @@ std::pair<std::uint64_t, GoToTarget> UiModel::GoToRequest() const {
     return {m_goToRequests, m_goToTarget};
 }
 
+void UiModel::RequestPlaylistPage(std::uint64_t playlist) {
+    Edit edit(*this);
+    m_playlistRequests++;
+    m_playlistAsked = playlist;
+}
+
+std::pair<std::uint64_t, std::uint64_t> UiModel::PlaylistPageRequest() const {
+    std::lock_guard<std::mutex> guard(m_mutex);
+    return {m_playlistRequests, m_playlistAsked};
+}
+
 bool IsMotionArtworkAddress(std::string_view address) {
     constexpr std::string_view kHost = "https://mvod.itunes.apple.com/";
     constexpr std::size_t kMaxLength = 1024;

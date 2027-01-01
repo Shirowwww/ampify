@@ -196,6 +196,23 @@ For names that come without an ID, such as those of a play history. `url` opens 
 goes in an `image`, `color` is the artwork's own. `{ size }` sets the artwork's side in pixels, 600 by default. `null`
 when Apple has nothing by that name; the promise rejects when Apple cannot be reached.
 
+## Songs of the catalog
+
+```js
+await Ampify.music.songs({ isrc: ["USUM71703085"] })   // or { ids }, { upc } (since 2.1.0)
+await Ampify.music.search("HUMBLE. Kendrick Lamar")     // best first (since 2.1.0)
+// [{ id, isrc, title, artist, album, durationMs, rating, date, playable, artwork, url,
+//    albumArtist, albumDate, compilation, single, upc }]
+```
+
+- One `songs` request takes 25 `isrc`, 100 `ids` or 25 `upc` (every song of these albums). What Apple does not know is
+  missing, and one `isrc` may bring several songs.
+- `rating` is `"explicit"`, `"clean"` or `""`. `playable` is `false` for a song the store no longer plays.
+- Every element shares Apple's limit on searches, so look songs up by code when you can: sixty searches may go at once,
+  then one every two seconds. A search waits its turn; when
+  Apple takes none for a while, the promise rejects with an error whose `waitMs` says how long.
+- `{ size }` and `{ storefront }` as above.
+
 ## The other version
 
 ```js
@@ -239,7 +256,7 @@ Ampify.music.beat({ source: "sound" })   // from the bass alone; "song": from Ap
 
 ```js
 Ampify.library.tracks()            // Promise: track[]
-// { persistentId, title, artist, album, albumArtist, genre, composer, year, trackNumber, discNumber,
+// { persistentId, catalogId, title, artist, album, albumArtist, genre, composer, year, trackNumber, discNumber,
 //   albumId, playCount, skipCount, lastPlayed, dateAdded, durationMs }
 Ampify.library.artwork(persistentId)  // Promise: an image node's src, or "" (since 2.0)
 ```
@@ -249,6 +266,34 @@ Unix times in ms. Unknown texts are `""`, unknown numbers 0. An unreadable file 
 
 `artwork` is the cover Apple Music keeps on the PC, the user's own files included. It is the path of a file, which an
 [`image` node](api-interface.md#nodes) and [`picture.draw`](api-services.md) take; it cannot be read otherwise.
+
+## Playlists
+
+*Preview*, since 2.1.0. Permission `library.read` to read and open them, `library.write` to make and change them.
+
+```js
+await Ampify.playlists.list()              // [{ id, name, count, mine }]
+await Ampify.playlists.tracks(id)          // [{ entry, persistentId, catalogId, title, artist, album, durationMs }], or null
+Ampify.playlists.open(id)                  // its page in Apple Music
+
+const id = await Ampify.playlists.create({ name, description, cover })
+await Ampify.playlists.add(id, catalogIds, { before: entry })   // at the end without before
+await Ampify.playlists.move(id, entries, { before: entry })
+await Ampify.playlists.remove(id, entries)
+await Ampify.playlists.edit(id, { name, description })
+```
+
+- An element only changes the playlists it made, `mine` in the list. It cannot delete one: the user does, in Apple Music.
+- `entry` names a place in the playlist, so a song that is there twice has two. Moving a song gives it a new one.
+- Songs moved in one call keep the order they have. To reorder, move them one run at a time.
+- Apple Music writes its library file about 15 seconds after a change. Until then `list` and `tracks` show the state
+  before it, and a new playlist is `null`.
+- `cover` is required: a JPEG or PNG of 4 MB at most, from Apple or a host of your manifest, over https. An error named
+  `CoverRefused` means that the picture could not be used, and that nothing was made.
+- 1000 songs or entries per call. A change Apple refuses rejects the promise with Apple's error number.
+- Apple adds the songs to the library too, unless the user turned off **Add & Delete Playlist Songs** in Apple Music's
+  **Settings > Advanced**.
+- Writing needs Apple Music 1.1795 or newer, and the interface process.
 
 ## Go to the song
 

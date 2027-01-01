@@ -35,6 +35,7 @@
 #include "../../core/natives/remote.hpp"
 #include "../../core/natives/tray.hpp"
 #include "../../core/integrations/remote_protocol.hpp"
+#include "../../core/library/playlist_writer.hpp"
 
 namespace ampify::win {
 
@@ -50,6 +51,7 @@ class Services final : public DiscordHost,
                        public RemoteHost,
                        public OutputFilesHost,
                        public LibraryHost,
+                       public PlaylistHost,
                        private remote::Backend {
 public:
     // Payloads for the elements: ExtensionLoader::DeliverEvent(entry, payload) in the kernel.
@@ -85,6 +87,8 @@ public:
                          std::string* error) override;
     std::filesystem::path LibraryFile() override;
     std::filesystem::path ArtworkFile(uint64_t persistentId) override;
+    std::string AskEngine(const std::string& command, std::string& failure) override;
+    std::filesystem::path PlaylistOwnersFile() override;
 
     // For the tests: what a device, the icon or a remote client would send.
     void InjectMidi(uint32_t packed);

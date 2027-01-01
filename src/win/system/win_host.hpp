@@ -15,6 +15,7 @@
 #include "../../core/extensions/image_host.hpp"
 #include "../../core/base/journal.hpp"
 #include "../../core/natives/clipboard.hpp"
+#include "../../core/natives/fs.hpp"
 #include "../../core/natives/http.hpp"
 #include "../../core/natives/keyboard.hpp"
 #include "../../core/player/player_modes.hpp"
@@ -32,6 +33,7 @@ namespace win {
 class PlayerBridge;
 class Services;
 class KitCommandRunner;
+class SpotifyControl;
 class PictureService;
 
 // One HTTPS request through WinHTTP, from any thread. WinHost's requests go through it, and so does what the kernel
@@ -48,7 +50,7 @@ HttpResponse ReadAnswer(int status, std::optional<size_t> announced, const ReadP
 
 class WinHost : public Host, public HttpPostHost, public BrowserHost, public ImageHost, public ArtworkHost,
                 public LoopHost, public PlayerModesHost, public PlayerVolumeHost, public PlayerRateHost, public KeyUnbindHost,
-                public ClipboardHost, public AppInfoHost, public CacheHost {
+                public ClipboardHost, public OpenFileHost, public AppInfoHost, public CacheHost {
 public:
     using KeyCallback = std::function<void(const std::string& elementId, const std::string& combo)>;
     using EventSink = std::function<void(const std::string& entry, const std::string& payload)>;
@@ -97,6 +99,7 @@ public:
     std::string AppVersion() override;
     std::string ActiveTheme() override;
     std::optional<std::string> PasteText() override;
+    std::optional<OpenFileHost::File> OpenFile(const OpenFileHost::Options& options, std::string* error) override;
 
     HttpResponse HttpGet(const std::string& url) override;
     HttpResponse HttpPost(const std::string& url, const std::string& body, const HttpHeaders& headers) override;
@@ -157,6 +160,7 @@ private:
     std::unique_ptr<win::PlayerBridge> m_player;  // Ampify.player and the queue capability, see src/win/player/player_bridge.*
     std::unique_ptr<win::Services> m_services;
     std::unique_ptr<win::KitCommandRunner> m_kitCommands;  // Ampify.kit.run, in AppleMusic.exe only
+    std::unique_ptr<win::SpotifyControl> m_spotify;        // Ampify.spotify, in AppleMusic.exe only
     std::unique_ptr<win::PictureService> m_pictures;       // Ampify.picture
 };
 

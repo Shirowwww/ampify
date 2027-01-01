@@ -13,7 +13,9 @@ namespace ampify::win {
 bool FollowAgentConnection(std::string& failure);
 
 // Sends `command` (src/core/player/engine_queue.hpp) and returns the engine's answer; empty with `failure` when it
-// could not be asked. Waits for the answer: any thread but the interface one.
-std::string SendAgentCommand(const std::string& command, std::string& failure);
+// could not be asked. Waits for the answer, `limitMs` at most: any thread but the interface one. The engine may still
+// carry out a command it did not answer in time.
+inline constexpr unsigned long kAgentAnswerLimitMs = 3000;
+std::string SendAgentCommand(const std::string& command, std::string& failure, unsigned long limitMs = kAgentAnswerLimitMs);
 
 }  // namespace ampify::win

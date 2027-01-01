@@ -717,6 +717,7 @@ void UiService::Run() {
                     if (changes.audioBadge) m_shared->audioBadge = *changes.audioBadge;
                     if (changes.miniPlayerAction) m_shared->miniPlayerPending = changes.miniPlayerAction;
                     if (changes.goTo) m_shared->goToPending = changes.goTo;
+                    if (changes.playlistPage) m_shared->playlistPending = changes.playlistPage;
                     if (changes.miniPlayer) m_shared->miniPlayer = *changes.miniPlayer;
                     if (changes.animatedCover) m_shared->animatedCover = *changes.animatedCover;
                     windows = m_shared->windows;

@@ -29,6 +29,15 @@ const char kMusic[] = R"AMPIFYJS(
     return energy >= MOOD_LINE ? "tense" : "sad";
   };
 
+  const LONGEST_WAIT_MS = 5000;  // a search waits its turn by itself up to this; longer, the element has to know
+
+  const artworkOf = (address, options) => {
+    const side = Math.min(3000, Math.max(50, Math.round(Number(options.size)) || 600));
+    return address.replace("{w}", side).replace("{h}", side);
+  };
+  const songsIn = (answer, options) =>
+    JSON.parse(answer.text).songs.map((song) => ({ ...song, artwork: artworkOf(song.artwork, options) }));
+
   Ampify.music = Object.freeze({
     // ids: catalog ids (track.catalogId, a queue entry's catalogId), one or a list. Resolves with an object keyed by
     // id; a song Apple has not analysed is missing from it. Rejects with the reason when Apple cannot be reached.
@@ -56,13 +65,38 @@ const char kMusic[] = R"AMPIFYJS(
     // default. Rejects when Apple cannot be reached.
     find(wanted, options = {}) {
       const { kind, name, artist } = wanted || {};
-      const side = Math.min(3000, Math.max(50, Math.round(Number(options.size)) || 600));
       return dispatch.request(() => native.musicFind(text(kind), text(name), text(artist ?? ""), storefrontOf(options)))
         .then((answer) => {
           if (answer.status !== 200) throw new Error("music.find: " + answer.text);
           const found = JSON.parse(answer.text).found;
-          return found && { ...found, artwork: found.artwork.replace("{w}", side).replace("{h}", side) };
+          return found && { ...found, artwork: artworkOf(found.artwork, options) };
         });
+    },
+    // Songs of the catalog by their codes, in one request: codes is { isrc } (25 at most), { ids } (100) or { upc } (25
+    // albums, all their songs). Resolves with [{ id, isrc, title, artist, album, durationMs, rating ("explicit", "clean" or
+    // ""), date, playable, artwork, url, albumArtist, albumDate, compilation, single, upc }]; what Apple does not know is
+    // missing, and one isrc may bring several songs.
+    songs(codes, options = {}) {
+      const key = ["isrc", "ids", "upc"].find((name) => codes && codes[name] !== undefined);
+      const list = key ? [].concat(codes[key]).map((code) => text(code)) : [];
+      return dispatch.request(() => native.musicSongs(text(key ?? ""), list.join(","), storefrontOf(options))).then((answer) => {
+        if (answer.status !== 200) throw new Error("music.songs: " + answer.text);
+        return songsIn(answer, options);
+      });
+    },
+    // The songs a search finds, best first, in the same form. All the elements share Apple's limit: a search waits its
+    // turn, and while Apple refuses them this rejects with an error whose waitMs says how long.
+    async search(words, options = {}) {
+      for (;;) {
+        const answer = await dispatch.request(() => native.musicSearch(text(words), storefrontOf(options)));
+        if (answer.status === 200) return songsIn(answer, options);
+        const waitMs = answer.status === 429 ? Number(answer.text) : 0;
+        if (!waitMs || waitMs > LONGEST_WAIT_MS) {
+          const reason = waitMs ? "Apple takes no search for now" : answer.text;
+          throw Object.assign(new Error("music.search: " + reason), { waitMs });
+        }
+        await new Promise((resolve) => setTimeout(resolve, waitMs));
+      }
     },
     // "happy", "calm", "sad" or "tense", or null without valence and energy; part: "beginning", "main", "ending".
     mood: (analysis, part) => moodOf(analysis, part),

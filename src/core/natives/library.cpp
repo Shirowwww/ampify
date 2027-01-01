@@ -56,6 +56,7 @@ std::string TracksJson(std::span<const LibraryTrack> tracks) {
     list.reserve(tracks.size());
     for (const LibraryTrack& t : tracks) {
         list.emplace_back(Json::Object{{"persistentId", Json(PersistentIdText(t.persistentId))},
+                                       {"catalogId", Json(t.catalogId ? std::to_string(t.catalogId) : std::string())},
                                        {"title", Json(t.title)},
                                        {"artist", Json(t.artist)},
                                        {"album", Json(t.album)},

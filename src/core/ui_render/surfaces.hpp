@@ -43,12 +43,13 @@ struct SurfaceChanges {
     std::optional<UiAudioBadge> audioBadge;  // what Apple's audio badge says changed
     std::optional<MiniPlayerAction> miniPlayerAction;  // the last Ampify.ui.miniPlayer.open/close/toggle since the last poll
     std::optional<GoToTarget> goTo;                    // the last Ampify.ui.goTo since the last poll
+    std::optional<std::uint64_t> playlistPage;         // the last Ampify.playlists.open since the last poll
     std::optional<UiMiniPlayer> miniPlayer;            // what the elements ask of the mini player's window changed
     std::optional<UiAnimatedCover> animatedCover;      // the animated cover or the places it plays changed
 
     bool Empty() const {
         return added.empty() && changed.empty() && removed.empty() && !route && !applePlayer && !hover && !audioBadge &&
-               !miniPlayerAction && !goTo && !miniPlayer && !animatedCover;
+               !miniPlayerAction && !goTo && !playlistPage && !miniPlayer && !animatedCover;
     }
 };
 
@@ -92,6 +93,7 @@ private:
     std::uint64_t m_audioBadgeSerial = 0;
     std::uint64_t m_miniRequests = 0;
     std::uint64_t m_goToRequests = 0;
+    std::uint64_t m_playlistRequests = 0;
     std::uint64_t m_miniPlayerSerial = 0;
     std::uint64_t m_animatedCoverSerial = 0;
     std::uint64_t m_revision = 0;

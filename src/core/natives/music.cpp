@@ -3,7 +3,9 @@
 // The kernel talks to Apple's public web API itself (src/core/player/apple_web.*),
 // so the element needs no network permission and never sees the token.
 
+#include <algorithm>
 #include <functional>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -13,6 +15,7 @@
 #include "../player/apple_web.hpp"
 #include "../player/beat_reading.hpp"
 #include "../player/catalog_find.hpp"
+#include "../player/catalog_songs.hpp"
 #include "../player/song_twin.hpp"
 #include "http.hpp"
 
@@ -98,6 +101,38 @@ struct MusicNatives : ScriptBridge {
         return RequestStarted(ctx, id);
     }
 
+    // native.musicSongs(key, codesCommaSeparated, storefront): a request whose answer is {"songs":[...]}.
+    AMPIFY_NATIVE(MusicSongs) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        const std::optional<appleweb::SongKey> key = appleweb::SongKeyOf(String(ctx, argc, argv, 0).value_or(""));
+        if (!key) return Throw(ctx, "TypeError", "music.songs expects { isrc }, { ids } or { upc }");
+        const std::vector<std::string> codes = SplitIds(String(ctx, argc, argv, 1).value_or(""));
+        if (codes.size() > appleweb::MaxCodes(*key)) {
+            return Throw(ctx, "RangeError", "music.songs: " + std::to_string(appleweb::MaxCodes(*key)) + " codes at most");
+        }
+        const auto wrong = std::ranges::find_if(codes, [&](const std::string& code) { return !appleweb::IsCode(*key, code); });
+        if (wrong != codes.end()) return Throw(ctx, "TypeError", "music.songs: not such a code: " + *wrong);
+        const std::string storefront = appleweb::Storefront(String(ctx, argc, argv, 2).value_or(""));
+        return RequestStarted(ctx, SubmitToApple(ext, HostOf(ext), [=](const appleweb::Fetch& fetch) {
+            return appleweb::Songs(fetch, storefront, *key, codes);
+        }));
+    }
+
+    // native.musicSearch(text, storefront): the same answer, or status 429 and the milliseconds to wait.
+    AMPIFY_NATIVE(MusicSearch) {
+        ScriptExtension* ext = Owner(ctx);
+        JSValue failure = JS_UNDEFINED;
+        if (!Require(ctx, ext, "player.read", &failure)) return failure;
+        const std::string words = String(ctx, argc, argv, 0).value_or("");
+        const std::string storefront = appleweb::Storefront(String(ctx, argc, argv, 1).value_or(""));
+        return RequestStarted(ctx, SubmitToApple(ext, HostOf(ext), [=](const appleweb::Fetch& fetch) -> HttpResponse {
+            if (words.empty() || words.size() > kMaxSearchBytes) return {200, "{\"songs\":[]}"};
+            return appleweb::SearchSongs(fetch, storefront, words);
+        }));
+    }
+
     // native.musicBeat(source): the BeatReading as JSON text; "none" in a process that does not follow the player.
     AMPIFY_NATIVE(MusicBeat) {
         ScriptExtension* ext = Owner(ctx);
@@ -116,6 +151,8 @@ void DefineMusic(api::NativeScope& scope) {
     scope.Function("musicAnalysis", MusicNatives::MusicAnalysis, 2);
     scope.Function("musicTwin", MusicNatives::MusicTwin, 3);
     scope.Function("musicFind", MusicNatives::MusicFind, 4);
+    scope.Function("musicSongs", MusicNatives::MusicSongs, 3);
+    scope.Function("musicSearch", MusicNatives::MusicSearch, 2);
     scope.Function("musicBeat", MusicNatives::MusicBeat, 1);
 }
 

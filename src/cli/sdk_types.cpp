@@ -236,6 +236,16 @@ type ArtworkKeyframe = {
   rotate?: number;
   easing?: "linear" | "ease" | "ease-in" | "ease-out" | "ease-in-out";
 };
+type CatalogSong = {
+  id: string; isrc: string; title: string; artist: string; album: string; durationMs: number;
+  rating: "explicit" | "clean" | ""; date: string; playable: boolean; artwork: string; url: string;
+  albumArtist: string; albumDate: string; compilation: boolean; single: boolean; upc: string;
+};
+type PlaylistTrack = {
+  entry: string;  // its place in the playlist, for add, move and remove
+  persistentId: string; catalogId: string; title: string; artist: string; album: string; durationMs: number;
+};
+type SpotifyTrack = { uri: string; title: string; artists: string[]; album: string; durationMs: number; explicit: boolean };
 type SongTwin = { id: string; title: string; artist: string; album: string; rating: "explicit" | "clean" };
 type Mood = "happy" | "calm" | "sad" | "tense";
 type SongParts<T> = { beginning: T; main: T; ending: T };
@@ -303,10 +313,15 @@ type DiscordActivity = {
   buttons?: { label: string; url: string }[]; startMs?: number; endMs?: number;
 };
 type FormFile = { filename: string; type?: string; base64: string };
+// binary: the answer's text holds one character per byte, 0 to 255
+type HttpOptions = { headers?: Record<string, string>; binary?: boolean };
+// location: where a redirect to another host leads, with status 0
+type HttpAnswer = { status: number; text: string; location?: string };
 type MidiEvent = { type: "note" | "noteoff" | "cc"; channel: number; number: number; value: number };
 // Dates are Unix times in milliseconds, 0 when unknown or never; durationMs is 0 when unknown.
 type LibraryTrack = {
   persistentId: string;  // 16 hexadecimal digits
+  catalogId: string;  // "" for a song that is not from the catalog. Since 2.1.0
   title: string;
   artist: string;
   album: string;
@@ -486,12 +501,12 @@ declare const Ampify: {
   // copy: permission clipboard.write; paste: permission clipboard.read, null when the clipboard holds no text
   clipboard: { copy(text: string): boolean; paste(): string | null };
   http: {
-    get(url: string, options?: { headers?: Record<string, string> }): Promise<{ status: number; text: string }>;
-    post(url: string, body?: string | object, options?: { headers?: Record<string, string> }): Promise<{ status: number; text: string }>;
-    put(url: string, body?: string | object, options?: { headers?: Record<string, string> }): Promise<{ status: number; text: string }>;
-    patch(url: string, body?: string | object, options?: { headers?: Record<string, string> }): Promise<{ status: number; text: string }>;
-    del(url: string, options?: { headers?: Record<string, string> }): Promise<{ status: number; text: string }>;
-    postForm(url: string, fields: Record<string, string | FormFile>): Promise<{ status: number; text: string }>;
+    get(url: string, options?: HttpOptions): Promise<HttpAnswer>;
+    post(url: string, body?: string | object, options?: HttpOptions): Promise<HttpAnswer>;
+    put(url: string, body?: string | object, options?: { headers?: Record<string, string> }): Promise<HttpAnswer>;
+    patch(url: string, body?: string | object, options?: { headers?: Record<string, string> }): Promise<HttpAnswer>;
+    del(url: string, options?: { headers?: Record<string, string> }): Promise<HttpAnswer>;
+    postForm(url: string, fields: Record<string, string | FormFile>): Promise<HttpAnswer>;
     // An MP4 of a declared host as a looping GIF, made on the PC: a file for postForm.
     gifFromVideo(url: string, options?: { side?: number; fps?: number; seconds?: number }): Promise<{ type: "image/gif"; base64: string }>;
     // The same as a WebP: lighter, in full colour, at the video's own pace unless fps is lower. quality: 0 to 100.
@@ -539,7 +554,22 @@ declare const Ampify: {
     setVolume(percent: number): boolean;
     on(type: "devices" | "pairing" | "connection" | "nowPlaying", fn: (event: Record<string, unknown>) => void): () => void;
   };
-  fs: { writeText(name: string, text: string): boolean };
+  fs: {
+    writeText(name: string, text: string): boolean;
+    // Permission fs.open: the text of a file the user picks, null when they pick nothing. types: without a dot. Since 2.1.0
+    openText(options?: { types?: string[] }): Promise<{ name: string; text: string } | null>;
+  };
+  // The Spotify app of this PC (permission spotify.control). null and false: it did not answer. Since 2.1.0
+  spotify: {
+    state(): Promise<{ running: boolean; signedIn: boolean; premium: boolean; elsewhere: boolean }>;
+    current(): Promise<{ uri: string; playing: boolean } | null>;
+    search(words: string): Promise<SpotifyTrack[] | null>;
+    play(uri: string): Promise<boolean>;
+    pause(): Promise<boolean>;
+    resume(): Promise<boolean>;
+    seek(ms: number): Promise<boolean>;
+    mute(muted: boolean): Promise<boolean>;  // waits until Spotify has a sound in Windows' volume mixer
+  };
   uri: {
     parse(text: string): unknown;
     build(parts: unknown): string;
@@ -564,6 +594,11 @@ declare const Ampify: {
     // Since 2.0.0: the page and the artwork of a name, null when Apple has nothing called that
     find(wanted: { kind: "artist" | "album" | "song"; name: string; artist?: string }, options?: { size?: number; storefront?: string }):
       Promise<{ id: string; name: string; artist: string; url: string; artwork: string; color: string } | null>;
+    // Since 2.1.0: songs by their codes, 25 isrc, 100 ids or 25 upc at most; what Apple does not know is missing
+    songs(codes: { isrc: string | string[] } | { ids: string | string[] } | { upc: string | string[] }, options?: { size?: number; storefront?: string }):
+      Promise<CatalogSong[]>;
+    // Since 2.1.0; while Apple takes no search, it rejects with an error whose waitMs says how long
+    search(words: string, options?: { size?: number; storefront?: string }): Promise<CatalogSong[]>;
     mood(analysis: SongAnalysis | null, part?: "beginning" | "main" | "ending"): Mood | null;
     // Since 1.8.8; with audio.analyze it also listens to the sound. source: that reading alone, "none" without it
     beat(options?: { source?: "song" | "sound" }): SongBeat;
@@ -582,6 +617,17 @@ declare const Ampify: {
   library: {
     tracks(): Promise<LibraryTrack[]>;
     artwork(persistentId: string): Promise<string>;  // an image node's src, or ""; player.read is enough
+  };
+  // Reading: permission library.read. Making, and changing those the element made: library.write. Since 2.1.0
+  playlists: {
+    list(): Promise<{ id: string; name: string; count: number; mine: boolean }[]>;
+    tracks(id: string): Promise<PlaylistTrack[] | null>;
+    open(id: string): void;
+    create(details: { name: string; description?: string; cover: string }): Promise<string>;  // the new playlist's id
+    edit(id: string, details: { name?: string; description?: string }): Promise<void>;
+    add(id: string, catalogIds: string | string[], options?: { before?: string }): Promise<void>;
+    move(id: string, entries: string | string[], options: { before: string }): Promise<void>;
+    remove(id: string, entries: string | string[]): Promise<void>;
   };
 
   // 5.8 Link between an app and its extension [provisional]

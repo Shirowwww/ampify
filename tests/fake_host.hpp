@@ -12,6 +12,7 @@
 
 #include "../src/core/natives/keyboard.hpp"
 #include "../src/core/natives/kit.hpp"
+#include "../src/core/natives/spotify.hpp"
 
 #include "../src/core/audio/audio_host.hpp"
 #include "../src/core/audio/sing_host.hpp"
@@ -144,6 +145,8 @@ struct FakeHost : Host, KeyUnbindHost {
     ArtworkHost* artwork = nullptr;
     // Optional runner of the kit's commands, for Ampify.kit.run (the Marketplace).
     KitCommandHost* kit = nullptr;
+    // Optional Spotify app, for Ampify.spotify.
+    SpotifyHost* spotify = nullptr;
     // Optional mixer of Apple's queue, for Ampify.automix.
     AutoMixHost* automix = nullptr;
     // Optional beat of the song playing, for Ampify.music.beat.
@@ -157,6 +160,7 @@ struct FakeHost : Host, KeyUnbindHost {
         if (images && name == ImageHost::kCapabilityName) return images;
         if (artwork && name == ArtworkHost::kCapabilityName) return artwork;
         if (kit && name == KitCommandHost::kCapabilityName) return kit;
+        if (spotify && name == SpotifyHost::kCapabilityName) return spotify;
         if (automix && name == AutoMixHost::kCapabilityName) return automix;
         if (beat && name == BeatHost::kCapabilityName) return beat;
         if (motion && name == theme::ArtworkMotionHost::kCapabilityName) return motion;

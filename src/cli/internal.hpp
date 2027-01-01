@@ -130,6 +130,7 @@ int CmdSing(Context& ctx);
 int CmdRemove(Context& ctx);
 int CmdUpdate(Context& ctx);
 int CmdInstallKit(Context& ctx);
+int CmdSpotifyGuard(Context& ctx);
 
 // Downloads an https address with curl, or copies a file:// address. The caller has checked the address policy.
 bool FetchTo(const std::string& url, const std::filesystem::path& destination, std::string& error, int maxSeconds = 0);

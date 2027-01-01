@@ -7,6 +7,7 @@
 
 #if defined(AMPIFY_WITH_XAML)
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -25,6 +26,10 @@ void SetPlaylistOrder(std::vector<std::string> keys) noexcept;
 
 // Puts the playlists in the chosen order, or back in Apple's when there is none. Interface thread only.
 void KeepPlaylistOrder() noexcept;
+
+// Opens the page of the playlist with that persistent id, as a click on its entry does. False when the sidebar does not
+// list it: removed, in a folder, or too new. Interface thread only.
+bool OpenPlaylistPage(std::uint64_t playlist) noexcept;
 
 }  // namespace ampify::win
 

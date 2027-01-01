@@ -7,6 +7,7 @@
 
 #include "../theme/dialog_fonts.hpp"
 #include "../apple/lcd_links.hpp"
+#include "../sidebar/playlist_order.hpp"
 #include "../../core/kit/whats_new.hpp"
 #include "../../core/ui/topbar.hpp"
 
@@ -470,6 +471,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     std::optional<std::pair<std::string, std::string>> route;
     bool applePlayer = false;
     std::optional<GoToTarget> goTo;
+    std::optional<std::uint64_t> playlist;
     bool playerCheck = false;
     uirender::PlayerMode playerMode;
     bool main = context->role == WindowRole::Main;
@@ -480,6 +482,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
         route = std::exchange(shared.pendingRoute, std::nullopt);
         applePlayer = main && std::exchange(shared.applePlayerPending, false);
         if (main) goTo = std::exchange(shared.goToPending, std::nullopt);
+        if (main) playlist = std::exchange(shared.playlistPending, std::nullopt);
         playerCheck = main && std::exchange(shared.playerCheckPending, false);
         playerMode = shared.playerMode;
         closeToTray = shared.closeToTray;
@@ -488,6 +491,7 @@ void ApplySurfaces(UiService::Shared& shared, const std::shared_ptr<WindowContex
     if (applePlayer) OpenApplePlayer(context->window.get(), shared.journal, playerMode);
     else if (playerCheck) FollowApplePlayer(context->window.get(), shared.journal, playerMode);
     if (goTo) GoToPlaying(*goTo, shared.journal);
+    if (playlist) shared.journal.Write(OpenPlaylistPage(*playlist) ? "Playlists: page opened" : "Playlists: not in the sidebar, page not opened");
     std::optional<std::pair<std::string, std::string>> left;  // the page on screen
     if (!context->pageClosed) left = context->route;
     bool back = false;

@@ -909,6 +909,7 @@ constexpr Command kCommands[] = {
     {"versions", CmdVersions},
     {"notice", CmdNotice, kDryRun},
     {"install-kit", CmdInstallKit},
+    {"spotify-guard", CmdSpotifyGuard},  // started by the kernel (src/win/system/spotify_control.hpp)
     {"types", CmdTypes},
     {"dev", CmdDev},
     {"logs", CmdLogs},

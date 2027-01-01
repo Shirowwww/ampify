@@ -604,6 +604,7 @@ struct UiService::Shared : std::enable_shared_from_this<UiService::Shared> {
     UiAudioBadge audioBadge;      // what Apple's audio badge says, read by the worker
     std::optional<MiniPlayerAction> miniPlayerPending;  // Ampify.ui.miniPlayer.open/close/toggle, run by the main window
     std::optional<GoToTarget> goToPending;  // Ampify.ui.goTo, run by the next refresh of the main window
+    std::optional<std::uint64_t> playlistPending;  // Ampify.playlists.open, likewise
     UiMiniPlayer miniPlayer;  // what the elements ask of the mini player's window, read by the worker
     UiAnimatedCover animatedCover;  // the album's animated cover and where it plays, read by the worker
     std::atomic<bool> entryInHeader{false};  // ampify.entry, read on the interface thread (PlaceSidebarItem)

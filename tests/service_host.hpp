@@ -6,6 +6,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <map>
 #include <memory>
 #include <sstream>
@@ -23,6 +24,7 @@
 #include "../src/core/natives/remote.hpp"
 #include "../src/core/natives/tray.hpp"
 #include "../src/core/kit/output_files.hpp"
+#include "../src/core/library/playlist_writer.hpp"
 #include "../src/core/extensions/script_extension.hpp"
 #include "fake_host.hpp"
 #include "support.hpp"
@@ -30,7 +32,7 @@
 namespace ampify::test {
 
 struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost, MidiHost, RemoteHost, OutputFilesHost,
-                     ArtworkHost, LibraryHost, LoopHost {
+                     ArtworkHost, LibraryHost, PlaylistHost, LoopHost, OpenFileHost {
     struct LoopCall {
         std::string video;
         LoopHost::Options options;
@@ -61,7 +63,12 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
     std::vector<std::string> remoteRemoved;
     std::filesystem::path outputRoot;
     std::filesystem::path libraryFile;
+    std::filesystem::path playlistOwners;
+    std::function<std::string(const std::string& command, std::string& failure)> engine;  // called from a worker thread
     std::vector<LoopCall> loopCalls;
+    std::optional<OpenFileHost::File> pickedFile;  // nothing: the user closes the window
+    std::string openError;
+    std::vector<std::string> askedTypes;
     std::optional<ArtworkHost::File> artwork;  // read from a worker thread, set by the test between reads
 
     std::optional<ArtworkHost::File> CurrentArtwork() override {
@@ -125,6 +132,16 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
     std::filesystem::path ArtworkFile(uint64_t persistentId) override {
         return persistentId == 0x0123456789ABCDEFull ? libraryFile.parent_path() / "cover.jpeg" : std::filesystem::path();
     }
+    std::string AskEngine(const std::string& command, std::string& failure) override {
+        return engine ? engine(command, failure) : std::string();
+    }
+    std::filesystem::path PlaylistOwnersFile() override { return playlistOwners; }
+    std::optional<OpenFileHost::File> OpenFile(const OpenFileHost::Options& options, std::string* error) override {
+        std::lock_guard<std::mutex> lock(httpMutex);  // called from a worker thread
+        askedTypes = options.types;
+        *error = openError;
+        return pickedFile;
+    }
     // An empty video stands for one the host cannot read.
     std::optional<std::string> LoopFromVideo(const std::string& video, const LoopHost::Options& options,
                                             std::string* error) override {
@@ -147,6 +164,8 @@ struct ServiceHost : FakeHost, HttpPostHost, BrowserHost, DiscordHost, TrayHost,
         if (void* found = Offer<OutputFilesHost>(name, this)) return found;
         if (void* found = Offer<ArtworkHost>(name, this)) return found;
         if (void* found = Offer<LibraryHost>(name, this)) return found;
+        if (void* found = Offer<PlaylistHost>(name, this)) return found;
+        if (void* found = Offer<OpenFileHost>(name, this)) return found;
         if (void* found = Offer<LoopHost>(name, this)) return found;
         return FakeHost::QueryCapability(name);
     }

@@ -65,6 +65,15 @@ std::string SongLibraryItemId(uint64_t database, uint64_t song) {
     return "DBID:" + Hex(database) + "-PID:" + Hex(song) + "-PPID:0x0-PIPID:0x0-IKIND:eSong";
 }
 
+std::string PlaylistLibraryItemId(uint64_t database, uint64_t playlist) {
+    return "DBID:" + Hex(database) + "-PID:" + Hex(playlist) + "-PPID:0x0-PIPID:0x0-IKIND:ePlaylist";
+}
+
+std::string EntryLibraryItemId(uint64_t database, uint64_t playlist, uint64_t song, uint64_t entry) {
+    return "DBID:" + Hex(database) + "-PID:" + Hex(song) + "-PPID:" + Hex(playlist) + "-PIPID:" + Hex(entry) +
+           "-IKIND:eSong";
+}
+
 std::string SongDescriptorJson(uint64_t database, uint64_t song) {
     return R"([{"kind":"song","identifiers":{"libraryItemID":")" + SongLibraryItemId(database, song) + R"("}}])";
 }

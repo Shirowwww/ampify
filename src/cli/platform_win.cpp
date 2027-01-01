@@ -23,6 +23,7 @@
 #include "../core/kit/kit_layout.hpp"
 #include "../win/system/background.hpp"
 #include "../win/system/package.hpp"
+#include "../win/system/spotify_control.hpp"
 #include "../win/system/win_common.hpp"
 #include "platform.hpp"
 
@@ -402,6 +403,8 @@ std::optional<std::pair<int, int>> CudaCapability(const std::filesystem::path& c
     if (!read || major <= 0) return std::nullopt;
     return std::pair{major, minor};
 }
+
+void GuardSpotify(unsigned long process) { win::GuardSpotify(process); }
 
 bool ReadSingLive(audio::SingRequest& request, audio::SingStatus& status) {
     const std::wstring name = L"Local\\Ampify.Audio." + std::to_wstring(audio::SharedAudio::kLayout);

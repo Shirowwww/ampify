@@ -45,12 +45,13 @@ const char kHttp[] = R"AMPIFYJS(
     return JSON.parse(answer.text);
   });
 
+  // Every answer is { status, text }. With options.binary, text holds one character per byte (0 to 255) instead of reading
+  // the bytes as UTF-8. An answer that leads to another host is not followed: status 0, and its address in `location`, for an
+  // element that declares that host too.
   Ampify.http = {
     get(url, options = {}) {
       const headers = headersOf(options);
-      return dispatch.request(() => (Object.keys(headers).length === 0
-        ? native.httpGet(text(url))
-        : native.httpGet(text(url), JSON.stringify(headers))));
+      return dispatch.request(() => native.httpGet(text(url), JSON.stringify(headers), Boolean(options && options.binary)));
     },
     // body: a string (sent as a form, application/x-www-form-urlencoded, unless headers say otherwise) or an
     // object (sent as JSON).
@@ -65,7 +66,7 @@ const char kHttp[] = R"AMPIFYJS(
           if (!headers["content-type"]) headers["content-type"] = "application/json";
         }
         if (!headers["content-type"]) headers["content-type"] = "application/x-www-form-urlencoded";
-        return native.httpPost(text(url), payload, JSON.stringify(headers));
+        return native.httpPost(text(url), payload, JSON.stringify(headers), Boolean(options && options.binary));
       });
     },
     // PUT, PATCH and DELETE, under the rules of post (del is Spicetify's name; delete is a word of JavaScript).
@@ -104,7 +105,8 @@ const char kHttp[] = R"AMPIFYJS(
     const resolve = httpRequests.get(answer.id);
     if (!resolve) return;
     httpRequests.delete(answer.id);
-    resolve({ status: answer.status, text: answer.text });
+    const { status, text: content, location } = answer;
+    resolve(location ? { status, text: content, location } : { status, text: content });
   };
 )AMPIFYJS";
 

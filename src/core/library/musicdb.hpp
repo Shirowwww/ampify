@@ -1,6 +1,6 @@
 #pragma once
 
-// The track list of Apple Music's library file, Library.musicdb, with the listening statistics Apple keeps there. The
+// The tracks and playlists of Apple Music's library file, Library.musicdb, with the listening statistics Apple keeps there. The
 // format is the one of Music.app on macOS, which Apple does not document; the layout read here, checked on a real
 // Windows library (Apple Music 1.7.0.155), is the one read below. The file is untrusted
 // input: every size is bounded, and a damaged or unknown file gives an error, never a partial read.
@@ -26,6 +26,7 @@ struct LibraryTrack {
     uint32_t trackNumber = 0;  // 0 when the file does not say
     uint32_t discNumber = 0;   // 0 when the file does not say
     uint64_t albumId = 0;      // the persistent id of the track's album, 0 for none
+    uint64_t catalogId = 0;    // Apple's id for the song in its catalog, 0 for one's own files
     uint32_t playCount = 0;
     uint32_t skipCount = 0;
     int64_t lastPlayedMs = 0;  // Unix time in milliseconds; 0 when never played
@@ -33,8 +34,22 @@ struct LibraryTrack {
     uint32_t durationMs = 0;   // 0 when the file does not say
 };
 
+struct PlaylistEntry {
+    uint64_t entryId = 0;  // names this place in the playlist, for a song may be there twice
+    uint64_t trackId = 0;  // the persistent id of the song
+};
+
+// A playlist the user made or added. Apple's own lists ("Music", "Genius"...) and the smart playlists are left out.
+struct LibraryPlaylist {
+    uint64_t persistentId = 0;
+    std::string name;
+    std::vector<PlaylistEntry> entries;  // in the order of the playlist
+};
+
 struct MusicDbResult {
     std::vector<LibraryTrack> tracks;
+    std::vector<LibraryPlaylist> playlists;
+    std::string playlistsError;  // empty when they were read: the tracks do not depend on it
     std::string error;  // empty when the file was read
 };
 
@@ -43,6 +58,7 @@ struct MusicDbResult {
 inline constexpr size_t kMaxMusicDbFileBytes = 160u << 20;
 inline constexpr size_t kMaxMusicDbPlainBytes = 512u << 20;
 inline constexpr size_t kMaxLibraryTracks = 200000;
+inline constexpr size_t kMaxLibraryPlaylists = 20000;
 inline constexpr size_t kMaxLibraryTextBytes = 4096;  // a longer title, artist or album is cut
 
 // Reads the whole file at `file`.

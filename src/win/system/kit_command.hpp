@@ -19,9 +19,15 @@ namespace ampify::win {
 // elements.
 inline constexpr std::size_t kMaxOutputBytes = std::size_t{8} << 20;
 
+// The folder of the program or DLL this code is in: for the kernel, where Ampify puts ampify.exe.
+std::filesystem::path KernelFolder();
+
 // Reads a command's pipe (a HANDLE) to the end whatever the size, so the command never blocks on a full pipe.
 // `complete` is false when the text was cut at kMaxOutputBytes.
 std::string ReadCommandOutput(void* pipe, bool& complete);
+
+// What a program that has ended left in `pipe`, without waiting for more: a program it started may hold the pipe open.
+std::string ReadWaitingOutput(void* pipe);
 
 // Starts a program with no window and these standard handles (HANDLEs), the only ones it inherits: the Marketplace runs
 // several commands at once, and one that also held another's pipe kept that one from ending. Returns the process, which

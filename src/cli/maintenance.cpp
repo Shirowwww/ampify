@@ -2,6 +2,7 @@
 // folder in the file manager (config --dir), and the one-line notice about a new kit release (check_kit_update).
 
 #include <algorithm>
+#include <charconv>
 #include <chrono>
 #include <cstdint>
 #include <iterator>
@@ -502,6 +503,17 @@ bool VersionListGained(Context& ctx, const std::string& version) {
 }
 
 }  // namespace
+
+// The kernel starts it while it holds Spotify silent: no one types this, and it says nothing.
+int CmdSpotifyGuard(Context& ctx) {
+    const std::vector<std::string>& args = ctx.options.positional;
+    unsigned long process = 0;
+    const std::string id = args.size() == 2 ? args[1] : "";
+    const auto [end, error] = std::from_chars(id.data(), id.data() + id.size(), process);
+    if (id.empty() || error != std::errc() || end != id.data() + id.size()) return Usage(ctx, "spotify-guard needs a process id");
+    platform::GuardSpotify(process);
+    return 0;
+}
 
 int CmdNotice(Context& ctx) {
     const std::vector<std::string>& args = ctx.options.positional;

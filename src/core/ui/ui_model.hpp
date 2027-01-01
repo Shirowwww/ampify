@@ -216,6 +216,10 @@ public:
     void RequestGoTo(GoToTarget target);
     std::pair<std::uint64_t, GoToTarget> GoToRequest() const;
 
+    // Ampify.playlists.open: one more request each time, and the persistent id of the last playlist asked for.
+    void RequestPlaylistPage(std::uint64_t playlist);
+    std::pair<std::uint64_t, std::uint64_t> PlaylistPageRequest() const;
+
     // What the element asks of the mini player's window (Ampify.ui.miniPlayer.set): the opacity is brought within
     // [kMiniOpacityMin, 1] (NaN gives 1), and an animated cover that IsMotionArtworkAddress refuses is dropped. Asking
     // nothing (opacity 1, no star, no animated cover) takes the element's request away. The last element to ask is
@@ -286,6 +290,8 @@ private:
     MiniPlayerAction m_miniAction = MiniPlayerAction::Toggle;
     std::uint64_t m_goToRequests = 0;
     GoToTarget m_goToTarget = GoToTarget::Album;
+    std::uint64_t m_playlistRequests = 0;
+    std::uint64_t m_playlistAsked = 0;
     std::vector<UiMiniPlayer> m_miniPlayers;  // one per element, the last asked at the end
     std::uint64_t m_miniPlayerSerial = 0;
     std::vector<UiAnimatedCover> m_animatedCovers;  // one per element, the last asked at the end

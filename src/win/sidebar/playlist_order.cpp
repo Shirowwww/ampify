@@ -10,10 +10,13 @@
 #endif
 #include "../xaml/xaml_chrome.hpp"
 
+#include "../../core/library/album_tracks.hpp"
 #include "../../core/player/amp_abi.hpp"
 #include "../../core/ui/ui_watchdog.hpp"
 #include "../../core/ui/user_order.hpp"
 #include "../xaml/tree_search.hpp"
+#include "../player/amp_item.hpp"
+#include "../player/amp_player.hpp"
 #include "../../core/ui/apple_names.hpp"
 
 #include <winrt/Windows.Foundation.h>
@@ -24,6 +27,7 @@
 #include <winrt/Microsoft.UI.Xaml.Media.h>
 
 #include <mutex>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -97,6 +101,29 @@ std::vector<std::string> NamesOf(const Items& items) {
     return names;
 }
 
+// The persistent id of the playlist `item` stands for, 0 for anything else.
+std::uint64_t PlaylistOf(const IInspectable& item) {
+    if (!item) return 0;
+    rt::Ref model(winrt::detach_abi(item.as<winrt::Windows::Foundation::IUnknown>()));
+    const std::optional<LibraryItemId> id = ParseLibraryItemId(DescriptorIdentifier(ContentDescriptorOf(model)));
+    return id ? id->persistent : 0;
+}
+
+// What Apple runs for a click on an entry of its sidebar, empty when `group` is not in one Ampify knows.
+rt::Ref SidebarModelOf(const controls::NavigationViewItem& group) {
+    const GUID sidebar = rt::GuidOf(amp::kIidSidebar);
+    for (xaml::DependencyObject parent = group; parent; parent = media::VisualTreeHelper::GetParent(parent)) {
+        rt::Ref element(winrt::detach_abi(parent.as<winrt::Windows::Foundation::IUnknown>()));
+        rt::Ref view, object, model;
+        if (!rt::Query(element, sidebar, view)) continue;
+        if (SUCCEEDED(rt::CallSlot(view, amp::kSidebarViewModel, object.Put())) && object) {
+            rt::Query(object, rt::GuidOf(amp::kIidSidebarViewModel), model);
+        }
+        return model;
+    }
+    return {};
+}
+
 controls::NavigationViewItem FindGroup() {
     ampify::ActivityScope activity("playlists group search");
     xaml::Window window = AppWindowOf(WindowRole::Main);
@@ -159,6 +186,22 @@ std::vector<std::string> ApplePlaylistOrder() noexcept {
     } catch (...) {
         return {};
     }
+}
+
+bool OpenPlaylistPage(std::uint64_t playlist) noexcept {
+    try {
+        State& state = TheState();
+        Items items = playlist ? AppleList(state) : nullptr;
+        rt::Ref sidebar = items ? SidebarModelOf(state.group.get()) : rt::Ref();
+        if (!sidebar) return false;
+        for (const IInspectable& item : items) {
+            if (PlaylistOf(item) != playlist) continue;
+            return SUCCEEDED(rt::CallSlot(sidebar, amp::kSidebarViewModelItemInvoked, winrt::get_abi(item)));
+        }
+    } catch (...) {
+        // Nothing may escape into Apple Music's XAML frame; the sidebar may be between two lists.
+    }
+    return false;
 }
 
 void SetPlaylistOrder(std::vector<std::string> keys) noexcept {

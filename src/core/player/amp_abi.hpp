@@ -151,6 +151,14 @@ inline constexpr int kNowPlayingControlViewModel = 10;
 inline constexpr char kIidNowPlayingViewModel[] = "8F9C9348-3F61-5F38-8A37-D8FD4E71EAEE";
 inline constexpr int kNowPlayingViewModelGoToItemAction = 10;
 
+// The view around the sidebar (Sidebar#MainSidebar) gives its view model with get_ViewModel; the model's ItemInvoked(Object
+// entry) is what Apple runs for a click on an entry: it opens the entry's page. Read from AMP.UI.Views.winmd and
+// AMP.Services.winmd 1.1795; 1.1792 has the view under another identifier.
+inline constexpr char kIidSidebar[] = "87A47D26-1D4C-5B2E-86A6-A4D367129B09";
+inline constexpr int kSidebarViewModel = 29;
+inline constexpr char kIidSidebarViewModel[] = "F596C583-6A04-5D46-AA86-18C590573AEE";
+inline constexpr int kSidebarViewModelItemInvoked = 22;
+
 // The play queue, in AMP.Services.winmd 1.1792 (GuidAttribute values; a run-time probe found the first two in Apple
 // Music 1.1792). A section of PlayQueue.Sections is a PlayQueueSection that holds its entries
 // (IComponentModelContainer); an entry is a PlayQueueItem, titled (ITitledComponent) and backed by a ContentDescriptor
@@ -469,6 +477,7 @@ inline constexpr SlotEvidence kSlotEvidence[] = {
     {"AMP.UI.Controls.IImmersionLockup", "put_Animated", slot::kImmersionLockupPutAnimated},
     {"AMP.UI.Views.INowPlayingControl", "get_ViewModel", kNowPlayingControlViewModel},
     {"AMP.Services.CommonModels.INowPlayingViewModel", "get_GoToNowPlayingItemAction", kNowPlayingViewModelGoToItemAction},
+    {"AMP.Services.CommonModels.ISidebarViewModel", "ItemInvoked", kSidebarViewModelItemInvoked},
     {"AMP.UI.Controls.IVolumeControl", "get_Level", kVolumeControlGetLevel},
     {"AMP.UI.Controls.IVolumeControl", "put_Level", kVolumeControlPutLevel},
     {"AMP.UI.Views.IArtworkImage", "get_Artwork", kArtworkImageGetArtwork},
@@ -517,6 +526,7 @@ inline constexpr VersionedSlotEvidence kVersionedSlotEvidence[] = {
     {"1.1795", "AMP.UI.Views.IUIBrokerStatics", "GlobalDispatchActionAsync", kUiBrokerLayouts[0].globalDispatchAction},
     {"1.1795", "AMP.UI.Views.IUIBrokerStatics", "GetImageSource", kUiBrokerLayouts[0].getImageSource},
     {"1.1795", "AMP.UI.Views.IKaraokeLyricsView", "get_ViewModel", kKaraokeLyricsViewLayouts[0].viewModel},
+    {"1.1795", "AMP.UI.Views.ISidebar", "get_ViewModel", kSidebarViewModel},
     {"1.1792", "AMP.Services.IPlayer", "PlayAsync", kPlayerLayouts[1].playAsync},
     {"1.1792", "AMP.Services.IPlayer", "PauseAsync", kPlayerLayouts[1].pauseAsync},
     {"1.1792", "AMP.Services.IPlayer", "SkipPreviousAsync", kPlayerLayouts[1].skipPreviousAsync},

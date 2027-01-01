@@ -1,5 +1,5 @@
 // The output files: the only writes an element can make, in <kit>\output\<id>\ (src/core/kit/output_files.*), through
-// Ampify.fs.writeText and the permission fs.output.
+// Ampify.fs.writeText and the permission fs.output. And the file the user picks (Ampify.fs.openText, fs.open).
 
 #include <filesystem>
 #include <fstream>
@@ -8,6 +8,8 @@
 
 #include "../../src/core/extensions/manifest.hpp"
 #include "../../src/core/kit/output_files.hpp"
+#include "../../src/core/natives/fs.hpp"
+#include "../pump.hpp"
 #include "../service_host.hpp"
 #include "../support.hpp"
 #include "../test.hpp"
@@ -75,4 +77,31 @@ TEST_CASE(FsModule_WritesOnlyInTheElementFolder) {
     CHECK(f.Logged("path TypeError"));
     CHECK(f.Logged("size RangeError"));
     CHECK(ReadText(f.host.outputRoot / "fs-demo" / "now-playing.txt") == "Title - Artist");
+}
+
+TEST_CASE(OpenedFiles_ReadAsTheTextTheyHold) {
+    CHECK(ampify::TextOfFile("\xEF\xBB\xBFtitle") == "title");
+    CHECK(ampify::TextOfFile("Beyonc\xC3\xA9") == "Beyonc\xC3\xA9");
+    CHECK(ampify::TextOfFile(std::string("\xFF\xFE" "B\0\xE9\0", 6)) == "B\xC3\xA9");
+    CHECK(ampify::TextOfFile("Beyonc\xE9 \x96 \x93Halo\x94") == "Beyonc\xC3\xA9 \xE2\x80\x93 \xE2\x80\x9CHalo\xE2\x80\x9D");
+    CHECK(ampify::TextOfFile("").empty());
+}
+
+TEST_CASE(FsModule_OpensTheFileTheUserPicks) {
+    ampify::test::ServiceFixture<> f;
+    const auto says = [&](const std::string& id, const std::string& script, const std::string& expected,
+                          const std::string& permissions = R"("fs.open")") {
+        auto element = f.Make(id, script, permissions);
+        return element->Start() && ampify::test::PumpUntil(*element, [&] { return f.Logged(expected); });
+    };
+    const std::string open = R"(Ampify.fs.openText({ types: ["csv", "json"] })
+        .then((file) => Ampify.log("got " + (file && file.name + "=" + file.text)), (e) => Ampify.log("failed " + e.message));)";
+    CHECK(says("closed", open, "got null"));
+    CHECK(f.host.askedTypes == std::vector<std::string>({"csv", "json"}));
+    f.host.pickedFile = {"liked.csv", "\xEF\xBB\xBFTrack,Artist"};
+    CHECK(says("picked", open, "got liked.csv=Track,Artist"));
+    f.host.openError = "the file could not be read";
+    CHECK(says("unreadable", open, "failed fs.openText: the file could not be read"));
+    CHECK(says("wrong", R"(Ampify.fs.openText({ types: ["../x"] }).catch((e) => Ampify.log("wrong " + e.name));)", "wrong TypeError"));
+    CHECK(says("denied", R"(Ampify.fs.openText().catch((e) => Ampify.log("denied " + e.name));)", "denied PermissionDenied", ""));
 }
