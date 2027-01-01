@@ -64,6 +64,7 @@ list(APPEND AMPIFY_TESTS_SOURCES
     tests/kit/watch_tests.cpp
     tests/kit/kit_tests.cpp
     tests/extensions/api_module_tests.cpp
+    tests/extensions/image_source_tests.cpp
     tests/extensions/api_extras_tests.cpp
     tests/cli/parity_tests.cpp
     tests/ui/ui_watchdog_tests.cpp

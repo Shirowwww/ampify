@@ -49,6 +49,9 @@ inline constexpr std::string_view kNetworkPermissionPrefix = "network:";
 // The row of a fixed permission, or null (a network:<host> permission has none).
 const PermissionInfo* FindPermission(std::string_view name);
 
+// A host name in lowercase: letters, digits, dots and hyphens only.
+bool IsHostName(std::string_view host);
+
 // A name of kPermissions, or network:<host> with a lowercase host name.
 bool IsKnownPermission(std::string_view permission);
 

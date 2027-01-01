@@ -93,7 +93,7 @@ No permission is needed for `Ampify.log`, `onStop`, `config`, `uri`, `locale`, `
 | `ui.keyboard` | Shortcuts | Preview |
 | `ui.tray` | Entries in the notification-area icon's menu (setting `tray.enabled`) | Preview |
 | `clipboard.write`, `clipboard.read` | Copy text and pictures, paste text | Preview |
-| `network:<host>` | `Ampify.http` to that host, over https | Stable |
+| `network:<host>` | `Ampify.http` to that host, and its pictures in an `image`, over https | Stable |
 | `ipc.discord` | Discord presence (setting `discord.enabled`) | Preview |
 | `midi.input` | A MIDI controller (setting `midi.enabled`) | Preview |
 | `airplay.control` | `Ampify.airplay`: HomePods and Apple TVs | Preview |

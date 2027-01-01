@@ -6,8 +6,6 @@
 
 namespace ampify {
 
-namespace {
-
 bool IsHostName(std::string_view host) {
     constexpr size_t kMaxHost = 253;
     if (host.empty() || host.size() > kMaxHost) return false;
@@ -15,8 +13,6 @@ bool IsHostName(std::string_view host) {
         return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '.' || c == '-';
     });
 }
-
-}  // namespace
 
 const PermissionInfo* FindPermission(std::string_view name) {
     for (const PermissionInfo& permission : kPermissions) {

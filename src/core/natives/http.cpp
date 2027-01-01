@@ -19,6 +19,7 @@
 #include "../base/base64.hpp"
 #include "../base/form_data.hpp"
 #include "../extensions/image_host.hpp"
+#include "../extensions/permissions.hpp"
 #include "../base/json.hpp"
 #include "../base/text_util.hpp"
 #include "http.hpp"
@@ -29,7 +30,8 @@ static constexpr std::string_view kHttps = "https://";
 
 bool IsArtworkAddress(const std::string& url) {
     const std::string host = HttpsHost(url);
-    return host == "mzstatic.com" || host.ends_with(".mzstatic.com");
+    // A plain name only: "evil.com\.mzstatic.com" ends with Apple's, but Windows reads its host as evil.com.
+    return IsHostName(host) && (host == "mzstatic.com" || host.ends_with(".mzstatic.com"));
 }
 
 std::string HttpsHost(const std::string& url) {

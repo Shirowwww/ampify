@@ -27,5 +27,6 @@ list(APPEND AMPIFY_CORE_SOURCES
     src/core/natives/http.cpp
     src/core/natives/timers.cpp
     src/core/natives/ui.cpp
+    src/core/natives/image_source.cpp
     src/core/prelude/kit.cpp
     src/core/natives/kit.cpp)

@@ -20,6 +20,16 @@
 #include "../library/album_tracks.hpp"
 #include "../library/musicdb.hpp"
 
+namespace ampify {
+
+bool IsLibraryArtwork(Host& host, const std::string& address) {
+    LibraryHost* library = host.Capability<LibraryHost>();
+    if (!library || address.empty()) return false;
+    return Utf8ToPath(address).parent_path() == library->LibraryFile().parent_path() / "artwork";
+}
+
+}  // namespace ampify
+
 namespace ampify::natives {
 
 namespace {

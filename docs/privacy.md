@@ -58,7 +58,8 @@ session key on your PC. You can revoke it in your Last.fm settings.
 **New releases, Listening stats, Play history and Animated cover** ask Apple's catalog about artists, albums or songs.
 
 Extensions by other authors can have their own rules. Each one names the servers it exchanges data with, the Marketplace
-shows them before you install it, and Ampify refuses the others. The pictures it displays can come from any website.
+shows them before you install it, and Ampify refuses the others. Since 2.0.3, the pictures it displays can only come from
+Apple, from those servers or from your PC.
 
 ## Turn it off or delete it
 

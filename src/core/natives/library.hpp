@@ -4,7 +4,10 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <string>
 #include <string_view>
+
+#include "../extensions/host.hpp"
 
 namespace ampify {
 
@@ -17,5 +20,9 @@ struct LibraryHost {
     // The picture Apple Music keeps for the song `persistentId` of that library, empty when it has none. Any thread.
     virtual std::filesystem::path ArtworkFile(uint64_t persistentId) = 0;
 };
+
+// Whether `address` is a cover Ampify.library.artwork gave: a file of the folder Apple Music keeps them in, never one
+// from elsewhere. Any thread.
+bool IsLibraryArtwork(Host& host, const std::string& address);
 
 }  // namespace ampify

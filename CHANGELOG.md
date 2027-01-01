@@ -7,6 +7,9 @@
 - The list of all changes is easier to read: each one says what it is, with its details under it. Releases you skipped
   show their date.
 - `ampify report` says where Apple Music was each time it froze, to find freezes that come from Apple or from Windows.
+- An extension only shows pictures from Apple, from your PC and from the sites it declares. Any other address is left
+  empty: loading it could send out what the extension knows. Nothing in the Marketplace changes. If you write an
+  extension that shows pictures of another site, add `network:<host>` to its permissions.
 
 ## 2.0.2 (2027-01-01)
 

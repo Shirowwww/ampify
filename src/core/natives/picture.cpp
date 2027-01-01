@@ -23,13 +23,6 @@ namespace {
 
 constexpr int kHttpOk = 200;
 
-// A cover Ampify.library.artwork gave: a file of the folder Apple Music keeps them in, never one from elsewhere.
-bool IsLibraryArtwork(Host& host, const std::string& address) {
-    LibraryHost* library = host.Capability<LibraryHost>();
-    if (!library || address.empty()) return false;
-    return Utf8ToPath(address).parent_path() == library->LibraryFile().parent_path() / "artwork";
-}
-
 // The artworks of the last picture: another colour or shape of it draws them again.
 class ArtworkShelf {
 public:
