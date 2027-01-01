@@ -1,10 +1,9 @@
 #pragma once
 
-// What the panel shown after an update puts forward: up to eight things of the release, each with a short text, a
-// picture drawn from a few values, and a way to it. facts/whats_new.json holds them in every language and
+// What the panel shown after an update puts forward: up to eight things of the releases that came, each with a
+// short text, a picture drawn from a few values, and a way to it. facts/whats_new.json holds them in every language and
 // tools/whats_new.py checks it. The full list of changes stays the release's section of CHANGELOG.md. Portable.
 
-#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -47,8 +46,13 @@ struct ReleaseScreen {
 
 inline constexpr std::size_t kMostHighlights = 8;
 
-// The file's text in `language`, English where that one is missing. Nothing for a text that is not such a file or that
-// has no highlight: the panel then shows the list of changes alone.
-std::optional<ReleaseScreen> ParseReleaseScreen(std::string_view json, std::string_view language);
+// What to show a person who ran `previous` before `current`, in `language`, English where that one is missing: the
+// highlights of `current`, then those of the releases they skipped. None of them leaves the release's number, beside the
+// list of its changes.
+ReleaseScreen ReadReleaseScreen(std::string_view json, std::string_view language, std::string_view previous,
+                                std::string_view current);
+
+// The first release of the file, the newest; empty for a text that is not such a file.
+std::string NewestReleaseIn(std::string_view json);
 
 }  // namespace ampify

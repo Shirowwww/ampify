@@ -1,12 +1,19 @@
 # Changelog
 
+## Unreleased
+
+- Every update opens the illustrated screen of its changes. The small ones, 2.0.2 included, still showed the older panel. It
+  also comes back at the next start when Apple Music closed before showing it.
+- The list of all changes is easier to read: each one says what it is, with its details under it. Releases you skipped
+  show their date.
+
 ## 2.0.2 (2027-01-01)
 
 Gives graphics memory back when you minimize Apple Music, and brings missing animated covers to Discord.
 
-- Apple Music no longer keeps a little more of the graphics card's memory each time its window is minimized or covered,
-  then shown again. Some moving artworks, a little shorter than they say, also still filled it slowly. It happened
-  without Ampify too.
+- Minimizing Apple Music no longer fills the graphics card's memory. It kept a little more each time its window was
+  minimized or covered, then shown again. Some moving artworks, a little shorter than they say, also still filled it
+  slowly. It happened without Ampify too.
 - Discord presence 1.2.8 shows the animated covers that were missing on some albums, such as folklore and Short n' Sweet
   (#47): the free host now takes 2 MB at most, so a heavy one is made lighter. It also keeps them two weeks at most, so
   they are sent again before it deletes them.

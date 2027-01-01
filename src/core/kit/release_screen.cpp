@@ -2,9 +2,11 @@
 
 #include <array>
 #include <charconv>
+#include <optional>
 #include <utility>
 
 #include "../base/json.hpp"
+#include "whats_new.hpp"
 
 namespace ampify {
 
@@ -59,24 +61,41 @@ ReleaseTarget TargetOf(const Json* value) {
     return *name == "settings" ? ReleaseTarget::Settings : ReleaseTarget::None;
 }
 
-}  // namespace
+const Json::Array* ListIn(const Json& object, std::string_view key) {
+    const Json* list = object.Find(key);
+    return list ? list->AsArray() : nullptr;
+}
 
-std::optional<ReleaseScreen> ParseReleaseScreen(std::string_view json, std::string_view language) {
-    std::optional<Json> file = Json::Parse(json);
-    if (!file) return std::nullopt;
-    const Json* list = file->Find("highlights");
-    const Json::Array* items = list ? list->AsArray() : nullptr;
-    if (!items) return std::nullopt;
-    ReleaseScreen screen;
-    screen.version = TextIn(file->Find("version"), language);
+void AddHighlights(ReleaseScreen& screen, const Json& release, std::string_view language) {
+    const Json::Array* items = ListIn(release, "highlights");
+    if (!items) return;
     for (const Json& item : *items) {
-        if (screen.highlights.size() == kMostHighlights) break;
+        if (screen.highlights.size() == kMostHighlights) return;
         ReleaseHighlight highlight{TextIn(item.Find("title"), language), TextIn(item.Find("text"), language),
                                    SceneOf(item.Find("scene"), language), TargetOf(item.Find("opens"))};
         if (!highlight.title.empty()) screen.highlights.push_back(std::move(highlight));
     }
-    if (screen.version.empty() || screen.highlights.empty()) return std::nullopt;
+}
+
+}  // namespace
+
+ReleaseScreen ReadReleaseScreen(std::string_view json, std::string_view language, std::string_view previous,
+                                std::string_view current) {
+    ReleaseScreen screen{std::string(current), {}};
+    std::optional<Json> file = Json::Parse(json);
+    const Json::Array* releases = file ? ListIn(*file, "releases") : nullptr;
+    if (!releases) return screen;
+    for (const Json& release : *releases) {
+        const std::string version = TextIn(release.Find("version"), language);
+        if (version == current || IsNewSince(version, previous, current)) AddHighlights(screen, release, language);
+    }
     return screen;
+}
+
+std::string NewestReleaseIn(std::string_view json) {
+    std::optional<Json> file = Json::Parse(json);
+    const Json::Array* releases = file ? ListIn(*file, "releases") : nullptr;
+    return releases && !releases->empty() ? TextIn(releases->front().Find("version"), "en") : std::string();
 }
 
 }  // namespace ampify

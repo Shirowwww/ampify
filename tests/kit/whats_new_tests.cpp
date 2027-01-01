@@ -61,6 +61,18 @@ TEST_CASE(ALaterStartOfTheSameReleaseChangesNothing) {
     CHECK(state.GetString(ampify::kPreviousVersionKey, "") == "1.6.10");
 }
 
+TEST_CASE(ThePanelStaysDueAtEachStartUntilItWasShown) {
+    Settings state = StateWith({{ampify::kRanVersionKey, "1.6.10"}, {ampify::kNotesShownKey, "1.6.10"}});
+
+    ampify::NoteReleaseStart(state, "1.7.0");
+    CHECK(ampify::ReleaseNotesDue(state, "1.7.0"));
+    ampify::NoteReleaseStart(state, "1.7.0");  // Apple Music had closed before its window came
+    CHECK(ampify::ReleaseNotesDue(state, "1.7.0"));
+
+    ampify::MarkReleaseNotesShown(state, "1.7.0");
+    CHECK(!ampify::ReleaseNotesDue(state, "1.7.0"));
+}
+
 TEST_CASE(ThePanelShowsOncePerReleaseAndNeverAfterADowngrade) {
     Settings shown = StateWith({{ampify::kPreviousVersionKey, "1.6.10"}, {ampify::kNotesShownKey, "1.7.0"}});
     Settings older = StateWith({{ampify::kPreviousVersionKey, "1.8.0"}});
@@ -119,6 +131,31 @@ TEST_CASE(AChangelogSectionReadsAsHeadingsParagraphsAndItems) {
     CHECK(blocks[2].kind == NoteBlock::Kind::Bullet);
     CHECK(blocks[2].text == "AutoMix: on some PCs, the second player slid away (#15).");
     CHECK(blocks[3].text == "See the guide first.");
+}
+
+TEST_CASE(AListItemReadsAsWhatItSaysFirstThenItsDetails) {
+    auto parts = [](std::string item) {
+        const std::vector<NoteBlock> blocks = ampify::ParseReleaseNotes("- " + item);
+        return blocks.size() == 1 ? blocks[0].lead + "|" + blocks[0].rest : std::string("not one block");
+    };
+
+    CHECK(parts("Resets can be undone.") == "Resets can be undone|");
+    CHECK(parts("It is faster. It was slow\n  before. Twice.") == "It is faster|It was slow before. Twice.");
+    CHECK(parts("AutoMix: on some PCs, it slid (#15).") == "AutoMix|On some PCs, it slid.");
+    CHECK(parts("Covers move (#8, #9): a heavy one is lighter.") == "Covers move|A heavy one is lighter.");
+    CHECK(parts("Use `content: fluid(...)` anywhere. Its **options** follow.") ==
+          "Use `content: fluid(...)` anywhere|Its options follow.");
+    CHECK(parts("The pack (new: two sounds. Three later) is out. Try it.") == "The pack (new: two sounds. Three later) is out|Try it.");
+    CHECK(parts("Works with vs. without it.") == "Works with vs. without it|");
+    CHECK(parts("An item (#nothing) stays.") == "An item (#nothing) stays|");
+}
+
+TEST_CASE(AReleaseHeadingReadsAsItsVersionAndItsDate) {
+    std::vector<NoteBlock> blocks = ampify::ParseReleaseNotes("## 1.9.9 (2026-12-29)\n\n- Nine.\n\n## 1.9.8\n\n- Eight.\n");
+
+    REQUIRE(blocks.size() == 4);
+    CHECK(blocks[0].lead == "1.9.9" && blocks[0].rest == "2026-12-29");
+    CHECK(blocks[2].lead == "1.9.8" && blocks[2].rest.empty());
 }
 
 TEST_CASE(TheNotesCoverEveryReleaseSkipped) {

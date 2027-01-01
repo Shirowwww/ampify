@@ -654,9 +654,9 @@ void WatchSettingsEntry(UiService::Shared& shared, const std::shared_ptr<WindowC
 // ui_service_whats_new.cpp
 // The changes since the release the person ran before, from the changelog built in (core/kit/whats_new.hpp).
 std::string_view ReleaseNotesOf(const std::filesystem::path& kit);
-// The highlights: the ones tried from the Ampify folder, else those built in. Nothing when there are none, or when they
-// are those of an earlier release the person already had.
-std::optional<ReleaseScreen> ReleaseScreenOf(const std::filesystem::path& kit);
+// The highlights of this release and of those the person skipped: the ones tried from the Ampify folder, else those
+// built in.
+ReleaseScreen ReleaseScreenOf(const std::filesystem::path& kit);
 // ui_service_welcome.cpp: the choice of a look at the first start.
 controls::ContentDialog MakeWelcomeDialog(UiService::Shared& shared, const std::string& name, const xaml::XamlRoot& window);
 controls::ContentDialog MakeWhatsNewDialog(UiService::Shared& shared, ReleaseScreen screen, const std::string& name,

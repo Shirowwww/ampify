@@ -33,6 +33,7 @@ bool NoteReleaseStart(Settings& state, std::string_view current);
 
 // True when the panel of the changes is due: an update from an older release, not yet shown.
 bool ReleaseNotesDue(const Settings& state, std::string_view current);
+void MarkReleaseNotesShown(Settings& state, std::string_view current);
 
 // True when something that came in `since` is new to a person who ran `previous` before `current`. Never after a
 // fresh install (empty previous) nor for an empty since.
@@ -53,6 +54,9 @@ struct NoteBlock {
     enum class Kind { Release, Heading, Paragraph, Bullet };
     Kind kind = Kind::Paragraph;
     std::string text;
+    // The same in two parts, for a page that sets one off: a release's version and its date ("2026-12-30"), or what a list
+    // item says first and its details, without issue numbers, `code` still between its marks.
+    std::string lead{}, rest{};
 };
 std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown);
 

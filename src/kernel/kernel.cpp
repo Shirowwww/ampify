@@ -92,9 +92,9 @@ bool ServiceReloadRequests(const std::filesystem::path& kit, ampify::ReloadWatch
 HINSTANCE g_module = nullptr;  // passed to the interface-thread facade
 
 #if defined(AMPIFY_WITH_XAML)
-// Records the release run before this one (state.txt) and, at the first start after an update, opens the panel of the
-// changes since then once, or the choice of a look at the first start of all; the interface shows it as soon as the
-// window is there (core/kit/whats_new.hpp).
+// Records the release run before this one (state.txt) and, after an update, opens the panel of the changes since then, or
+// the choice of a look at the first start of all; the interface shows it as soon as the window is there
+// (core/kit/whats_new.hpp) and records the panel then: a start that ends before leaves it to the next one.
 void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, ampify::UiModel& model) {
     bool due = false;
     bool welcome = false;
@@ -105,7 +105,6 @@ void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, amp
         ampify::NoteReleaseStart(state, ampify::kKitVersion);
         previous = state.GetString(ampify::kPreviousVersionKey, "");
         due = ampify::ReleaseNotesDue(state, ampify::kKitVersion) && !ampify::kReleaseNotes.empty();
-        if (due) state.Set(ampify::kNotesShownKey, std::string(ampify::kKitVersion));
         welcome = known && ampify::WelcomeDue(state, settings);
         if (welcome) state.Set(ampify::kWelcomeShownKey, "1");
     }, error);
@@ -115,7 +114,7 @@ void NoteRelease(ampify::Journal& journal, const std::filesystem::path& kit, amp
     }
     if (due && ampify::OpenReleaseNotes(model, ampify::kKitVersion, ampify::NotesSince(ampify::kReleaseNotes, previous))) {
         journal.Write("What's new: the changes from Ampify " + previous + " to " + std::string(ampify::kKitVersion) +
-                      " shown after the update");
+                      " are to be shown");
     }
     if (welcome) {
         ampify::OpenWelcome(model);

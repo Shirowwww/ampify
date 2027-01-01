@@ -43,11 +43,11 @@ bool Holds(const std::vector<std::string>& items, std::string_view item) {
 }
 
 // `code`, **bold** and [text](address) as their plain words.
-std::string PlainInline(std::string_view text) {
+std::string PlainInline(std::string_view text, bool keepCode = false) {
     std::string plain;
     for (std::size_t at = 0; at < text.size(); at++) {
         char c = text[at];
-        if (c == '`') continue;
+        if (c == '`' && !keepCode) continue;
         if (c == '*' && at + 1 < text.size() && text[at + 1] == '*') {
             at++;
             continue;
@@ -63,6 +63,54 @@ std::string PlainInline(std::string_view text) {
         plain += c;
     }
     return plain;
+}
+
+// " (#47)" and " (#8, #9)" say nothing outside GitHub.
+std::string WithoutIssues(std::string text) {
+    constexpr std::string_view kOpens = " (#";
+    for (std::size_t at = text.find(kOpens); at != std::string::npos; at = text.find(kOpens, at)) {
+        const std::size_t close = text.find_first_not_of("#0123456789, ", at + kOpens.size());
+        if (close != std::string::npos && text[close] == ')') text.erase(at, close + 1 - at);
+        else at += kOpens.size();
+    }
+    return text;
+}
+
+bool IsLower(char c) { return c >= 'a' && c <= 'z'; }
+
+// Where the first sentence of a list item ends, or what comes before its first colon: never inside `code` or parentheses,
+// nor after an abbreviation (a small letter follows).
+std::size_t LeadEnd(std::string_view item) {
+    bool code = false;
+    int depth = 0;
+    for (std::size_t at = 0; at + 1 < item.size(); at++) {
+        const char c = item[at];
+        if (c == '`') code = !code;
+        if (code) continue;
+        if (c == '(') depth++;
+        if (c == ')') depth--;
+        if (depth > 0 || item[at + 1] != ' ') continue;
+        const bool ends = (c == '.' || c == '!' || c == '?') && at + 2 < item.size() && !IsLower(item[at + 2]);
+        if (c == ':' || ends) return at + 1;
+    }
+    return item.size();
+}
+
+void SplitItem(NoteBlock& block, std::string_view item) {
+    const std::string plain = WithoutIssues(PlainInline(item, true));
+    const std::size_t end = LeadEnd(plain);
+    block.lead = plain.substr(0, end);
+    if (block.lead.ends_with('.') || block.lead.ends_with(':')) block.lead.pop_back();
+    block.rest = TrimSpace(std::string_view(plain).substr(end));
+    if (!block.rest.empty() && IsLower(block.rest[0])) block.rest[0] = static_cast<char>(block.rest[0] - 'a' + 'A');
+}
+
+// "2.0.1 (2026-12-30)"
+void SplitRelease(NoteBlock& block) {
+    const std::size_t open = block.text.find(" (");
+    block.lead = block.text.substr(0, open);
+    if (open == std::string::npos || !block.text.ends_with(')')) return;
+    block.rest = block.text.substr(open + 2, block.text.size() - open - 3);
 }
 
 }  // namespace
@@ -83,6 +131,8 @@ bool ReleaseNotesDue(const Settings& state, std::string_view current) {
     if (state.GetString(kNotesShownKey, "") == current) return false;
     return !previous.empty() && CompareDottedVersions(previous, current) < 0;
 }
+
+void MarkReleaseNotesShown(Settings& state, std::string_view current) { state.Set(kNotesShownKey, std::string(current)); }
 
 bool IsNewSince(std::string_view since, std::string_view previous, std::string_view current) {
     if (since.empty() || previous.empty()) return false;
@@ -117,6 +167,7 @@ std::string_view NotesSince(std::string_view changelog, std::string_view previou
 
 std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
     std::vector<NoteBlock> blocks;
+    std::string item;  // as written, the list item being read
     bool open = false;  // the last block takes the next line of text
     while (!markdown.empty()) {
         std::size_t end = markdown.find('\n');
@@ -126,15 +177,19 @@ std::vector<NoteBlock> ParseReleaseNotes(std::string_view markdown) {
             open = false;
         } else if (line.starts_with("## ")) {
             blocks.push_back({NoteBlock::Kind::Release, PlainInline(TrimSpace(line.substr(3)))});
+            SplitRelease(blocks.back());
             open = false;
         } else if (line.starts_with("### ")) {
             blocks.push_back({NoteBlock::Kind::Heading, PlainInline(TrimSpace(line.substr(4)))});
             open = false;
         } else if (line.starts_with("- ") || line.starts_with("* ")) {
-            blocks.push_back({NoteBlock::Kind::Bullet, PlainInline(TrimSpace(line.substr(2)))});
+            item = TrimSpace(line.substr(2));
+            blocks.push_back({NoteBlock::Kind::Bullet, PlainInline(item)});
+            SplitItem(blocks.back(), item);
             open = true;
         } else if (open) {
             blocks.back().text += " " + PlainInline(line);
+            if (blocks.back().kind == NoteBlock::Kind::Bullet) SplitItem(blocks.back(), item += " " + std::string(line));
         } else {
             blocks.push_back({NoteBlock::Kind::Paragraph, PlainInline(line)});
             open = true;

@@ -77,18 +77,14 @@ string(APPEND ampify_notes_header "#pragma once\n\n#include <string_view>\n\nnam
 string(APPEND ampify_notes_header "// The newest sections of CHANGELOG.md, this release's first; empty when it has none.\n")
 string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseNotes =\n${ampify_notes_pieces};\n")
 
-# The highlights (facts/whats_new.json, src/core/kit/release_screen.hpp): this release's, or those of an earlier one for
-# the people who skipped it.
+# The highlights of this release and of those before it, for the people who skipped them (facts/whats_new.json,
+# src/core/kit/release_screen.hpp).
 set(AMPIFY_SCREEN "${CMAKE_CURRENT_SOURCE_DIR}/facts/whats_new.json")
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${AMPIFY_SCREEN}")
 file(READ "${AMPIFY_SCREEN}" ampify_screen)
 string(REPLACE "\r" "" ampify_screen "${ampify_screen}")
-string(JSON ampify_screen_version GET "${ampify_screen}" version)
-if(ampify_screen_version VERSION_GREATER PROJECT_VERSION)
-    set(ampify_screen "")
-endif()
 ampify_notes_literals(ampify_screen_pieces "${ampify_screen}")
-string(APPEND ampify_notes_header "\n// facts/whats_new.json; empty when it is about a later release.\n")
+string(APPEND ampify_notes_header "\n// facts/whats_new.json.\n")
 string(APPEND ampify_notes_header "inline constexpr std::string_view kReleaseScreen =\n${ampify_screen_pieces};\n")
 string(APPEND ampify_notes_header "\n}  // namespace ampify\n")
 

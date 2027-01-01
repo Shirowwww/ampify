@@ -1,6 +1,6 @@
 // The panel of a release's changes (core/kit/release_screen.hpp): the release shown as an album, its cover moving on the
 // left and its highlights listed as tracks on the right, one open at a time and each with its own picture on the cover.
-// The list of every change is one click away. A release without highlights keeps the plain list (ui_service_pages.cpp).
+// The list of every change is one click away. A release without highlights shows that list beside its cover.
 
 #if defined(AMPIFY_WITH_XAML)
 
@@ -11,10 +11,12 @@
 #include <numbers>
 
 #include <winrt/Microsoft.UI.Composition.h>
+#include <winrt/Microsoft.UI.Xaml.Documents.h>
 #include <winrt/Microsoft.UI.Xaml.Hosting.h>
 #include <winrt/Microsoft.UI.Xaml.Media.Animation.h>
 #include <winrt/Windows.Foundation.Numerics.h>
 
+#include "../../core/base/locale_format.hpp"
 #include "../../core/base/text_util.hpp"
 #include "../../core/kit/kit_layout.hpp"
 #include "../../core/kit/release_screen.hpp"
@@ -33,6 +35,7 @@ namespace {
 
 namespace comp = winrt::Microsoft::UI::Composition;
 namespace animation = media::Animation;
+namespace documents = winrt::Microsoft::UI::Xaml::Documents;
 using winrt::Windows::Foundation::Numerics::float2;
 using winrt::Windows::Foundation::Numerics::float3;
 
@@ -271,17 +274,96 @@ controls::ScrollViewer Scrolling(const xaml::UIElement& content) {
     return scroller;
 }
 
+// --- every change ---
+
+constexpr double kItemIndent = 18;
+
+// Text whose `code` is in a fixed-width font.
+controls::TextBlock CodeText(const std::string& text, double size, std::uint16_t weight, bool dim) {
+    controls::TextBlock block = PanelText("", size, weight, dim);
+    bool code = false;
+    for (std::size_t from = 0; from <= text.size(); code = !code) {
+        const std::size_t mark = std::min(text.find('`', from), text.size());
+        documents::Run run;
+        run.Text(winrt::hstring(Wide(text.substr(from, mark - from))));
+        if (code) {
+            run.FontFamily(media::FontFamily(L"Cascadia Mono, Consolas"));
+            run.FontSize(size - 1);
+        }
+        block.Inlines().Append(run);
+        from = mark + 1;
+    }
+    return block;
+}
+
+// A release's number, and its day in the reader's language.
+xaml::FrameworkElement ReleaseHeading(const NoteBlock& block) {
+    controls::StackPanel line;
+    line.Orientation(controls::Orientation::Horizontal);
+    line.Spacing(10);
+    controls::TextBlock version = PanelText(block.lead, 22, 700, false);
+    automation::AutomationProperties::SetHeadingLevel(version, automation::Peers::AutomationHeadingLevel::Level2);
+    line.Children().Append(version);
+    int year = 0, month = 0, day = 0;
+    if (sscanf_s(block.rest.c_str(), "%d-%d-%d", &year, &month, &day) == 3) {
+        controls::TextBlock date = PanelText(i18n::DateText(i18n::Language(), year, month, day), 13, 400, true);
+        date.VerticalAlignment(xaml::VerticalAlignment::Bottom);
+        date.Margin(xaml::Thickness{0, 0, 0, 4});
+        line.Children().Append(date);
+    }
+    return line;
+}
+
+// A change: what it is, then its details under it, beside a dot of the accent.
+xaml::FrameworkElement ChangeRow(const NoteBlock& block) {
+    controls::Grid row = TwoColumns(kItemIndent);
+    if (auto dot = LoadXaml<controls::Border>(
+            L"<Border " + std::wstring(kXmlns) + L" Width='5' Height='5' CornerRadius='2.5' HorizontalAlignment='Left' "
+            L"VerticalAlignment='Top' Margin='0,8,0,0' Background='{ThemeResource AccentTextFillColorPrimaryBrush}'/>")) {
+        row.Children().Append(dot);
+    }
+    controls::StackPanel words;
+    words.Spacing(2);
+    words.Children().Append(CodeText(block.lead, 14, 600, false));
+    if (!block.rest.empty()) words.Children().Append(CodeText(block.rest, 13, 400, true));
+    controls::Grid::SetColumn(words, 1);
+    row.Children().Append(words);
+    return row;
+}
+
 controls::ScrollViewer BuildAllChanges(std::string_view notes) {
     controls::StackPanel column;
-    column.Spacing(8);
-    column.Padding(xaml::Thickness{8, 0, 16, 8});
-    for (const NoteBlock& block : ParseReleaseNotes(notes)) {
-        const bool release = block.kind == NoteBlock::Kind::Release;
-        const bool heading = release || block.kind == NoteBlock::Kind::Heading;
-        controls::TextBlock text = PanelText(block.text, release ? 20 : heading ? 15 : 14, heading ? 600 : 400, !heading);
-        const bool first = column.Children().Size() == 0;
-        if (heading && !first) text.Margin(xaml::Thickness{0, release ? 24.0 : 10.0, 0, 0});
-        column.Children().Append(text);
+    column.Padding(xaml::Thickness{8, 0, 20, 12});
+    const NoteBlock* above = nullptr;
+    const std::vector<NoteBlock> blocks = ParseReleaseNotes(notes);
+    for (const NoteBlock& block : blocks) {
+        using Kind = NoteBlock::Kind;
+        xaml::FrameworkElement element{nullptr};
+        double space = 14;
+        if (block.kind == Kind::Release) {
+            element = ReleaseHeading(block);
+            space = 20;
+            if (above) {
+                xaml::FrameworkElement line = MakeDivider();
+                line.Margin(xaml::Thickness{0, 24, 0, 0});
+                column.Children().Append(line);
+            }
+        } else if (block.kind == Kind::Heading) {
+            controls::TextBlock heading = PanelText(block.text, 17, 700, false);
+            automation::AutomationProperties::SetHeadingLevel(heading, automation::Peers::AutomationHeadingLevel::Level3);
+            element = heading;
+            space = 24;
+        } else if (block.kind == Kind::Paragraph) {
+            element = PanelText(block.text, 15, 400, false);
+            space = 6;
+        } else {
+            element = ChangeRow(block);
+            if (above && above->kind == Kind::Paragraph) space = 18;
+            if (above && above->kind == Kind::Heading) space = 10;
+        }
+        if (above) element.Margin(xaml::Thickness{0, space, 0, 0});
+        column.Children().Append(element);
+        above = &block;
     }
     controls::ScrollViewer scroller = Scrolling(column);
     scroller.Visibility(xaml::Visibility::Collapsed);
@@ -397,6 +479,10 @@ controls::Grid BuildSide(UiService::Shared& shared, const State& state, const co
     side.Children().Append(state->list);
     side.Children().Append(state->all);
     side.Children().Append(BuildFoot(state, dialog));
+    if (state->screen.highlights.empty()) {
+        ShowAll(state, true);
+        state->allButton.Visibility(xaml::Visibility::Collapsed);  // nothing to go back to
+    }
     side.PointerEntered([weak = std::weak_ptr(state)](auto&&, auto&&) noexcept {
         Guarded([&] {
             if (auto live = weak.lock()) {
@@ -451,25 +537,31 @@ std::string PreviousRelease(const std::filesystem::path& kit) {
     return state.GetString(kPreviousVersionKey, "");
 }
 
+// Once the window can show it, and before it is built: a panel that would stop Apple Music must not come back at each start.
+void RecordShown(const UiService::Shared& shared) {
+    std::string error;
+    if (Settings::UpdateFile(shared.kit / kStateFile, [](Settings& state) { MarkReleaseNotesShown(state, kKitVersion); }, error)) return;
+    shared.journal.Write("What's new: state.txt not written, " + error);
+}
+
 }  // namespace
 
 std::string_view ReleaseNotesOf(const std::filesystem::path& kit) {
     return NotesSince(kReleaseNotes, PreviousRelease(kit));
 }
 
-std::optional<ReleaseScreen> ReleaseScreenOf(const std::filesystem::path& kit) {
+ReleaseScreen ReleaseScreenOf(const std::filesystem::path& kit) {
+    const std::string previous = PreviousRelease(kit);
     if (std::optional<std::string> tried = ReadWholeFile(kit / kPreviewFile)) {
-        if (auto screen = ParseReleaseScreen(*tried, i18n::Language())) return screen;
+        ReleaseScreen screen = ReadReleaseScreen(*tried, i18n::Language(), previous, NewestReleaseIn(*tried));
+        if (!screen.highlights.empty()) return screen;
     }
-    std::optional<ReleaseScreen> screen = ParseReleaseScreen(kReleaseScreen, i18n::Language());
-    if (!screen || screen->version == kKitVersion) return screen;
-    if (!IsNewSince(screen->version, PreviousRelease(kit), kKitVersion)) return std::nullopt;
-    screen->version = kKitVersion;  // the panel is about the update, whichever release brought its highlights
-    return screen;
+    return ReadReleaseScreen(kReleaseScreen, i18n::Language(), previous, kKitVersion);
 }
 
 controls::ContentDialog MakeWhatsNewDialog(UiService::Shared& shared, ReleaseScreen screen, const std::string& name,
                                            const xaml::XamlRoot& window) {
+    RecordShown(shared);
     controls::ContentDialog dialog;
     if (auto style = ThemeResource(L"DefaultContentDialogStyle").try_as<xaml::Style>()) dialog.Style(style);
     WidenDialog(dialog);

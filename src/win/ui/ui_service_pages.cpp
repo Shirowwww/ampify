@@ -195,12 +195,10 @@ void MountPopup(UiService::Shared& shared, const std::shared_ptr<WindowContext>&
 
     uirender::PatchStats stats;
     controls::ContentDialog dialog{nullptr};
-    std::optional<ReleaseScreen> release;
-    if (surface.elementId == kReleaseNotesOwner) release = ReleaseScreenOf(shared.kit);
-    if (release) {
+    if (surface.elementId == kReleaseNotesOwner) {
         mounted.renderer = nullptr;
-        dialog = MakeWhatsNewDialog(shared, std::move(*release), uirender::DialogName(surface.elementId, surface.nodeId),
-                                    xamlRoot);
+        dialog = MakeWhatsNewDialog(shared, ReleaseScreenOf(shared.kit),
+                                    uirender::DialogName(surface.elementId, surface.nodeId), xamlRoot);
     } else if (surface.elementId == kWelcomeOwner) {
         mounted.renderer = nullptr;
         dialog = MakeWelcomeDialog(shared, uirender::DialogName(surface.elementId, surface.nodeId), xamlRoot);

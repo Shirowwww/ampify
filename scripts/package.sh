@@ -52,6 +52,7 @@ print(value)
 PY
 }
 version="$(fact version)" || die "no version in facts/release.json"
+python3 -I "$root/tools/whats_new.py" check || die "the panel shown after the update to $version is not ready"
 package_name="$(fact package.prefix)$version$(fact package.suffix)"
 name="${package_name%.zip}"
 checksums="$(fact package.checksums)"

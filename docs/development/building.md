@@ -105,19 +105,23 @@ CMake turns them into headers. `scripts/install.ps1` keeps its own copies, check
 
 ## What's new after an update
 
-Once after an update, the kernel shows the release's highlights, then its `CHANGELOG.md` section (`## X.Y.Z (date)`) under
-**All changes**, with those of the releases the person skipped. No section, no panel. The highlights, eight at most, are in `facts/whats_new.json`:
+Once after an update, the kernel shows the highlights of the release and of those the person skipped, eight at most, then
+their `CHANGELOG.md` sections (`## X.Y.Z (date)`) under **All changes**. No section, no panel. Every release has highlights,
+one for a small fix: `tools/test_whats_new.py` fails, and `scripts/package.sh` makes no package, when
+`facts/whats_new.json` or `CHANGELOG.md` has nothing for the version in `facts/release.json`.
+
+The list of all changes shows the first sentence of each item in bold, or what comes before its first colon, and the rest
+under it. Say what changed there, in 120 characters at most.
 
 ```bash
-python tools/whats_new.py new 2.1.0   # starts the file, with drafts from the top of CHANGELOG.md
+python tools/whats_new.py new 2.1.0   # adds the release, with drafts from the top of CHANGELOG.md
 python tools/whats_new.py try         # shows it in the installed Ampify: Settings > Ampify > See what's new
-python tools/whats_new.py check       # every language filled, texts that fit, known pictures
+python tools/whats_new.py check       # the release is there, every language filled, texts that fit, known pictures
 ```
 
 Each one has a title, a text and a picture: the release's cover, a number that counts, tiles, a chart, a song's card, a
 small Apple Music that changes its look, or an icon.
-The head of the tool lists what each picture takes. A small release can leave the file alone: its panel shows the earlier
-highlights to those who skipped that release, and the changelog alone to the others.
+The head of the tool lists what each picture takes.
 
 ## Packaging
 
