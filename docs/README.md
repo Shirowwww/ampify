@@ -14,6 +14,7 @@ New here? Read [Getting started](getting-started.md): five minutes, from the ins
 | [Common questions](guide.md) | Discord, Last.fm, lyrics, Spicetify and Cider |
 | [The command line](cli.md) | What `ampify` does from a terminal |
 | [All settings](settings.md) | Every key of `settings.txt` |
+| [Privacy](privacy.md) | What stays on your PC, and which servers Ampify contacts |
 
 ## Make a theme
 

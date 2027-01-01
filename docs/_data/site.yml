@@ -26,6 +26,7 @@ en:
   page_title: "%title% for Apple Music on Windows"
   item_page: "Its own page"
   guide: "Guide"
+  privacy: "Privacy"
   skip: Skip to content
   language: Language
   menu: Menu
@@ -90,6 +91,7 @@ fr:
   page_title: "%title% pour Apple Music sur Windows"
   item_page: "Sa page (en anglais)"
   guide: "Guide"
+  privacy: "Confidentialité"
   skip: Aller au contenu
   language: Langue
   menu: Menu
@@ -154,6 +156,7 @@ it:
   page_title: "%title% per Apple Music su Windows"
   item_page: "Pagina dedicata (in inglese)"
   guide: "Guida"
+  privacy: "Privacy"
   skip: Vai al contenuto
   language: Lingua
   menu: Menu
@@ -218,6 +221,7 @@ ko:
   page_title: "Windows용 Apple Music %title%"
   item_page: "전용 페이지(영어)"
   guide: "가이드"
+  privacy: "개인정보 보호"
   skip: 본문으로 건너뛰기
   language: 언어
   menu: 메뉴
@@ -282,6 +286,7 @@ de:
   page_title: "%title% für Apple Music unter Windows"
   item_page: "Eigene Seite (Englisch)"
   guide: "Ratgeber"
+  privacy: "Datenschutz"
   skip: Zum Inhalt springen
   language: Sprache
   menu: Menü
@@ -346,6 +351,7 @@ es:
   page_title: "%title% para Apple Music en Windows"
   item_page: "Su página (en inglés)"
   guide: "Guía"
+  privacy: "Privacidad"
   skip: Saltar al contenido
   language: Idioma
   menu: Menú
@@ -410,6 +416,7 @@ pt:
   page_title: "%title% para o Apple Music no Windows"
   item_page: "Página própria (em inglês)"
   guide: "Guia"
+  privacy: "Privacidade"
   skip: Ir para o conteúdo
   language: Idioma
   menu: Menu
@@ -474,6 +481,7 @@ ru:
   page_title: "%title% для Apple Music в Windows"
   item_page: "Отдельная страница (на английском)"
   guide: "Руководство"
+  privacy: "Конфиденциальность"
   skip: Перейти к содержимому
   language: Язык
   menu: Меню
@@ -538,6 +546,7 @@ ja:
   page_title: "Windows 版 Apple Music の%title%"
   item_page: "個別ページ（英語）"
   guide: "ガイド"
+  privacy: "プライバシー"
   skip: 本文へ移動
   language: 言語
   menu: メニュー
@@ -602,6 +611,7 @@ zh:
   page_title: "Windows 版 Apple Music 的%title%"
   item_page: "单独页面（英文）"
   guide: "指南"
+  privacy: "隐私"
   skip: 跳到正文
   language: 语言
   menu: 菜单

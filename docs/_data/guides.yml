@@ -10,6 +10,7 @@
     - { url: /guide.html, label: Common questions, text: "Discord, Last.fm, lyrics, Spicetify and Cider" }
     - { url: /cli.html, label: The command line, text: "What ampify does from a terminal" }
     - { url: /settings.html, label: All settings, text: "Every key of settings.txt, and where your files live" }
+    - { url: /privacy.html, label: Privacy, text: "What stays on your PC, and which servers Ampify contacts" }
 
 - title: Make a theme
   items:

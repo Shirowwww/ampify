@@ -4,6 +4,7 @@
     <p>{{ t.footer }}</p>
     {%- assign guide = '/guide.html' -%}{%- if page.lang == "fr" -%}{%- assign guide = '/fr/guide.html' -%}{%- endif %}
     <p><a href="{{ guide | relative_url }}">{{ t.guide }}</a> ·
+      <a href="{{ '/privacy.html' | relative_url }}">{{ t.privacy }}</a> ·
       <a href="https://github.com/{{ site.repository }}">github.com/{{ site.repository }}</a></p>
   </div>
 </footer>

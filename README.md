@@ -116,6 +116,9 @@ it ask first, or never look.
 
 **Are extensions safe?** One that needs a permission shows it before you accept, and asks again if an update needs more.
 
+**Does it collect anything?** No account, no analytics. [Privacy](docs/privacy.md) lists what stays on your PC and which servers
+Ampify contacts.
+
 **Something looks wrong?** Run `ampify doctor`, or read [Troubleshooting](docs/troubleshooting.md). If it is still
 there, open an [issue](https://github.com/Shirowwww/ampify/issues) with the zip that `ampify report` makes. It masks your
 name, folders and what you played; have a look through it before you post it.
