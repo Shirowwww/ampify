@@ -4,6 +4,8 @@
 // the element's icon. Apple's objects are changed in place and given back as they were: the words, the name, and the
 // width of the mark's canvas, from which Ampify's icon is taken out again. Only while Apple shows its Lossless mark: a
 // Dolby badge is left alone. Where the badge follows the artist (bottom-bar), the artist leaves the icon its room.
+// Whatever elements ask, the flyout's line says the bits of a lossless song when Apple leaves them out ("ALAC 24
+// bits/48 kHz" for "ALAC 48 kHz"): in Apple's own words, from the engine's reading of the stream.
 
 #if defined(AMPIFY_WITH_XAML)
 
@@ -11,6 +13,12 @@
 
 #include <cmath>
 
+#include "../../core/player/now_playing.hpp"
+#include "../../core/player/quality_line.hpp"
+#include "../audio/audio_sharing.hpp"
+#include "../xaml/xaml_ending.hpp"
+
+#include <winrt/Windows.ApplicationModel.Resources.h>
 #include <winrt/Microsoft.UI.Xaml.Data.h>
 #include <winrt/Microsoft.UI.Xaml.Shapes.h>
 
@@ -27,6 +35,8 @@ constexpr wchar_t kLabelName[] = L"AudioBadgeLabel";
 constexpr wchar_t kIconName[] = L"AMPIFY_AudioBadgeIcon";  // Ampify's path, beside Apple's in the mark's canvas
 constexpr int kSearchLimit = 6000;  // elements walked in a window to find the badge
 constexpr int kBadgeLimit = 200;    // the badge and its flyout hold a few dozen
+constexpr wchar_t kAppleWords[] = L"ms-resource:///AMP.UI.Views/SharedResources/AudioBadging_";
+constexpr std::chrono::milliseconds kLineEvery(500);  // the line, while the flyout is open: the song may change
 // The element's paths, checked by ParseSvgIcon (path commands and numbers only), go in Data after "F1 ", the path
 // language's nonzero fill, the one SVG uses.
 constexpr wchar_t kPathOpen[] = L"<Path xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' Data='F1 ";
@@ -50,6 +60,12 @@ struct WatchedMark {
     std::int64_t token = 0;
 };
 
+// The two forms of the flyout's line in Apple's language, empty when Apple Music has moved them.
+struct LineForms {
+    std::string plain;     // "ALAC %1$S kHz"
+    std::string withBits;  // "ALAC %2$S bits/%1$S kHz"
+};
+
 }  // namespace
 
 struct AudioBadgeState {
@@ -61,6 +77,11 @@ struct AudioBadgeState {
     std::vector<WatchedMark> watched;
     std::vector<Patch> patches;
     winrt::hstring appleWord;  // Apple's name of the badge ("Lossless"), to know its flyout
+    LineForms forms;
+    winrt::weak_ref<controls::TextBlock> line;  // the flyout's line Ampify completed
+    winrt::hstring appleLine;                   // what Apple wrote there
+    winrt::hstring ourLine;                     // what it says instead
+    dispatching::DispatcherQueueTimer lineTimer{nullptr};  // runs while the flyout is open
     const char* refused = nullptr;  // why the icon was not drawn, for the log
     bool told = false;
 };
@@ -329,6 +350,81 @@ void MakeRoom(AudioBadgeState& state, const xaml::FrameworkElement& badge) {
     if (artist.Margin() != margin) artist.Margin(margin);
 }
 
+LineForms AppleLineForms() {
+    using winrt::Windows::ApplicationModel::Resources::ResourceLoader;
+    const auto words = [loader = ResourceLoader::GetForViewIndependentUse()](const wchar_t* name) {
+        const winrt::Windows::Foundation::Uri address(winrt::hstring(std::wstring(kAppleWords) + name));
+        return winrt::to_string(loader.GetStringForReference(address));
+    };
+    return {words(L"InputDetailsNoBitDepth"), words(L"InputDetails")};
+}
+
+// Completes the flyout's line with the bits of the song playing, or puts Apple's back when they are not known. The line
+// may still say the last song's: Apple does not write it again when the next one has the same rate.
+void SayBits(AudioBadgeState& state, const xaml::DependencyObject& content) {
+    const int bits = SharedSongBits(CurrentNowPlaying().catalogId);
+    const auto completed = [&](const winrt::hstring& apple, int with) {
+        return QualityLineWithBits(winrt::to_string(apple), state.forms.plain, state.forms.withBits, with);
+    };
+    controls::TextBlock line{nullptr};
+    winrt::hstring apple;
+    VisitWhileQueueUnder(content, kBadgeLimit, [&](const xaml::DependencyObject& node) {
+        auto text = line ? nullptr : node.try_as<controls::TextBlock>();
+        if (!text) return TreeStep::Into;
+        const winrt::hstring shown = text.Text();
+        const winrt::hstring written = !state.ourLine.empty() && shown == state.ourLine ? state.appleLine : shown;
+        constexpr int kAnyBits = 1;
+        if (completed(written, kAnyBits)) {
+            line = text;
+            apple = written;
+        }
+        return TreeStep::Into;
+    });
+    if (!line) return;  // Dolby, AAC, or a line where Apple says the bits
+    if (bits == 0) {
+        if (audio::SharedAudio* block = SharedAudioBlock()) audio::DemandSound(*block, SharedAudioNowMs());
+    }
+    const std::optional<std::string> said = completed(apple, bits);
+    const winrt::hstring wanted = said ? winrt::to_hstring(*said) : apple;
+    state.line = winrt::make_weak(line);
+    state.appleLine = apple;
+    state.ourLine = wanted;
+    if (line.Text() != wanted) line.Text(wanted);
+}
+
+void FollowLine(const std::shared_ptr<AudioBadgeState>& state, const controls::Flyout& flyout) {
+    if (state->forms.withBits.empty()) return;
+    SayBits(*state, flyout.Content());
+    if (!state->lineTimer) {
+        state->lineTimer = dispatching::DispatcherQueue::GetForCurrentThread().CreateTimer();
+        state->lineTimer.Interval(kLineEvery);
+        std::weak_ptr<AudioBadgeState> weak = state;
+        OnUiTick(state->lineTimer, [weak](auto const& timer, auto const&) noexcept {
+            try {
+                auto held = weak.lock();
+                auto shown = held ? held->flyout.get().try_as<controls::Flyout>() : nullptr;
+                if (shown && shown.IsOpen() && shown.Content()) SayBits(*held, shown.Content());
+                else timer.Stop();
+            } catch (...) {
+                // Nothing may escape into Apple Music's XAML frame.
+            }
+        });
+    }
+    state->lineTimer.Start();
+}
+
+void GiveBackLine(AudioBadgeState& state) noexcept {
+    try {
+        if (state.lineTimer) state.lineTimer.Stop();
+        if (auto line = state.line.get(); line && line.Text() == state.ourLine) line.Text(state.appleLine);
+    } catch (...) {
+        // Apple has torn the flyout down.
+    }
+    state.lineTimer = nullptr;
+    state.line = nullptr;
+    state.appleLine = state.ourLine = {};
+}
+
 void WatchFlyout(const std::shared_ptr<AudioBadgeState>& state, const controls::Button& button) {
     if (state->opened) return;
     auto flyout = button.Flyout();
@@ -338,7 +434,9 @@ void WatchFlyout(const std::shared_ptr<AudioBadgeState>& state, const controls::
         try {
             auto held = weak.lock();
             auto shown = sender.try_as<controls::Flyout>();
-            if (held && shown && shown.Content()) PatchFlyout(held, shown.Content());
+            if (!held || !shown || !shown.Content()) return;
+            PatchFlyout(held, shown.Content());
+            FollowLine(held, shown);
         } catch (...) {
             // A handler runs inside Apple Music's XAML frame: nothing may escape it.
         }
@@ -355,11 +453,11 @@ void Apply(const std::shared_ptr<AudioBadgeState>& state) noexcept {
         if (!control || !button) return;
         std::vector<controls::Canvas> marks = LosslessMarks(control);
         bool lossless = std::any_of(marks.begin(), marks.end(), Shown);
+        WatchFlyout(state, button);
         if (state->wanted.elementId.empty() || !lossless) {
             RestoreAll(*state);
             return;
         }
-        WatchFlyout(state, button);
         PatchWords(state, button, Patch::Kind::Name);
         // Apple may show its Lossless mark before it writes the word: until then the button still says Dolby Atmos.
         if (Patch* name = PatchOf(*state, button, Patch::Kind::Name)) state->appleWord = name->apple;
@@ -384,6 +482,7 @@ void Apply(const std::shared_ptr<AudioBadgeState>& state) noexcept {
 }
 
 void Unwatch(AudioBadgeState& state) noexcept {
+    GiveBackLine(state);
     try {
         if (auto flyout = state.flyout.get(); flyout && state.opened) flyout.Opened(state.opened);
     } catch (...) {
@@ -432,8 +531,17 @@ void FollowAudioBadge(Shared& shared, const std::shared_ptr<WindowContext>& cont
         std::lock_guard<std::mutex> lock(shared.mutex);
         wanted = shared.audioBadge;
     }
-    if (wanted.elementId.empty() && !context->audioBadge) return;
-    if (!context->audioBadge) context->audioBadge = std::make_shared<AudioBadgeState>();
+    if (!context->audioBadge) {
+        context->audioBadge = std::make_shared<AudioBadgeState>();
+        try {
+            context->audioBadge->forms = AppleLineForms();
+        } catch (const winrt::hresult_error&) {
+            // Said below, as for forms Apple renamed: its flyout keeps its own line.
+        }
+        if (context->audioBadge->forms.withBits.empty()) {
+            shared.Once("badge-line", "Interface: Apple's words for a song's bits were not found, the badge's flyout keeps its line");
+        }
+    }
     auto state = context->audioBadge;
     bool changed = wanted.label != state->wanted.label || wanted.icon != state->wanted.icon ||
                    wanted.elementId != state->wanted.elementId;

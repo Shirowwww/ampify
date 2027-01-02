@@ -28,6 +28,7 @@ audio::SharedAudio* SharedAudioBlock();
 int64_t SharedAudioNowMs();  // GetTickCount64: the clock both processes share
 double SharedPlaybackRate();  // the speed the engine applied to Apple's player (Ampify.player.setRate), 1 until then
 bool SharedPitchFollowsRate();  // whether the engine lets the pitch follow that speed, false until then
+int SharedSongBits(const std::string& catalogId);  // of the song the engine plays, 0 for any other or when not known
 
 // AMPLibraryAgent.exe: a thread that writes the status every 100 ms and the frames while they are wanted. Once only.
 // startSound runs on a thread of its own the first time something needs the sound (the interface, AutoMix, a gain, the

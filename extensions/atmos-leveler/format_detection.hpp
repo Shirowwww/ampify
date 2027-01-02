@@ -23,4 +23,8 @@ TrackKind ClassifyDescriptions(const std::vector<std::string>& descriptions);
 // between `contents = "` and the next quote. Empty when the description does not have that shape.
 std::string VariantIdFromDescription(std::string_view description);
 
+// The bits of a lossless track (16, 20, 24 or 32), from its format description: the format flags of Apple Lossless name
+// the bit depth of its source. 0 for any other track, which has none.
+int BitDepthFromDescription(std::string_view description);
+
 }  // namespace atmos

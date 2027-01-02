@@ -49,8 +49,9 @@ not answered: 0 when it answers, in the engine, or with `apple.watchdog` off.
 | `artwork` | An https cover address, often `""` |
 | `artworkColor` | `#RRGGBB` or `""` |
 
-The sample rate and bit depth arrive a few seconds into a song, with a `progress` event. The bit depth is often missing,
-and `smtc` gives neither.
+The sample rate and bit depth arrive a few seconds into a song, with a `progress` event. Apple often leaves the bit depth
+out: Ampify then reads it from the stream of a lossless song (since 2.1.0). It stays `0` for a song without a `catalogId`,
+and while nothing in Ampify follows the sound. `smtc` gives neither.
 
 On Apple Music 1.1792, Ampify counts the position itself and corrects it from the lyrics pane. With that pane closed, a
 jump or a slow start may show late.

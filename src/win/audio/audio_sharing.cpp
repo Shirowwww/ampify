@@ -68,6 +68,11 @@ bool SharedPitchFollowsRate() {
     return block && block->pitchMode.load() == audio::SharedAudio::kPitchFollows;
 }
 
+int SharedSongBits(const std::string& catalogId) {
+    audio::SharedAudio* block = SharedAudioBlock();
+    return block ? audio::ReadSongBits(*block, catalogId) : 0;
+}
+
 void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::function<bool()> startSound) {
     audio::SharedAudio* block = SharedAudioBlock();
     if (!block) {
@@ -81,6 +86,7 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
         // The block outlives this process: what an earlier one applied is not applied in this one.
         block->rateMilli.store(0);
         block->pitchMode.store(0);
+        block->songBits.store(0);
         while (true) {
             int64_t now = SharedAudioNowMs();
             const bool stereoOutput = audio_hooks::FollowOutput();  // Apple's player is only known through the hooks
@@ -133,6 +139,7 @@ void StartAudioSharing(audio::AudioEngine& engine, Journal& journal, std::functi
                     journal.Write("Player: speed " + std::to_string(rate / 1000.0).substr(0, 4));
                 }
                 audio_hooks::KeepClockMoving();
+                audio_hooks::ShareSongBits(*block);
                 if (audio::SamplesWanted(*block, now) || EngineUsesSound(engine)) audio_hooks::FollowSongUnderWay();
             }
             std::this_thread::sleep_for(kStatusEvery);

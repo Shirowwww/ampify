@@ -10,6 +10,8 @@
   for your account.
 - Extensions can create playlists and change those they made, look songs up in Apple's catalog, and read a file you pick.
 - Sing, the playback speed, the equalizer and AutoMix work on a 5.1 or 7.1 output too, for songs in stereo.
+- Click the Lossless badge: Apple Music also tells you if the song is in 16 or 24 bits, which it often left out. Extensions
+  get it too, in `bitDepth`.
 - Cards without a title no longer leave an empty space at their top.
 - Every update opens the illustrated screen of its changes. The small ones, 2.0.2 included, still showed the older panel. It
   also comes back at the next start when Apple Music closed before showing it.

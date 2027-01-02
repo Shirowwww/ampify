@@ -1,8 +1,10 @@
 #include "audio_share.hpp"
 
 #include <algorithm>
+#include <charconv>
 #include <cmath>
 #include <limits>
+#include <system_error>
 
 namespace ampify::audio {
 
@@ -36,6 +38,17 @@ uint32_t ToMilli(double unit) {
 }
 
 double FromMilli(uint32_t milli) { return std::min(milli, kMilliMax) / kMilli; }
+
+constexpr uint64_t kBitsRoom = 256;  // SharedAudio::songBits
+constexpr int kMaxBits = 64;
+
+// A song's catalog id as a number, 0 when it is none or leaves no room for the bits.
+uint64_t CatalogNumber(std::string_view catalogId) {
+    uint64_t number = 0;
+    const char* end = catalogId.data() + catalogId.size();
+    const auto [stop, error] = std::from_chars(catalogId.data(), end, number);
+    return error == std::errc() && stop == end && number < (uint64_t{1} << 56) ? number : 0;
+}
 
 // What was stored, or the first value (the "nothing" one) when the number is not one of the enum's.
 template <typename Enum>
@@ -104,6 +117,19 @@ BeatHit ReadSharedBeat(const SharedAudio& block) {
     hit.force = static_cast<float>(FromMilli(block.beatForceMilli.load(std::memory_order_relaxed)));
     hit.atMs = block.beatAtMs.load(std::memory_order_relaxed);
     return hit;
+}
+
+void WriteSongBits(SharedAudio& block, std::string_view catalogId, int bits) {
+    if (!SharedUsable(block)) return;
+    const uint64_t id = bits > 0 && bits <= kMaxBits ? CatalogNumber(catalogId) : 0;
+    block.songBits.store(id ? id * kBitsRoom + static_cast<uint64_t>(bits) : 0, std::memory_order_relaxed);
+}
+
+int ReadSongBits(const SharedAudio& block, std::string_view catalogId) {
+    const uint64_t id = CatalogNumber(catalogId);
+    if (id == 0 || !SharedUsable(block)) return 0;
+    const uint64_t song = block.songBits.load(std::memory_order_relaxed);
+    return song / kBitsRoom == id ? static_cast<int>(song % kBitsRoom) : 0;
 }
 
 bool SharedWanted(const SharedAudio& block, int64_t nowMs) {

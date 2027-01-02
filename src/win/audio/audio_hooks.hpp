@@ -18,6 +18,10 @@
 
 #include "../../core/base/journal.hpp"
 
+namespace ampify::audio {
+struct SharedAudio;
+}
+
 namespace ampify::win::audio_hooks {
 
 // Every line of the platform and of the leveler starts with it: the bench's live cases read them. Named after the
@@ -93,6 +97,10 @@ double PlaybackRate();
 void SetPitchFollowsRate(bool follows);
 // Called every 100 ms or so: Apple's clock stands still when a song starts at another speed, until the rate changes.
 void KeepClockMoving();
+
+// Tells the interface the bits of the song playing (WriteSongBits), read from its stream's format: Apple often leaves them
+// out. Called on the sharing thread; does little until the song changes.
+void ShareSongBits(audio::SharedAudio& block);
 
 // The player Apple Music set a volume on last, retained for the caller (CFRelease), or null.
 void* RetainFollowedPlayer();

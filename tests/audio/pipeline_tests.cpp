@@ -250,6 +250,24 @@ TEST_CASE(Format_ReadsTheVariantIdBetweenTheQuotes) {
     CHECK(atmos::VariantIdFromDescription("contents = \"unterminated").empty());
 }
 
+TEST_CASE(Format_ReadsTheBitsOfALosslessTrack) {
+    const auto lossless = [](const std::string& flags) {
+        return "mediaType:'soun' mediaSubType:'qlac' mediaSpecific: { ASBD: { mSampleRate: 44100.000000 mFormatID: 'qlac' "
+               "mFormatFlags: " + flags + " mBytesPerPacket: 0 mBitsPerChannel: 0 }";
+    };
+    CHECK(atmos::BitDepthFromDescription(lossless("0x1")) == 16);
+    CHECK(atmos::BitDepthFromDescription(lossless("0x2")) == 20);
+    CHECK(atmos::BitDepthFromDescription(lossless("0x3")) == 24);
+    CHECK(atmos::BitDepthFromDescription(lossless("0x4")) == 32);
+    CHECK(atmos::BitDepthFromDescription(lossless("0x0")) == 0);
+    CHECK(atmos::BitDepthFromDescription(lossless("")) == 0);
+    CHECK(atmos::BitDepthFromDescription("mediaType:'soun' mediaSubType:'alac' mFormatFlags: 0x1") == 16);
+    CHECK(atmos::BitDepthFromDescription("mediaType:'soun' mediaSubType:'qaac' mFormatFlags: 0x2") == 0);
+    CHECK(atmos::BitDepthFromDescription("mediaType:'soun' mediaSubType:'qec3' mFormatFlags: 0x0") == 0);
+    CHECK(atmos::BitDepthFromDescription("mediaType:'soun' mediaSubType:'qlac'") == 0);
+    CHECK(atmos::BitDepthFromDescription("") == 0);
+}
+
 TEST_CASE(Leveler_PowerPathMeasuresLikeTheInterleavedPath) {
     // The stereo stream comes after the slider (0.5 here), the objects before it. Both paths must measure
     // the track as if the slider were at full.

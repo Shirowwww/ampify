@@ -763,6 +763,25 @@ TEST_CASE(AudioShare_SingIsNotWrittenInABlockOfAnotherLayout) {
     CHECK(!ReadSingStatus(block, status));
 }
 
+TEST_CASE(AudioShare_TheBitsGoToTheirSongOnly) {
+    using namespace ampify::audio;
+    SharedAudio block{};
+    WriteSongBits(block, "1440783625", 24);
+    CHECK(ReadSongBits(block, "1440783625") == 0);  // not claimed yet
+    CHECK(ClaimShared(block));
+    WriteSongBits(block, "1440783625", 24);
+    CHECK(ReadSongBits(block, "1440783625") == 24);
+    CHECK(ReadSongBits(block, "617154366") == 0);  // the next song, before the engine has read it
+    CHECK(ReadSongBits(block, "") == 0);
+    CHECK(ReadSongBits(block, "i.abc") == 0);
+    WriteSongBits(block, "1440783625", 0);
+    CHECK(ReadSongBits(block, "1440783625") == 0);
+    WriteSongBits(block, "", 24);  // a file of the user's own
+    CHECK(ReadSongBits(block, "") == 0);
+    WriteSongBits(block, "99999999999999999999", 24);
+    CHECK(ReadSongBits(block, "99999999999999999999") == 0);
+}
+
 TEST_CASE(AudioShare_ABlockOfAnotherLayoutIsNotRead) {
     ampify::audio::SharedAudio block{};
     block.magic = 0x12345678;

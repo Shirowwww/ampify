@@ -13,6 +13,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string_view>
 #include <vector>
 
 #include "analysis.hpp"
@@ -25,7 +26,7 @@ struct SharedAudio {
     static constexpr uint32_t kMagic = 0x41414D50;  // "PMAA": the block is Ampify's
     // Raised when a field moves. It also names the mapping, so builds of two layouts never map the same block, and a
     // reader that finds another layout in it anyway reads nothing.
-    static constexpr uint32_t kLayout = 10;
+    static constexpr uint32_t kLayout = 11;
     static constexpr size_t kMaxBands = 32;
 
     std::atomic<uint32_t> magic;
@@ -82,6 +83,10 @@ struct SharedAudio {
     std::atomic<uint32_t> beatCount;
     std::atomic<uint32_t> beatForceMilli;
     std::atomic<int64_t> beatAtMs;  // when it plays
+
+    // The bits of the lossless song the engine plays, which Apple often leaves out: its catalog id times 256, plus the
+    // bits. One value, so a reader never takes one song's bits for another's. 0 when not known.
+    std::atomic<uint64_t> songBits;
 };
 
 enum class SingMode : uint32_t { Off = 0, Light = 1, Studio = 2 };
@@ -133,6 +138,11 @@ bool SharedWanted(const SharedAudio& block, int64_t nowMs);
 // What works on the song's own samples: the analysis, Sing, a speed.
 bool SamplesWanted(const SharedAudio& block, int64_t nowMs);
 bool SoundWanted(const SharedAudio& block, int64_t nowMs);  // the hooks, for the samples or for the volume and AutoMix
+
+// The bits of the song `catalogId`. The engine writes them, 0 or an id that is not a number for "not known"; the
+// interface reads 0 for any other song than the one the engine plays.
+void WriteSongBits(SharedAudio& block, std::string_view catalogId, int bits);
+int ReadSongBits(const SharedAudio& block, std::string_view catalogId);
 
 // Interface side: keeps the analysis running for the next 2 s; DemandSound, only the hooks that see the volume (and
 // Apple's player: AutoMix asks for them from the engine).

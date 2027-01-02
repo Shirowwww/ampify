@@ -202,6 +202,8 @@ PlayerSnapshot PlayerBridge::FromApple(const AmpReading& apple, const SmtcReadin
                          snapshot.rate);
         if (!appleGave) FollowLyricsLine(snapshot, now);
         if (smtc) FillArtistAlbumFromSmtc(*snapshot.track, *smtc);
+        TrackInfo& track = *snapshot.track;
+        if (track.lossless && track.bitDepth == 0) track.bitDepth = SharedSongBits(track.catalogId);
     }
     LogCover(apple);
     if (snapshot.track && !snapshot.track->artwork.empty()) {

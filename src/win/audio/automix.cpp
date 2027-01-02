@@ -1614,6 +1614,30 @@ size_t Hook(const char* function, Fn replacement, Fn& original) {
 
 AutoMixHost& AutoMix() { return Instance(); }
 
+void ShareSongBits(audio::SharedAudio& block) {
+    constexpr auto kLookEvery = std::chrono::seconds(1);
+    constexpr auto kReadAgain = std::chrono::seconds(5);  // the same song may go on in another version of it
+    static const void* read = nullptr;  // the item last read, only to compare
+    static std::chrono::steady_clock::time_point lookedAt, readAt;
+    const auto now = std::chrono::steady_clock::now();
+    if (now - lookedAt < kLookEvery) return;
+    lookedAt = now;
+    void* queue = g_queue.load();
+    if (!A().ready || !queue) return;
+    Ref item(A().copyCurrentItem(queue));
+    if (item && item.get() == read && now - readAt < kReadAgain) return;
+    const std::vector<std::string> formats =
+        item ? TrackDescriptions(item.item()).value_or(std::vector<std::string>{}) : std::vector<std::string>{};
+    // Its tracks come before their formats: until the sound's is there, looked at again in a second. What the block says
+    // stays: it is tied to its song.
+    if (atmos::ClassifyDescriptions(formats) == atmos::TrackKind::Unknown) return;
+    read = item.get();
+    readAt = now;
+    int bits = 0;
+    for (const std::string& format : formats) bits = std::max(bits, atmos::BitDepthFromDescription(format));
+    audio::WriteSongBits(block, bits ? IdentityOf(item.item()).catalogId : std::string(), bits);
+}
+
 namespace detail {
 
 void StartAutoMixWatch() {
